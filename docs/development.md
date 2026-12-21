@@ -10,6 +10,7 @@ Read [`AGENTS.md`](../AGENTS.md) first: it has the rules every change follows.
 | `web/` | React web app (Vite, strict TypeScript). |
 | `data/airports.json` | The airport list. The server embeds it, the web app loads it on demand. |
 | `scripts/` | `update-airports.mjs`, which rebuilds the airport list. |
+| `screenshots/` | The Playwright script that takes pictures of the web app, run in CI. |
 | `docs/` | These docs and `openapi.json`. |
 | `Dockerfile`, `compose.yaml`, `.env.example` | The container image and how people run it. |
 | `.github/workflows/` | CI, image builds and releases. |
@@ -133,6 +134,7 @@ pinned by commit, and each job gets only the permissions it needs.
 | `image` | `Dockerfile`, `LICENSE`, `data/`, `docs/openapi.json`, `server/` or `web/` changes | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. `main`: pushes `edge` and `sha-<commit>`. |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |
+| `screenshots` | on demand | Pictures of every screen, see [Screenshots](#screenshots). |
 
 Branch protection is not available for private repositories on the free
 plan, so "CI green before merge" is a rule we follow, not one GitHub enforces
@@ -151,6 +153,64 @@ emulation). Pull requests and `main` build amd64 only, to spend fewer Actions
 minutes while the repository is private. To build arm64 on `main` too, change
 the `include:` line of the `build` job in `.github/workflows/image.yml` to
 always use the two-runner list.
+
+## Screenshots
+
+No browser runs on the maintainer's machine, so the web app is seen through
+pictures taken in CI. The `screenshots` workflow runs only when started. It
+builds the web app of a ref (`pnpm build`), serves it from a published
+server image (`ghcr.io/jtylab-sh/flight-price-tracker:<tag>`, no Rust build),
+creates the admin with the setup code from the server log, signs in and takes
+every shot in `screenshots/shots.ts`. A run takes about a minute and a half;
+GitHub bills each job by started minute, so it costs 2 of the 2,000 monthly
+minutes.
+
+```sh
+gh workflow run screenshots.yml                         # the web app on main, image edge
+gh workflow run screenshots.yml -f ref=my-branch        # the web app (and shot list) of a branch
+gh workflow run screenshots.yml -f image_tag=sha-1a2b3c # another server image
+gh run list -w screenshots.yml -L 1                     # the run id
+gh run download <run id> -n screenshots -D screenshots/out
+```
+
+The web app must fit the API of the server image: a branch that changes the
+API needs its own image, which only `main` publishes today.
+
+Every screen is taken in light and dark, English and Italian, on a desktop
+(1280 by 800) and a phone (390 by 844), named
+`<screen>.<theme>.<language>.<device>.png`, for example
+`trips-empty.dark.it.phone.png`. Light, English, desktop also gets a
+full-page picture, `<screen>.light.en.desktop.full.png`. Pictures are the
+same every run: fixed size, time zone, clock and reduced motion, taken once
+requests and the web font have finished loading.
+
+When something breaks, the run fails and uploads a `failure` artifact with
+the server log and a Playwright trace of the browser context that failed;
+open it with `pnpm exec playwright show-trace <file>` in `screenshots/`, or
+at [trace.playwright.dev](https://trace.playwright.dev).
+
+### Adding a screen
+
+Add a line to `screenshots/shots.ts`, in the same pull request as the
+screen:
+
+```ts
+{ name: "trip-new", path: "/trips/new", stage: "signed-in" },
+```
+
+`stage` says when it is taken: `first-run` (no account yet), `signed-out` or
+`signed-in`. The page must have an `h1`, and the capture fails if the app
+redirects away from `path`. The `web` workflow typechecks the script on
+every pull request; run the screenshot workflow on the branch to see the
+pictures.
+
+Screens that need data will get it without the real price API: the job will
+start a small fake price source and point the server at it (a setting the
+trips pull request adds). Shots sign in first and can create trips through
+the page itself.
+
+Pictures for the README are committed by hand, from a downloaded
+`screenshots` artifact, to `docs/images/`.
 
 ## Releases
 

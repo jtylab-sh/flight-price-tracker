@@ -17,6 +17,10 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+    ignore:
+      # 0.7 does not fit the axum in use; remove when axum moves to tower-http 0.7.
+      - dependency-name: tower-http
+        update-types: [version-update:semver-minor]
     commit-message:
       prefix: chore(deps)
 
@@ -27,6 +31,24 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # typescript-eslint has no TypeScript 7 support; remove when it does.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: npm
+    directory: /screenshots
+    schedule:
+      interval: weekly
+    groups:
+      screenshots:
+        patterns: ["*"]
+    ignore:
+      # Kept on the TypeScript of web/; remove together with the rule above.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: chore(deps)
 

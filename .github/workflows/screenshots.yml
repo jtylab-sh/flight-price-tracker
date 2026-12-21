@@ -1,0 +1,148 @@
+name: screenshots
+
+# On demand only. Builds the web app of one ref, serves it from a published
+# server image (no Rust build) and takes the pictures listed in
+# screenshots/shots.ts with Playwright. See docs/development.md.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit whose web app and shot list to use. Empty means the branch this runs from.
+        type: string
+        default: ""
+      image_tag:
+        description: Server image tag, for example edge or sha-<commit>.
+        type: string
+        default: edge
+
+permissions:
+  contents: read
+
+# A newer run for the same ref cancels the older one.
+concurrency:
+  group: screenshots-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}:${{ inputs.image_tag || 'edge' }}
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
+
+      # The web workflow saves this store from main; this job only reads it.
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      - name: Build the web app
+        working-directory: web
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - name: Install the capture script
+        working-directory: screenshots
+        run: pnpm install --frozen-lockfile && pnpm typecheck
+
+      # Only Chromium's headless shell; the runner image already has the
+      # libraries it needs. Saved only by runs of main's own code (no `ref`),
+      # so a branch can never write a cache that main restores.
+      - id: browser
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('screenshots/pnpm-lock.yaml') }}
+      - if: steps.browser.outputs.cache-hit != 'true'
+        working-directory: screenshots
+        run: pnpm exec playwright install --only-shell chromium
+      - if: github.ref == 'refs/heads/main' && !inputs.ref && steps.browser.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browser.outputs.cache-primary-key }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # As compose.yaml runs it, with the fresh web app where WEB_DIST points.
+      - name: Start the server
+        run: |
+          docker pull --quiet "$IMAGE"
+          docker run -d --name fpt -p 8080:8080 --read-only --tmpfs /tmp \
+            -v "$PWD/web/dist:/app/web:ro" "$IMAGE"
+          for _ in $(seq 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' fpt)" = healthy ] && break
+            sleep 2
+          done
+          [ "$(docker inspect -f '{{.State.Health.Status}}' fpt)" = healthy ]
+          code=$(docker logs fpt 2>&1 | jq -Rr 'fromjson? | .setup_code // empty' | tail -n 1)
+          [ -n "$code" ] || { echo "::error::No setup code in the server log"; exit 1; }
+          echo "SETUP_CODE=$code" >> "$GITHUB_ENV"
+
+      - name: Capture
+        working-directory: screenshots
+        env:
+          OUT_DIR: ${{ runner.temp }}/screenshots
+          TRACES_DIR: ${{ runner.temp }}/failure
+        run: pnpm capture
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          {
+            echo "### Screenshots"
+            echo
+            echo "- Web app: \`$REF\` at \`$(git rev-parse --short HEAD)\`"
+            echo "- Server: \`$IMAGE\` (\`$(docker image inspect -f '{{index .RepoDigests 0}}' "$IMAGE" | cut -d@ -f2)\`)"
+            echo "- $(ls "$RUNNER_TEMP/screenshots" | grep -c '\.png$') pictures in the \`screenshots\` artifact:"
+            echo
+            echo "\`\`\`sh"
+            echo "gh run download $GITHUB_RUN_ID -n screenshots -D screenshots"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          REF: ${{ inputs.ref || github.ref_name }}
+
+      - name: Server log
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/failure"
+          docker logs fpt > "$RUNNER_TEMP/failure/server.log" 2>&1 || true
+          cat "$RUNNER_TEMP/failure/server.log"
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failure
+          path: ${{ runner.temp }}/failure
+          retention-days: 7

@@ -8,3 +8,5 @@ web/src/api/schema.d.ts
 *.db-shm
 *.db-wal
 .DS_Store
+screenshots/out/
+screenshots/traces/
