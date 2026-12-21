@@ -1,0 +1,38 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chips:empty {
+  display: none;
+}
+
+.error {
+  margin: 0;
+  color: var(--md-sys-color-error);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--md-sys-color-primary);
+  font: var(--md-sys-typescale-label-large);
+  text-decoration: underline;
+  cursor: pointer;
+  outline: none;
+}
+
+.retry[data-focus-visible] {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}

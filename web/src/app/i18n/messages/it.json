@@ -36,5 +36,25 @@
     "notFoundTitle": "Pagina non trovata",
     "notFoundBody": "A questo indirizzo non c'è nulla.",
     "backToTrips": "Vai ai viaggi"
+  },
+  "airports": {
+    "placeholder": "Città, aeroporto o codice",
+    "selected": "{field}: aeroporti scelti",
+    "noMatch": "Nessun aeroporto con voli di linea corrisponde.",
+    "loading": "Caricamento degli aeroporti",
+    "loadFailed": "Non è stato possibile caricare l'elenco degli aeroporti.",
+    "retry": "Riprova",
+    "useLocation": "Usa la mia posizione",
+    "locating": "Ricerca della posizione",
+    "nearbyTitle": "Aeroporti vicini a te",
+    "nearbyNone": "Nessun aeroporto con voli di linea entro {distance}.",
+    "addNearby": "{count, plural, =0 {Nessuno da aggiungere} one {Aggiungi # aeroporto} other {Aggiungi # aeroporti}}",
+    "cancel": "Annulla",
+    "location": {
+      "insecure": "La posizione è disponibile solo se l'app è aperta in HTTPS. Scegli gli aeroporti per nome.",
+      "denied": "L'accesso alla posizione è bloccato. Consentilo nelle impostazioni del sito del browser, oppure scegli gli aeroporti per nome.",
+      "unavailable": "La posizione non è disponibile in questo momento. Scegli gli aeroporti per nome.",
+      "timeout": "La ricerca della posizione ha richiesto troppo tempo. Riprova, oppure scegli gli aeroporti per nome."
+    }
   }
 }

@@ -1,3 +1,8 @@
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "trips and notifications use it next")
+)]
+mod airports;
 mod config;
 mod db;
 mod error;

@@ -1,0 +1,100 @@
+.panel {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  margin-bottom: var(--space-1);
+  font: var(--md-sys-typescale-title-small);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 3rem;
+  cursor: pointer;
+}
+
+/* Material 3 checkbox: outlined box, filled with a tick when selected. */
+.box {
+  --icon-size: 1rem;
+  display: inline-grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  border: 2px solid var(--md-sys-color-on-surface-variant);
+  border-radius: 2px;
+  color: transparent;
+}
+
+.option[data-selected] .box {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.option[data-focus-visible] .box {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 3px;
+}
+
+.code {
+  font: var(--md-sys-typescale-label-large);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.distance {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cancel {
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font: var(--md-sys-typescale-label-large);
+  cursor: pointer;
+  outline: none;
+}
+
+.cancel[data-hovered] {
+  background: color-mix(
+    in srgb,
+    currentColor var(--md-sys-state-hover),
+    transparent
+  );
+}
+
+.cancel[data-focus-visible] {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}

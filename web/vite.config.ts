@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => ({
   resolve: { alias: [FORMAT_ONLY_ALIAS] },
   server: {
     proxy: { "/api": "http://localhost:8080" },
+    // The airport list lives in the repo's data/, shared with the server.
+    fs: { allow: [".", "../data"] },
   },
   build: {
     // `vite build --mode measure` (CI) writes the chunk graph for size-limit;

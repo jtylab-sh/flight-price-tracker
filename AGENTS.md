@@ -14,6 +14,12 @@ notifies you through Apprise when a new lowest price shows up.
 - `server/`: Rust (axum, sqlx with SQLite, tokio). Serves the API under `/api`
   and the built web app as static files. One binary.
 - `web/`: React 19 + React Router (data mode) + Vite + strict TypeScript.
+- `data/airports.json`: airports with scheduled flights from OurAirports
+  (public domain), with the city each one serves, its IATA city code and
+  Italian name from OpenTravelData (CC BY 4.0: keep the attribution in the
+  file header and the docs). One file for both sides: the server embeds it at
+  compile time, the web app loads it as a lazy chunk. Refresh it with
+  `node scripts/update-airports.mjs` and commit the result.
 - `compose.yaml`, `Dockerfile`: how people run it.
 - `docs/`: development, architecture, configuration and the API
   (`docs/openapi.json`, generated from the server).

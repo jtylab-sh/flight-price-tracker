@@ -8,6 +8,8 @@ Read [`AGENTS.md`](../AGENTS.md) first: it has the rules every change follows.
 |---|---|
 | `server/` | Rust server (axum, sqlx, SQLite). Builds the `fpt` binary. |
 | `web/` | React web app (Vite, strict TypeScript). |
+| `data/airports.json` | The airport list. The server embeds it, the web app loads it on demand. |
+| `scripts/` | `update-airports.mjs`, which rebuilds the airport list. |
 | `docs/` | These docs and `openapi.json`. |
 | `Dockerfile`, `compose.yaml`, `.env.example` | The container image and how people run it. |
 | `.github/workflows/` | CI, image builds and releases. |
@@ -65,6 +67,37 @@ gh run download <run id> -n openapi -D docs
 
 Then commit `docs/openapi.json`.
 
+## Airport data
+
+`data/airports.json` lists the airports with scheduled flights: code, name,
+the city each one serves (English and Italian name, IATA city code such as
+MIL), country, position and size. It is the only copy. The server embeds it
+at compile time (`server/src/airports.rs`) and checks it at startup; the web
+app loads it as a separate chunk the first time an airport picker opens, and
+searches it in the browser.
+
+Refresh it every few months, or when an airport is missing, with plain Node:
+
+```sh
+node scripts/update-airports.mjs
+```
+
+The script downloads both sources, checks the result (row by row, counts, a
+few known airports) and rewrites the file. The same sources give the same
+file, so the diff shows only real changes. Commit it; the `server`, `web` and
+`image` workflows run again.
+
+Sources:
+
+- [OurAirports](https://ourairports.com/data/): airports, positions, sizes
+  and search keywords. Public domain.
+- [OpenTravelData](https://github.com/opentraveldata/opentraveldata),
+  `optd_por_public.csv`: the city each airport serves, its IATA code and its
+  Italian name. Licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the script
+  selects these fields and merges them with OurAirports. Keep this credit
+  here, in the README and in the file header.
+
 ## CI
 
 `server`, `web`, `image` and `secrets` run on pull requests and again on
@@ -73,9 +106,9 @@ pinned by commit, and each job gets only the permissions it needs.
 
 | Workflow | Runs when | What it does |
 |---|---|---|
-| `server` | `server/` or `docs/openapi.json` changes | Format, clippy, tests, OpenAPI check, cargo-deny. |
-| `web` | `web/` changes | Lint, type check, tests, build, size budgets. |
-| `image` | `Dockerfile`, `LICENSE`, `server/` or `web/` changes | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, serves the API and the web app. `main`: pushes `edge` and `sha-<commit>`. |
+| `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, OpenAPI check, cargo-deny. |
+| `web` | `web/` or `data/` changes | Lint, type check, tests, build, size budgets. |
+| `image` | `Dockerfile`, `LICENSE`, `data/`, `server/` or `web/` changes | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, serves the API and the web app. `main`: pushes `edge` and `sha-<commit>`. |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |
 

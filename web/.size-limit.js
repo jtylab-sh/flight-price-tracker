@@ -24,6 +24,10 @@ const largestCatalog = catalogs.reduce((a, b) =>
   bytes(a) >= bytes(b) ? a : b,
 );
 const landing = "src/features/trips/routes/TripsPage/index.tsx";
+// The airport list is a lazy chunk of its own (a dynamic import of the repo's
+// data file), with its own budget. Until a route imports the picker the chunk
+// is not built, so the file itself is measured.
+const airports = "../data/airports.json";
 const entry = keys.find((key) => manifest[key].isEntry);
 
 const firstLoad = new Set();
@@ -38,11 +42,20 @@ export default [
   },
   { name: "All CSS", path: "dist/assets/*.css", limit: "25 KB", gzip: true },
   ...keys
-    .filter((key) => manifest[key].isDynamicEntry && !firstLoad.has(key))
+    .filter(
+      (key) =>
+        manifest[key].isDynamicEntry && !firstLoad.has(key) && key !== airports,
+    )
     .map((key) => ({
       name: `Lazy: ${key}`,
       path: toFiles([...withImports(key)].filter((dep) => !firstLoad.has(dep))),
       limit: "60 KB",
       gzip: true,
     })),
+  {
+    name: "Lazy: airport data",
+    path: manifest[airports] ? toFiles([airports]) : airports,
+    limit: "130 KB",
+    gzip: true,
+  },
 ];

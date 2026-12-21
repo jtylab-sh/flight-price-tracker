@@ -36,5 +36,25 @@
     "notFoundTitle": "Page not found",
     "notFoundBody": "There is nothing at this address.",
     "backToTrips": "Go to Trips"
+  },
+  "airports": {
+    "placeholder": "City, airport or code",
+    "selected": "{field}: chosen airports",
+    "noMatch": "No airport with scheduled flights matches this.",
+    "loading": "Loading airports",
+    "loadFailed": "The airport list could not be loaded.",
+    "retry": "Try again",
+    "useLocation": "Use my location",
+    "locating": "Finding your location",
+    "nearbyTitle": "Airports near you",
+    "nearbyNone": "No airport with scheduled flights within {distance}.",
+    "addNearby": "{count, plural, =0 {Add none} one {Add # airport} other {Add # airports}}",
+    "cancel": "Cancel",
+    "location": {
+      "insecure": "Your location is only available when the app is opened over HTTPS. Pick airports by name instead.",
+      "denied": "Location access is blocked. Allow it in your browser's site settings, or pick airports by name.",
+      "unavailable": "Your location is not available right now. Pick airports by name instead.",
+      "timeout": "Finding your location took too long. Try again, or pick airports by name."
+    }
   }
 }

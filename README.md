@@ -51,6 +51,13 @@ Everything is optional. The settings are environment variables, set in
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
 
+## Credits
+
+Airport data comes from [OurAirports](https://ourairports.com/data/) (public
+domain) and [OpenTravelData](https://github.com/opentraveldata/opentraveldata)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), selected and
+merged by `scripts/update-airports.mjs`.
+
 ## License
 
 [AGPL-3.0-or-later](LICENSE)

@@ -1,0 +1,50 @@
+/* Material 3 assist chip. */
+.chip {
+  --icon-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 2rem;
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-label-large);
+  cursor: pointer;
+  outline: none;
+}
+
+.chip svg {
+  color: var(--md-sys-color-primary);
+}
+
+.chip[data-hovered] {
+  background: color-mix(
+    in srgb,
+    currentColor var(--md-sys-state-hover),
+    transparent
+  );
+}
+
+.chip[data-pending] {
+  cursor: progress;
+}
+
+.chip[data-focus-visible] {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+/* A row of its own under the chips. Always in the page, so screen readers
+   announce what appears in it. */
+.message {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.message:empty {
+  flex-basis: 0;
+}

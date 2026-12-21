@@ -63,6 +63,20 @@ export function formatList(
   return new Intl.ListFormat(locale, { type }).format(items);
 }
 
+/** "7 km": a distance in whole kilometres, in the locale's unit style. */
+export function formatDistance(locale: string, kilometres: number): string {
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: "kilometer",
+    maximumFractionDigits: 0,
+  }).format(kilometres);
+}
+
+/** Country or region name from its ISO 3166 code ("IT" is "Italy" or "Italia"). */
+export function formatRegion(locale: string, code: string): string {
+  return new Intl.DisplayNames(locale, { type: "region" }).of(code) ?? code;
+}
+
 /** Plural category of a count, for picking a form outside message catalogs. */
 export function pluralCategory(
   locale: string,

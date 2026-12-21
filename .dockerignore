@@ -1,5 +1,6 @@
 # Only what the image build needs.
 *
+!data/
 !server/
 !web/
 !LICENSE

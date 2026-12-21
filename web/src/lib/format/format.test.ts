@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   formatDate,
   formatDateRange,
+  formatDistance,
   formatList,
   formatPrice,
+  formatRegion,
   formatRelativeTime,
   pluralCategory,
 } from ".";
@@ -63,5 +65,17 @@ describe("lists and plurals", () => {
   it("selects the plural category", () => {
     expect(pluralCategory("en", 1)).toBe("one");
     expect(pluralCategory("it", 3)).toBe("other");
+  });
+});
+
+describe("distances and countries", () => {
+  it("formats kilometres in whole units", () => {
+    expect(plain(formatDistance("en", 1234.4))).toBe("1,234 km");
+    expect(plain(formatDistance("it", 6.6))).toBe("7 km");
+  });
+
+  it("names a country in the active language", () => {
+    expect(formatRegion("en", "IT")).toBe("Italy");
+    expect(formatRegion("it", "PT")).toBe("Portogallo");
   });
 });

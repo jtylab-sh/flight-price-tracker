@@ -6,10 +6,12 @@ use tokio::{
 };
 use tracing::{info, warn};
 
-use crate::{config::Config, db, error::BoxError, http};
+use crate::{airports, config::Config, db, error::BoxError, http};
 
 /// Runs the HTTP server until SIGTERM or Ctrl-C, then lets open requests finish.
 pub async fn serve(config: &Config) -> Result<(), BoxError> {
+    let airports = airports::init()?;
+    info!(airports, "airport data loaded");
     let db = db::connect(&config.database_url).await?;
     if !config.web_dist.join("index.html").is_file() {
         warn!(web_dist = %config.web_dist.display(), "web app not found, serving the api only");

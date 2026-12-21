@@ -1,8 +1,10 @@
 import {
   formatDate,
   formatDateRange,
+  formatDistance,
   formatList,
   formatPrice,
+  formatRegion,
   formatRelativeTime,
   pluralCategory,
 } from "../../lib/format";
@@ -26,5 +28,7 @@ export function useFormat() {
     relativeTime: bind(formatRelativeTime, language),
     list: bind(formatList, language),
     plural: bind(pluralCategory, language),
+    distance: bind(formatDistance, language),
+    region: bind(formatRegion, language),
   };
 }

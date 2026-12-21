@@ -9,6 +9,7 @@ on:
       - "Dockerfile"
       - ".dockerignore"
       - "LICENSE"
+      - "data/**"
       - "server/**"
       - "web/**"
       - ".github/workflows/image.yml"
