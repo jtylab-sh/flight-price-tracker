@@ -3,14 +3,16 @@
 Self-hosted flight price tracker. Add a trip, let the server watch the prices,
 and get a notification when a new lowest price shows up.
 
-**Status: early.** Version 0.1 is in progress. The server, the web app shell
-and the container image exist; you cannot add trips or get alerts yet.
+**Status: early.** Version 0.1 is in progress. The server, sign-in, the web
+app shell and the container image exist; you cannot add trips or get alerts
+yet.
 
 ## What works today
 
 - One container: a Rust server that serves the web app and a JSON API, with
   its data in a single SQLite file.
 - Web app shell in English and Italian, with light and dark themes.
+- One account, created on first run, with password sign-in.
 - Health check and an [OpenAPI description](docs/api.md) of the API.
 
 ## Quick start
@@ -28,7 +30,12 @@ You need Docker with Compose.
    docker compose up -d
    ```
 
-4. Open http://localhost:8080.
+4. Open http://localhost:8080 and create the admin account. It asks for a
+   setup code, which the server prints to its log:
+   `docker compose logs app | grep setup_code`.
+
+Lost the password? `docker compose exec app /app/fpt reset-password <username>`
+prints a new one.
 
 ## Configuration
 

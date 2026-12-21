@@ -16,8 +16,8 @@ pub struct Health {
     path = "/api/health",
     tag = "system",
     responses(
-        (status = OK, body = Health),
-        (status = INTERNAL_SERVER_ERROR, body = Problem, content_type = "application/problem+json"),
+        (status = OK, description = "The server and its database are up", body = Health),
+        (status = INTERNAL_SERVER_ERROR, description = "The database does not answer", body = Problem, content_type = "application/problem+json"),
     ),
 )]
 pub async fn health(State(db): State<SqlitePool>) -> Result<Json<Health>, AppError> {
@@ -36,11 +36,11 @@ mod tests {
     use sqlx::SqlitePool;
     use tower::ServiceExt;
 
-    use crate::{db, http::app};
+    use crate::{db, http::app, state::AppState};
 
     async fn get_health(db: SqlitePool) -> axum::response::Response {
         let request = Request::get("/api/health").body(Body::empty()).unwrap();
-        app(db, Path::new("missing"))
+        app(AppState::new(db, None), Path::new("missing"))
             .oneshot(request)
             .await
             .unwrap()

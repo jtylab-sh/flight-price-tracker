@@ -62,6 +62,10 @@ notifies you through Apprise when a new lowest price shows up.
   compile time with sqlx (`.sqlx/` offline data is committed). Every user-owned
   table carries `user_id` from day one. Prices are integers in minor units plus
   a currency code.
+- Endpoints that need an account take the `CurrentUser` extractor
+  (`auth::current_user`), which answers 401 without a session, and scope
+  every query to its user id. State-changing requests pass a cross-origin
+  check in `http/csrf.rs`; do not bypass it.
 - Price sources implement one `Provider` trait and declare what they can do.
   Nothing outside `providers/` knows which source answered.
 - HTTP API is described with utoipa; the web app's types are generated from
@@ -90,7 +94,9 @@ notifies you through Apprise when a new lowest price shows up.
   an operator wants to see (startup, a check finished, an alert was sent);
   `debug` = details for diagnosis; `trace` = wire level.
 - Never log secrets: passwords, tokens, API keys, session ids, notification
-  URLs. Skip them in `#[instrument(skip(...))]`.
+  URLs. Skip them in `#[instrument(skip(...))]`. The one deliberate
+  exception is the first-run setup code (`auth/setup_code.rs`): the log is
+  how the operator gets it, and it stops working once setup is done.
 
 ## Web rules
 
@@ -103,9 +109,14 @@ notifies you through Apprise when a new lowest price shows up.
 - Styling is CSS Modules plus the design tokens (CSS custom properties). No
   CSS-in-JS, no inline styles except computed values. Dark and light come from
   the tokens (`light-dark()`), not from per-component overrides.
+- API calls go through the one client in `src/api` (`api` plus `unwrap`, which
+  turns every failure into an `ApiError`). Its types are generated from
+  `docs/openapi.json` by `pnpm gen:api`; the generated file is not committed.
 - Server data lives in TanStack Query hooks, one place per resource. App-wide
-  state (theme, language, session) lives in context. No prop drilling of
-  server data, no copies of it in component state.
+  state (theme, language) lives in context. The session is the auth status
+  query in `src/app/session` (`useUser`, the session actions, the route
+  guards), not a context of its own. No prop drilling of server data, no
+  copies of it in component state.
 - Strict mode and the React Compiler are on. Do not add `useMemo`,
   `useCallback` or `memo` by hand unless a measurement says so.
 - All text goes through the message catalogs (English and Italian). Dates,

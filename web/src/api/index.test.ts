@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { ApiError, unwrap } from ".";
+
+const answer = (status: number, body: unknown) =>
+  Promise.resolve({
+    data: status < 300 ? body : undefined,
+    error: status < 300 ? undefined : body,
+    response: new Response(null, { status }),
+  });
+
+describe("unwrap", () => {
+  it("returns the data of a success", async () => {
+    await expect(unwrap(answer(200, { id: 1 }))).resolves.toEqual({ id: 1 });
+  });
+
+  it("turns a problem into a typed error", async () => {
+    const problem = { title: "Unauthorized", status: 401, detail: "sign in" };
+    const error = await unwrap(answer(401, problem)).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401, problem, message: "sign in" });
+  });
+
+  it("keeps the status when the body is not a problem", async () => {
+    const error = await unwrap(answer(502, "Bad Gateway")).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ status: 502, problem: undefined });
+  });
+});

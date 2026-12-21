@@ -3,4 +3,7 @@
 export const loadTripsPage = () => import("../features/trips/routes/TripsPage");
 export const loadSettingsPage = () =>
   import("../features/settings/routes/SettingsPage");
+export const loadSignInPage = () =>
+  import("../features/auth/routes/SignInPage");
+export const loadSetupPage = () => import("../features/auth/routes/SetupPage");
 export const loadNotFoundPage = () => import("./shell/NotFoundPage");

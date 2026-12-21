@@ -14,6 +14,12 @@ services:
       - data:/data
     # The image has a healthcheck (`fpt healthcheck`); `docker compose ps` shows it.
     restart: unless-stopped
+    # Compose keeps every log line by default; this keeps at most 3 x 10 MB.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     # The app writes only to /data and /tmp.
     read_only: true
     tmpfs: [/tmp]

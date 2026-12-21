@@ -1,22 +1,44 @@
+use std::time::Duration;
+
 use axum::{
     Json,
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
-use utoipa::ToSchema;
+use utoipa::{IntoResponses, ToSchema};
 
 /// Errors that stop the process: startup, CLI commands.
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
 /// Every error a request handler can return.
+// The messages are sent to clients, so they never include a cause.
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
     #[error("no such resource")]
     NotFound,
-    // The message is sent to clients, so it never includes the cause.
+    #[error("sign in first")]
+    Unauthorized,
+    #[error("wrong username or password")]
+    BadCredentials,
+    #[error("cross-origin request refused")]
+    CrossOrigin,
+    #[error("the first account already exists")]
+    SetupDone,
+    #[error("too many failed sign-ins, try again later")]
+    Throttled { retry_after: Duration },
+    #[error("the setup code is wrong")]
+    WrongSetupCode,
+    #[error("the server is busy, try again in a moment")]
+    Busy,
+    #[error("{0}")]
+    Invalid(&'static str),
+    #[error("{detail}")]
+    BadBody { status: StatusCode, detail: String },
     #[error("database error")]
     Database(#[from] sqlx::Error),
+    #[error("internal error")]
+    Internal(#[source] BoxError),
 }
 
 /// Error body, as in RFC 9457 (`application/problem+json`).
@@ -27,11 +49,45 @@ pub struct Problem {
     detail: String,
 }
 
+/// The problems every JSON write endpoint can answer, for the OpenAPI
+/// description.
+#[derive(IntoResponses)]
+#[expect(dead_code, reason = "describes responses, never built")]
+pub enum WriteProblems {
+    /// The body is not valid JSON.
+    #[response(status = 400, content_type = "application/problem+json")]
+    BadRequest(Problem),
+    /// Sent from another site's page (the cross-origin check).
+    #[response(status = 403, content_type = "application/problem+json")]
+    CrossOrigin(Problem),
+    /// The body is larger than the endpoint accepts.
+    #[response(status = 413, content_type = "application/problem+json")]
+    TooLarge(Problem),
+    /// The body is not `application/json`.
+    #[response(status = 415, content_type = "application/problem+json")]
+    NotJson(Problem),
+    /// The body does not match the schema, or a value breaks a rule.
+    #[response(status = 422, content_type = "application/problem+json")]
+    Invalid(Problem),
+    /// Something broke on the server; its log says what.
+    #[response(status = 500, content_type = "application/problem+json")]
+    Internal(Problem),
+}
+
 impl AppError {
     fn status(&self) -> StatusCode {
         match self {
             Self::NotFound => StatusCode::NOT_FOUND,
-            Self::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::Unauthorized | Self::BadCredentials | Self::WrongSetupCode => {
+                StatusCode::UNAUTHORIZED
+            }
+            Self::CrossOrigin => StatusCode::FORBIDDEN,
+            Self::SetupDone => StatusCode::CONFLICT,
+            Self::Throttled { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::BadBody { status, .. } => *status,
+            Self::Busy => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Database(_) | Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
 }
@@ -42,12 +98,18 @@ impl IntoResponse for AppError {
         if status.is_server_error() {
             tracing::error!(error = ?self, "request failed");
         }
+        let retry_after = match &self {
+            Self::Throttled { retry_after } => Some(retry_after.as_millis().div_ceil(1000)),
+            Self::Busy => Some(5),
+            _ => None,
+        };
         let problem = Problem {
             title: status.canonical_reason().unwrap_or_default(),
             status: status.as_u16(),
             detail: self.to_string(),
         };
         let content_type = [(header::CONTENT_TYPE, "application/problem+json")];
-        (status, content_type, Json(problem)).into_response()
+        let retry_after = retry_after.map(|seconds| [(header::RETRY_AFTER, seconds.to_string())]);
+        (status, content_type, retry_after, Json(problem)).into_response()
     }
 }

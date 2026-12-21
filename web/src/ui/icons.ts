@@ -4,6 +4,7 @@ export { default as arrowDropDown } from "@material-symbols/svg-400/rounded/arro
 export { default as check } from "@material-symbols/svg-400/rounded/check.svg?path";
 export { default as close } from "@material-symbols/svg-400/rounded/close.svg?path";
 export { default as darkMode } from "@material-symbols/svg-400/rounded/dark_mode.svg?path";
+export { default as error } from "@material-symbols/svg-400/rounded/error.svg?path";
 export { default as flight } from "@material-symbols/svg-400/rounded/flight.svg?path";
 export { default as lightMode } from "@material-symbols/svg-400/rounded/light_mode.svg?path";
 export { default as luggage } from "@material-symbols/svg-400/rounded/luggage.svg?path";

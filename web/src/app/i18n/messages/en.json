@@ -56,5 +56,35 @@
       "unavailable": "Your location is not available right now. Pick airports by name instead.",
       "timeout": "Finding your location took too long. Try again, or pick airports by name."
     }
+  },
+  "auth": {
+    "setupTitle": "Create the admin account",
+    "setupIntro": "This server has no accounts yet. The account you create now is its admin.",
+    "signInTitle": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "passwordHint": "At least {min} characters.",
+    "repeatPassword": "Repeat password",
+    "createAccount": "Create account",
+    "signIn": "Sign in",
+    "account": "Account",
+    "signedInAs": "Signed in as {username}",
+    "signOut": "Sign out",
+    "problems": {
+      "required": "Fill in this field.",
+      "usernameTooLong": "Use at most {max} characters.",
+      "passwordTooShort": "Use at least {min} characters.",
+      "passwordTooLong": "Use at most {max} characters.",
+      "passwordsDiffer": "The passwords do not match.",
+      "wrongCredentials": "Wrong username or password.",
+      "throttled": "Too many attempts. Wait a few minutes, then try again.",
+      "generic": "Something went wrong. Try again.",
+      "wrongSetupCode": "Wrong setup code. Use the latest one in the server log.",
+      "alreadySetUp": "This server already has its admin account. Sign in instead.",
+      "busy": "The server is busy. Try again in a moment."
+    },
+    "setupCode": "Setup code",
+    "setupCodeHint": "The server writes it to its log when it starts, for example in docker compose logs.",
+    "goToSignIn": "Go to sign-in"
   }
 }

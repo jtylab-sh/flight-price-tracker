@@ -4,6 +4,7 @@
 !server/
 !web/
 !LICENSE
+!docs/openapi.json
 server/target/
 server/tests/
 web/node_modules/

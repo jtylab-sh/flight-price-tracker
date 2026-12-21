@@ -13,6 +13,8 @@ RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.jso
     && pnpm install --frozen-lockfile
 COPY data/ ../data/
 COPY web/ ./
+# The API types are generated from the committed spec at build time.
+COPY docs/openapi.json ../docs/openapi.json
 # File times are kept: the server revalidates index.html by Last-Modified.
 RUN pnpm build
 

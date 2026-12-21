@@ -58,13 +58,16 @@ mod tests {
     };
     use tower::ServiceExt;
 
-    use crate::{db, http::app};
+    use crate::{db, http::app, state::AppState};
 
     async fn get(path: &str) -> Response {
         let db = db::connect("sqlite::memory:").await.unwrap();
         let dist = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/web"));
         let request = Request::get(path).body(Body::empty()).unwrap();
-        app(db, dist).oneshot(request).await.unwrap()
+        app(AppState::new(db, None), dist)
+            .oneshot(request)
+            .await
+            .unwrap()
     }
 
     fn cache_control(response: &Response) -> &str {

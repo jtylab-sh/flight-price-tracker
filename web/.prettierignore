@@ -1,2 +1,3 @@
 pnpm-lock.yaml
 patches
+src/api/schema.d.ts

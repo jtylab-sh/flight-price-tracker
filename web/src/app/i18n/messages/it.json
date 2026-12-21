@@ -56,5 +56,35 @@
       "unavailable": "La posizione non è disponibile in questo momento. Scegli gli aeroporti per nome.",
       "timeout": "La ricerca della posizione ha richiesto troppo tempo. Riprova, oppure scegli gli aeroporti per nome."
     }
+  },
+  "auth": {
+    "setupTitle": "Crea l'account amministratore",
+    "setupIntro": "Questo server non ha ancora account. L'account che crei ora ne è l'amministratore.",
+    "signInTitle": "Accedi",
+    "username": "Nome utente",
+    "password": "Password",
+    "passwordHint": "Almeno {min} caratteri.",
+    "repeatPassword": "Ripeti la password",
+    "createAccount": "Crea account",
+    "signIn": "Accedi",
+    "account": "Account",
+    "signedInAs": "Accesso effettuato come {username}",
+    "signOut": "Esci",
+    "problems": {
+      "required": "Compila questo campo.",
+      "usernameTooLong": "Usa al massimo {max} caratteri.",
+      "passwordTooShort": "Usa almeno {min} caratteri.",
+      "passwordTooLong": "Usa al massimo {max} caratteri.",
+      "passwordsDiffer": "Le password non coincidono.",
+      "wrongCredentials": "Nome utente o password errati.",
+      "throttled": "Troppi tentativi. Aspetta qualche minuto, poi riprova.",
+      "generic": "Qualcosa non ha funzionato. Riprova.",
+      "wrongSetupCode": "Codice di configurazione errato. Usa l'ultimo nel log del server.",
+      "alreadySetUp": "Questo server ha già il suo account amministratore. Accedi.",
+      "busy": "Il server è occupato. Riprova tra poco."
+    },
+    "setupCode": "Codice di configurazione",
+    "setupCodeHint": "Il server lo scrive nel suo log all'avvio, per esempio in docker compose logs.",
+    "goToSignIn": "Vai all'accesso"
   }
 }

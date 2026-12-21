@@ -49,6 +49,28 @@ These are the commands CI runs.
 | `server/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `cargo deny check` |
 | `web/` | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:measure && pnpm size` |
 
+The web commands first run `pnpm gen:api`, which writes the API types to
+`web/src/api/schema.d.ts` from `docs/openapi.json`. The generated file is not
+committed.
+
+## SQL query data (`server/.sqlx`)
+
+Queries are checked at compile time by sqlx's macros. With `DATABASE_URL` set
+they check against that database; without it they read `server/.sqlx`, which
+is committed so the image and contributors without a database can build. After
+changing a query or a migration, refresh it:
+
+```sh
+cd server
+rm -f dev.db && for f in migrations/*.sql; do sqlite3 dev.db < "$f"; done
+rm -rf .sqlx && mkdir .sqlx
+DATABASE_URL=sqlite://dev.db SQLX_OFFLINE_DIR=$PWD/.sqlx cargo check --all-targets
+```
+
+Without Rust, let CI do it: the `server` workflow builds the database from the
+migrations, fails when `.sqlx` is out of date and uploads the fresh files as
+the `sqlx` artifact (`gh run download <run id> -n sqlx -D server/.sqlx`).
+
 ## OpenAPI file
 
 `docs/openapi.json` is generated from the server and committed. When you
@@ -106,9 +128,9 @@ pinned by commit, and each job gets only the permissions it needs.
 
 | Workflow | Runs when | What it does |
 |---|---|---|
-| `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, OpenAPI check, cargo-deny. |
-| `web` | `web/` or `data/` changes | Lint, type check, tests, build, size budgets. |
-| `image` | `Dockerfile`, `LICENSE`, `data/`, `server/` or `web/` changes | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, serves the API and the web app. `main`: pushes `edge` and `sha-<commit>`. |
+| `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
+| `web` | `web/`, `data/` or `docs/openapi.json` changes | Lint, type check, tests, build, size budgets. |
+| `image` | `Dockerfile`, `LICENSE`, `data/`, `docs/openapi.json`, `server/` or `web/` changes | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. `main`: pushes `edge` and `sha-<commit>`. |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |
 

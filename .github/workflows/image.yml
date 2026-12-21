@@ -10,6 +10,7 @@ on:
       - ".dockerignore"
       - "LICENSE"
       - "data/**"
+      - "docs/openapi.json"
       - "server/**"
       - "web/**"
       - ".github/workflows/image.yml"
@@ -73,6 +74,7 @@ jobs:
           done
           docker logs fpt
           [ "$(docker inspect -f '{{.State.Health.Status}}' fpt)" = healthy ]
+          docker logs fpt 2>&1 | grep -q '"setup_code"'
           curl -fsS http://localhost:8080/api/health
           echo
           curl -fsS -o /dev/null -D - http://localhost:8080/ | grep -i '^last-modified:'

@@ -1,0 +1,26 @@
+/* The same grid as the shell: bar on top and at the bottom on phones. */
+.shell {
+  display: grid;
+  grid-template: "top" 4rem "main" 1fr "nav" 5rem / minmax(0, 1fr);
+  gap: var(--space-2);
+  min-height: 100dvh;
+}
+
+@media (min-width: 600px) {
+  .shell {
+    grid-template: "nav top" 4rem "nav main" 1fr / 5rem minmax(0, 1fr);
+  }
+}
+
+.top {
+  grid-area: top;
+}
+
+.nav {
+  grid-area: nav;
+}
+
+.main {
+  grid-area: main;
+  padding: var(--space-4);
+}

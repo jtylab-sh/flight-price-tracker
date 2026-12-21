@@ -1,6 +1,7 @@
 .button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   min-height: 2.5rem;
   padding: 0 var(--space-5);
@@ -29,4 +30,10 @@
 .button[data-focus-visible] {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;
+}
+
+/* Pending keeps the button focusable (React Aria), so it only looks busy. */
+.button[data-pending] {
+  cursor: progress;
+  opacity: 0.7;
 }

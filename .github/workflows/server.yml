@@ -47,14 +47,48 @@ jobs:
       - name: Format
         run: cargo fmt --check
 
+      # The query macros check SQL against a database built from the
+      # migrations, and write what they learn to .sqlx/ for offline builds
+      # (the image, a contributor without the database).
+      - name: Database for the query macros
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -c 'import glob, sqlite3, sys; db = sqlite3.connect(sys.argv[1]); [db.executescript(open(f).read()) for f in sorted(glob.glob("migrations/*.sql"))]' "$RUNNER_TEMP/sqlx.db"
+          rm -rf .sqlx && mkdir .sqlx
+
       # The steps below run even when an earlier one failed, so one run reports every problem.
       - name: Clippy
         if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: sqlite://${{ runner.temp }}/sqlx.db
+          SQLX_OFFLINE_DIR: ${{ github.workspace }}/server/.sqlx
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Test
         if: ${{ !cancelled() }}
+        env:
+          SQLX_OFFLINE: "true"
         run: cargo test --locked
+
+      # Someone without Rust can fix a failure here: download the artifact
+      # (`gh run download <run id> -n sqlx -D server/.sqlx`) and commit it.
+      - id: sqlx
+        name: server/.sqlx is committed and up to date
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -n "$(git status --porcelain -- .sqlx)" ]; then
+            git status --short -- .sqlx
+            echo "::error file=server/.sqlx::out of date, commit the 'sqlx' artifact of this run"
+            exit 1
+          fi
+
+      - if: ${{ failure() && steps.sqlx.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sqlx
+          path: server/.sqlx
+          include-hidden-files: true
+          retention-days: 7
 
       # Someone without Rust can fix a failure here: download the artifact
       # (`gh run download <run id> -n openapi -D docs`) and commit it.

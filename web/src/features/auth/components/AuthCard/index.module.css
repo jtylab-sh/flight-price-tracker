@@ -1,0 +1,29 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--space-4);
+}
+
+.card {
+  --field-surface: var(--md-sys-color-surface-container-low);
+  display: grid;
+  gap: var(--space-5);
+  width: min(100%, 26rem);
+  padding: var(--space-6) var(--space-5);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background: var(--field-surface);
+  box-shadow: var(--md-sys-elevation-level1);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--md-sys-color-primary);
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.intro {
+  color: var(--md-sys-color-on-surface-variant);
+}

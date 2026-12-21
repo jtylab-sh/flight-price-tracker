@@ -1,6 +1,8 @@
 target/
 node_modules/
 dist/
+# Generated from docs/openapi.json by `pnpm gen:api`.
+web/src/api/schema.d.ts
 .env
 *.db
 *.db-shm

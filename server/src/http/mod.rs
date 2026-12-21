@@ -1,4 +1,6 @@
 mod api;
+mod body;
+mod csrf;
 mod health;
 mod static_files;
 
@@ -10,23 +12,25 @@ use axum::{
     http::{HeaderName, HeaderValue, header},
     middleware::map_request,
 };
-use sqlx::SqlitePool;
 use tower_http::{
     request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer},
     set_header::SetResponseHeaderLayer,
     trace::TraceLayer,
 };
-use tracing::Span;
+use tracing::{Span, field::Empty};
 
 pub use api::write_spec;
+pub use body::JsonBody;
+
+use crate::state::AppState;
 
 const REQUEST_ID: &str = "x-request-id";
 
 /// The whole HTTP app: the API under `/api`, the web app everywhere else.
 /// The request id layers are outermost so the id exists before the span reads it.
 /// Failures are logged once, by `AppError`, so the trace layer stays quiet about them.
-pub fn app(db: SqlitePool, web_dist: &Path) -> Router {
-    api::router(db)
+pub fn app(state: AppState, web_dist: &Path) -> Router {
+    api::router(state)
         .merge(static_files::router(web_dist))
         .layer(security_header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(security_header(header::REFERRER_POLICY, "no-referrer"))
@@ -54,7 +58,8 @@ fn security_header(name: HeaderName, value: &'static str) -> SetResponseHeaderLa
     SetResponseHeaderLayer::if_not_present(name, HeaderValue::from_static(value))
 }
 
-// The path only: query strings may carry secrets.
+// The path only: query strings may carry secrets. `user_id` is filled in
+// once the session is known.
 fn request_span(request: &Request) -> Span {
     let request_id = request
         .headers()
@@ -65,6 +70,7 @@ fn request_span(request: &Request) -> Span {
         "request",
         method = %request.method(),
         path = request.uri().path(),
-        request_id
+        request_id,
+        user_id = Empty,
     )
 }

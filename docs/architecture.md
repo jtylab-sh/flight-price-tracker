@@ -21,6 +21,11 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 - **Config**: one clap struct (`config.rs`) read from the environment.
 - **Logs**: `tracing`, set up once in `telemetry.rs`, written to stderr.
 - **Errors**: one `AppError` type, answered as `application/problem+json`.
+- **Accounts** (`auth/`): argon2id passwords, sessions in SQLite (only a
+  hash of each token is stored), a `CurrentUser` extractor for endpoints that
+  need an account, a per-username sign-in throttle and a cross-origin check
+  on writes (`http/csrf.rs`). The first account is created with a one-time
+  setup code from the log.
 
 ## Airport data (`data/airports.json`)
 

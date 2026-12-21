@@ -6,7 +6,7 @@ use tokio::{
 };
 use tracing::{info, warn};
 
-use crate::{airports, config::Config, db, error::BoxError, http};
+use crate::{airports, config::Config, db, error::BoxError, http, state::AppState};
 
 /// Runs the HTTP server until SIGTERM or Ctrl-C, then lets open requests finish.
 pub async fn serve(config: &Config) -> Result<(), BoxError> {
@@ -16,7 +16,9 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
     if !config.web_dist.join("index.html").is_file() {
         warn!(web_dist = %config.web_dist.display(), "web app not found, serving the api only");
     }
-    let app = http::app(db.clone(), &config.web_dist);
+    let state = AppState::new(db.clone(), config.public_url.as_ref());
+    state.auth.setup_code.offer(&db).await?;
+    let app = http::app(state, &config.web_dist);
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, config.port)).await?;
     let mut terminate = signal(SignalKind::terminate())?;
     let shutdown = async move {

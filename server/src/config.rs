@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use url::Url;
 
 /// Self-hosted flight price tracker.
 ///
@@ -23,6 +24,12 @@ pub struct Config {
     #[arg(long, env, default_value = "/app/web")]
     pub web_dist: PathBuf,
 
+    /// Address people open the app at, for example `https://flights.example.com`.
+    /// Requests from this origin pass the cross-origin check even when a
+    /// reverse proxy rewrites the `Host` header.
+    #[arg(long, env)]
+    pub public_url: Option<Url>,
+
     /// Log filter, for example `info` or `info,fpt=debug`.
     #[arg(long, env, default_value = "info")]
     pub log_level: String,
@@ -38,6 +45,9 @@ pub enum Command {
     Healthcheck,
     /// Print the OpenAPI description to stdout.
     Openapi,
+    /// Set a new password for an account and end its sessions. The password
+    /// is read from stdin; from a terminal a random one is made and printed.
+    ResetPassword { username: String },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
