@@ -1,0 +1,121 @@
+# Working on this repo
+
+Rules for everyone who changes this code, people and coding agents alike.
+`CLAUDE.md` points here.
+
+## What this is
+
+A self-hosted flight price tracker. You add a trip (origins, destinations, a
+date window, a trip length range), the server checks prices on an interval and
+notifies you through Apprise when a new lowest price shows up.
+
+## Layout
+
+- `server/`: Rust (axum, sqlx with SQLite, tokio). Serves the API under `/api`
+  and the built web app as static files. One binary.
+- `web/`: React 19 + React Router (data mode) + Vite + strict TypeScript.
+- `compose.yaml`, `Dockerfile`: how people run it.
+
+## How a change lands
+
+1. Branch from `main`, open a pull request. The PR title is a Conventional
+   Commit (`feat: ...`, `fix: ...`, `chore: ...`); PRs are squash merged and
+   the title becomes the commit, which drives the changelog.
+2. CI must be green.
+3. Every PR gets an adversarial review before merge. Nothing is pushed
+   straight to `main`.
+
+## Code rules (both sides)
+
+- Reuse first. Look for an existing helper, hook, component or type before
+  writing one. Extract shared code on the second use, not in advance.
+- Small files, one job each. Split long functions and components. Lint flags
+  files over 250 lines and functions over 60 lines; fix the code, do not
+  silence the rule.
+- Clear names over comments. Comments explain why, never what.
+- No speculative abstractions, no dead code, no config for values that never
+  change.
+- User-facing text never contains em dashes or en dashes.
+- New dependencies need a reason. Check that the project is maintained (last
+  release, not last push) before adding it.
+
+## Server rules
+
+- Errors: one `AppError` type that maps to an HTTP status and a JSON problem
+  body. No `unwrap` or `expect` outside tests and startup.
+- Database: plain SQL migrations in `server/migrations`, queries checked at
+  compile time with sqlx (`.sqlx/` offline data is committed). Every user-owned
+  table carries `user_id` from day one. Prices are integers in minor units plus
+  a currency code.
+- Price sources implement one `Provider` trait and declare what they can do.
+  Nothing outside `providers/` knows which source answered.
+- HTTP API is described with utoipa; the web app's types are generated from
+  that description, never written by hand.
+- Config comes from environment variables, parsed once at startup into one
+  typed struct.
+
+### Logging (server)
+
+- `tracing` is the only logging API. Never `println!`, `eprintln!` or `dbg!`.
+- The subscriber is set up once, in `telemetry::init`, and nowhere else.
+  `LOG_LEVEL` (default `info`) and `LOG_FORMAT` (`pretty` or `json`, default
+  `json` in the container) control it.
+- Log events, not sentences: a short lowercase message plus structured fields,
+  for example `info!(trip_id, provider = "travelpayouts", quotes = n, "price check done")`.
+  Do not build messages with `format!`.
+- Every request runs inside a span with a request id (tower-http `TraceLayer`);
+  background jobs open their own span (`#[instrument]`) with the ids they work
+  on. Do not repeat span fields in each event.
+- Levels: `error` = needs a human, something is broken; `warn` = degraded but
+  handled (a source failed and we fell back, a quota ran out); `info` = things
+  an operator wants to see (startup, a check finished, an alert was sent);
+  `debug` = details for diagnosis; `trace` = wire level.
+- Never log secrets: passwords, tokens, API keys, session ids, notification
+  URLs. Skip them in `#[instrument(skip(...))]`.
+
+## Web rules
+
+- Feature folders: `src/features/<feature>/` holds that feature's routes,
+  components, hooks and logic. Shared pieces live in `src/ui/` (components),
+  `src/lib/` (pure helpers) and `src/app/` (router, providers, shell).
+- Every component is a folder: `components/TripCard/index.tsx` with
+  `index.module.css` beside it, plus its own small helpers if it needs them.
+  No `components/TripCard.tsx`.
+- Styling is CSS Modules plus the design tokens (CSS custom properties). No
+  CSS-in-JS, no inline styles except computed values. Dark and light come from
+  the tokens (`light-dark()`), not from per-component overrides.
+- Server data lives in TanStack Query hooks, one place per resource. App-wide
+  state (theme, language, session) lives in context. No prop drilling of
+  server data, no copies of it in component state.
+- Strict mode and the React Compiler are on. Do not add `useMemo`,
+  `useCallback` or `memo` by hand unless a measurement says so.
+- All text goes through the message catalogs (English and Italian). Dates,
+  numbers, currencies, plurals and lists go through `Intl` with the active
+  locale. No hard-coded formats.
+- Loading: every route is lazy through the router, with loader and component
+  fetched in parallel. Heavy pieces (map, date pickers, language catalogs)
+  load on demand behind a skeleton of the same size. Nothing in the first
+  paint is lazy. Bundle budgets are enforced in CI with size-limit.
+- Accessibility basics are not optional: real buttons and links, labels,
+  keyboard access, focus visible, reduced motion respected.
+- Logging: use the shared `logger` from `src/lib/logger` (levels, one place to
+  change the output). No stray `console.*`; lint forbids it.
+
+## Caching rules
+
+- Hashed assets: one year, immutable. `index.html`: always revalidated.
+- API reads send ETags and answer 304. API responses are `private`.
+- In the browser, prices stay fresh until the trip's next check; mutations
+  invalidate only what they changed.
+- Stored prices are the cache for price sources. Trips that share a route
+  share one request.
+
+## Tests
+
+- Test logic, keep it small, and put tests where a bug means a missed alert or
+  wasted searches: planning price requests, filters, the new-low rule, source
+  fallback and caps, date and weekday rules, nearest airports, formatting.
+- Server tests run against mocked providers (wiremock). Never call a real
+  price source or a paid API in tests.
+- No React component tests. Logic that lives in React (hooks, pure functions)
+  is tested.
