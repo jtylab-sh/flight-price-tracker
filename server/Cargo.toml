@@ -1,0 +1,36 @@
+[package]
+name = "fpt"
+version = "0.1.0"
+edition = "2024"
+description = "Self-hosted flight price tracker"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/jtylab-sh/flight-price-tracker"
+publish = false
+
+[dependencies]
+axum = "0.8.9"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+serde = { version = "1.0.230", features = ["derive"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "macros", "migrate"] }
+thiserror = "2.0.21"
+tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "net", "signal", "time", "io-util"] }
+# 0.6, not 0.7: axum and reqwest depend on the 0.6 line, so one copy stays in the tree.
+tower-http = { version = "0.6.11", features = ["compression-br", "compression-gzip", "fs", "request-id", "set-header", "trace"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+utoipa = "6.0.0"
+utoipa-axum = "0.3.0"
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+dbg_macro = "deny"
+expect_used = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+too_many_lines = "deny"
+unwrap_used = "deny"
