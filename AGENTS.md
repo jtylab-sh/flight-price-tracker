@@ -15,15 +15,22 @@ notifies you through Apprise when a new lowest price shows up.
   and the built web app as static files. One binary.
 - `web/`: React 19 + React Router (data mode) + Vite + strict TypeScript.
 - `compose.yaml`, `Dockerfile`: how people run it.
+- `docs/`: development, architecture, configuration and the API
+  (`docs/openapi.json`, generated from the server).
 
 ## How a change lands
 
 1. Branch from `main`, open a pull request. The PR title is a Conventional
    Commit (`feat: ...`, `fix: ...`, `chore: ...`); PRs are squash merged and
    the title becomes the commit, which drives the changelog.
-2. CI must be green.
+2. CI must be green. Branch protection is not available on this plan while
+   the repository is private, so this is a rule we follow, not one GitHub
+   enforces yet.
 3. Every PR gets an adversarial review before merge. Nothing is pushed
    straight to `main`.
+4. A PR that changes behaviour, configuration, setup or an endpoint updates
+   `README.md`, the files under `docs/` and `docs/openapi.json` in the same PR.
+   Docs say only what is true on the branch they land with.
 
 ## Code rules (both sides)
 
@@ -35,7 +42,9 @@ notifies you through Apprise when a new lowest price shows up.
 - Clear names over comments. Comments explain why, never what.
 - No speculative abstractions, no dead code, no config for values that never
   change.
-- User-facing text never contains em dashes or en dashes.
+- Text we write for people (UI strings, README, docs) never contains em
+  dashes or en dashes. Output of `Intl` formatters, such as the en dash in a
+  date range, is left exactly as the locale defines it.
 - New dependencies need a reason. Check that the project is maintained (last
   release, not last push) before adding it.
 
@@ -58,14 +67,18 @@ notifies you through Apprise when a new lowest price shows up.
 
 - `tracing` is the only logging API. Never `println!`, `eprintln!` or `dbg!`.
 - The subscriber is set up once, in `telemetry::init`, and nowhere else.
-  `LOG_LEVEL` (default `info`) and `LOG_FORMAT` (`pretty` or `json`, default
-  `json` in the container) control it.
+  Logs go to stderr, so command output on stdout (`fpt openapi`) stays clean.
+  `LOG_LEVEL` (default `info`) and `LOG_FORMAT` (`pretty` or `json`; `pretty`
+  by default, `json` in the container image) control it.
 - Log events, not sentences: a short lowercase message plus structured fields,
   for example `info!(trip_id, provider = "travelpayouts", quotes = n, "price check done")`.
   Do not build messages with `format!`.
 - Every request runs inside a span with a request id (tower-http `TraceLayer`);
   background jobs open their own span (`#[instrument]`) with the ids they work
   on. Do not repeat span fields in each event.
+- The per-request start and finish events are at `debug`
+  (`LOG_LEVEL=info,tower_http=debug` shows them). Server errors (5xx) are
+  logged once, at `error`, by `AppError`.
 - Levels: `error` = needs a human, something is broken; `warn` = degraded but
   handled (a source failed and we fell back, a quota ran out); `info` = things
   an operator wants to see (startup, a check finished, an alert was sent);

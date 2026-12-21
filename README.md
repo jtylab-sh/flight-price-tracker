@@ -1,9 +1,55 @@
 # Flight Price Tracker
 
 Self-hosted flight price tracker. Add a trip, let the server watch the prices,
-get a notification when a new lowest price shows up.
+and get a notification when a new lowest price shows up.
 
-Work in progress, not usable yet.
+**Status: early.** Version 0.1 is in progress. The server, the web app shell
+and the container image exist; you cannot add trips or get alerts yet.
+
+## What works today
+
+- One container: a Rust server that serves the web app and a JSON API, with
+  its data in a single SQLite file.
+- Web app shell in English and Italian, with light and dark themes.
+- Health check and an [OpenAPI description](docs/api.md) of the API.
+
+## Quick start
+
+You need Docker with Compose.
+
+1. Put [`compose.yaml`](compose.yaml) and [`.env.example`](.env.example) in a
+   folder. Rename `.env.example` to `.env` if you want to change a setting.
+2. While the repository is private, the image is too. Log in to the registry
+   with a GitHub token that has the `read:packages` scope:
+   `docker login ghcr.io`.
+3. Start it:
+
+   ```sh
+   docker compose up -d
+   ```
+
+4. Open http://localhost:8080.
+
+## Configuration
+
+Everything is optional. The settings are environment variables, set in
+`.env`; [docs/configuration.md](docs/configuration.md) lists them all.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `LOG_LEVEL` | `info` | How much the server logs. |
+| `LOG_FORMAT` | `json` in the image | `json` or `pretty`. |
+
+## Docs
+
+- [Configuration](docs/configuration.md)
+- [Architecture](docs/architecture.md)
+- [API](docs/api.md)
+- [Development](docs/development.md)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
 
 ## License
 

@@ -1,0 +1,9 @@
+# Only what the image build needs.
+*
+!server/
+!web/
+!LICENSE
+server/target/
+server/tests/
+web/node_modules/
+web/dist/

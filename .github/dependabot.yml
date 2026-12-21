@@ -1,0 +1,49 @@
+# Weekly version updates, one pull request per group.
+version: 2
+
+multi-ecosystem-groups:
+  # GitHub Actions and the Dockerfile's base images.
+  ci-and-images:
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(deps)
+
+updates:
+  - package-ecosystem: cargo
+    directory: /server
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: github-actions
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: ci-and-images
+
+  # Node and Rust versions are pinned in web/.node-version and
+  # server/rust-toolchain.toml too, and CI checks they match, so their images
+  # get digest updates only. Bump each image and its file together, by hand.
+  - package-ecosystem: docker
+    directory: /
+    patterns: ["*"]
+    multi-ecosystem-group: ci-and-images
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: lukemathwalker/cargo-chef
+        update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]

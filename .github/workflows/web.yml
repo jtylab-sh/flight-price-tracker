@@ -15,10 +15,11 @@ on:
 permissions:
   contents: read
 
+# One group per pull request, so a newer push cancels the older run. Pushes to
+# main get one group per commit, so every merge is checked.
 concurrency:
-  group: web-${{ github.event.pull_request.number || github.ref }}
-  # A newer push to a pull request replaces its old run; runs on main all finish.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: web-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:

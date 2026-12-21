@@ -1,0 +1,142 @@
+# Development
+
+Read [`AGENTS.md`](../AGENTS.md) first: it has the rules every change follows.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `server/` | Rust server (axum, sqlx, SQLite). Builds the `fpt` binary. |
+| `web/` | React web app (Vite, strict TypeScript). |
+| `docs/` | These docs and `openapi.json`. |
+| `Dockerfile`, `compose.yaml`, `.env.example` | The container image and how people run it. |
+| `.github/workflows/` | CI, image builds and releases. |
+
+## Requirements
+
+- Rust through rustup. `server/rust-toolchain.toml` pins the version, and
+  rustup installs it on the first `cargo` command.
+- Node, the version in `web/.node-version`, and pnpm, the version in
+  `packageManager` in `web/package.json`.
+
+## Run it locally
+
+Server, from `server/`:
+
+```sh
+DATABASE_URL=sqlite://fpt.db WEB_DIST=../web/dist cargo run
+```
+
+Web app, from `web/`, in a second terminal:
+
+```sh
+pnpm install
+pnpm dev
+```
+
+The Vite dev server proxies `/api` to `localhost:8080`. To have the Rust
+server serve the web app instead, run `pnpm build` and open
+`http://localhost:8080`. All settings: [configuration.md](configuration.md).
+
+## Checks
+
+These are the commands CI runs.
+
+| Where | Commands |
+|---|---|
+| `server/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `cargo deny check` |
+| `web/` | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:measure && pnpm size` |
+
+## OpenAPI file
+
+`docs/openapi.json` is generated from the server and committed. When you
+change an endpoint, refresh it in the same pull request:
+
+```sh
+cd server && cargo run --quiet -- openapi > ../docs/openapi.json
+```
+
+Without Rust, let CI do it: when the file is out of date, the `server`
+workflow fails and uploads the fresh file as the `openapi` artifact.
+
+```sh
+gh run download <run id> -n openapi -D docs
+```
+
+Then commit `docs/openapi.json`.
+
+## CI
+
+`server`, `web`, `image` and `secrets` run on pull requests and again on
+`main` after the merge; `release` runs on `main` only. Third-party actions are
+pinned by commit, and each job gets only the permissions it needs.
+
+| Workflow | Runs when | What it does |
+|---|---|---|
+| `server` | `server/` or `docs/openapi.json` changes | Format, clippy, tests, OpenAPI check, cargo-deny. |
+| `web` | `web/` changes | Lint, type check, tests, build, size budgets. |
+| `image` | `Dockerfile`, `LICENSE`, `server/` or `web/` changes | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, serves the API and the web app. `main`: pushes `edge` and `sha-<commit>`. |
+| `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
+| `release` | every push to `main` | release-please, see below. |
+
+Branch protection is not available for private repositories on the free
+plan, so "CI green before merge" is a rule we follow, not one GitHub enforces
+yet.
+
+A newer push to a pull request cancels its older runs. Every push to `main`
+gets its own run.
+
+Images are built only in CI, never on a server. Build layers are cached in
+the GitHub Actions cache, written from `main` and releases only.
+
+### arm64
+
+Releases are built for amd64 and arm64, each on a native runner (no
+emulation). Pull requests and `main` build amd64 only, to spend fewer Actions
+minutes while the repository is private. To build arm64 on `main` too, change
+the `include:` line of the `build` job in `.github/workflows/image.yml` to
+always use the two-runner list.
+
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) reads the
+Conventional Commit titles on `main` and keeps a release pull request open.
+It sets one version for the whole repository in `server/Cargo.toml`,
+`server/Cargo.lock`, `web/package.json` and `docs/openapi.json`, and writes
+`CHANGELOG.md`. The `simple` release type would also update a `version.txt`
+at the root; the repository has none, and none is created. The first release
+is `0.1.0`.
+
+Merging the release pull request tags `vX.Y.Z`, creates the GitHub release
+with `compose.yaml` and `.env.example` attached, and builds the image from the
+tag as `X.Y.Z`, `X.Y`, `X` (from 1.0 on) and `latest`.
+
+The release pull request is opened with the default `GITHUB_TOKEN`, and pull
+requests made that way start no workflows, so it gets no CI by itself. Close
+and reopen it to run the checks; no extra token is needed.
+
+### Turning releases on (owner)
+
+1. In the organization settings, Actions, General, Workflow permissions:
+   allow GitHub Actions to create and approve pull requests. The organization
+   forbids it today, and the repository cannot override that.
+2. In the repository settings, Secrets and variables, Actions, Variables: add
+   `RELEASE_PLEASE_ENABLED` with the value `true`. Until then the `release`
+   workflow skips its jobs.
+
+## Dependency updates
+
+Dependabot opens grouped pull requests once a week: one for Rust crates, one
+for npm packages, and one for GitHub Actions and the Dockerfile's base images.
+The `node` and `cargo-chef` images get digest updates only, because their
+versions are also pinned in `web/.node-version` and
+`server/rust-toolchain.toml`: bump each pair together, by hand.
+
+## Before the repository goes public
+
+- Third-party license notices inside the image: cargo-about for the server,
+  the bundler's license output for the web app.
+- Turn on private vulnerability reporting (it exists only on public
+  repositories), which `SECURITY.md` points to.
+- Branch protection on `main` with the CI checks required.
+- arm64 on every image build.
