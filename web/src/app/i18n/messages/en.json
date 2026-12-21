@@ -1,0 +1,40 @@
+{
+  "app": {
+    "name": "Flight Price Tracker",
+    "skipToContent": "Skip to content"
+  },
+  "nav": {
+    "label": "Main",
+    "trips": "Trips",
+    "settings": "Settings"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "switchToLight": "Switch to light theme",
+    "switchToDark": "Switch to dark theme"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "it": "Italiano"
+  },
+  "trips": {
+    "title": "Trips",
+    "emptyTitle": "No trips yet",
+    "emptyBody": "Trips you add show up here, with their best price and how it moves."
+  },
+  "settings": {
+    "title": "Settings"
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "body": "Reload the page to try again.",
+    "reload": "Reload",
+    "notFoundTitle": "Page not found",
+    "notFoundBody": "There is nothing at this address.",
+    "backToTrips": "Go to Trips"
+  }
+}

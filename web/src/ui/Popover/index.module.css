@@ -1,0 +1,22 @@
+.popover {
+  min-width: max(7rem, var(--trigger-width, 0px));
+  padding: var(--space-2) 0;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--md-sys-elevation-level2);
+  outline: none;
+  transform-origin: top;
+}
+
+.popover[data-entering] {
+  animation: open var(--md-sys-motion-duration-short)
+    var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: scaleY(0.9);
+  }
+}

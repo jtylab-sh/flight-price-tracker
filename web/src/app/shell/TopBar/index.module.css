@@ -1,0 +1,13 @@
+.bar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 4rem;
+  padding: 0 var(--space-2) 0 var(--space-4);
+}
+
+.title {
+  margin-inline-end: auto;
+  font: var(--md-sys-typescale-title-large);
+}

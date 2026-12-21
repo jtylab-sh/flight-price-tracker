@@ -1,0 +1,36 @@
+/* Phones: top bar, page, navigation bar at the bottom. */
+.shell {
+  display: grid;
+  grid-template: "top" auto "main" 1fr "nav" auto / minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+/* From 600 px up the navigation becomes a rail on the left (Material 3). */
+@media (min-width: 600px) {
+  .shell {
+    grid-template: "nav top" auto "nav main" 1fr / auto minmax(0, 1fr);
+  }
+}
+
+.main {
+  grid-area: main;
+  padding: var(--space-4);
+  outline: none;
+}
+
+.skipLink {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font: var(--md-sys-typescale-label-large);
+  transform: translateY(-200%);
+}
+
+.skipLink:focus-visible {
+  transform: none;
+}

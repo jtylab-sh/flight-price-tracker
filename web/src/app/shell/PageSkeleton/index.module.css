@@ -1,0 +1,14 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.title {
+  width: 10rem;
+  height: 2rem;
+}
+
+.block {
+  height: 8rem;
+  border-radius: var(--md-sys-shape-corner-large);
+}

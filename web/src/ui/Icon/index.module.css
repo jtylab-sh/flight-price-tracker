@@ -1,0 +1,6 @@
+.icon {
+  width: var(--icon-size, 1.5rem);
+  height: var(--icon-size, 1.5rem);
+  flex: none;
+  fill: currentColor;
+}

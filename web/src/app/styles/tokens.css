@@ -1,0 +1,82 @@
+/* Design tokens besides colour (colour roles come from virtual:color-tokens.css). */
+:root {
+  --md-ref-typeface: "Roboto Flex Variable", Roboto, system-ui, sans-serif;
+
+  /* Material 3 type scale: weight, size / line height, family. */
+  --md-sys-typescale-display-large: 400 3.5625rem / 4rem var(--md-ref-typeface);
+  --md-sys-typescale-display-medium: 400 2.8125rem / 3.25rem
+    var(--md-ref-typeface);
+  --md-sys-typescale-display-small: 400 2.25rem / 2.75rem var(--md-ref-typeface);
+  --md-sys-typescale-headline-large: 400 2rem / 2.5rem var(--md-ref-typeface);
+  --md-sys-typescale-headline-medium: 400 1.75rem / 2.25rem
+    var(--md-ref-typeface);
+  --md-sys-typescale-headline-small: 400 1.5rem / 2rem var(--md-ref-typeface);
+  --md-sys-typescale-title-large: 400 1.375rem / 1.75rem var(--md-ref-typeface);
+  --md-sys-typescale-title-medium: 500 1rem / 1.5rem var(--md-ref-typeface);
+  --md-sys-typescale-title-small: 500 0.875rem / 1.25rem var(--md-ref-typeface);
+  --md-sys-typescale-body-large: 400 1rem / 1.5rem var(--md-ref-typeface);
+  --md-sys-typescale-body-medium: 400 0.875rem / 1.25rem var(--md-ref-typeface);
+  --md-sys-typescale-body-small: 400 0.75rem / 1rem var(--md-ref-typeface);
+  --md-sys-typescale-label-large: 500 0.875rem / 1.25rem var(--md-ref-typeface);
+  --md-sys-typescale-label-medium: 500 0.75rem / 1rem var(--md-ref-typeface);
+  --md-sys-typescale-label-small: 500 0.6875rem / 1rem var(--md-ref-typeface);
+
+  /* Spacing on a 4 px grid. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  /* Material 3 shape scale. */
+  --md-sys-shape-corner-extra-small: 4px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* Material 3 elevation levels 1 to 3. */
+  --md-sys-shadow-key: color-mix(
+    in srgb,
+    var(--md-sys-color-shadow) 30%,
+    transparent
+  );
+  --md-sys-shadow-ambient: color-mix(
+    in srgb,
+    var(--md-sys-color-shadow) 15%,
+    transparent
+  );
+  --md-sys-elevation-level1:
+    0 1px 2px var(--md-sys-shadow-key),
+    0 1px 3px 1px var(--md-sys-shadow-ambient);
+  --md-sys-elevation-level2:
+    0 1px 2px var(--md-sys-shadow-key),
+    0 2px 6px 2px var(--md-sys-shadow-ambient);
+  --md-sys-elevation-level3:
+    0 1px 3px var(--md-sys-shadow-key),
+    0 4px 8px 3px var(--md-sys-shadow-ambient);
+
+  /* Material 3 motion. */
+  --md-sys-motion-duration-short: 150ms;
+  --md-sys-motion-duration-medium: 300ms;
+  --md-sys-motion-duration-long: 500ms;
+  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+  /* Opacity of the Material 3 state layers. */
+  --md-sys-state-hover: 8%;
+  --md-sys-state-pressed: 10%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --md-sys-motion-duration-short: 0ms;
+    --md-sys-motion-duration-medium: 0ms;
+    --md-sys-motion-duration-long: 0ms;
+  }
+}

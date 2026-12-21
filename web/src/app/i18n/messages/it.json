@@ -1,0 +1,40 @@
+{
+  "app": {
+    "name": "Flight Price Tracker",
+    "skipToContent": "Vai al contenuto"
+  },
+  "nav": {
+    "label": "Principale",
+    "trips": "Viaggi",
+    "settings": "Impostazioni"
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Chiaro",
+    "dark": "Scuro",
+    "switchToLight": "Passa al tema chiaro",
+    "switchToDark": "Passa al tema scuro"
+  },
+  "language": {
+    "label": "Lingua",
+    "en": "English",
+    "it": "Italiano"
+  },
+  "trips": {
+    "title": "Viaggi",
+    "emptyTitle": "Nessun viaggio",
+    "emptyBody": "I viaggi che aggiungi compaiono qui, con il prezzo migliore e il suo andamento."
+  },
+  "settings": {
+    "title": "Impostazioni"
+  },
+  "errors": {
+    "title": "Qualcosa non ha funzionato",
+    "body": "Ricarica la pagina per riprovare.",
+    "reload": "Ricarica",
+    "notFoundTitle": "Pagina non trovata",
+    "notFoundBody": "A questo indirizzo non c'è nulla.",
+    "backToTrips": "Vai ai viaggi"
+  }
+}
