@@ -1,6 +1,6 @@
 import type { Page } from "playwright";
 import type { Language } from "../web/src/app/i18n/language.ts";
-import { CATALOGS, fillTrip } from "./trip.ts";
+import { CATALOGS, fillTrip, pickSources } from "./trip.ts";
 
 /**
  * Where the server is when a shot is taken. The capture runs the stages in
@@ -18,7 +18,10 @@ export interface Shot {
   stage: Stage;
   /** What to do on the page before the picture, in the variant's language. */
   prepare?: (page: Page, language: Language) => Promise<void>;
-  /** A heading to scroll to the top of the picture, for a lower part of a page. */
+  /**
+   * A heading, or a form section's legend, to scroll to the top of the
+   * picture, for a lower part of a page.
+   */
   scrollTo?: (language: Language) => string;
 }
 
@@ -36,6 +39,13 @@ export const shots: Shot[] = [
     path: "/trips/new",
     stage: "signed-in",
     prepare: fillTrip,
+  },
+  {
+    name: "trip-new-sources",
+    path: "/trips/new",
+    stage: "signed-in",
+    prepare: pickSources,
+    scrollTo: (language) => CATALOGS[language].tripForm.more,
   },
   { name: "trips", path: "/trips", stage: "with-trip" },
   { name: "trip", path: "/trips/1", stage: "with-trip" },

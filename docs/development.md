@@ -49,10 +49,12 @@ a SerpApi key in `SERPAPI_KEY` (each search costs one of your plan's), or
 `GET /aviasales/v3/grouped_prices` like
 `server/tests/fixtures/travelpayouts/grouped_prices.json` (a real answer)
 and set any token. `RYANAIR_BASE_URL` and `SERPAPI_BASE_URL` do the same
-for the other two sources, with the answers in their fixture folders. Server tests never call a real price source: they run
-each provider against wiremock with the files in `server/tests/fixtures/`
-(Travelpayouts: a real answer; Ryanair: real answers, trimmed; SerpApi:
-written from its documentation, never called).
+for the other two sources, with the answers in their fixture folders, and
+`screenshots/fake-sources.ts` is a fake for all three. Server tests never
+call a real price source: they run each provider against wiremock with
+the files in `server/tests/fixtures/` (Travelpayouts: a real answer;
+Ryanair: real answers, trimmed; SerpApi: written from its documentation,
+never called).
 
 ## Checks
 
@@ -246,23 +248,38 @@ trip, id 1, through the Add trip page). A shot can also `prepare` the page
 before the picture, in the language of each variant, as `trip-new` does to
 fill in the form, and `scrollTo` names a heading (in the variant's
 language) to bring to the top of the picture, for a lower part of a page,
-as `trip-sources` does. The page must have an `h1`, and the capture fails if the app
-redirects away from `path`. The `web` workflow typechecks the script on
-pull requests; run the screenshot workflow on the branch to see the
-pictures.
+as `trip-sources` does; a form section's legend works too
+(`trip-new-sources`). The page must have an `h1`, and the capture fails if
+the app redirects away from `path`. The `web` workflow typechecks the
+script on pull requests; run the screenshot workflow on the branch to see
+the pictures.
 
-Prices come from `screenshots/fake-travelpayouts.ts`, a stand-in for the
-Travelpayouts API that the job starts on the runner and points the server
-at, with a fake token: the real API is never called. Its answers are the
-real sample in `screenshots/fixtures/` moved to the asked route and days,
-the same for the same days. Once the first check has found prices, the
-capture runs `screenshots/history.sql` on the server's database: the page's
-clock stands still while the server's runs on, so it moves that check to the
-page's clock and adds four days of earlier checks for the chart. The job
-does not fake Ryanair or SerpApi yet: the script also writes their part of that check (a Ryanair
-option, and SerpApi skipped with its month used up), so the trip page shows
-two sources and a capped one (the job fails if it wrote none). Settings and the trip form still see a server
-with Travelpayouts only.
+Prices come from `screenshots/fake-sources.ts`, stand-ins for the three
+price sources that the job starts on the runner and points the server at
+(`TRAVELPAYOUTS_BASE_URL`, `RYANAIR_BASE_URL` and `SERPAPI_BASE_URL`), with
+a fake token and key: no real source is ever called. The same days always
+get the same answers, in the shapes of the real ones:
+
+- Travelpayouts: the real sample in `screenshots/fixtures/` moved to the
+  asked route and days.
+- Ryanair: Malpensa and Madeira both ways on Tuesdays and Thursdays, as in
+  the real captures, no other route of the trip. One outbound day, about
+  four weeks after the run, is cheaper than anything Travelpayouts has.
+- SerpApi: two itineraries for the asked date pair, a direct Ryanair flight
+  from Malpensa and a TAP connection from Linate, the cheapest of the trip
+  on Ryanair's cheap day. Only the Google Flights engine is faked.
+
+The server runs with all three sources on and
+`SERPAPI_MONTHLY_SEARCHES=5`, so a day's share is one search (except in
+the last four days of a month). Every source state in the pictures is the
+server's own record of the first check: Ryanair and Travelpayouts are
+asked first, SerpApi searches the cheapest pair they found and then stops
+at today's share, so the trip shows three options from three sources and
+Settings shows today's searches used up. The job fails when a source did
+not answer with prices. Once the first check is done, the capture runs
+`screenshots/history.sql` on the server's database: the page's clock
+stands still while the server's runs on, so it moves that check to the
+page's clock and adds four days of earlier checks for the chart.
 
 Pictures for the README are committed by hand, from a downloaded
 `screenshots` artifact, to `docs/images/`, resized to keep them small (the

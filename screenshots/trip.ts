@@ -58,6 +58,25 @@ export async function fillTrip(page: Page, language: Language) {
   await page.getByRole("heading", { level: 1 }).click();
 }
 
+/**
+ * Fills the form, then opens "Price sources" on "Only the ones I pick" and
+ * leaves SerpApi out, as someone keeping the paid searches for other trips.
+ */
+export async function pickSources(page: Page, language: Language) {
+  await fillTrip(page, language);
+  const text = CATALOGS[language];
+  await page
+    .getByRole("button", { name: text.tripForm.sourcesDefault })
+    .click();
+  await page
+    .getByRole("option", { name: text.tripForm.sourcesChosen, exact: true })
+    .click();
+  await page
+    .locator("label", { hasText: text.sources.names.serpapi })
+    .click();
+  await page.getByRole("heading", { level: 1 }).click();
+}
+
 /** Adds the Madeira trip through the page; it gets id 1 on a fresh server. */
 export async function addTrip(page: Page) {
   await page.goto("/trips/new");

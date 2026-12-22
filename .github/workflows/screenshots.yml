@@ -88,13 +88,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Prices for the trip shots come from screenshots/fake-travelpayouts.ts
-      # on the runner, never from the real API: the server is pointed at the
-      # fake and has no real token.
-      - name: Start the fake price source
+      # Prices for the trip shots come from screenshots/fake-sources.ts on
+      # the runner, never from a real source: the server is pointed at the
+      # fakes and has no real token or key.
+      - name: Start the fake price sources
         working-directory: screenshots
         run: |
-          node fake-travelpayouts.ts > "$RUNNER_TEMP/fake-travelpayouts.log" 2>&1 &
+          node fake-sources.ts > "$RUNNER_TEMP/fake-sources.log" 2>&1 &
           for _ in $(seq 20); do
             curl -s -o /dev/null http://127.0.0.1:8099/ && break
             sleep 0.5
@@ -104,6 +104,9 @@ jobs:
       # and its data in a runner folder, so the capture can add price history.
       # APPRISE_URL points at a closed port: Settings shows alerts as on, and
       # no message leaves the runner (delivery logs a warning and retries).
+      # All three sources are on; 5 SerpApi searches a month make a day's
+      # share 1 (on all but the last 4 days of a month), so the first check
+      # spends it and Settings shows today's searches used up.
       - name: Start the server
         run: |
           mkdir -m 777 "$RUNNER_TEMP/data"
@@ -113,7 +116,12 @@ jobs:
             -v "$PWD/web/dist:/app/web:ro" -v "$RUNNER_TEMP/data:/data" \
             --add-host=host.docker.internal:host-gateway \
             -e TRAVELPAYOUTS_TOKEN=fake-token-for-screenshots \
-            -e TRAVELPAYOUTS_BASE_URL=http://host.docker.internal:8099 \
+            -e TRAVELPAYOUTS_BASE_URL=http://host.docker.internal:8099/travelpayouts \
+            -e RYANAIR_ENABLED=true \
+            -e RYANAIR_BASE_URL=http://host.docker.internal:8099/ryanair \
+            -e SERPAPI_KEY=fake-key-for-screenshots \
+            -e SERPAPI_BASE_URL=http://host.docker.internal:8099/serpapi \
+            -e SERPAPI_MONTHLY_SEARCHES=5 \
             -e APPRISE_URL=http://127.0.0.1:9 \
             "$IMAGE"
           for _ in $(seq 30); do
@@ -132,15 +140,15 @@ jobs:
           TRACES_DIR: ${{ runner.temp }}/failure
         run: pnpm capture
 
-      # history.sql writes the Ryanair and SerpApi part of the check; a
-      # statement that matched no row would leave the pictures without it.
-      - name: Check the written source report
+      # The pictures show each source's part of the first check; a fake
+      # that stopped answering would leave them without it.
+      - name: Check that every source answered
         run: |
           found=$(sudo sqlite3 "$DATABASE_FILE" "SELECT
-            (SELECT COUNT(*) FROM trip_sources WHERE trip_id = 1 AND position IS NOT NULL)
-            || ' ' || (SELECT COUNT(*) FROM trip_options WHERE trip_id = 1 AND source = 'ryanair')")
-          [ "$found" = "3 1" ] || {
-            echo "::error::history.sql wrote $found (sources reported, Ryanair options), expected 3 1"
+            (SELECT COUNT(*) FROM trip_sources WHERE trip_id = 1 AND outcome = 'answered' AND prices > 0)
+            || ' ' || (SELECT COUNT(DISTINCT source) FROM trip_options WHERE trip_id = 1)")
+          [ "$found" = "3 3" ] || {
+            echo "::error::$found (sources that answered with prices, sources with options), expected 3 3"
             exit 1
           }
 
@@ -173,7 +181,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/failure"
           docker logs fpt > "$RUNNER_TEMP/failure/server.log" 2>&1 || true
           cat "$RUNNER_TEMP/failure/server.log"
-          cp "$RUNNER_TEMP/fake-travelpayouts.log" "$RUNNER_TEMP/failure/" || true
+          cp "$RUNNER_TEMP/fake-sources.log" "$RUNNER_TEMP/failure/" || true
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

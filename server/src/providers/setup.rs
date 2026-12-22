@@ -193,3 +193,27 @@ pub async fn describe(
 fn hours(duration: Duration) -> u64 {
     duration.as_secs().div_ceil(3600)
 }
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser;
+
+    use super::*;
+    use crate::providers::testing::madeira;
+
+    #[test]
+    fn the_default_addresses_are_the_real_endpoints() {
+        let args = ["fpt", "--serpapi-key=test-key", "--ryanair-enabled"];
+        let setup = configured(&Config::try_parse_from(args).unwrap()).unwrap();
+        let first_url = |source: Source| {
+            let provider = setup.providers.iter().find(|p| p.source() == source);
+            provider.unwrap().plan(&madeira(), &[])[0].url.to_string()
+        };
+        let serpapi = first_url(Source::Serpapi);
+        let search = "https://serpapi.com/search.json?";
+        assert!(serpapi.starts_with(search), "{serpapi}");
+        let ryanair = first_url(Source::Ryanair);
+        let fares = "https://services-api.ryanair.com/farfnd/v4/oneWayFares/";
+        assert!(ryanair.starts_with(fares), "{ryanair}");
+    }
+}

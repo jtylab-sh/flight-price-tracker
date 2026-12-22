@@ -77,11 +77,10 @@ async function take(page: Page, shot: Shot, variant: Variant) {
     window.scrollTo(0, 0);
   });
   if (shot.scrollTo) {
+    const name = { name: shot.scrollTo(variant.language), exact: true };
     await page
-      .getByRole("heading", {
-        name: shot.scrollTo(variant.language),
-        exact: true,
-      })
+      .getByRole("heading", name)
+      .or(page.getByRole("group", name))
       .evaluate((heading) => {
         heading.scrollIntoView({ block: "start" });
       });

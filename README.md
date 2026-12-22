@@ -5,7 +5,7 @@ when; it watches the prices and notifies you when a new lowest price shows up.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-dark.png">
-  <img alt="A trip page: the best price now with its dates, flights and booking link, the price history as a chart, and the cheapest options" src="docs/images/trip-light.png">
+  <img alt="A trip page: the best price now with its dates, flights and booking link, the price history as a chart, and the cheapest options, each with the source that found it" src="docs/images/trip-light.png">
 </picture>
 
 **Status: early (0.1).** It works for one person on a home server: trips,
@@ -55,9 +55,10 @@ Say you live near Milan and want a week in Madeira this winter.
    </picture>
 
 2. **It checks the prices** every 6 hours and keeps the cheapest options. The
-   first picture shows the best one now (MXP to FNC, 5 days, €122),
-   the runners-up and the price history; the trip list shows the best price
-   of every trip at a glance.
+   first picture shows the best one now (LIN to FNC with TAP, 7 days, €98,
+   from Google Flights), the runners-up from Ryanair and Travelpayouts and
+   the price history; the trip list shows the best price of every trip at a
+   glance.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/images/trips-dark.png">
@@ -131,6 +132,17 @@ failed), and Add and Edit trip let a trip ask only some of them. Settings
 shows each source, on or off and why, its limits, and for the admin the
 SerpApi searches used this month and today. Sources are turned on with
 environment variables only (see [Configuration](#configuration)).
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-new-sources-dark.png">
+    <img alt="The Add trip form on a phone with Price sources set to Only the ones I pick: Ryanair and Travelpayouts ticked, Google Flights via SerpApi left out" src="docs/images/trip-new-sources-light.png" width="260">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-sources-dark.png">
+    <img alt="Settings, Price sources: all three on, SerpApi with up to 5 searches a month and, for the admin, 1 of 5 used this month and 1 of 1 today" src="docs/images/settings-sources-light.png" width="500">
+  </picture>
+</p>
 
 ## Quick start
 
