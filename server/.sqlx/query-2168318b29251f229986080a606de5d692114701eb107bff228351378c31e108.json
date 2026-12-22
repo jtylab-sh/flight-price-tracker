@@ -1,0 +1,170 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", user_id AS \"user_id!\", origins AS \"origins!\",\n            destinations AS \"destinations!\", earliest_departure AS \"earliest_departure!: Date\",\n            latest_return AS \"latest_return!: Date\", min_stay_days AS \"min_stay_days!: u16\",\n            max_stay_days AS \"max_stay_days!: u16\", currency AS \"currency!: Currency\",\n            check_interval_minutes AS \"check_interval_minutes?: u32\",\n            search_revision AS \"search_revision!\", failures AS \"failures!: u32\",\n            next_check_at AS \"next_check_at!\"\n        FROM trips\n        WHERE NOT paused AND date(latest_return, -min_stay_days || ' days') >= date('now')\n        ORDER BY next_check_at, id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "user_id!",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "origins!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "origins"
+          }
+        }
+      },
+      {
+        "name": "destinations!",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "destinations"
+          }
+        }
+      },
+      {
+        "name": "earliest_departure!: Date",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "earliest_departure"
+          }
+        }
+      },
+      {
+        "name": "latest_return!: Date",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "latest_return"
+          }
+        }
+      },
+      {
+        "name": "min_stay_days!: u16",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "min_stay_days"
+          }
+        }
+      },
+      {
+        "name": "max_stay_days!: u16",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "max_stay_days"
+          }
+        }
+      },
+      {
+        "name": "currency!: Currency",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "name": "check_interval_minutes?: u32",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "check_interval_minutes"
+          }
+        }
+      },
+      {
+        "name": "search_revision!",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "search_revision"
+          }
+        }
+      },
+      {
+        "name": "failures!: u32",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "failures"
+          }
+        }
+      },
+      {
+        "name": "next_check_at!",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "next_check_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2168318b29251f229986080a606de5d692114701eb107bff228351378c31e108"
+}

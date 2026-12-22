@@ -97,7 +97,7 @@
             }
           },
           "422": {
-            "description": "The body does not match the schema, or a value breaks a rule.",
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -294,7 +294,7 @@
             }
           },
           "422": {
-            "description": "The body does not match the schema, or a value breaks a rule.",
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -493,7 +493,670 @@
             }
           },
           "422": {
-            "description": "The body does not match the schema, or a value breaks a rule.",
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/server": {
+      "get": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "The server's trip settings and limits, for the forms of the web app.",
+        "operationId": "server_info",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "The ETag of an earlier answer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Changes when the answer does"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerInfo"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Same as the answer with the ETag in `If-None-Match`"
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/trips": {
+      "get": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "The signed-in user's trips, oldest first.",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "The ETag of an earlier answer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The trips, each with its best price",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Changes when the answer does"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Trip"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Same as the answer with the ETag in `If-None-Match`"
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Adds a trip. It is checked right away if the account has an immediate\ncheck left this hour, otherwise one interval later.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTrip"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new trip",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account has as many trips as the server allows (`code`: `too_many_trips`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than the endpoint accepts.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/trips/{id}": {
+      "get": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "One trip with its cheapest options and price history.",
+        "operationId": "read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The trip",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "The ETag of an earlier answer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The trip and its prices",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Changes when the answer does"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Same as the answer with the ETag in `If-None-Match`"
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such trip, or not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Deletes a trip and its prices.",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The trip",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such trip, or not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Changes a trip, pauses or resumes it. A new search (airports, dates,\nstay or currency) drops the trip's prices and is checked like a new trip.\nA trip that is over cannot be resumed.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The trip",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TripChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The trip as changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such trip, or not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Resuming a trip that is over (`code`: `trip_over`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than the endpoint accepts.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/trips/{id}/check": {
+      "post": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Checks the trip as soon as the checker is free, instead of at its next\ncheck. It takes one of the account's immediate checks of this hour.",
+        "operationId": "check_now",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The trip",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The check is queued; the trip as it is now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such trip, or not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not possible for this trip now; `code`: `no_price_source`, `trip_over` or `trip_paused`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Possible later; `code`: `checked_recently` (within `checkNowGapMinutes` of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Seconds until it is possible"
+              }
+            },
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -557,6 +1220,18 @@
           }
         }
       },
+      "CheckFailure": {
+        "type": "string",
+        "description": "Why the last check of a trip failed, for its owner (the web app words it).",
+        "enum": [
+          "unreachable",
+          "rate_limited",
+          "source_error",
+          "token_refused",
+          "bad_answer",
+          "internal"
+        ]
+      },
       "Credentials": {
         "type": "object",
         "required": [
@@ -572,6 +1247,52 @@
           }
         }
       },
+      "Currency": {
+        "type": "string",
+        "description": "ISO 4217 code of a currency trips can be priced in.",
+        "enum": [
+          "AUD",
+          "BRL",
+          "CAD",
+          "CHF",
+          "CNY",
+          "CZK",
+          "DKK",
+          "EUR",
+          "GBP",
+          "HKD",
+          "HUF",
+          "ILS",
+          "INR",
+          "JPY",
+          "KRW",
+          "MXN",
+          "NOK",
+          "NZD",
+          "PLN",
+          "RON",
+          "SEK",
+          "SGD",
+          "THB",
+          "TRY",
+          "USD",
+          "ZAR"
+        ]
+      },
+      "Field": {
+        "type": "string",
+        "description": "The request property a broken rule is about.",
+        "enum": [
+          "origins",
+          "destinations",
+          "earliestDeparture",
+          "latestReturn",
+          "minStayDays",
+          "maxStayDays",
+          "name",
+          "checkIntervalMinutes"
+        ]
+      },
       "Health": {
         "type": "object",
         "required": [
@@ -583,6 +1304,22 @@
           }
         }
       },
+      "HistoryPoint": {
+        "type": "object",
+        "required": [
+          "checkedAt",
+          "price"
+        ],
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Money"
+          }
+        }
+      },
       "Locale": {
         "type": "string",
         "description": "Language of the web app and of notifications.",
@@ -590,6 +1327,24 @@
           "en",
           "it"
         ]
+      },
+      "Money": {
+        "type": "object",
+        "description": "An amount of money.",
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "In the currency's minor unit, for example cents: 14200 is 142.00 EUR."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          }
+        }
       },
       "NewAccount": {
         "type": "object",
@@ -616,6 +1371,179 @@
           }
         }
       },
+      "NewTrip": {
+        "type": "object",
+        "description": "A new trip. Airport codes are IATA codes of airports, any case.",
+        "required": [
+          "origins",
+          "destinations",
+          "earliestDeparture",
+          "latestReturn",
+          "minStayDays",
+          "maxStayDays"
+        ],
+        "properties": {
+          "checkIntervalMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Missing or null: the server's default interval. Otherwise one of its choices.",
+            "minimum": 0
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency",
+            "description": "Missing: the server's default currency."
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "earliestDeparture": {
+            "type": "string",
+            "format": "date"
+          },
+          "latestReturn": {
+            "type": "string",
+            "format": "date"
+          },
+          "maxStayDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "minStayDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "tripType": {
+            "$ref": "#/components/schemas/TripType"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PriceOption": {
+        "type": "object",
+        "description": "A round trip a source offered.",
+        "required": [
+          "origin",
+          "destination",
+          "departureDate",
+          "returnDate",
+          "price",
+          "airline",
+          "flightNumber",
+          "stopsOut",
+          "stopsBack",
+          "durationOutMinutes",
+          "durationBackMinutes",
+          "source",
+          "bookingUrl",
+          "observedAt"
+        ],
+        "properties": {
+          "airline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "IATA code of the outbound airline."
+          },
+          "bookingUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where to book it."
+          },
+          "departureDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Local date of the outbound flight."
+          },
+          "destination": {
+            "type": "string"
+          },
+          "durationBackMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "durationOutMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "flightNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Outbound flight, for example `FR6672`."
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this server last fetched this price from the source."
+          },
+          "origin": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "returnDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Local date of the return flight."
+          },
+          "source": {
+            "type": "string",
+            "description": "The price source that found it."
+          },
+          "stopsBack": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "stopsOut": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "Error body, as in RFC 9457 (`application/problem+json`).",
@@ -625,8 +1553,20 @@
           "detail"
         ],
         "properties": {
+          "code": {
+            "$ref": "#/components/schemas/Refusal",
+            "description": "Why a valid request was refused, on the `409` and `429` of trips."
+          },
           "detail": {
-            "type": "string"
+            "type": "string",
+            "description": "What went wrong, in English."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            },
+            "description": "Every rule a trip broke, on its `422`."
           },
           "status": {
             "type": "integer",
@@ -637,6 +1577,372 @@
             "type": "string"
           }
         }
+      },
+      "Refusal": {
+        "type": "string",
+        "description": "Why a valid request was refused (`409`, `429`).",
+        "enum": [
+          "no_price_source",
+          "trip_paused",
+          "trip_over",
+          "too_many_trips",
+          "checked_recently",
+          "retry_scheduled",
+          "hourly_checks_used"
+        ]
+      },
+      "Rule": {
+        "type": "string",
+        "description": "The rules of `/api/server`'s limits and of the trip rules in `docs/api.md`.",
+        "enum": [
+          "required",
+          "unknown_airport",
+          "overlap",
+          "too_many",
+          "not_a_choice",
+          "too_long",
+          "control_characters",
+          "return_before_departure",
+          "window_too_long",
+          "out_of_range",
+          "shorter_than_min",
+          "stay_longer_than_window",
+          "in_the_past",
+          "too_far_ahead"
+        ]
+      },
+      "ServerInfo": {
+        "type": "object",
+        "description": "What the server allows and uses for trips, so forms never hard-code it.",
+        "required": [
+          "defaultCheckIntervalMinutes",
+          "checkIntervalChoices",
+          "defaultCurrency",
+          "currencies",
+          "cheapestOptions",
+          "priceSource",
+          "maxTrips",
+          "maxAirportPairs",
+          "maxWindowDays",
+          "maxStayDays",
+          "maxNameLength",
+          "maxDaysAhead",
+          "checkNowGapMinutes",
+          "immediateChecksPerHour"
+        ],
+        "properties": {
+          "cheapestOptions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many of the cheapest options a trip keeps.",
+            "minimum": 0
+          },
+          "checkIntervalChoices": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "The intervals, in minutes, a trip may choose instead."
+          },
+          "checkNowGapMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutes after a trip's last check before Check now is allowed.",
+            "minimum": 0
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Currency"
+            }
+          },
+          "defaultCheckIntervalMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Minutes between checks of trips that do not choose an interval.",
+            "minimum": 0
+          },
+          "defaultCurrency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "immediateChecksPerHour": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Immediate checks (Check now, a new trip, a changed search) per\naccount and hour.",
+            "minimum": 0
+          },
+          "maxAirportPairs": {
+            "type": "integer",
+            "description": "Origins times destinations, at most.",
+            "minimum": 0
+          },
+          "maxDaysAhead": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many days after today a new search may start, at most."
+          },
+          "maxNameLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxStayDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "maxTrips": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Trips per account.",
+            "minimum": 0
+          },
+          "maxWindowDays": {
+            "type": "integer",
+            "format": "int64",
+            "description": "From the first departure day to the last return day, at most."
+          },
+          "priceSource": {
+            "type": "boolean",
+            "description": "Whether a price source is configured. Without one, trips can be\nadded but no prices are checked."
+          }
+        }
+      },
+      "Trip": {
+        "type": "object",
+        "description": "A trip as lists show it.",
+        "required": [
+          "id",
+          "name",
+          "tripType",
+          "origins",
+          "destinations",
+          "earliestDeparture",
+          "latestReturn",
+          "minStayDays",
+          "maxStayDays",
+          "currency",
+          "checkIntervalMinutes",
+          "paused",
+          "status",
+          "lastCheckedAt",
+          "nextCheckAt",
+          "lastError",
+          "best",
+          "createdAt"
+        ],
+        "properties": {
+          "best": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceOption",
+                "description": "The cheapest option known that has not left yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkIntervalMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Null: the server's default interval.",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "earliestDeparture": {
+            "type": "string",
+            "format": "date",
+            "description": "The first day the trip may leave."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastError": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CheckFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latestReturn": {
+            "type": "string",
+            "format": "date",
+            "description": "The last day the trip may come back."
+          },
+          "maxStayDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "minStayDays": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days from departure to return.",
+            "minimum": 0
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nextCheckAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Null when paused, over, or when no price source is configured."
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IATA airport codes."
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TripStatus"
+          },
+          "tripType": {
+            "$ref": "#/components/schemas/TripType"
+          }
+        }
+      },
+      "TripChanges": {
+        "type": "object",
+        "description": "Changes to a trip; what is missing stays as it is. A change to the\nairports, dates, stay or currency starts the trip's prices over; the\norder of the airports does not count.",
+        "properties": {
+          "checkIntervalMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Null goes back to the server's default.",
+            "minimum": 0
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "earliestDeparture": {
+            "type": "string",
+            "format": "date"
+          },
+          "latestReturn": {
+            "type": "string",
+            "format": "date"
+          },
+          "maxStayDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "minStayDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null removes the name."
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TripDetail": {
+        "type": "object",
+        "description": "One trip with its prices.",
+        "required": [
+          "trip",
+          "cheapest",
+          "history"
+        ],
+        "properties": {
+          "cheapest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceOption"
+            },
+            "description": "The cheapest options known that have not left yet, cheapest first.\nAn option the source has not offered again for 48 hours is dropped."
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryPoint"
+            },
+            "description": "The best price of each check, oldest first."
+          },
+          "trip": {
+            "$ref": "#/components/schemas/Trip"
+          }
+        }
+      },
+      "TripStatus": {
+        "type": "string",
+        "enum": [
+          "paused",
+          "pending",
+          "ok",
+          "failed",
+          "over"
+        ]
+      },
+      "TripType": {
+        "type": "string",
+        "description": "Only round trips for now.",
+        "enum": [
+          "round_trip"
+        ]
       },
       "User": {
         "type": "object",
@@ -660,6 +1966,22 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "Violation": {
+        "type": "object",
+        "description": "A value that breaks a rule (`422`).",
+        "required": [
+          "field",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/Rule"
+          },
+          "field": {
+            "$ref": "#/components/schemas/Field"
           }
         }
       }

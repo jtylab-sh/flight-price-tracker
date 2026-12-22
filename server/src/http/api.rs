@@ -18,6 +18,7 @@ use crate::{
     auth,
     error::{AppError, BoxError},
     state::AppState,
+    trips,
 };
 
 #[derive(OpenApi)]
@@ -46,6 +47,7 @@ fn documented() -> (Router<AppState>, utoipa::openapi::OpenApi) {
     OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(health::health))
         .merge(auth::routes())
+        .merge(trips::routes())
         .split_for_parts()
 }
 

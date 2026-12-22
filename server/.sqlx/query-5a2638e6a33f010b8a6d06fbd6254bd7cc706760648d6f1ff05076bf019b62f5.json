@@ -1,0 +1,206 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", name AS \"name?\", trip_type AS \"trip_type!: TripType\",\n            origins AS \"origins!\",\n            destinations AS \"destinations!\", earliest_departure AS \"earliest_departure!: Date\",\n            latest_return AS \"latest_return!: Date\", min_stay_days AS \"min_stay_days!: u16\",\n            max_stay_days AS \"max_stay_days!: u16\", currency AS \"currency!: Currency\",\n            check_interval_minutes AS \"check_interval_minutes?: u32\", paused AS \"paused!: bool\",\n            next_check_at AS \"next_check_at!\", last_checked_at AS \"last_checked_at?\",\n            last_error AS \"last_error?: CheckFailure\", created_at AS \"created_at!\"\n        FROM trips WHERE user_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name?",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "trip_type!: TripType",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "trip_type"
+          }
+        }
+      },
+      {
+        "name": "origins!",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "origins"
+          }
+        }
+      },
+      {
+        "name": "destinations!",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "destinations"
+          }
+        }
+      },
+      {
+        "name": "earliest_departure!: Date",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "earliest_departure"
+          }
+        }
+      },
+      {
+        "name": "latest_return!: Date",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "latest_return"
+          }
+        }
+      },
+      {
+        "name": "min_stay_days!: u16",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "min_stay_days"
+          }
+        }
+      },
+      {
+        "name": "max_stay_days!: u16",
+        "ordinal": 8,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "max_stay_days"
+          }
+        }
+      },
+      {
+        "name": "currency!: Currency",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "name": "check_interval_minutes?: u32",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "check_interval_minutes"
+          }
+        }
+      },
+      {
+        "name": "paused!: bool",
+        "ordinal": 11,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "paused"
+          }
+        }
+      },
+      {
+        "name": "next_check_at!",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "next_check_at"
+          }
+        }
+      },
+      {
+        "name": "last_checked_at?",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "last_checked_at"
+          }
+        }
+      },
+      {
+        "name": "last_error?: CheckFailure",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "name": "created_at!",
+        "ordinal": 15,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "5a2638e6a33f010b8a6d06fbd6254bd7cc706760648d6f1ff05076bf019b62f5"
+}

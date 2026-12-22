@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM price_history WHERE trip_id = ?1 AND id NOT IN (\n            SELECT id FROM price_history WHERE trip_id = ?1 ORDER BY checked_at DESC, id DESC\n            LIMIT ?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "53d0031771e45a03f996afe42ced491884b884b29f4b621cedc3a9213aceda4b"
+}

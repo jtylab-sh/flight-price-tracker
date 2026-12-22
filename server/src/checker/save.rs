@@ -1,0 +1,185 @@
+//! The checker's queries. They run for every user's trips: the checker is
+//! the server's own task, not a request.
+
+use sqlx::{SqliteConnection, SqlitePool};
+use time::Date;
+
+use super::options;
+use crate::{
+    money::Currency,
+    providers::{CheckFailure, Query, Quote},
+    trips,
+};
+
+/// History points kept per trip, the newest.
+const HISTORY_KEPT: i64 = 1000;
+
+/// A trip to check.
+pub struct DueTrip {
+    pub id: i64,
+    pub user_id: i64,
+    pub origins: String,
+    pub destinations: String,
+    pub earliest_departure: Date,
+    pub latest_return: Date,
+    pub min_stay_days: u16,
+    pub max_stay_days: u16,
+    pub currency: Currency,
+    pub check_interval_minutes: Option<u32>,
+    pub search_revision: i64,
+    pub failures: u32,
+    pub next_check_at: i64,
+}
+
+impl DueTrip {
+    /// What to ask the sources: the part of the window not yet past.
+    pub fn query(&self, today: Date) -> Query {
+        Query {
+            origins: trips::airport_codes(&self.origins),
+            destinations: trips::airport_codes(&self.destinations),
+            earliest_departure: self.earliest_departure.max(today),
+            latest_return: self.latest_return,
+            min_stay_days: self.min_stay_days,
+            max_stay_days: self.max_stay_days,
+            currency: self.currency,
+        }
+    }
+}
+
+/// What alerts will compare after a check.
+#[derive(Debug, PartialEq)]
+pub struct Saved {
+    /// The lowest price of every check since the search last changed,
+    /// before this one.
+    pub lowest_before: Option<i64>,
+    /// The cheapest option now.
+    pub best: Option<i64>,
+}
+
+/// The unpaused trip that is due first. A trip that is over is never due:
+/// the same rule as `trips::is_over`, in SQL.
+pub async fn next_due(db: &SqlitePool) -> Result<Option<DueTrip>, sqlx::Error> {
+    sqlx::query_as!(
+        DueTrip,
+        r#"SELECT id AS "id!", user_id AS "user_id!", origins AS "origins!",
+            destinations AS "destinations!", earliest_departure AS "earliest_departure!: Date",
+            latest_return AS "latest_return!: Date", min_stay_days AS "min_stay_days!: u16",
+            max_stay_days AS "max_stay_days!: u16", currency AS "currency!: Currency",
+            check_interval_minutes AS "check_interval_minutes?: u32",
+            search_revision AS "search_revision!", failures AS "failures!: u32",
+            next_check_at AS "next_check_at!"
+        FROM trips
+        WHERE NOT paused AND date(latest_return, -min_stay_days || ' days') >= date('now')
+        ORDER BY next_check_at, id LIMIT 1"#,
+    )
+    .fetch_optional(db)
+    .await
+}
+
+/// Merges a check's quotes into the trip's options: the ones returned are
+/// updated or added, the ones not returned stay until they are stale, the
+/// ones whose departure day has passed are dropped, and the cheapest `keep`
+/// remain. Then a history point records the best option and the lowest
+/// price follows it. None when the trip's search changed or the trip was
+/// deleted during the check: the quotes answer a question nobody asks now.
+pub async fn quotes(
+    db: &SqlitePool,
+    trip: &DueTrip,
+    quotes: &[Quote],
+    keep: u16,
+    today: Date,
+    now: i64,
+    next_check_at: i64,
+) -> Result<Option<Saved>, sqlx::Error> {
+    let mut transaction = db.begin().await?;
+    let lowest_before = sqlx::query_scalar!(
+        r#"UPDATE trips
+        SET last_checked_at = ?3, last_error = NULL, failures = 0, next_check_at = ?4
+        WHERE id = ?1 AND search_revision = ?2
+        RETURNING lowest_price AS "lowest?: i64""#,
+        trip.id,
+        trip.search_revision,
+        now,
+        next_check_at,
+    )
+    .fetch_optional(&mut *transaction)
+    .await?;
+    let Some(lowest_before) = lowest_before else {
+        // Ended now: a dropped transaction rolls back later, still locking.
+        transaction.rollback().await?;
+        return Ok(None);
+    };
+    for quote in quotes {
+        options::upsert(&mut transaction, trip, quote).await?;
+    }
+    let best = options::prune(&mut transaction, trip.id, keep, today, now).await?;
+    if let Some(best) = best {
+        add_history(&mut transaction, trip, now, best).await?;
+    }
+    transaction.commit().await?;
+    Ok(Some(Saved {
+        lowest_before,
+        best,
+    }))
+}
+
+/// Records a failed check. The trip's options stay: they are the last
+/// prices known.
+pub async fn failure(
+    db: &SqlitePool,
+    trip: &DueTrip,
+    failure: CheckFailure,
+    now: i64,
+    next_check_at: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE trips SET last_checked_at = ?3, last_error = ?4, failures = failures + 1,
+            next_check_at = ?5
+        WHERE id = ?1 AND search_revision = ?2",
+        trip.id,
+        trip.search_revision,
+        now,
+        failure,
+        next_check_at,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// One point per check, only the newest kept; the lowest price follows.
+async fn add_history(
+    connection: &mut SqliteConnection,
+    trip: &DueTrip,
+    now: i64,
+    best: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)
+        VALUES (?1, ?2, ?3, ?4, ?5)",
+        trip.id,
+        trip.user_id,
+        now,
+        best,
+        trip.currency,
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query!(
+        "UPDATE trips SET lowest_price = MIN(COALESCE(lowest_price, ?2), ?2) WHERE id = ?1",
+        trip.id,
+        best,
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM price_history WHERE trip_id = ?1 AND id NOT IN (
+            SELECT id FROM price_history WHERE trip_id = ?1 ORDER BY checked_at DESC, id DESC
+            LIMIT ?2)",
+        trip.id,
+        HISTORY_KEPT,
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}

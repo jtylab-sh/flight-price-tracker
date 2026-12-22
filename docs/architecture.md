@@ -6,6 +6,7 @@ SQLite file on the `/data` volume.
 
 ```
 browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
+                 └── price checker ──> Travelpayouts API
 ```
 
 ## Server (`server/`)
@@ -20,18 +21,86 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   `server/migrations` are embedded in the binary and applied at startup.
 - **Config**: one clap struct (`config.rs`) read from the environment.
 - **Logs**: `tracing`, set up once in `telemetry.rs`, written to stderr.
-- **Errors**: one `AppError` type, answered as `application/problem+json`.
+- **Errors**: one `AppError` type, answered as `application/problem+json`,
+  with stable codes for the web app to word (`error/codes.rs`).
 - **Accounts** (`auth/`): argon2id passwords, sessions in SQLite (only a
   hash of each token is stored), a `CurrentUser` extractor for endpoints that
   need an account, a per-username sign-in throttle and a cross-origin check
   on writes (`http/csrf.rs`). The first account is created with a one-time
   setup code from the log.
+- **Trips** (`trips/`): the trips API, its validation and queries. Every
+  query takes the user id, and another user's trip answers 404. Reads send a
+  weak ETag (`http/etag.rs`) and answer `304` to `If-None-Match`.
+- **Price sources** (`providers/`): each source implements the `Provider`
+  trait: its capabilities (the gap between calls, how long an answer stays
+  fresh), `plan` (a query becomes requests, each with a stable cache key) and
+  `fetch` (one request). The `Engine` around a provider owns the rest: the
+  request cache in SQLite (`price_cache`; trips asking the same thing share a
+  call), pacing (one call at a time, and none before a `Retry-After` the
+  source sent, whichever trip it came from), retries of rate limits and
+  server errors, counting calls, and filtering quotes to the query's window
+  and stay range. A request the source refuses or answers badly gives no
+  quotes; a query fails only when all its requests did, or on a failure that
+  hits every request (source down, rate limited, token refused). Nothing
+  outside `providers/` knows which source answered. The one source today is
+  Travelpayouts: one `grouped_prices` call per origin, destination and
+  departure month, without following redirects (they would carry the token
+  elsewhere) and reading at most 1 MiB of answer. An entry it cannot read is
+  skipped with a warning; an answer with entries but none readable counts as
+  a bad answer, so a change in the source's format shows as failed checks.
+- **Limits** (`trips/`): at most 50 trips per account, a new search must
+  start within 365 days, and 10 immediate checks (Check now, a new trip, a
+  changed search) per account and hour, counted in `immediate_checks`. These
+  bound the calls one account can cause. `GET /api/server` returns them with
+  the validation limits, so the web app never hard-codes them.
+- **Price checker** (`checker/`): see below.
+
+### Price checker
+
+One tokio task, started with the server when a price source is configured.
+It runs one check at a time, so a trip is never checked twice at once and the
+source sees one caller; requests never check prices themselves.
+
+- **Schedule**: each trip has a `next_check_at` in the database, so the
+  checker carries on after a restart. It takes the unpaused trip that is due
+  first, checks it, and sleeps until the next one is due (an hour at most). A
+  trip that is over (no stay of the shortest length can still leave) is never
+  due. A new trip, a changed search and "check now" make a trip due when the
+  account has an immediate check left, and wake the checker. Any other edit
+  keeps the next check, brought closer when the interval is shorter: a resumed
+  trip is due at once only if its next check passed while it was paused.
+- **Success**: the check's quotes are merged into the trip's options, because
+  the source is sparse (a date missing from one answer is often back in the
+  next). Options are kept one per route and departure day, since the source
+  answers with the cheapest itinerary per day: a day returned replaces the
+  option stored for it, whatever its return date. The others stay until 48
+  hours after they were last seen (`observed_at`, our fetch time); departures
+  that have passed are dropped; the `CHEAPEST_OPTIONS` cheapest remain. One
+  history point records the best of them (the newest 1000 are kept), and the
+  next check is one interval later plus up to 5% jitter. The trip keeps its
+  lowest price since the search last changed (`lowest_price`); the check
+  returns it with the new best: alerts will hook in there.
+- **Failure**: the options stay, the error kind is recorded on the trip, and
+  the next try is 15 minutes later, doubling with each failure in a row up to
+  the interval. A panic inside a check is caught, logged as an error and
+  recorded as an `internal` failure; the checker goes on.
+- **Changes during a check**: each trip has a search revision, bumped when its
+  airports, dates, stay or currency change. A check whose trip changed or was
+  deleted meanwhile is not saved.
+- **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
+  cut short is not saved and runs again at the next start.
+- **Time**: trip dates are calendar dates without a time zone; the checker
+  works in UTC. A trip's past days are dropped from the query. The source
+  gives departure and return as local wall times with their offset, so a
+  flight's date is the date as written. Reads never show an option whose
+  departure day has passed.
+- **Money**: prices are integers in minor units (cents) with their currency.
 
 ## Airport data (`data/airports.json`)
 
 One file serves both sides. The server embeds it at compile time and parses
 it once at startup (a broken file stops the server), for checking airport
-codes and naming airports. The web app imports it as its own hashed chunk,
+codes. The web app imports it as its own hashed chunk,
 loaded the first time an airport picker opens and cached for a year; search
 and "nearest airports" run in the browser, so typing sends no requests and
 the position never leaves it. Sources and refresh:

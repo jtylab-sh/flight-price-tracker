@@ -1,0 +1,127 @@
+//! Stable codes in problem answers, so the web app can word them in every
+//! language; `detail` stays the English fallback.
+
+use serde::Serialize;
+use utoipa::ToSchema;
+
+/// Why a valid request was refused (`409`, `429`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Refusal {
+    /// No price source is configured, so nothing is checked.
+    NoPriceSource,
+    TripPaused,
+    /// No departure of the trip can still happen.
+    TripOver,
+    /// The account has as many trips as the server allows.
+    TooManyTrips,
+    /// The trip was checked less than the check-now gap ago.
+    CheckedRecently,
+    /// The trip's last checks failed; the next try is scheduled.
+    RetryScheduled,
+    /// The account's immediate checks for this hour are used up.
+    HourlyChecksUsed,
+}
+
+impl Refusal {
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::NoPriceSource => "no price source is configured",
+            Self::TripPaused => "the trip is paused",
+            Self::TripOver => "the trip is over: no departure can still happen",
+            Self::TooManyTrips => "the account has as many trips as the server allows",
+            Self::CheckedRecently => "the trip was checked a moment ago, try again later",
+            Self::RetryScheduled => "the last checks failed and a retry is scheduled",
+            Self::HourlyChecksUsed => "the immediate checks of this hour are used up",
+        }
+    }
+}
+
+/// A value that breaks a rule (`422`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+pub struct Violation {
+    pub field: Field,
+    pub code: Rule,
+}
+
+/// The request property a broken rule is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Field {
+    Origins,
+    Destinations,
+    EarliestDeparture,
+    LatestReturn,
+    MinStayDays,
+    MaxStayDays,
+    Name,
+    CheckIntervalMinutes,
+}
+
+/// The rules of `/api/server`'s limits and of the trip rules in `docs/api.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Rule {
+    /// Empty, but at least one is needed.
+    Required,
+    UnknownAirport,
+    /// The same airport is an origin and a destination.
+    Overlap,
+    /// More origin and destination pairs than the server allows.
+    TooMany,
+    /// Not one of the server's choices.
+    NotAChoice,
+    /// Longer than the server allows.
+    TooLong,
+    ControlCharacters,
+    /// The last return day is not after the first departure day.
+    ReturnBeforeDeparture,
+    WindowTooLong,
+    /// Outside the stay lengths the server allows.
+    OutOfRange,
+    /// The longest stay is shorter than the shortest.
+    ShorterThanMin,
+    /// The shortest stay does not fit in the window.
+    StayLongerThanWindow,
+    /// No trip of the shortest stay leaves today or later.
+    InThePast,
+    /// The window starts further ahead than the server allows.
+    TooFarAhead,
+}
+
+impl Rule {
+    fn message(self) -> &'static str {
+        match self {
+            Self::Required => "a trip needs at least one origin and one destination",
+            Self::UnknownAirport => "unknown airport code",
+            Self::Overlap => "an airport cannot be both an origin and a destination",
+            Self::TooMany => "a trip can have at most 12 origin and destination pairs",
+            Self::NotAChoice => "the check interval must be one of the server's choices",
+            Self::TooLong => "the name can have at most 100 characters",
+            Self::ControlCharacters => "the name cannot contain control characters",
+            Self::ReturnBeforeDeparture => {
+                "the last return day must come after the first departure day"
+            }
+            Self::WindowTooLong => "the window can be at most 186 days",
+            Self::OutOfRange => "a stay must be 1 to 30 days",
+            Self::ShorterThanMin => "the longest stay cannot be shorter than the shortest",
+            Self::StayLongerThanWindow => "the shortest stay does not fit in the window",
+            Self::InThePast => {
+                "the window is over: no trip of the shortest stay leaves today or later"
+            }
+            Self::TooFarAhead => "the window must start within 365 days",
+        }
+    }
+}
+
+/// The messages of the rules broken, each once, for `detail`.
+pub fn messages(violations: &[Violation]) -> String {
+    let mut messages: Vec<&str> = Vec::new();
+    for violation in violations {
+        let message = violation.code.message();
+        if !messages.contains(&message) {
+            messages.push(message);
+        }
+    }
+    messages.join("; ")
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT quotes AS \"quotes!\" FROM price_cache\n        WHERE cache_key = ?1 AND fetched_at > unixepoch() - ?2",
+  "describe": {
+    "columns": [
+      {
+        "name": "quotes!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price_cache",
+            "name": "quotes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e3741161cd545405e4a1cbe0c1d57564cf84f22fd1bad3d84c58765545063024"
+}

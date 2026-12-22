@@ -41,6 +41,13 @@ The Vite dev server proxies `/api` to `localhost:8080`. To have the Rust
 server serve the web app instead, run `pnpm build` and open
 `http://localhost:8080`. All settings: [configuration.md](configuration.md).
 
+Prices need a Travelpayouts token in `TRAVELPAYOUTS_TOKEN`. To try the checker
+without one, point `TRAVELPAYOUTS_BASE_URL` at a fake source that answers
+`GET /aviasales/v3/grouped_prices` like
+`server/tests/fixtures/travelpayouts/grouped_prices.json` (a real answer)
+and set any token. Server tests never call a real price source: they run the
+provider against wiremock with that file.
+
 ## Checks
 
 These are the commands CI runs.
@@ -131,7 +138,7 @@ pinned by commit, and each job gets only the permissions it needs.
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
 | `web` | `web/`, `data/` or `docs/openapi.json` changes | Lint, type check, tests, build, size budgets. |
-| `image` | `Dockerfile`, `LICENSE`, `data/`, `docs/openapi.json`, `server/` or `web/` changes | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. `main`: pushes `edge` and `sha-<commit>`. |
+| `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`). `main`: also `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |
 | `screenshots` | on demand | Pictures of every screen, see [Screenshots](#screenshots). |

@@ -11,6 +11,9 @@ allow = [
     "BSD-2-Clause",
     "BSD-3-Clause",
     "CC0-1.0",
+    # The root certificates of webpki-root-certs, which rustls uses on some
+    # platforms (not Linux): data, under a permissive license.
+    "CDLA-Permissive-2.0",
     "ISC",
     "MIT",
     "MPL-2.0",

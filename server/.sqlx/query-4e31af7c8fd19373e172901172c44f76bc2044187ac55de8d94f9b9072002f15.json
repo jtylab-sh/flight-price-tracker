@@ -1,0 +1,206 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT trip_id AS \"trip_id!\", origin AS \"origin!\", destination AS \"destination!\",\n            departure_date AS \"departure_date!: Date\", return_date AS \"return_date!: Date\",\n            price_minor AS \"price_minor!\", currency AS \"currency!: Currency\",\n            airline AS \"airline?\", flight_number AS \"flight_number?\",\n            stops_out AS \"stops_out?: u8\", stops_back AS \"stops_back?: u8\",\n            duration_out_minutes AS \"duration_out_minutes?: u32\",\n            duration_back_minutes AS \"duration_back_minutes?: u32\",\n            source AS \"source!\", booking_url AS \"booking_url?\", observed_at AS \"observed_at!\"\n        FROM trip_options\n        WHERE user_id = ?1 AND (?2 IS NULL OR trip_id = ?2) AND departure_date >= ?3\n        ORDER BY trip_id, price_minor, departure_date, return_date, origin, destination",
+  "describe": {
+    "columns": [
+      {
+        "name": "trip_id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "trip_id"
+          }
+        }
+      },
+      {
+        "name": "origin!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "origin"
+          }
+        }
+      },
+      {
+        "name": "destination!",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "destination"
+          }
+        }
+      },
+      {
+        "name": "departure_date!: Date",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "departure_date"
+          }
+        }
+      },
+      {
+        "name": "return_date!: Date",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "return_date"
+          }
+        }
+      },
+      {
+        "name": "price_minor!",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "price_minor"
+          }
+        }
+      },
+      {
+        "name": "currency!: Currency",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "name": "airline?",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "airline"
+          }
+        }
+      },
+      {
+        "name": "flight_number?",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "flight_number"
+          }
+        }
+      },
+      {
+        "name": "stops_out?: u8",
+        "ordinal": 9,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "stops_out"
+          }
+        }
+      },
+      {
+        "name": "stops_back?: u8",
+        "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "stops_back"
+          }
+        }
+      },
+      {
+        "name": "duration_out_minutes?: u32",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "duration_out_minutes"
+          }
+        }
+      },
+      {
+        "name": "duration_back_minutes?: u32",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "duration_back_minutes"
+          }
+        }
+      },
+      {
+        "name": "source!",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "booking_url?",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "booking_url"
+          }
+        }
+      },
+      {
+        "name": "observed_at!",
+        "ordinal": 15,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "observed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "4e31af7c8fd19373e172901172c44f76bc2044187ac55de8d94f9b9072002f15"
+}

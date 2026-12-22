@@ -1,0 +1,145 @@
+//! The trip types of the API.
+
+use serde::{Deserialize, Serialize};
+use time::{Date, OffsetDateTime};
+use utoipa::ToSchema;
+
+use crate::{
+    money::{Currency, Money},
+    providers::{CheckFailure, Query},
+};
+
+/// Only round trips for now.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type,
+)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(rename_all = "snake_case")]
+pub enum TripType {
+    #[default]
+    RoundTrip,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TripStatus {
+    Paused,
+    /// Not checked yet, or not since its search changed.
+    Pending,
+    Ok,
+    /// The last check failed; `lastError` says why, the prices shown are older.
+    Failed,
+    /// No departure can still happen, so it is not checked any more and
+    /// cannot be resumed or checked; its price history stays.
+    Over,
+}
+
+/// A trip as lists show it.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Trip {
+    pub id: i64,
+    #[schema(required = true)]
+    pub name: Option<String>,
+    pub trip_type: TripType,
+    /// IATA airport codes.
+    pub origins: Vec<String>,
+    pub destinations: Vec<String>,
+    /// The first day the trip may leave.
+    pub earliest_departure: Date,
+    /// The last day the trip may come back.
+    pub latest_return: Date,
+    /// Days from departure to return.
+    pub min_stay_days: u16,
+    pub max_stay_days: u16,
+    pub currency: Currency,
+    /// Null: the server's default interval.
+    #[schema(required = true)]
+    pub check_interval_minutes: Option<u32>,
+    pub paused: bool,
+    pub status: TripStatus,
+    #[serde(with = "time::serde::rfc3339::option")]
+    #[schema(required = true)]
+    pub last_checked_at: Option<OffsetDateTime>,
+    /// Null when paused, over, or when no price source is configured.
+    #[serde(with = "time::serde::rfc3339::option")]
+    #[schema(required = true)]
+    pub next_check_at: Option<OffsetDateTime>,
+    #[schema(required = true)]
+    pub last_error: Option<CheckFailure>,
+    /// The cheapest option known that has not left yet.
+    #[schema(required = true)]
+    pub best: Option<PriceOption>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+/// One trip with its prices.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TripDetail {
+    pub trip: Trip,
+    /// The cheapest options known that have not left yet, cheapest first.
+    /// An option the source has not offered again for 48 hours is dropped.
+    pub cheapest: Vec<PriceOption>,
+    /// The best price of each check, oldest first.
+    pub history: Vec<HistoryPoint>,
+}
+
+/// A round trip a source offered.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceOption {
+    pub origin: String,
+    pub destination: String,
+    /// Local date of the outbound flight.
+    pub departure_date: Date,
+    /// Local date of the return flight.
+    pub return_date: Date,
+    pub price: Money,
+    /// IATA code of the outbound airline.
+    #[schema(required = true)]
+    pub airline: Option<String>,
+    /// Outbound flight, for example `FR6672`.
+    #[schema(required = true)]
+    pub flight_number: Option<String>,
+    #[schema(required = true)]
+    pub stops_out: Option<u8>,
+    #[schema(required = true)]
+    pub stops_back: Option<u8>,
+    #[schema(required = true)]
+    pub duration_out_minutes: Option<u32>,
+    #[schema(required = true)]
+    pub duration_back_minutes: Option<u32>,
+    /// The price source that found it.
+    pub source: String,
+    /// Where to book it.
+    #[schema(required = true)]
+    pub booking_url: Option<String>,
+    /// When this server last fetched this price from the source.
+    #[serde(with = "time::serde::rfc3339")]
+    pub observed_at: OffsetDateTime,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryPoint {
+    #[serde(with = "time::serde::rfc3339")]
+    pub checked_at: OffsetDateTime,
+    pub price: Money,
+}
+
+impl Trip {
+    /// What the trip searches.
+    pub fn search(&self) -> Query {
+        Query {
+            origins: self.origins.clone(),
+            destinations: self.destinations.clone(),
+            earliest_departure: self.earliest_departure,
+            latest_return: self.latest_return,
+            min_stay_days: self.min_stay_days,
+            max_stay_days: self.max_stay_days,
+            currency: self.currency,
+        }
+    }
+}

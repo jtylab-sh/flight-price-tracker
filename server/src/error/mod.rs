@@ -8,6 +8,10 @@ use axum::{
 use serde::Serialize;
 use utoipa::{IntoResponses, ToSchema};
 
+mod codes;
+
+pub use codes::{Field, Refusal, Rule, Violation};
+
 /// Errors that stop the process: startup, CLI commands.
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -31,8 +35,18 @@ pub enum AppError {
     WrongSetupCode,
     #[error("the server is busy, try again in a moment")]
     Busy,
+    #[error("{}", .0.message())]
+    Conflict(Refusal),
+    #[error("{}", .reason.message())]
+    TooSoon {
+        reason: Refusal,
+        retry_after: Duration,
+    },
     #[error("{0}")]
     Invalid(&'static str),
+    /// Every rule the request broke.
+    #[error("{}", codes::messages(.0))]
+    Rules(Vec<Violation>),
     #[error("{detail}")]
     BadBody { status: StatusCode, detail: String },
     #[error("database error")]
@@ -46,7 +60,28 @@ pub enum AppError {
 pub struct Problem {
     title: &'static str,
     status: u16,
+    /// What went wrong, in English.
     detail: String,
+    /// Why a valid request was refused, on the `409` and `429` of trips.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Refusal)]
+    code: Option<Refusal>,
+    /// Every rule a trip broke, on its `422`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    errors: Vec<Violation>,
+}
+
+/// The problems every endpoint behind sign-in can answer, for the OpenAPI
+/// description.
+#[derive(IntoResponses)]
+#[expect(dead_code, reason = "describes responses, never built")]
+pub enum SessionProblems {
+    /// No valid session: sign in.
+    #[response(status = 401, content_type = "application/problem+json")]
+    Unauthorized(Problem),
+    /// Something broke on the server; its log says what.
+    #[response(status = 500, content_type = "application/problem+json")]
+    Internal(Problem),
 }
 
 /// The problems every JSON write endpoint can answer, for the OpenAPI
@@ -66,7 +101,7 @@ pub enum WriteProblems {
     /// The body is not `application/json`.
     #[response(status = 415, content_type = "application/problem+json")]
     NotJson(Problem),
-    /// The body does not match the schema, or a value breaks a rule.
+    /// The body does not match the schema, or values break rules (`errors` says which).
     #[response(status = 422, content_type = "application/problem+json")]
     Invalid(Problem),
     /// Something broke on the server; its log says what.
@@ -82,9 +117,9 @@ impl AppError {
                 StatusCode::UNAUTHORIZED
             }
             Self::CrossOrigin => StatusCode::FORBIDDEN,
-            Self::SetupDone => StatusCode::CONFLICT,
-            Self::Throttled { .. } => StatusCode::TOO_MANY_REQUESTS,
-            Self::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::SetupDone | Self::Conflict(_) => StatusCode::CONFLICT,
+            Self::Throttled { .. } | Self::TooSoon { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::Invalid(_) | Self::Rules(_) => StatusCode::UNPROCESSABLE_ENTITY,
             Self::BadBody { status, .. } => *status,
             Self::Busy => StatusCode::SERVICE_UNAVAILABLE,
             Self::Database(_) | Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -99,14 +134,24 @@ impl IntoResponse for AppError {
             tracing::error!(error = ?self, "request failed");
         }
         let retry_after = match &self {
-            Self::Throttled { retry_after } => Some(retry_after.as_millis().div_ceil(1000)),
+            Self::Throttled { retry_after } | Self::TooSoon { retry_after, .. } => {
+                Some(retry_after.as_millis().div_ceil(1000))
+            }
             Self::Busy => Some(5),
             _ => None,
+        };
+        let detail = self.to_string();
+        let (code, errors) = match self {
+            Self::Conflict(reason) | Self::TooSoon { reason, .. } => (Some(reason), Vec::new()),
+            Self::Rules(violations) => (None, violations),
+            _ => (None, Vec::new()),
         };
         let problem = Problem {
             title: status.canonical_reason().unwrap_or_default(),
             status: status.as_u16(),
-            detail: self.to_string(),
+            detail,
+            code,
+            errors,
         };
         let content_type = [(header::CONTENT_TYPE, "application/problem+json")];
         let retry_after = retry_after.map(|seconds| [(header::RETRY_AFTER, seconds.to_string())]);

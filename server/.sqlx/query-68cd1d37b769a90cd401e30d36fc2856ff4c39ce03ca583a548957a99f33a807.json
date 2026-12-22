@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM price_cache WHERE fetched_at < unixepoch() - ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "68cd1d37b769a90cd401e30d36fc2856ff4c39ce03ca583a548957a99f33a807"
+}

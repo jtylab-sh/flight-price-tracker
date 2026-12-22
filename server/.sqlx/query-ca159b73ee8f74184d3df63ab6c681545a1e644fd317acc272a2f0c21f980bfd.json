@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM trip_options WHERE trip_id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "ca159b73ee8f74184d3df63ab6c681545a1e644fd317acc272a2f0c21f980bfd"
+}

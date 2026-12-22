@@ -1,0 +1,180 @@
+use serde::{Deserialize, Serialize};
+use time::Date;
+
+use crate::{dates, money::Currency};
+
+/// What a trip asks the sources: round trips between these airports, inside
+/// the window, with a stay in range.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Query {
+    /// IATA airport codes.
+    pub origins: Vec<String>,
+    pub destinations: Vec<String>,
+    /// The first day a trip may leave.
+    pub earliest_departure: Date,
+    /// The last day a trip may come back.
+    pub latest_return: Date,
+    /// Days from departure to return.
+    pub min_stay_days: u16,
+    pub max_stay_days: u16,
+    pub currency: Currency,
+}
+
+/// One price a source gave for a round trip.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Quote {
+    pub origin: String,
+    pub destination: String,
+    /// Local date of the outbound flight.
+    pub departure_date: Date,
+    /// Local date of the return flight.
+    pub return_date: Date,
+    /// In minor units of `currency`.
+    pub price: i64,
+    pub currency: Currency,
+    /// IATA code of the outbound airline.
+    pub airline: Option<String>,
+    /// Outbound flight, for example `FR6672`.
+    pub flight_number: Option<String>,
+    pub stops_out: Option<u8>,
+    pub stops_back: Option<u8>,
+    pub duration_out_minutes: Option<u32>,
+    pub duration_back_minutes: Option<u32>,
+    /// When this server fetched it from the source, in Unix seconds.
+    pub observed_at: i64,
+    pub source: String,
+    pub booking_url: Option<String>,
+}
+
+impl Query {
+    /// The first day of every month a departure can fall in: from the
+    /// earliest departure to the last one that still leaves room for the
+    /// shortest stay. Empty when no trip fits any more.
+    pub fn departure_months(&self) -> Vec<Date> {
+        let Some(last) = dates::last_departure(self.latest_return, self.min_stay_days) else {
+            return Vec::new();
+        };
+        let mut months = Vec::new();
+        if last < self.earliest_departure {
+            return months;
+        }
+        let mut month = Some(dates::month_start(self.earliest_departure));
+        while let Some(start) = month.filter(|start| *start <= last) {
+            months.push(start);
+            month = dates::next_month(start);
+        }
+        months
+    }
+
+    /// Whether both ask the same; the order of the airports does not matter.
+    pub fn same_as(&self, other: &Self) -> bool {
+        self.sorted() == other.sorted()
+    }
+
+    fn sorted(&self) -> Self {
+        let mut query = self.clone();
+        query.origins.sort();
+        query.destinations.sort();
+        query
+    }
+
+    /// Whether a quote answers this query. Sources answer for whole months
+    /// and, for a city, for its other airports too.
+    pub fn accepts(&self, quote: &Quote) -> bool {
+        let stay = dates::days_between(quote.departure_date, quote.return_date);
+        let stays = i64::from(self.min_stay_days)..=i64::from(self.max_stay_days);
+        self.origins.contains(&quote.origin)
+            && self.destinations.contains(&quote.destination)
+            && quote.departure_date >= self.earliest_departure
+            && quote.return_date <= self.latest_return
+            && stays.contains(&stay)
+            && quote.currency == self.currency
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use time::macros::date;
+
+    use super::*;
+
+    /// Milan (three airports) to Madeira, January to March 2027, 5 to 7 days.
+    pub fn madeira() -> Query {
+        Query {
+            origins: vec!["MXP".into(), "LIN".into(), "BGY".into()],
+            destinations: vec!["FNC".into()],
+            earliest_departure: date!(2027 - 01 - 01),
+            latest_return: date!(2027 - 03 - 28),
+            min_stay_days: 5,
+            max_stay_days: 7,
+            currency: Currency::Eur,
+        }
+    }
+
+    fn quote(origin: &str, departure_date: Date, return_date: Date) -> Quote {
+        Quote {
+            origin: origin.into(),
+            destination: "FNC".into(),
+            departure_date,
+            return_date,
+            price: 14_500,
+            currency: Currency::Eur,
+            airline: None,
+            flight_number: None,
+            stops_out: None,
+            stops_back: None,
+            duration_out_minutes: None,
+            duration_back_minutes: None,
+            observed_at: 0,
+            source: "test".into(),
+            booking_url: None,
+        }
+    }
+
+    #[test]
+    fn departure_months_stop_where_the_shortest_stay_still_fits() {
+        let query = madeira();
+        let months = [
+            date!(2027 - 01 - 01),
+            date!(2027 - 02 - 01),
+            date!(2027 - 03 - 01),
+        ];
+        assert_eq!(query.departure_months(), months);
+
+        let march_only = Query {
+            earliest_departure: date!(2027 - 03 - 20),
+            ..madeira()
+        };
+        assert_eq!(march_only.departure_months(), [date!(2027 - 03 - 01)]);
+        let too_short = Query {
+            earliest_departure: date!(2027 - 03 - 24),
+            ..madeira()
+        };
+        assert!(too_short.departure_months().is_empty());
+    }
+
+    #[test]
+    fn accepts_only_the_window_the_stay_range_and_the_airports() {
+        let query = madeira();
+        assert!(query.accepts(&quote("MXP", date!(2027 - 02 - 04), date!(2027 - 02 - 11))));
+        assert!(query.accepts(&quote("BGY", date!(2027 - 03 - 23), date!(2027 - 03 - 28))));
+        // A stay of 4 and of 8 days.
+        assert!(!query.accepts(&quote("MXP", date!(2027 - 02 - 04), date!(2027 - 02 - 08))));
+        assert!(!query.accepts(&quote("MXP", date!(2027 - 02 - 04), date!(2027 - 02 - 12))));
+        // Back after the window, leaving before it.
+        assert!(!query.accepts(&quote("MXP", date!(2027 - 03 - 25), date!(2027 - 03 - 30))));
+        assert!(!query.accepts(&quote("MXP", date!(2026 - 12 - 30), date!(2027 - 01 - 05))));
+        // Linate is in Milan, but Turin is not part of the trip.
+        assert!(query.accepts(&quote("LIN", date!(2027 - 02 - 04), date!(2027 - 02 - 11))));
+        assert!(!query.accepts(&quote("TRN", date!(2027 - 02 - 04), date!(2027 - 02 - 11))));
+    }
+
+    #[test]
+    fn the_order_of_the_airports_is_not_a_new_search() {
+        let mut reordered = madeira();
+        reordered.origins.reverse();
+        assert!(reordered.same_as(&madeira()));
+        reordered.origins.pop();
+        assert!(!reordered.same_as(&madeira()));
+    }
+}

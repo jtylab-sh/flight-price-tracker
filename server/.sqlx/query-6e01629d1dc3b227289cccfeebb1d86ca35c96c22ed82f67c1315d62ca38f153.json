@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE trips SET next_check_at = MIN(next_check_at, unixepoch())\n        WHERE user_id = ?1 AND id = ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "6e01629d1dc3b227289cccfeebb1d86ca35c96c22ed82f67c1315d62ca38f153"
+}

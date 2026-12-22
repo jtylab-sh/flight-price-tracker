@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM price_history WHERE trip_id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "bfb253e29b7ef014643249c2276354dee2c8f7fe7d3e7df4bf3ef600d901cb01"
+}

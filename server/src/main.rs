@@ -1,17 +1,20 @@
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "trips and notifications use it next")
-)]
 mod airports;
 mod auth;
+mod checker;
 mod config;
+mod dates;
 mod db;
 mod error;
 mod healthcheck;
 mod http;
+mod money;
+mod providers;
 mod server;
 mod state;
 mod telemetry;
+#[cfg(test)]
+mod testing;
+mod trips;
 
 use std::process::ExitCode;
 

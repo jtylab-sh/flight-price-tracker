@@ -1,0 +1,152 @@
+//! The trip bodies clients send. Unknown fields are refused, so a typo is an
+//! error instead of a change that silently does nothing; so is null on a
+//! field that cannot be empty.
+
+use serde::{Deserialize, Deserializer};
+use time::Date;
+use utoipa::ToSchema;
+
+use super::model::{Trip, TripType};
+use crate::money::Currency;
+
+/// A new trip. Airport codes are IATA codes of airports, any case.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NewTrip {
+    pub name: Option<String>,
+    #[serde(default)]
+    pub trip_type: TripType,
+    pub origins: Vec<String>,
+    pub destinations: Vec<String>,
+    pub earliest_departure: Date,
+    pub latest_return: Date,
+    pub min_stay_days: u16,
+    pub max_stay_days: u16,
+    /// Missing: the server's default currency.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Currency)]
+    pub currency: Option<Currency>,
+    /// Missing or null: the server's default interval. Otherwise one of its choices.
+    pub check_interval_minutes: Option<u32>,
+    #[serde(default)]
+    pub paused: bool,
+}
+
+/// Changes to a trip; what is missing stays as it is. A change to the
+/// airports, dates, stay or currency starts the trip's prices over; the
+/// order of the airports does not count.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TripChanges {
+    /// Null removes the name.
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<String>)]
+    pub name: Option<Option<String>>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Vec<String>)]
+    pub origins: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Vec<String>)]
+    pub destinations: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Date)]
+    pub earliest_departure: Option<Date>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Date)]
+    pub latest_return: Option<Date>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = u16)]
+    pub min_stay_days: Option<u16>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = u16)]
+    pub max_stay_days: Option<u16>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Currency)]
+    pub currency: Option<Currency>,
+    /// Null goes back to the server's default.
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<u32>)]
+    pub check_interval_minutes: Option<Option<u32>>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = bool)]
+    pub paused: Option<bool>,
+}
+
+/// A field that is present, even as null: `Some(None)`. Missing stays `None`.
+fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer).map(Some)
+}
+
+/// A field that may be missing (`None`) but not null.
+fn not_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
+}
+
+impl TripChanges {
+    /// The trip with these changes made, to validate as a whole.
+    pub fn apply(self, trip: &Trip) -> NewTrip {
+        NewTrip {
+            name: self.name.unwrap_or_else(|| trip.name.clone()),
+            trip_type: trip.trip_type,
+            origins: self.origins.unwrap_or_else(|| trip.origins.clone()),
+            destinations: self
+                .destinations
+                .unwrap_or_else(|| trip.destinations.clone()),
+            earliest_departure: self.earliest_departure.unwrap_or(trip.earliest_departure),
+            latest_return: self.latest_return.unwrap_or(trip.latest_return),
+            min_stay_days: self.min_stay_days.unwrap_or(trip.min_stay_days),
+            max_stay_days: self.max_stay_days.unwrap_or(trip.max_stay_days),
+            currency: Some(self.currency.unwrap_or(trip.currency)),
+            check_interval_minutes: self
+                .check_interval_minutes
+                .unwrap_or(trip.check_interval_minutes),
+            paused: self.paused.unwrap_or(trip.paused),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    fn parse<T: for<'de> Deserialize<'de>>(body: Value) -> Result<T, String> {
+        serde_json::from_value(body).map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn typos_and_nulls_are_refused() {
+        let typo = parse::<TripChanges>(json!({ "origin": ["MXP"] })).unwrap_err();
+        assert!(typo.contains("unknown field `origin`"), "{typo}");
+        assert!(parse::<TripChanges>(json!({ "origins": null })).is_err());
+        assert!(parse::<TripChanges>(json!({ "paused": null })).is_err());
+        let cleared = json!({ "name": null, "checkIntervalMinutes": null });
+        let cleared = parse::<TripChanges>(cleared).unwrap();
+        assert_eq!(
+            (cleared.name, cleared.check_interval_minutes),
+            (Some(None), Some(None))
+        );
+        assert_eq!(parse::<TripChanges>(json!({})).unwrap().origins, None);
+
+        let trip = json!({
+            "origins": ["MXP"], "destinations": ["FNC"],
+            "earliestDeparture": "2027-01-01", "latestReturn": "2027-01-10",
+            "minStayDays": 5, "maxStayDays": 7,
+        });
+        assert!(parse::<NewTrip>(trip.clone()).is_ok());
+        for (field, value) in [("currency", Value::Null), ("stay", json!(5))] {
+            let mut bad = trip.clone();
+            bad[field] = value;
+            assert!(parse::<NewTrip>(bad).is_err(), "{field}");
+        }
+    }
+}

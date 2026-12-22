@@ -2,16 +2,19 @@ use std::path::Path;
 
 use axum::{
     Router,
-    body::{Body, to_bytes},
-    http::{Request, StatusCode, header},
+    body::Body,
+    http::{StatusCode, header},
     response::Response,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use crate::{db, http::app, state::AppState};
-
-const PASSWORD: &str = "correct horse battery";
+use crate::{
+    db,
+    http::app,
+    state::AppState,
+    testing::{PASSWORD, body_json, request, send, session_cookie},
+};
 
 /// A fresh install and its setup code.
 async fn new_app() -> (Router, String) {
@@ -19,26 +22,6 @@ async fn new_app() -> (Router, String) {
     let state = AppState::new(db.clone(), None);
     let code = state.auth.setup_code.offer(&db).await.unwrap().unwrap();
     (app(state, Path::new("missing")), code)
-}
-
-fn request(method: &str, path: &str, cookie: &str) -> axum::http::request::Builder {
-    Request::builder()
-        .method(method)
-        .uri(path)
-        .header(header::COOKIE, cookie)
-        .header(header::CONTENT_TYPE, "application/json")
-}
-
-async fn send(app: &Router, method: &str, path: &str, cookie: &str, body: Value) -> Response {
-    let request = request(method, path, cookie)
-        .body(Body::from(body.to_string()))
-        .unwrap();
-    app.clone().oneshot(request).await.unwrap()
-}
-
-async fn body_json(response: Response) -> Value {
-    let body = to_bytes(response.into_body(), 4096).await.unwrap();
-    serde_json::from_slice(&body).unwrap()
 }
 
 async fn status(app: &Router, cookie: &str) -> Value {
@@ -56,11 +39,6 @@ async fn set_up(app: &Router, code: &str) -> Response {
 async fn log_in(app: &Router, username: &str, password: &str) -> Response {
     let credentials = json!({ "username": username, "password": password });
     send(app, "POST", "/api/auth/login", "", credentials).await
-}
-
-fn session_cookie(response: &Response) -> String {
-    let set_cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
-    set_cookie.split(';').next().unwrap().to_owned()
 }
 
 #[tokio::test]

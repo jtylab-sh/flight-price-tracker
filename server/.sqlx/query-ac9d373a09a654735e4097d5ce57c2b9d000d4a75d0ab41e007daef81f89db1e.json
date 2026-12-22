@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)\n        VALUES (?1, ?2, ?3, ?4, ?5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "ac9d373a09a654735e4097d5ce57c2b9d000d4a75d0ab41e007daef81f89db1e"
+}

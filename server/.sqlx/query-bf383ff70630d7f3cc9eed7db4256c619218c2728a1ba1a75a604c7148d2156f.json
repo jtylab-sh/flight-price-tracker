@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT checked_at AS \"checked_at!\", price_minor AS \"price_minor!\",\n            currency AS \"currency!: Currency\"\n        FROM price_history WHERE user_id = ?1 AND trip_id = ?2 ORDER BY checked_at, id",
+  "describe": {
+    "columns": [
+      {
+        "name": "checked_at!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "price_history",
+            "name": "checked_at"
+          }
+        }
+      },
+      {
+        "name": "price_minor!",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "price_history",
+            "name": "price_minor"
+          }
+        }
+      },
+      {
+        "name": "currency!: Currency",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "price_history",
+            "name": "currency"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bf383ff70630d7f3cc9eed7db4256c619218c2728a1ba1a75a604c7148d2156f"
+}

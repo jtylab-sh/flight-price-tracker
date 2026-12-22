@@ -4,8 +4,26 @@ name: image
 # registry access). main pushes `edge` and `sha-<commit>`; a release (called
 # from release.yml) pushes the version tags (`build` and `publish`).
 on:
+  # A pull request tests the image only when what the build depends on
+  # changes: source changes are checked by the server and web workflows.
   pull_request:
-    paths: &paths
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "data/**"
+      - "server/Cargo.toml"
+      - "server/Cargo.lock"
+      - "server/build.rs"
+      - "server/rust-toolchain.toml"
+      - "web/.node-version"
+      - "web/package.json"
+      - "web/pnpm-lock.yaml"
+      - "web/pnpm-workspace.yaml"
+      - "web/patches/**"
+      - ".github/workflows/image.yml"
+  push:
+    branches: [main]
+    paths:
       - "Dockerfile"
       - ".dockerignore"
       - "LICENSE"
@@ -14,9 +32,6 @@ on:
       - "server/**"
       - "web/**"
       - ".github/workflows/image.yml"
-  push:
-    branches: [main]
-    paths: *paths
   workflow_call:
     inputs:
       version:

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM immediate_checks WHERE requested_at <= unixepoch() - 3600",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "27b14774ce4fdb760504f779bf1c7b30762fb90f2fe891a080d65872a1c2bbeb"
+}

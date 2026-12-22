@@ -1,0 +1,175 @@
+use std::time::Duration;
+
+use axum::{
+    Json,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    response::Response,
+};
+use clap::ValueEnum;
+use serde::Serialize;
+use utoipa::ToSchema;
+
+use super::{
+    IMMEDIATE_CHECKS_PER_HOUR, INTERVAL_CHOICES, MAX_TRIPS,
+    handlers::{detail, stored},
+    model::TripDetail,
+    store::{self, StoredTrip},
+    validate::{
+        MAX_AIRPORT_PAIRS, MAX_DAYS_AHEAD, MAX_NAME_LENGTH, MAX_STAY_DAYS, MAX_WINDOW_DAYS,
+    },
+};
+use crate::{
+    auth::current_user::CurrentUser,
+    dates,
+    error::{AppError, Problem, Refusal, SessionProblems},
+    http::{Id, etag},
+    money::Currency,
+    state::AppState,
+};
+
+/// What the server allows and uses for trips, so forms never hard-code it.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerInfo {
+    /// Minutes between checks of trips that do not choose an interval.
+    default_check_interval_minutes: u32,
+    /// The intervals, in minutes, a trip may choose instead.
+    check_interval_choices: Vec<u32>,
+    default_currency: Currency,
+    currencies: Vec<Currency>,
+    /// How many of the cheapest options a trip keeps.
+    cheapest_options: u16,
+    /// Whether a price source is configured. Without one, trips can be
+    /// added but no prices are checked.
+    price_source: bool,
+    /// Trips per account.
+    max_trips: u32,
+    /// Origins times destinations, at most.
+    max_airport_pairs: usize,
+    /// From the first departure day to the last return day, at most.
+    max_window_days: i64,
+    max_stay_days: u16,
+    max_name_length: usize,
+    /// How many days after today a new search may start, at most.
+    max_days_ahead: i64,
+    /// Minutes after a trip's last check before Check now is allowed.
+    check_now_gap_minutes: u64,
+    /// Immediate checks (Check now, a new trip, a changed search) per
+    /// account and hour.
+    immediate_checks_per_hour: u32,
+}
+
+/// Checks the trip as soon as the checker is free, instead of at its next
+/// check. It takes one of the account's immediate checks of this hour.
+#[utoipa::path(
+    post,
+    path = "/api/trips/{id}/check",
+    tag = "trips",
+    security(("session" = [])),
+    params(("id" = i64, Path, description = "The trip")),
+    responses(
+        (status = ACCEPTED, description = "The check is queued; the trip as it is now", body = TripDetail),
+        (status = FORBIDDEN, description = "Sent from another site's page (the cross-origin check)", body = Problem, content_type = "application/problem+json"),
+        (status = NOT_FOUND, description = "No such trip, or not yours", body = Problem, content_type = "application/problem+json"),
+        (status = CONFLICT, description = "Not possible for this trip now; `code`: `no_price_source`, `trip_over` or `trip_paused`", body = Problem, content_type = "application/problem+json"),
+        (status = TOO_MANY_REQUESTS, description = "Possible later; `code`: `checked_recently` (within `checkNowGapMinutes` of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`", body = Problem, content_type = "application/problem+json", headers(("Retry-After" = u64, description = "Seconds until it is possible"))),
+        SessionProblems,
+    ),
+)]
+pub async fn check_now(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Id(id): Id,
+) -> Result<(StatusCode, Json<TripDetail>), AppError> {
+    let trip = stored(&state.db, user.id, id).await?;
+    refuse(&state, &trip)?;
+    if let Err(retry_after) = store::take_immediate_check(&state.db, user.id).await? {
+        let reason = Refusal::HourlyChecksUsed;
+        return Err(AppError::TooSoon {
+            reason,
+            retry_after,
+        });
+    }
+    store::check_soon(&state.db, user.id, id).await?;
+    state.checker.notify_one();
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(detail(&state, user.id, id).await?),
+    ))
+}
+
+/// Why the trip cannot be checked now, if it cannot. A failing trip waits
+/// for its retry, so Check now keeps its backoff.
+fn refuse(state: &AppState, trip: &StoredTrip) -> Result<(), AppError> {
+    let conflict = if !state.trips.price_source {
+        Some(Refusal::NoPriceSource)
+    } else if trip.is_over() {
+        Some(Refusal::TripOver)
+    } else if trip.paused {
+        Some(Refusal::TripPaused)
+    } else {
+        None
+    };
+    if let Some(reason) = conflict {
+        return Err(AppError::Conflict(reason));
+    }
+    let now = dates::now();
+    let gap = i64::try_from(state.trips.check_now_gap.as_secs()).unwrap_or(i64::MAX);
+    if let Some(last) = trip.last_checked_at {
+        too_soon(last.saturating_add(gap) - now, Refusal::CheckedRecently)?;
+    }
+    if trip.last_error.is_some() {
+        too_soon(trip.next_check_at - now, Refusal::RetryScheduled)?;
+    }
+    Ok(())
+}
+
+fn too_soon(wait_secs: i64, reason: Refusal) -> Result<(), AppError> {
+    if wait_secs <= 0 {
+        return Ok(());
+    }
+    let retry_after = Duration::from_secs(wait_secs.unsigned_abs());
+    Err(AppError::TooSoon {
+        reason,
+        retry_after,
+    })
+}
+
+/// The server's trip settings and limits, for the forms of the web app.
+#[utoipa::path(
+    get,
+    path = "/api/server",
+    tag = "trips",
+    security(("session" = [])),
+    params(("If-None-Match" = Option<String>, Header, description = "The ETag of an earlier answer")),
+    responses(
+        (status = OK, description = "The settings", body = ServerInfo, headers(("ETag" = String, description = "Changes when the answer does"))),
+        (status = NOT_MODIFIED, description = "Same as the answer with the ETag in `If-None-Match`"),
+        SessionProblems,
+    ),
+)]
+pub async fn server_info(
+    State(state): State<AppState>,
+    CurrentUser(_): CurrentUser,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    let settings = &state.trips;
+    let info = ServerInfo {
+        default_check_interval_minutes: settings.default_interval_minutes,
+        check_interval_choices: INTERVAL_CHOICES.to_vec(),
+        default_currency: settings.default_currency,
+        currencies: Currency::value_variants().to_vec(),
+        cheapest_options: settings.cheapest_options,
+        price_source: settings.price_source,
+        max_trips: MAX_TRIPS,
+        max_airport_pairs: MAX_AIRPORT_PAIRS,
+        max_window_days: MAX_WINDOW_DAYS,
+        max_stay_days: MAX_STAY_DAYS,
+        max_name_length: MAX_NAME_LENGTH,
+        max_days_ahead: MAX_DAYS_AHEAD,
+        check_now_gap_minutes: settings.check_now_gap.as_secs() / 60,
+        immediate_checks_per_hour: IMMEDIATE_CHECKS_PER_HOUR,
+    };
+    etag::json(&headers, &info)
+}

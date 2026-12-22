@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,\n            return_date, price_minor, currency, airline, flight_number, stops_out, stops_back,\n            duration_out_minutes, duration_back_minutes, source, booking_url, observed_at)\n        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)\n        ON CONFLICT (trip_id, origin, destination, departure_date) DO UPDATE SET\n            return_date = excluded.return_date,\n            price_minor = excluded.price_minor, currency = excluded.currency,\n            airline = excluded.airline, flight_number = excluded.flight_number,\n            stops_out = excluded.stops_out, stops_back = excluded.stops_back,\n            duration_out_minutes = excluded.duration_out_minutes,\n            duration_back_minutes = excluded.duration_back_minutes, source = excluded.source,\n            booking_url = excluded.booking_url, observed_at = excluded.observed_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 17
+    },
+    "nullable": []
+  },
+  "hash": "5c5cd2940a39269f90ea79fa5544a33dfd6e4cb2e5602a59ea230d29d38ef17f"
+}

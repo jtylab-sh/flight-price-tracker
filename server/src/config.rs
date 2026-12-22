@@ -1,7 +1,9 @@
-use std::path::PathBuf;
+use std::{fmt, path::PathBuf};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use url::Url;
+
+use crate::{money::Currency, trips};
 
 /// Self-hosted flight price tracker.
 ///
@@ -36,6 +38,72 @@ pub struct Config {
 
     #[arg(long, env, value_enum, default_value_t = LogFormat::Pretty)]
     pub log_format: LogFormat,
+
+    /// Travelpayouts API token, the price source. Without it no prices are checked.
+    #[arg(long, env, hide_env_values = true)]
+    pub travelpayouts_token: Option<Secret>,
+
+    /// Where the Travelpayouts API is, for tests and proxies. The token is sent there.
+    #[arg(long, env, default_value = "https://api.travelpayouts.com", value_parser = http_url)]
+    pub travelpayouts_base_url: Url,
+
+    /// Minutes between price checks of trips that do not set their own (60 to 10080).
+    #[arg(
+        long,
+        env,
+        default_value_t = trips::DEFAULT_INTERVAL_MINUTES,
+        value_parser = clap::value_parser!(u32).range(trips::INTERVAL_BOUNDS),
+    )]
+    pub check_interval_minutes: u32,
+
+    /// How many of the cheapest options a trip shows (1 to 20).
+    #[arg(
+        long,
+        env,
+        default_value_t = trips::DEFAULT_CHEAPEST_OPTIONS,
+        value_parser = clap::value_parser!(u16).range(1..=20),
+    )]
+    pub cheapest_options: u16,
+
+    /// Currency of trips that do not choose one.
+    #[arg(long, env, value_enum, ignore_case = true, default_value_t = Currency::Eur)]
+    pub default_currency: Currency,
+}
+
+/// An `http` or `https` URL that paths can be added to. Credentials are
+/// refused: they would end up in logs and error messages.
+fn http_url(value: &str) -> Result<Url, String> {
+    let url = Url::parse(value).map_err(|error| error.to_string())?;
+    let web = matches!(url.scheme(), "http" | "https") && url.has_host();
+    let bare = url.query().is_none() && url.username().is_empty() && url.password().is_none();
+    if web && bare {
+        Ok(url)
+    } else {
+        Err("expected an http or https URL without a query or credentials".to_owned())
+    }
+}
+
+/// A secret from the environment. It never shows in `Debug` output, so a
+/// logged config cannot leak it.
+#[derive(Clone)]
+pub struct Secret(String);
+
+impl Secret {
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for Secret {
+    fn from(value: String) -> Self {
+        Self(value)
+    }
+}
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("[redacted]")
+    }
 }
 
 /// Without a command the server starts.
@@ -54,4 +122,33 @@ pub enum Command {
 pub enum LogFormat {
     Pretty,
     Json,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base_urls_must_be_web_addresses_without_a_query() {
+        assert!(http_url("https://proxy.example/tp").is_ok());
+        assert!(http_url("http://127.0.0.1:9000").is_ok());
+        for bad in [
+            "ftp://example.com",
+            "https://example.com/?a=1",
+            "example.com",
+            "https://user@example.com",
+        ] {
+            assert!(http_url(bad).is_err(), "{bad}");
+        }
+        // Built here: a URL with a password in the source looks like a leak.
+        let mut with_password = Url::parse("https://example.com").unwrap();
+        with_password.set_password(Some("x")).unwrap();
+        assert!(http_url(with_password.as_str()).is_err());
+    }
+
+    #[test]
+    fn secrets_stay_out_of_debug_output() {
+        let secret = Secret::from("s3cret".to_owned());
+        assert_eq!(format!("{secret:?}"), "[redacted]");
+    }
 }

@@ -1,7 +1,9 @@
 mod api;
 mod body;
 mod csrf;
+pub mod etag;
 mod health;
+mod path;
 mod static_files;
 
 use std::path::Path;
@@ -21,6 +23,7 @@ use tracing::{Span, field::Empty};
 
 pub use api::write_spec;
 pub use body::JsonBody;
+pub use path::Id;
 
 use crate::state::AppState;
 

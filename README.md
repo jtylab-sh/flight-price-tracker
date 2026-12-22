@@ -3,9 +3,9 @@
 Self-hosted flight price tracker. Add a trip, let the server watch the prices,
 and get a notification when a new lowest price shows up.
 
-**Status: early.** Version 0.1 is in progress. The server, sign-in, the web
-app shell and the container image exist; you cannot add trips or get alerts
-yet.
+**Status: early.** Version 0.1 is in progress. The server checks prices for
+trips added through the API; the web app cannot show or add trips yet, and
+there are no alerts yet.
 
 ## What works today
 
@@ -13,6 +13,13 @@ yet.
   its data in a single SQLite file.
 - Web app shell in English and Italian, with light and dark themes.
 - One account, created on first run, with password sign-in.
+- Trips in the API: one or more origin and destination airports, a date
+  window and a range of trip lengths, for example Milan (MXP, LIN, BGY) to
+  Madeira between 1 January and 28 March, 5 to 7 days.
+- A price checker that checks each trip on an interval (6 hours by default)
+  through [Travelpayouts](https://www.travelpayouts.com/), keeps the cheapest
+  options and a price history, and reuses answers so trips on the same route
+  share calls.
 - Health check and an [OpenAPI description](docs/api.md) of the API.
 
 ## Quick start
@@ -39,11 +46,16 @@ prints a new one.
 
 ## Configuration
 
-Everything is optional. The settings are environment variables, set in
-`.env`; [docs/configuration.md](docs/configuration.md) lists them all.
+Everything is optional, but without `TRAVELPAYOUTS_TOKEN` no prices are
+checked. The settings are environment variables, set in `.env`;
+[docs/configuration.md](docs/configuration.md) lists them all.
 
 | Variable | Default | What it does |
 |---|---|---|
+| `TRAVELPAYOUTS_TOKEN` | none | The price source's API token (free). Without it no prices are checked. |
+| `CHECK_INTERVAL_MINUTES` | `360` | Minutes between price checks of a trip. |
+| `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps. |
+| `DEFAULT_CURRENCY` | `EUR` | Currency of new trips. |
 | `LOG_LEVEL` | `info` | How much the server logs. |
 | `LOG_FORMAT` | `json` in the image | `json` or `pretty`. |
 

@@ -1,0 +1,169 @@
+//! The price checker: one background task that checks due trips one at a
+//! time, so a trip is never checked twice at once and the price source sees
+//! one caller. Its schedule lives in the database (`next_check_at`), so it
+//! picks up where it left off after a restart.
+
+mod options;
+mod save;
+mod schedule;
+
+#[cfg(test)]
+mod tests;
+
+use std::{any::Any, panic::AssertUnwindSafe, sync::Arc, time::Duration};
+
+use futures_util::FutureExt;
+use sqlx::SqlitePool;
+use tokio::{sync::watch, task::JoinHandle, time::sleep};
+use tracing::{error, info, instrument, warn};
+
+use crate::{
+    dates,
+    providers::{CheckFailure, Engine, QuoteError},
+    state::AppState,
+    trips::TripSettings,
+};
+use save::DueTrip;
+
+/// The longest nap: a changed clock is noticed within the hour.
+const MAX_SLEEP: Duration = Duration::from_secs(3600);
+/// The pause after a database error.
+const ERROR_SLEEP: Duration = Duration::from_secs(60);
+
+pub struct Checker {
+    engine: Engine,
+    db: SqlitePool,
+    settings: Arc<TripSettings>,
+}
+
+/// Starts the checker. It stops when `stop` changes; a check cut short is
+/// not saved and runs again at the next start.
+pub fn spawn(engine: Engine, state: &AppState, mut stop: watch::Receiver<bool>) -> JoinHandle<()> {
+    let mut checker = Checker::new(engine, state);
+    let wake = Arc::clone(&state.checker);
+    tokio::spawn(async move {
+        info!(
+            provider = checker.engine.provider_name(),
+            "price checker started"
+        );
+        loop {
+            let wait = tokio::select! {
+                _ = stop.changed() => break,
+                wait = checker.step() => wait,
+            };
+            tokio::select! {
+                _ = stop.changed() => break,
+                () = wake.notified() => {}
+                () = sleep(wait) => {}
+            }
+        }
+        info!("price checker stopped");
+    })
+}
+
+impl Checker {
+    pub fn new(engine: Engine, state: &AppState) -> Self {
+        Self {
+            engine,
+            db: state.db.clone(),
+            settings: Arc::clone(&state.trips),
+        }
+    }
+
+    /// Checks the trip that is due first, if it is due. Returns how long to
+    /// wait before the next step; a request that makes a trip due sooner
+    /// wakes the checker early.
+    pub async fn step(&mut self) -> Duration {
+        let due = match save::next_due(&self.db).await {
+            Ok(Some(trip)) => trip,
+            Ok(None) => return MAX_SLEEP,
+            Err(error) => {
+                error!(error = %error, "price checker cannot read trips");
+                return ERROR_SLEEP;
+            }
+        };
+        let wait = due.next_check_at - dates::now();
+        if wait > 0 {
+            return Duration::from_secs(wait.unsigned_abs()).min(MAX_SLEEP);
+        }
+        // A bug in a check must not stop the checker: the trip is marked
+        // failed and backs off like any failure, and the rest carry on.
+        match AssertUnwindSafe(self.check(&due)).catch_unwind().await {
+            Ok(Ok(())) => Duration::ZERO,
+            Ok(Err(error)) => {
+                error!(error = %error, "price check not saved");
+                ERROR_SLEEP
+            }
+            Err(panic) => {
+                let panic = panic_message(&*panic);
+                error!(
+                    trip_id = due.id,
+                    user_id = due.user_id,
+                    panic,
+                    "price check panicked"
+                );
+                if let Err(error) = self.failed(&due, CheckFailure::Internal).await {
+                    error!(error = %error, "price check not saved");
+                }
+                ERROR_SLEEP
+            }
+        }
+    }
+
+    #[instrument(skip_all, fields(trip_id = trip.id, user_id = trip.user_id))]
+    async fn check(&mut self, trip: &DueTrip) -> Result<(), sqlx::Error> {
+        let today = dates::today();
+        let result = self.engine.quotes(&trip.query(today)).await;
+        let fetched = match result {
+            Ok(fetched) => fetched,
+            Err(error) => {
+                match &error {
+                    QuoteError::Source(source) => {
+                        warn!(failure = ?source.failure, error = %source, "price check failed");
+                    }
+                    QuoteError::Database(cause) => error!(error = %cause, "price check failed"),
+                }
+                return self.failed(trip, error.failure()).await;
+            }
+        };
+        let (calls, cached, quotes) = (fetched.calls, fetched.cached, fetched.quotes.len());
+        let now = dates::now();
+        let next = schedule::after_success(now, self.interval(trip), schedule::random());
+        let keep = self.settings.cheapest_options;
+        let saved = save::quotes(&self.db, trip, &fetched.quotes, keep, today, now, next).await?;
+        let Some(saved) = saved else {
+            info!("trip changed during its check, result dropped");
+            return Ok(());
+        };
+        info!(calls, cached, quotes, best = saved.best, "price check done");
+        // Where alerts will hook in: lower than any price found before.
+        if let (Some(best), Some(lowest)) = (saved.best, saved.lowest_before)
+            && best < lowest
+        {
+            info!(lowest_before = lowest, best, "new lowest price");
+        }
+        Ok(())
+    }
+
+    /// Records a failed check; the next try backs off.
+    async fn failed(&self, trip: &DueTrip, failure: CheckFailure) -> Result<(), sqlx::Error> {
+        let now = dates::now();
+        let failures = trip.failures.saturating_add(1);
+        let next = schedule::after_failure(now, failures, self.interval(trip), schedule::random());
+        save::failure(&self.db, trip, failure, now, next).await
+    }
+
+    fn interval(&self, trip: &DueTrip) -> u32 {
+        trip.check_interval_minutes
+            .unwrap_or(self.settings.default_interval_minutes)
+    }
+}
+
+/// The message of a panic, when it has one.
+fn panic_message(panic: &(dyn Any + Send)) -> &str {
+    panic
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("no message")
+}

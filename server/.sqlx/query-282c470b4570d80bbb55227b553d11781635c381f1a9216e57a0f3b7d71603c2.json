@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO immediate_checks (user_id, requested_at) SELECT ?1, unixepoch()\n        WHERE (SELECT COUNT(*) FROM immediate_checks WHERE user_id = ?1) < ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "282c470b4570d80bbb55227b553d11781635c381f1a9216e57a0f3b7d71603c2"
+}
