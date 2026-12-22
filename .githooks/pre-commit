@@ -1,0 +1,40 @@
+#!/bin/sh
+# Cheap checks on what is about to be committed. CI runs the full set; this
+# catches the mistakes that most often cost a CI run, and a secret before it
+# leaves the machine.
+#
+# Turn it on once per clone:   git config core.hooksPath .githooks
+# A tool that is not installed is skipped with a note.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+note() { printf 'pre-commit: %s\n' "$*" >&2; }
+staged() { git diff --cached --name-only --diff-filter=ACMR -- "$@" | grep -q .; }
+
+# 1. No secrets in the staged changes. False alarms: .betterleaks.toml.
+if command -v betterleaks >/dev/null 2>&1; then
+  betterleaks git --pre-commit --staged --redact --no-banner \
+    --config .betterleaks.toml
+else
+  note "betterleaks is not installed, secret scan skipped"
+fi
+
+# 2. Rust code is formatted, as `cargo fmt --check` wants in CI. Needs only
+# rustfmt, not cargo. It reads the files on disk, not the staged copies.
+if staged 'server/*.rs'; then
+  if command -v rustfmt >/dev/null 2>&1; then
+    cd server
+    edition=$(sed -n 's/^edition *= *"\(.*\)"/\1/p' Cargo.toml)
+    set --
+    for root in src/main.rs src/lib.rs src/bin/*.rs build.rs tests/*.rs; do
+      if [ -f "$root" ]; then set -- "$@" "$root"; fi
+    done
+    if ! rustfmt --check --edition "$edition" "$@"; then
+      note "Rust code is not formatted. In server/, run: cargo fmt"
+      note "(without cargo: rustfmt --edition $edition $*)"
+      exit 1
+    fi
+  else
+    note "rustfmt is not installed, format check skipped"
+  fi
+fi

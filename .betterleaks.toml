@@ -1,0 +1,8 @@
+# What the secret scan in .githooks/pre-commit (betterleaks) does not flag.
+# Only places that hold interface text, never credentials.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Interface text: labels such as \"Password\" are not passwords"
+paths = ['''^web/src/app/i18n/messages/[A-Za-z-]+\.json$''']

@@ -4,7 +4,7 @@ import en from "../web/src/app/i18n/messages/en.json" with { type: "json" };
 import { CATALOGS } from "./trip.ts";
 
 // Lives only in the throwaway database of one CI run.
-const ACCOUNT = { username: "demo", password: "screenshots-demo-password" };
+const ACCOUNT = { username: "demo", password: "screenshots-demo-password" }; // betterleaks:allow
 
 const text = en.auth;
 

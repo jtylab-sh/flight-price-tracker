@@ -69,6 +69,28 @@ The web commands first run `pnpm gen:api`, which writes the API types to
 `web/src/api/schema.d.ts` from `docs/openapi.json`. The generated file is not
 committed.
 
+### Commit hook
+
+`.githooks/pre-commit` runs two cheap checks before each commit, so they do
+not cost a CI run. Turn it on once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+- **Secrets**: [betterleaks](https://github.com/betterleaks/betterleaks)
+  scans the staged changes. A false alarm goes in `.betterleaks.toml` (a
+  path) or gets a `betterleaks:allow` comment on its line.
+- **Rust formatting**: `rustfmt --check` on the server, the same result as
+  `cargo fmt --check`. It needs only `rustfmt`, so it also works on a machine
+  that has no `cargo`. Use the `rustfmt` of the Rust version pinned in
+  `server/rust-toolchain.toml` (rustup picks it by itself); another version
+  can format differently, and CI has the last word.
+
+A tool that is not installed is skipped with a note. The hook does not
+replace CI: tests, Clippy, the SQL query data and the OpenAPI file are
+checked only there.
+
 ## SQL query data (`server/.sqlx`)
 
 Queries are checked at compile time by sqlx's macros. With `DATABASE_URL` set

@@ -44,6 +44,11 @@ notifies you through Apprise when a new lowest price shows up.
    workflow (see `docs/development.md`, Screenshots): when a screen they
    show changes, run it on the branch and commit the refreshed, resized
    pictures in the same PR.
+6. Turn the commit hook on once per clone: `git config core.hooksPath
+   .githooks`. It scans staged changes for secrets (betterleaks) and checks
+   Rust formatting (rustfmt), so those mistakes do not cost a CI run. Do not
+   get past a finding with `--no-verify`: fix it, or for a false alarm add it
+   to `.betterleaks.toml` and say why in the PR.
 
 ## Code rules (both sides)
 
