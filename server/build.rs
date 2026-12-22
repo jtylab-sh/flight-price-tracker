@@ -1,4 +1,4 @@
-// `sqlx::migrate!` embeds the migrations at compile time; rebuild when they change.
+// `sqlx::migrate!` embeds the schema at compile time; rebuild when it changes.
 fn main() {
     println!("cargo:rerun-if-changed=migrations");
 }

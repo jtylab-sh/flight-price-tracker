@@ -65,7 +65,7 @@ async fn a_safety_list_restarts_trips_when_what_is_left_out_changes() {
     let (app, db, ada, _) = ada(&apprise).await;
     check(&db, 14_200).await;
     let revision = || scalar(&db, "SELECT search_revision FROM trips");
-    // An account from before the lists (made in the database): none is on.
+    // An account made in the database, with no list on.
     let before = body_json(send(&app, "GET", BLOCKED, &ada, Value::Null).await).await;
     let eu = &before["safetyLists"][0];
     assert_eq!(

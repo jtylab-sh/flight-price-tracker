@@ -54,6 +54,20 @@ notifies you through Apprise when a new lowest price shows up.
    get past a finding with `--no-verify`: fix it, or for a false alarm add it
    to `.betterleaks.toml` and say why in the PR.
 
+## Before 1.0: no upgrade path
+
+Until 1.0 nobody but the owner runs the app, so nothing is kept only so that
+an older build's data keeps working:
+
+- Change the schema in place (`server/migrations/0001_schema.sql`); never add
+  a migration. ANY edit of that file, a comment or whitespace included,
+  makes the server refuse every existing database; delete it and reseed it
+  (`scripts/seed.ts`, see `docs/development.md`).
+- Remove what is not needed instead of keeping it for compatibility: no
+  upgrade code, defaults for older data, or notes about upgrading.
+
+At 1.0 this rule ends and upgrades get a real migration path.
+
 ## Code rules (both sides)
 
 - Reuse first. Look for an existing helper, hook, component or type before
@@ -74,10 +88,10 @@ notifies you through Apprise when a new lowest price shows up.
 
 - Errors: one `AppError` type that maps to an HTTP status and a JSON problem
   body. No `unwrap` or `expect` outside tests and startup.
-- Database: plain SQL migrations in `server/migrations`, queries checked at
-  compile time with sqlx (`.sqlx/` offline data is committed). Every user-owned
-  table carries `user_id` from day one. Prices are integers in minor units plus
-  a currency code.
+- Database: one schema, `server/migrations/0001_schema.sql`, queries checked
+  at compile time with sqlx (`.sqlx/` offline data is committed). Every
+  user-owned table carries `user_id` from day one. Prices are integers in
+  minor units plus a currency code.
 - Endpoints that need an account take the `CurrentUser` extractor
   (`auth::current_user`), which answers 401 without a session, and scope
   every query to its user id. State-changing requests pass a cross-origin

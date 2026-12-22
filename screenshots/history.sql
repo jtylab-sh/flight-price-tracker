@@ -4,7 +4,7 @@
 -- on, so this moves that check to just before the page's clock, and adds
 -- the earlier checks a trip checked every 6 hours would have had, so the
 -- chart has a history. What each source did is the server's own record.
--- Mirrors the tables of server/migrations.
+-- Mirrors the tables of server/migrations/0001_schema.sql.
 .timeout 5000
 BEGIN;
 

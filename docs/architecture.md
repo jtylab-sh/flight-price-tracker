@@ -18,8 +18,11 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 - **API description**: handlers are annotated with utoipa. The same router
   produces the OpenAPI description, so it cannot drift from the code. It is
   committed as `docs/openapi.json`.
-- **Database**: SQLite through sqlx, in WAL mode. Plain SQL migrations in
-  `server/migrations` are embedded in the binary and applied at startup.
+- **Database**: SQLite through sqlx, in WAL mode. One schema,
+  `server/migrations/0001_schema.sql`, embedded in the binary and applied to
+  a new database. Before 1.0 it is edited in place: a database made from
+  another version of it is refused at startup with its file name, never
+  changed or deleted.
 - **Config**: one clap struct (`config.rs`) read from the environment.
 - **Logs**: `tracing`, set up once in `telemetry.rs`, written to stderr.
 - **Errors**: one `AppError` type, answered as `application/problem+json`,
@@ -225,16 +228,15 @@ trip compares its own filters.
   airline of each check's best option) or in `trip_options` forget them
   (`trips::forget_airlines`): their options go, the lowest price becomes
   the lowest of the history not set by them (none left: a quiet start),
-  and no history point is ever deleted. History rows from before that
-  column, and a lowest price whose points were pruned, have no airline to
-  trace, so for those only the kept options tell. An airline that leaves
+  and no history point is ever deleted. A history row whose source named
+  no airline, and a lowest price whose points were pruned, have no airline
+  to trace, so for those only the kept options tell. An airline that leaves
   the list changes nothing. The refresh records
   `attempted_at` before downloading, so one that ends the process is not
   repeated at every start. Only the EU Air
   Safety List (Annex A, airlines banned outright) for now. A list is turned
-  on per account (`users.safety_lists`, keys joined by commas): on for the
-  account made at setup, off for accounts from before the lists, so an
-  upgrade changes nobody's prices. A new list is a seed file, a variant of
+  on per account (`users.safety_lists`, keys joined by commas), every list
+  from the start. A new list is a seed file, a variant of
   `SafetyListId` with its two `match` arms and an `Official` (page, sheet,
   header texts, landmarks), and its EN and IT names in the web catalogs. Limits: an airline without an IATA code never shows up in
   prices, so it is not needed; a country banned as a whole can have

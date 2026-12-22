@@ -8,7 +8,7 @@ same name, for example `--log-level debug`.
 | Variable | Default | What it does |
 |---|---|---|
 | `PORT` | `8080` | Port the HTTP server listens on. |
-| `DATABASE_URL` | `sqlite:///data/fpt.db` | SQLite database. The file is created if missing, and migrations run at startup. |
+| `DATABASE_URL` | `sqlite:///data/fpt.db` | SQLite database. The file is created if missing. Before 1.0 a database from a version with another schema is not upgraded: the server stops at start, naming the file; delete it and set the app up again. |
 | `WEB_DIST` | `/app/web` | Folder of the built web app. Without an `index.html` there, only the API is served and a warning is logged. |
 | `LOG_LEVEL` | `info` | Log filter: `error`, `warn`, `info`, `debug` or `trace`, optionally per module, for example `info,tower_http=debug` to log every request. |
 | `LOG_FORMAT` | `pretty` (`json` in the image) | `pretty` for people, `json` for log collectors. |

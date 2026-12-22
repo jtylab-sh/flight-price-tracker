@@ -5,30 +5,14 @@ import type { Page } from "playwright";
 import en from "../web/src/app/i18n/messages/en.json" with { type: "json" };
 import it from "../web/src/app/i18n/messages/it.json" with { type: "json" };
 import type { Language } from "../web/src/app/i18n/language.ts";
+import { MADEIRA } from "../scripts/demo.ts";
 
 export const CATALOGS = { en, it } satisfies Record<Language, typeof en>;
 
-/**
- * What the page's clock says for the whole run: when it started. The server
- * runs on the real clock, so everything is dated from the day of the run.
- */
-export const NOW = new Date();
-
-/** The UTC day `days` after the run started, as year, month and day. */
-function ahead(days: number) {
-  const date = new Date(NOW.getTime() + days * 86_400_000);
-  return [date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate()];
-}
-
-// The Madeira trip's window: six weeks, starting three weeks after the run.
-const WINDOW = { start: ahead(21), end: ahead(63) };
-
-/** The digits of a day in the order the date field of `language` takes them. */
-function typed(language: Language, [year, month, day]: readonly number[]) {
-  const pad = (n = 0) => String(n).padStart(2, "0");
-  return language === "en"
-    ? `${pad(month)}${pad(day)}${String(year)}`
-    : `${pad(day)}${pad(month)}${String(year)}`;
+/** The digits of a YYYY-MM-DD day in the order the date field of `language` takes them. */
+function typed(language: Language, date: string) {
+  const [year, month, day] = date.split("-");
+  return language === "en" ? `${month}${day}${year}` : `${day}${month}${year}`;
 }
 
 async function pickAirport(page: Page, field: string, code: string) {
@@ -39,21 +23,25 @@ async function pickAirport(page: Page, field: string, code: string) {
 /** Fills the Add trip form with the Madeira trip, without saving it. */
 export async function fillTrip(page: Page, language: Language) {
   const text = CATALOGS[language].tripForm;
-  await pickAirport(page, text.origins, "MXP");
-  await pickAirport(page, text.origins, "LIN");
-  await pickAirport(page, text.origins, "BGY");
-  await pickAirport(page, text.destinations, "FNC");
+  for (const code of MADEIRA.origins) {
+    await pickAirport(page, text.origins, code);
+  }
+  for (const code of MADEIRA.destinations) {
+    await pickAirport(page, text.destinations, code);
+  }
   await page
     .getByRole("group", { name: text.window, exact: true })
     .getByRole("spinbutton")
     .first()
     .click();
   await page.keyboard.type(
-    typed(language, WINDOW.start) + typed(language, WINDOW.end),
+    typed(language, MADEIRA.earliestDeparture) +
+      typed(language, MADEIRA.latestReturn),
   );
-  await page.getByLabel(text.minDays, { exact: true }).fill("5");
-  await page.getByLabel(text.maxDays, { exact: true }).fill("7");
-  await page.getByLabel(text.name, { exact: true }).fill("Madeira");
+  const { minStayDays, maxStayDays, name } = MADEIRA;
+  await page.getByLabel(text.minDays, { exact: true }).fill(`${minStayDays}`);
+  await page.getByLabel(text.maxDays, { exact: true }).fill(`${maxStayDays}`);
+  await page.getByLabel(text.name, { exact: true }).fill(name);
   // Leave the last field, so its value is committed and nothing has focus.
   await page.getByRole("heading", { level: 1 }).click();
 }
@@ -77,9 +65,20 @@ export async function pickSources(page: Page, language: Language) {
   await page.getByRole("heading", { level: 1 }).click();
 }
 
-/** A weekday's short name in `language`, as the form's boxes show it; Monday is 0. */
-function weekday(language: Language, index: number) {
-  const day = new Date(Date.UTC(2024, 0, 1 + index));
+const WEEKDAYS = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+];
+
+/** A weekday's short name in `language`, as the form's boxes show it. */
+function weekday(language: Language, name: string) {
+  // 1 January 2024 was a Monday.
+  const day = new Date(Date.UTC(2024, 0, 1 + WEEKDAYS.indexOf(name)));
   return new Intl.DateTimeFormat(language, {
     weekday: "short",
     timeZone: "UTC",
@@ -95,16 +94,22 @@ function weekday(language: Language, index: number) {
 export async function setFilters(page: Page, language: Language) {
   await fillTrip(page, language);
   const text = CATALOGS[language].filters;
+  const { maxStops, maxTravelMinutes, departureWeekdays, passengers } = MADEIRA;
   await page.locator("summary", { hasText: text.title }).click();
   await page.getByRole("button", { name: text.anyStops }).click();
-  // Any, direct only, then up to 1 stop.
-  await page.getByRole("option").nth(2).click();
-  await page.getByLabel(text.travel, { exact: true }).fill("8");
+  // Any, direct only, then up to 1 and 2 stops.
+  await page
+    .getByRole("option")
+    .nth(maxStops + 1)
+    .click();
+  await page
+    .getByLabel(text.travel, { exact: true })
+    .fill(`${maxTravelMinutes / 60}`);
   const leave = page.getByRole("group", { name: text.leaveOn, exact: true });
-  for (const day of [1, 3, 4]) {
+  for (const day of departureWeekdays) {
     await leave.locator("label", { hasText: weekday(language, day) }).click();
   }
-  await page.getByLabel(text.passengers, { exact: true }).fill("2");
+  await page.getByLabel(text.passengers, { exact: true }).fill(`${passengers}`);
   await page.getByRole("heading", { level: 1 }).click();
 }
 

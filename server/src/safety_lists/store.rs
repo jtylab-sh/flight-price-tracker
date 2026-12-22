@@ -150,9 +150,9 @@ pub async fn replace(
         let added = serde_json::to_string(&added)?;
         // Trips of accounts with the list on, not over (the checker's rule),
         // with an added airline in their history or kept options, in any
-        // case. History rows from before `price_history.airline` have none,
-        // and a lowest price whose history points were pruned has none
-        // either: for those only the kept options tell.
+        // case. A history row whose source named no airline has none, and
+        // a lowest price whose history points were pruned has none either:
+        // for those only the kept options tell.
         concerned = sqlx::query_scalar!(
             r#"SELECT id AS "id!" FROM trips
             WHERE date(latest_return, -min_stay_days || ' days') >= date(?3, 'unixepoch')

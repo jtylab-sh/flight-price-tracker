@@ -11,7 +11,7 @@ Read [`AGENTS.md`](../AGENTS.md) first: it has the rules every change follows.
 | `data/airports.json` | The airport list. The server embeds it, the web app loads it on demand. |
 | `data/airlines.tsv` | Airline names by IATA code. The server embeds it. |
 | `data/safety-lists/` | The airlines on each official safety list, one file per list. The server embeds them. |
-| `scripts/` | `update-airports.ts` and `update-airlines.ts`, which rebuild those files, and their shared helpers: TypeScript that Node runs directly. |
+| `scripts/` | `update-airports.ts` and `update-airlines.ts`, which rebuild those files, and their shared helpers; `seed.ts` and its data, `demo.ts`. TypeScript that Node runs directly. |
 | `screenshots/` | The Playwright script that takes pictures of the web app, run in CI. |
 | `docs/` | These docs and `openapi.json`. |
 | `Dockerfile`, `compose.yaml`, `.env.example` | The container image and how people run it. |
@@ -57,6 +57,33 @@ the files in `server/tests/fixtures/` (Travelpayouts: a real answer;
 Ryanair: real answers, trimmed; SerpApi: written from its documentation,
 never called).
 
+## Wipe and reseed
+
+Before 1.0 a database is never upgraded: the schema
+(`server/migrations/0001_schema.sql`) is edited in place, and the server
+refuses to start on a database made from another version of it, naming the
+file. Any edit of that file counts, a comment or whitespace included.
+Delete the
+database and seed it again:
+
+```sh
+rm -f server/fpt.db server/fpt.db-wal server/fpt.db-shm
+# start the server, then, with the setup code from its log:
+FPT_USERNAME=me FPT_PASSWORD='a long password' FPT_SETUP_CODE=... \
+  node scripts/seed.ts
+```
+
+`scripts/seed.ts` talks to the running server's API (`FPT_URL`,
+`http://localhost:8080` by default, no path): it creates the admin on a
+fresh server (or signs in), saves the addresses in `FPT_NOTIFICATION_URLS`
+(Apprise URLs separated by spaces, optional) and adds the demo trips the
+account does not have by name, their dates counted from today. Running it
+again changes nothing. It is for development and demo servers. The trips
+are in `scripts/demo.ts`; the screenshots add the same Madeira trip. For
+prices without a real source, run
+`node screenshots/fake-sources.ts` and point the server at it as the
+`screenshots` workflow does.
+
 ## Checks
 
 These are the commands CI runs.
@@ -97,17 +124,17 @@ checked only there.
 Queries are checked at compile time by sqlx's macros. With `DATABASE_URL` set
 they check against that database; without it they read `server/.sqlx`, which
 is committed so the image and contributors without a database can build. After
-changing a query or a migration, refresh it:
+changing a query or the schema, refresh it:
 
 ```sh
 cd server
-rm -f dev.db && for f in migrations/*.sql; do sqlite3 dev.db < "$f"; done
+rm -f dev.db && sqlite3 dev.db < migrations/0001_schema.sql
 rm -rf .sqlx && mkdir .sqlx
 DATABASE_URL=sqlite://dev.db SQLX_OFFLINE_DIR=$PWD/.sqlx cargo check --all-targets
 ```
 
 Without Rust, let CI do it: the `server` workflow builds the database from the
-migrations, fails when `.sqlx` is out of date and uploads the fresh files as
+schema, fails when `.sqlx` is out of date and uploads the fresh files as
 the `sqlx` artifact (`gh run download <run id> -n sqlx -D server/.sqlx`).
 
 ## OpenAPI file
@@ -372,9 +399,7 @@ changes.
 Conventional Commit titles on `main` and keeps a release pull request open.
 It sets one version for the whole repository in `server/Cargo.toml`,
 `server/Cargo.lock`, `web/package.json` and `docs/openapi.json`, and writes
-`CHANGELOG.md`. The `simple` release type would also update a `version.txt`
-at the root; the repository has none, and none is created. The first release
-is `0.1.0`.
+`CHANGELOG.md`. The first release is `0.1.0`.
 
 Merging the release pull request tags `vX.Y.Z`, creates the GitHub release
 with `compose.yaml` and the env file (as `env.example`) attached, and builds the image from the
@@ -388,15 +413,6 @@ A change that touches only configuration does not refresh an open release
 pull request. Edit its description by hand, then run the `release` workflow
 again: it has no manual trigger, so re-run its latest run on `main`
 (`gh run rerun <run id>`).
-
-### Turning releases on (owner)
-
-1. In the organization settings, Actions, General, Workflow permissions:
-   allow GitHub Actions to create and approve pull requests. The organization
-   forbids it today, and the repository cannot override that.
-2. In the repository settings, Secrets and variables, Actions, Variables: add
-   `RELEASE_PLEASE_ENABLED` with the value `true`. Until then the `release`
-   workflow skips its jobs.
 
 ## Dependency updates
 

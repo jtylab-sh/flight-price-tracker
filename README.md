@@ -28,9 +28,8 @@ destinations, more accounts with passkeys, and access for AI agents.
   per person, with about what the party pays).
 - **Airlines you never want**: a list in Settings that applies to every
   trip, plus a switch that leaves out every airline banned in the EU (the EU
-  Air Safety List, which the server refreshes every week). The switch
-  is on for the account made at setup on a new install; an upgraded install
-  keeps it off until it is turned on in Settings.
+  Air Safety List, which the server refreshes every week), on from the
+  start.
 - **Trips you control**: edit, pause, resume or delete a trip at any time.
 - **Best price and history**: each trip shows the cheapest options with
   their dates, flights, stops and travel time, a booking link, and a chart of
@@ -225,6 +224,23 @@ Set `PUBLIC_URL` to the address you open the app at (for example
 reverse proxy that rewrites the `Host` header it is needed for sign-in too.
 Lost the password? `docker compose exec app /app/fpt reset-password <username>`
 prints a new one.
+
+Before 1.0 databases are not upgraded: when a new version changes the
+schema, the app stops at start, logs the database file and keeps
+restarting. Delete the database (trips, history and account go with it),
+then open the app and create your account again with the new setup code:
+
+```sh
+docker compose stop app
+docker run --rm -v flights_data:/data alpine \
+  rm -f /data/fpt.db /data/fpt.db-wal /data/fpt.db-shm
+docker compose up -d
+```
+
+With a folder mounted at `/data` instead of the volume, `rm -f` those three
+files in it. `scripts/seed.ts` fills a development or demo server with demo
+trips ([Wipe and reseed](docs/development.md#wipe-and-reseed)); it is not
+for a real install.
 
 To back up, stop the app and copy its volume, named after the folder
 (`docker volume ls` shows it), here `flights_data`:

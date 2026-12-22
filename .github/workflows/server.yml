@@ -48,12 +48,12 @@ jobs:
         run: cargo fmt --check
 
       # The query macros check SQL against a database built from the
-      # migrations, and write what they learn to .sqlx/ for offline builds
+      # schema, and write what they learn to .sqlx/ for offline builds
       # (the image, a contributor without the database).
       - name: Database for the query macros
         if: ${{ !cancelled() }}
         run: |
-          python3 -c 'import glob, sqlite3, sys; db = sqlite3.connect(sys.argv[1]); [db.executescript(open(f).read()) for f in sorted(glob.glob("migrations/*.sql"))]' "$RUNNER_TEMP/sqlx.db"
+          python3 -c 'import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(open("migrations/0001_schema.sql").read())' "$RUNNER_TEMP/sqlx.db"
           rm -rf .sqlx && mkdir .sqlx
 
       # The steps below run even when an earlier one failed, so one run reports every problem.

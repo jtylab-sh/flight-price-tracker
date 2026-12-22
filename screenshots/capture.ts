@@ -15,7 +15,8 @@ import {
   signIn,
 } from "./account.ts";
 import { shots, type Shot, type Stage } from "./shots.ts";
-import { addTrip, backdateChecks, NOW, waitForPrices } from "./trip.ts";
+import { NOW } from "../scripts/demo.ts";
+import { addTrip, backdateChecks, waitForPrices } from "./trip.ts";
 import {
   contextOptions,
   fileName,
