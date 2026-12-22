@@ -9,7 +9,7 @@
       "initial-version": "0.1.0",
       "extra-files": [
         { "type": "toml", "path": "server/Cargo.toml", "jsonpath": "$.package.version" },
-        { "type": "toml", "path": "server/Cargo.lock", "jsonpath": "$.package[?(@.name === 'fpt')].version" },
+        { "type": "toml", "path": "server/Cargo.lock", "jsonpath": "$.package[?(@.name.value === 'fpt')].version" },
         { "type": "json", "path": "web/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "docs/openapi.json", "jsonpath": "$.info.version" }
       ]
