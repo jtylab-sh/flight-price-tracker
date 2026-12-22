@@ -1,0 +1,98 @@
+.section {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  max-width: 40rem;
+}
+
+.section h2 {
+  font: var(--md-sys-typescale-title-large);
+}
+
+.off {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.masked {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* The outlined text field of ui/TextField, with a text area. */
+.field {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  width: min(40rem, 100%);
+}
+
+.label {
+  position: absolute;
+  top: -0.5rem;
+  left: var(--space-3);
+  padding: 0 var(--space-1);
+  background: var(--field-surface, var(--md-sys-color-surface));
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.input {
+  min-height: 3.5rem;
+  padding: var(--space-4);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-body-large);
+  resize: vertical;
+  outline: none;
+}
+
+.input[data-hovered] {
+  border-color: var(--md-sys-color-on-surface);
+}
+
+.input[data-focused] {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+}
+
+.field:focus-within .label {
+  color: var(--md-sys-color-primary);
+}
+
+.input[data-invalid] {
+  border-color: var(--md-sys-color-error);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-error);
+}
+
+.field[data-invalid] .label,
+.error {
+  color: var(--md-sys-color-error);
+}
+
+.description,
+.error {
+  padding: 0 var(--space-4);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.description {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.field[data-invalid] .description {
+  display: none;
+}
+
+/* About the height of the section with no URLs yet. */
+.skeleton {
+  width: min(40rem, 100%);
+  height: 14rem;
+}

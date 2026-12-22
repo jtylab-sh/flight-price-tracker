@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { createBrowserRouter, redirect } from "react-router";
+import { settingsLoader } from "../features/settings/loaders";
 import {
   editTripLoader,
   newTripLoader,
@@ -84,6 +85,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: "settings",
+                loader: settingsLoader,
                 ...page(async () => (await loadSettingsPage()).SettingsPage),
               },
               {

@@ -1,0 +1,290 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT a.id AS \"id!\", a.trip_id AS \"trip_id!\",\n            a.kind AS \"kind!: AlertKind\", a.price_minor AS \"price_minor!\",\n            a.previous_minor AS \"previous_minor?\", a.currency AS \"currency!: Currency\",\n            a.origin AS \"origin!\", a.destination AS \"destination!\",\n            a.departure_date AS \"departure_date!: Date\", a.return_date AS \"return_date!: Date\",\n            a.airline AS \"airline?\", a.stops_out AS \"stops_out?: u8\",\n            a.stops_back AS \"stops_back?: u8\", a.booking_url AS \"booking_url?\",\n            a.created_at AS \"created_at!\", a.done_urls AS \"done_urls!\",\n            a.failed_urls AS \"failed_urls!\", a.refused_urls AS \"refused_urls!\",\n            u.locale AS \"locale!: Locale\",\n            u.apprise_urls AS \"apprise_urls?\", t.name AS \"trip_name?\",\n            t.origins AS \"origins!\", t.destinations AS \"destinations!\"\n        FROM alerts a JOIN users u ON u.id = a.user_id JOIN trips t ON t.id = a.trip_id\n        WHERE a.sent_at IS NULL AND a.failed_at IS NULL AND a.next_attempt_at <= ?1\n        ORDER BY a.next_attempt_at, a.id LIMIT ?2",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "trip_id!",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "trip_id"
+          }
+        }
+      },
+      {
+        "name": "kind!: AlertKind",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "price_minor!",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "price_minor"
+          }
+        }
+      },
+      {
+        "name": "previous_minor?",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "previous_minor"
+          }
+        }
+      },
+      {
+        "name": "currency!: Currency",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "currency"
+          }
+        }
+      },
+      {
+        "name": "origin!",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "origin"
+          }
+        }
+      },
+      {
+        "name": "destination!",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "destination"
+          }
+        }
+      },
+      {
+        "name": "departure_date!: Date",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "departure_date"
+          }
+        }
+      },
+      {
+        "name": "return_date!: Date",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "return_date"
+          }
+        }
+      },
+      {
+        "name": "airline?",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "airline"
+          }
+        }
+      },
+      {
+        "name": "stops_out?: u8",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "stops_out"
+          }
+        }
+      },
+      {
+        "name": "stops_back?: u8",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "stops_back"
+          }
+        }
+      },
+      {
+        "name": "booking_url?",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "booking_url"
+          }
+        }
+      },
+      {
+        "name": "created_at!",
+        "ordinal": 14,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "name": "done_urls!",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "done_urls"
+          }
+        }
+      },
+      {
+        "name": "failed_urls!",
+        "ordinal": 16,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "failed_urls"
+          }
+        }
+      },
+      {
+        "name": "refused_urls!",
+        "ordinal": 17,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "refused_urls"
+          }
+        }
+      },
+      {
+        "name": "locale!: Locale",
+        "ordinal": 18,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "locale"
+          }
+        }
+      },
+      {
+        "name": "apprise_urls?",
+        "ordinal": 19,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "apprise_urls"
+          }
+        }
+      },
+      {
+        "name": "trip_name?",
+        "ordinal": 20,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "origins!",
+        "ordinal": 21,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "origins"
+          }
+        }
+      },
+      {
+        "name": "destinations!",
+        "ordinal": 22,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "destinations"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "cf8a0fc9d05417dab44281fd75081e3d645a8060100237d8b6680e4061ec2b49"
+}

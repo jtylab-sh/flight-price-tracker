@@ -4,13 +4,13 @@ import { loadTripPage } from "../../../../app/routeModules";
 import { logger } from "../../../../lib/logger";
 import { ButtonLink } from "../../../../ui/ButtonLink";
 import { EmptyTrips } from "../../components/EmptyTrips";
-import { LoadError } from "../../components/LoadError";
+import { LoadError } from "../../../../ui/LoadError";
 import { NoSourceNotice } from "../../components/NoSourceNotice";
 import { TripCard } from "../../components/TripCard";
 import { TripListSkeleton } from "../../components/TripListSkeleton";
 import { serverInfoQuery, tripQuery, tripsQuery } from "../../queries";
 import { tripStatus, type Trip } from "../../trips";
-import { useNow } from "../../useNow";
+import { useNow } from "../../../../lib/now";
 import styles from "./index.module.css";
 
 export function TripsPage() {

@@ -17,7 +17,7 @@ use tracing::debug;
 use url::Url;
 
 use super::{BoxFuture, Capabilities, CheckFailure, FetchError, Provider, Query, Quote, Request};
-use crate::{dates, error::BoxError};
+use crate::{config, dates, error::BoxError};
 
 const NAME: &str = "travelpayouts";
 /// Their limit is 600 calls a minute; one a second stays far below it. Their
@@ -48,13 +48,7 @@ impl Travelpayouts {
             // A redirect would carry the token to another host.
             .redirect(redirect::Policy::none())
             .build()?;
-        // A proxy may serve the API under a path: keep it.
-        let mut base_url = base_url.clone();
-        if !base_url.path().ends_with('/') {
-            let path = format!("{}/", base_url.path());
-            base_url.set_path(&path);
-        }
-        let endpoint = base_url.join("aviasales/v3/grouped_prices")?;
+        let endpoint = config::base_url(base_url).join("aviasales/v3/grouped_prices")?;
         Ok(Self {
             client,
             token,

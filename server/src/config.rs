@@ -68,6 +68,40 @@ pub struct Config {
     /// Currency of trips that do not choose one.
     #[arg(long, env, value_enum, ignore_case = true, default_value_t = Currency::Eur)]
     pub default_currency: Currency,
+
+    /// Where the Apprise API is, for example `http://apprise:8000`. Unset or
+    /// empty: no alerts are sent.
+    #[arg(
+        long,
+        env,
+        default_value = "",
+        hide_default_value = true,
+        value_parser = optional_http_url,
+    )]
+    pub apprise_url: OptionalUrl,
+}
+
+/// `url` as a base that paths join onto. A proxy may serve an API under a
+/// path, and `Url::join` replaces a last segment that has no trailing slash.
+pub fn base_url(url: &Url) -> Url {
+    let mut url = url.clone();
+    if !url.path().ends_with('/') {
+        let path = format!("{}/", url.path());
+        url.set_path(&path);
+    }
+    url
+}
+
+/// A URL that may be left empty.
+#[derive(Debug, Clone)]
+pub struct OptionalUrl(pub Option<Url>);
+
+/// Like `http_url`, but empty means none, so `APPRISE_URL=` turns alerts off.
+fn optional_http_url(value: &str) -> Result<OptionalUrl, String> {
+    if value.trim().is_empty() {
+        return Ok(OptionalUrl(None));
+    }
+    http_url(value).map(|url| OptionalUrl(Some(url)))
 }
 
 /// An `http` or `https` URL that paths can be added to. Credentials are
@@ -144,6 +178,14 @@ mod tests {
         let mut with_password = Url::parse("https://example.com").unwrap();
         with_password.set_password(Some("x")).unwrap();
         assert!(http_url(with_password.as_str()).is_err());
+    }
+
+    #[test]
+    fn an_empty_apprise_url_turns_alerts_off() {
+        assert!(optional_http_url("").unwrap().0.is_none());
+        let apprise = optional_http_url("http://apprise:8000").unwrap();
+        assert!(apprise.0.is_some());
+        assert!(optional_http_url("apprise:8000").is_err());
     }
 
     #[test]

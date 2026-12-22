@@ -520,6 +520,242 @@
         ]
       }
     },
+    "/api/me/notifications": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "The signed-in account's notification settings.",
+        "operationId": "read_notifications",
+        "responses": {
+          "200": {
+            "description": "The settings, URLs masked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Replaces the signed-in account's notification URLs (duplicates dropped)\nand clears `lastFailure`. They can be set while the server has no\nApprise; alerts start once it has one.",
+        "operationId": "replace_notifications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationUrls"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The settings as saved, URLs masked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than the endpoint accepts.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/me/notifications/test": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Sends a test message to the signed-in account's notification URLs, at\nmost one every 30 seconds. Delivered to every URL, it clears\n`lastFailure`.",
+        "operationId": "send_test",
+        "responses": {
+          "200": {
+            "description": "Whether Apprise delivered it, and why not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to send with; `code`: `alerts_off` (the server has no Apprise) or `no_notification_urls`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A test was sent less than 30 seconds ago; `code`: `test_sent_recently`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Seconds until the next test"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/server": {
       "get": {
         "tags": [
@@ -1290,7 +1526,8 @@
           "minStayDays",
           "maxStayDays",
           "name",
-          "checkIntervalMinutes"
+          "checkIntervalMinutes",
+          "urls"
         ]
       },
       "Health": {
@@ -1317,6 +1554,23 @@
           },
           "price": {
             "$ref": "#/components/schemas/Money"
+          }
+        }
+      },
+      "LastFailure": {
+        "type": "object",
+        "description": "An alert that was given up: Apprise refused a URL, or it still failed a\nday after the new low was found.",
+        "required": [
+          "at",
+          "error"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "$ref": "#/components/schemas/SendError"
           }
         }
       },
@@ -1441,6 +1695,61 @@
         },
         "additionalProperties": false
       },
+      "NotificationSettings": {
+        "type": "object",
+        "description": "Where the account's alerts go. The URLs are secrets: they are only ever\nshown masked.",
+        "required": [
+          "alertsAvailable",
+          "urlsSet",
+          "maskedUrls",
+          "lastFailure"
+        ],
+        "properties": {
+          "alertsAvailable": {
+            "type": "boolean",
+            "description": "Whether this server sends alerts: false without `APPRISE_URL`."
+          },
+          "lastFailure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LastFailure",
+                "description": "Set when the latest finished alert could not be delivered, until the\nURLs are saved again or a test reaches every one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maskedUrls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Each URL as its scheme and a fingerprint of its hash, for example\n`ntfy://… #3f9a1c`; nothing of the URL itself."
+          },
+          "urlsSet": {
+            "type": "boolean",
+            "description": "Whether the account has notification URLs."
+          }
+        }
+      },
+      "NotificationUrls": {
+        "type": "object",
+        "description": "New notification URLs: they replace the ones set before, and an empty\nlist removes them.",
+        "required": [
+          "urls"
+        ],
+        "properties": {
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Apprise URLs, for example `ntfy://ntfy.sh/my-topic`; at most 10.\nGeneric webhooks (`json`, `xml`, `form`, `apprise` and their `s`\nforms) are refused."
+          }
+        },
+        "additionalProperties": false
+      },
       "PriceOption": {
         "type": "object",
         "description": "A round trip a source offered.",
@@ -1555,7 +1864,7 @@
         "properties": {
           "code": {
             "$ref": "#/components/schemas/Refusal",
-            "description": "Why a valid request was refused, on the `409` and `429` of trips."
+            "description": "Why a valid request was refused, on a `409` or `429` of trips and notifications."
           },
           "detail": {
             "type": "string",
@@ -1588,7 +1897,10 @@
           "too_many_trips",
           "checked_recently",
           "retry_scheduled",
-          "hourly_checks_used"
+          "hourly_checks_used",
+          "alerts_off",
+          "no_notification_urls",
+          "test_sent_recently"
         ]
       },
       "Rule": {
@@ -1608,7 +1920,19 @@
           "shorter_than_min",
           "stay_longer_than_window",
           "in_the_past",
-          "too_far_ahead"
+          "too_far_ahead",
+          "not_an_apprise_url",
+          "scheme_not_allowed",
+          "too_many_urls"
+        ]
+      },
+      "SendError": {
+        "type": "string",
+        "description": "Why a message did not go out.",
+        "enum": [
+          "unreachable",
+          "refused",
+          "failed"
         ]
       },
       "ServerInfo": {
@@ -1706,6 +2030,30 @@
           "priceSource": {
             "type": "boolean",
             "description": "Whether a price source is configured. Without one, trips can be\nadded but no prices are checked."
+          }
+        }
+      },
+      "TestResult": {
+        "type": "object",
+        "description": "What became of a test message, sent to each URL on its own.",
+        "required": [
+          "delivered",
+          "error"
+        ],
+        "properties": {
+          "delivered": {
+            "type": "boolean"
+          },
+          "error": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SendError",
+                "description": "Why it did not reach every URL (the last failure)."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

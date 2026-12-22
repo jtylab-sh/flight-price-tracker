@@ -2,13 +2,13 @@ import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
 import { ButtonLink } from "../../../../ui/ButtonLink";
+import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
 import { FormError } from "../../../../ui/FormError";
 import { Icon } from "../../../../ui/Icon";
 import { edit, pause, playArrow, refresh } from "../../../../ui/icons";
 import { useCheckNow, useDeleteTrip, useUpdateTrip } from "../../mutations";
 import type { Trip } from "../../trips";
 import { useActionProblem } from "../../useActionProblem";
-import { ConfirmDelete } from "../ConfirmDelete";
 import styles from "./index.module.css";
 
 interface Props {
@@ -68,7 +68,7 @@ export function TripChecks({ trip, priceSource, checkNowGap, now }: Props) {
           <Icon path={edit} />
           {t("edit")}
         </ButtonLink>
-        <ConfirmDelete
+        <DeleteTrip
           isPending={remove.isPending}
           error={problemText("delete", remove)}
           onConfirm={() => {
@@ -78,6 +78,27 @@ export function TripChecks({ trip, priceSource, checkNowGap, now }: Props) {
       </div>
       {problem && <FormError>{problem}</FormError>}
     </section>
+  );
+}
+
+interface DeleteProps {
+  isPending: boolean;
+  error: string | null;
+  onConfirm: () => void;
+}
+
+/** Delete, after a confirmation that names what goes with the trip. */
+function DeleteTrip(props: DeleteProps) {
+  const t = useTranslations("trip");
+  return (
+    <ConfirmDialog
+      label={t("delete")}
+      title={t("deleteTitle")}
+      body={t("deleteBody")}
+      confirmLabel={t("deleteConfirm")}
+      cancelLabel={t("cancel")}
+      {...props}
+    />
   );
 }
 

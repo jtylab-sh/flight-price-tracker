@@ -33,8 +33,22 @@ export type TripField =
   | "maxDays"
   | "interval";
 
+/** Rules of the notification settings: a trip's answer never names them. */
+const NOTIFICATION_RULES = [
+  "too_many_urls",
+  "not_an_apprise_url",
+  "scheme_not_allowed",
+] as const;
+
 /** The server's rule codes, so both sides say the same thing the same way. */
-export type TripProblem = Schemas["Rule"];
+export type TripProblem = Exclude<
+  Schemas["Rule"],
+  (typeof NOTIFICATION_RULES)[number]
+>;
+
+function isTripProblem(code: Schemas["Rule"]): code is TripProblem {
+  return !(NOTIFICATION_RULES as readonly string[]).includes(code);
+}
 export type TripProblems = Partial<Record<TripField, TripProblem>>;
 
 export const emptyTripForm: TripFormValues = {
@@ -161,7 +175,7 @@ export function sameField(
   );
 }
 
-const FORM_FIELD: Record<Schemas["Field"], TripField> = {
+const FORM_FIELD: Record<Exclude<Schemas["Field"], "urls">, TripField> = {
   origins: "origins",
   destinations: "destinations",
   earliestDeparture: "window",
@@ -178,6 +192,7 @@ export function serverProblems(
 ): TripProblems {
   const problems: TripProblems = {};
   for (const { field, code } of violations)
-    problems[FORM_FIELD[field]] ??= code;
+    if (field !== "urls" && isTripProblem(code))
+      problems[FORM_FIELD[field]] ??= code;
   return problems;
 }

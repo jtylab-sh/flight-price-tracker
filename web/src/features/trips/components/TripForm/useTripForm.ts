@@ -8,7 +8,7 @@ import {
   type TripFormValues,
   type TripLimits,
 } from "../../form";
-import { useNow } from "../../useNow";
+import { useNow } from "../../../../lib/now";
 import { useTripProblemText } from "../../useTripProblemText";
 
 /**

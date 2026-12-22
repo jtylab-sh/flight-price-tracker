@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getNow, subscribe, TICK_MS } from "./useNow";
+import { getNow, subscribe, TICK_MS } from ".";
 
 describe("the shared clock of useNow", () => {
   beforeEach(() => {

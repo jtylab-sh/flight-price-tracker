@@ -5,28 +5,41 @@ import {
   Modal,
   ModalOverlay,
 } from "react-aria-components";
-import { useTranslations } from "use-intl";
-import { Button } from "../../../../ui/Button";
-import { FormError } from "../../../../ui/FormError";
-import { Icon } from "../../../../ui/Icon";
-import { deleteIcon } from "../../../../ui/icons";
+import { Button } from "../Button";
+import { FormError } from "../FormError";
+import { Icon } from "../Icon";
+import { deleteIcon } from "../icons";
 import styles from "./index.module.css";
 
 interface Props {
+  /** The texts: the button, the dialog's title and body, its two actions. */
+  label: string;
+  title: string;
+  body: string;
+  confirmLabel: string;
+  cancelLabel: string;
   isPending: boolean;
   /** Why the last delete failed, shown in the dialog. */
   error: string | null;
   onConfirm: () => void;
 }
 
-/** Delete, after a confirmation that names what goes with the trip. */
-export function ConfirmDelete({ isPending, error, onConfirm }: Props) {
-  const t = useTranslations("trip");
+/** A delete, after a confirmation that says what goes with it. */
+export function ConfirmDialog({
+  label,
+  title,
+  body,
+  confirmLabel,
+  cancelLabel,
+  isPending,
+  error,
+  onConfirm,
+}: Props) {
   return (
     <DialogTrigger>
       <Button variant="danger">
         <Icon path={deleteIcon} />
-        {t("delete")}
+        {label}
       </Button>
       <ModalOverlay className={styles.overlay} isDismissable>
         <Modal className={styles.modal}>
@@ -34,20 +47,20 @@ export function ConfirmDelete({ isPending, error, onConfirm }: Props) {
             {({ close }) => (
               <>
                 <Heading slot="title" className={styles.title}>
-                  {t("deleteTitle")}
+                  {title}
                 </Heading>
-                <p>{t("deleteBody")}</p>
+                <p>{body}</p>
                 {error && <FormError>{error}</FormError>}
                 <div className={styles.actions}>
                   <Button variant="text" onPress={close}>
-                    {t("cancel")}
+                    {cancelLabel}
                   </Button>
                   <Button
                     variant="danger"
                     isPending={isPending}
                     onPress={onConfirm}
                   >
-                    {t("deleteConfirm")}
+                    {confirmLabel}
                   </Button>
                 </div>
               </>

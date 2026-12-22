@@ -15,7 +15,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use super::{csrf, health};
 use crate::{
-    auth,
+    alerts, auth,
     error::{AppError, BoxError},
     state::AppState,
     trips,
@@ -48,6 +48,7 @@ fn documented() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(health::health))
         .merge(auth::routes())
         .merge(trips::routes())
+        .merge(alerts::routes())
         .split_for_parts()
 }
 

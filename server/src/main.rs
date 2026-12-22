@@ -1,4 +1,5 @@
 mod airports;
+mod alerts;
 mod auth;
 mod checker;
 mod config;

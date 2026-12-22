@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
-import { LoadError } from "../../components/LoadError";
+import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { emptyTripForm } from "../../form";
 import { useCreateTrip } from "../../mutations";

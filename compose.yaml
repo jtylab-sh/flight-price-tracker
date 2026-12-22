@@ -12,6 +12,10 @@ services:
       - "8080:8080"
     volumes:
       - data:/data
+    environment:
+      # Alerts go through the apprise service below. `APPRISE_URL=` (empty)
+      # in .env turns them off.
+      APPRISE_URL: ${APPRISE_URL-http://apprise:8000}
     # The image has a healthcheck (`fpt healthcheck`); `docker compose ps` shows it.
     restart: unless-stopped
     # Compose keeps every log line by default; this keeps at most 3 x 10 MB.
@@ -21,6 +25,32 @@ services:
         max-size: 10m
         max-file: "3"
     # The app writes only to /data and /tmp.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  # Apprise API: sends the alerts to ntfy, email, Telegram, Discord and
+  # more. Only the app reaches it: it publishes no port.
+  apprise:
+    image: caronc/apprise:2.4.0
+    environment:
+      # Stateless: the app sends the URLs with each message, Apprise keeps none.
+      APPRISE_STATEFUL_MODE: disabled
+      APPRISE_API_ONLY: "yes"
+      APPRISE_ATTACH_SIZE: "0"
+      APPRISE_WORKER_COUNT: "1"
+      # Failure lines name the target (an ntfy topic): print none (SECURITY.md).
+      LOG_LEVEL: CRITICAL
+      # Apprise's own default list, plus the generic webhooks the app refuses.
+      APPRISE_DENY_SERVICES: windows, dbus, gnome, macosx, syslog, cups, ipp, json, xml, form, apprise
+    user: "1000:1000"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]

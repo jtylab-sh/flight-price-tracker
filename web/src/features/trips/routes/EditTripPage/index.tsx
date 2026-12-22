@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { useTranslations } from "use-intl";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { focusPageState } from "../../../../app/shell/Shell";
-import { LoadError } from "../../components/LoadError";
+import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { TripNotFound } from "../../components/TripNotFound";
 import { tripId } from "../../loaders";

@@ -62,7 +62,7 @@ pub struct Problem {
     status: u16,
     /// What went wrong, in English.
     detail: String,
-    /// Why a valid request was refused, on the `409` and `429` of trips.
+    /// Why a valid request was refused, on a `409` or `429` of trips and notifications.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Refusal)]
     code: Option<Refusal>,

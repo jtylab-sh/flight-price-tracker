@@ -12,7 +12,8 @@ same name, for example `--log-level debug`.
 | `WEB_DIST` | `/app/web` | Folder of the built web app. Without an `index.html` there, only the API is served and a warning is logged. |
 | `LOG_LEVEL` | `info` | Log filter: `error`, `warn`, `info`, `debug` or `trace`, optionally per module, for example `info,tower_http=debug` to log every request. |
 | `LOG_FORMAT` | `pretty` (`json` in the image) | `pretty` for people, `json` for log collectors. |
-| `PUBLIC_URL` | none | The address people open, for example `https://flights.example.com`. Only needed when a reverse proxy rewrites the `Host` header: requests from this origin then still pass the cross-origin check. |
+| `PUBLIC_URL` | none | The address people open, for example `https://flights.example.com`. Only needed when a reverse proxy rewrites the `Host` header: requests from this origin then still pass the cross-origin check. Alerts link to the trip only when it is set. |
+| `APPRISE_URL` | none (`http://apprise:8000` in `compose.yaml`) | Where the [Apprise API](https://github.com/caronc/apprise-api) is, the service that sends alerts. Unset or empty: no alerts are sent, a warning is logged and Settings says so. Same URL rules as `TRAVELPAYOUTS_BASE_URL`. |
 | `TRAVELPAYOUTS_TOKEN` | none | API token of [Travelpayouts](https://www.travelpayouts.com/), the price source (free; in your account under Profile, API token). Without it the server runs and trips can be added, but no prices are checked and a warning is logged. Never logged. |
 | `TRAVELPAYOUTS_BASE_URL` | `https://api.travelpayouts.com` | Where the Travelpayouts API is. Meant for tests (a fake price source) and proxies; a path is kept, so `https://proxy.example/tp` works. The token is sent to this host, so point it only at a host you trust. Must be an `http` or `https` URL without a query or credentials (`user:password@` is refused). Redirects are not followed. |
 | `CHECK_INTERVAL_MINUTES` | `360` | Minutes between price checks of a trip that does not choose its own interval, 60 to 10080. A trip can choose 1, 3, 6, 12 or 24 hours. |
@@ -53,6 +54,48 @@ Travelpayouts reports prices that Aviasales users found in the last 48 hours,
 so they are a guide, not a quote: days nobody searched have no price, and the
 fare may have changed when you book. A price missing from one answer is kept
 until 48 hours after it was last seen.
+
+## Alerts
+
+Each account sets its own notification URLs in Settings, one or more
+[Apprise URLs](https://github.com/caronc/apprise/wiki#notification-services)
+such as `ntfy://ntfy.sh/my-topic`, `mailto://...` or `tgram://...`. An
+alert goes out when a check finds a price lower than any price the trip has
+seen before; the first price a trip finds sends "tracking started" once. A
+price equal to or higher than the lowest sends nothing. Changing a trip's
+airports, dates, stay or currency starts it over, so its next price is a
+first price again.
+
+The alert is saved together with the check's prices, then the checker sends
+it through Apprise, to each URL on its own. A URL that fails (the service
+refuses it, or Apprise gets no answer from it within 30 seconds) is tried
+again after 1 minute, then 2, 4 and so on up to once an hour, for a day; the
+URLs that already have the alert are not sent it again, and the ones that
+failed are tried after the others, so a slow mail server does not hold them
+up. A URL Apprise cannot use ends the alert at once. A given up alert shows
+in Settings ("the last alert could not be delivered") and in the log, until
+the URLs are saved again or a test message reaches all of them. Each URL
+gets each alert at least once: when an answer from Apprise is lost (a
+restart, a timeout) that one message can arrive twice. A newer low replaces
+an alert not yet delivered, and a changed search deletes it. Delivered and
+given up alerts are deleted after 30 days. An account without notification
+URLs records no alerts, so setting URLs later does not send old ones.
+
+Settings can send a test message, at most once every 30 seconds per account.
+It goes to each URL on its own and reports the last that failed. Saving the
+same URL twice keeps it once. (Apprise skips an invalid or denied URL
+without a word when the same call has a valid one; sending one URL per call
+is what makes such a URL fail visibly.) The URLs often hold a token, so the
+server never logs them and never sends them back: Settings shows each as its
+scheme and a short fingerprint of its hash. The generic webhook schemes
+(`json`, `xml`, `form`, `apprise` and their `s` forms) are refused, because
+they post to any address; see `SECURITY.md`.
+
+The Apprise container in `compose.yaml` uses about 150 MB of memory. It
+runs read-only as uid 1000, keeps nothing, publishes no port and logs no
+targets (see `SECURITY.md`). It answers `200` when the service took the
+message, `424` when it failed (after about 4 seconds for a host that cannot
+be reached) and `400` for a URL it cannot use or denies.
 
 ## First run and sign-in
 

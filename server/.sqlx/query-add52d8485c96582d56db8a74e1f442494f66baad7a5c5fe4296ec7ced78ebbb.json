@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM alerts WHERE sent_at < ?1 OR failed_at < ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "add52d8485c96582d56db8a74e1f442494f66baad7a5c5fe4296ec7ced78ebbb"
+}

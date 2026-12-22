@@ -23,6 +23,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 pub use reset::reset_password;
 use setup_code::SetupCode;
 use throttle::Throttle;
+pub use user::Locale;
 
 use crate::state::AppState;
 

@@ -10,7 +10,7 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 ## Conventions
 
 - Errors are `application/problem+json` (RFC 9457) with `title`, `status` and
-  `detail` (English, a fallback for people). The trips API adds stable codes
+  `detail` (English, a fallback for people). The trips and notifications APIs add stable codes
   for the web app to word in every language: a `422` for broken trip rules
   lists every one in `errors`, each `{ "field": "latestReturn", "code":
   "in_the_past" }`; a `409` or `429` has a `code`, such as `trip_over` or
@@ -52,6 +52,9 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 | `PATCH /api/trips/{id}` | Changes a trip, pauses or resumes it. A new search drops its prices and is checked like a new trip; the order of the airports does not count. `409 trip_over` when resuming a trip that is over. |
 | `DELETE /api/trips/{id}` | Deletes a trip and its prices. |
 | `POST /api/trips/{id}/check` | Checks a trip as soon as the checker is free. `409` with `no_price_source`, `trip_over` or `trip_paused`; `429` with `checked_recently` (within an hour of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`. |
+| `GET /api/me/notifications` | Whether the server sends alerts (`alertsAvailable`, false without `APPRISE_URL`), whether the account has notification URLs, each URL masked as its scheme and a hash fingerprint (`ntfy://… #3f9a1c`), and `lastFailure` (`{at, error}`) when the latest finished alert could not be delivered. URLs are never answered in full. |
+| `PUT /api/me/notifications` | Replaces the account's notification URLs (`{"urls": [...]}`, a URL given twice kept once; an empty list removes them), clears `lastFailure` and answers like the `GET`. |
+| `POST /api/me/notifications/test` | Sends a test message to each of the account's URLs on its own: `200 {"delivered": true, "error": null}`, or `delivered: false` with the last `error`: `unreachable` (no connection to Apprise), `refused` (Apprise cannot use a URL) or `failed` (a service did not take it or did not answer within 30 s). Delivered to every URL, it clears `lastFailure`, as saving the URLs does. `409` with `alerts_off` or `no_notification_urls`; `429 test_sent_recently` within 30 seconds of the last test. |
 | `GET /api/server` | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, and every limit the trip form needs. |
 
 ### Trip rules
@@ -75,6 +78,17 @@ rule as `field` and `code`:
 | No control characters in names | `name` | `control_characters` |
 | A new search still has a trip that leaves today or later | `latestReturn` | `in_the_past` |
 | A new search starts within 365 days | `earliestDeparture` | `too_far_ahead` |
+
+### Notification URL rules
+
+A `422` on `PUT /api/me/notifications` names each broken rule with `field`
+`urls`:
+
+| Rule | `code` |
+|---|---|
+| At most 10 URLs | `too_many_urls` |
+| Each of the form `scheme://...`, at most 2048 characters, no spaces or control characters | `not_an_apprise_url` |
+| No generic webhooks (`json`, `xml`, `form`, `apprise` and their `s` forms) | `scheme_not_allowed` |
 
 A trip is `over` once no stay of the shortest length can still leave. It is
 not checked any more, keeps its price history, and cannot be resumed or

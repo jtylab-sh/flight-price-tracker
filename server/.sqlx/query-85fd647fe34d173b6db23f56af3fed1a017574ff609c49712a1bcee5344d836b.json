@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM alerts WHERE user_id = ?1 AND failed_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "85fd647fe34d173b6db23f56af3fed1a017574ff609c49712a1bcee5344d836b"
+}

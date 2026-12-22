@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO alerts (trip_id, user_id, kind, price_minor, previous_minor, currency,\n            origin, destination, departure_date, return_date, airline, stops_out, stops_back,\n            booking_url, created_at, next_attempt_at)\n        SELECT trip_id, user_id, ?2, price_minor, ?3, currency, origin, destination,\n            departure_date, return_date, airline, stops_out, stops_back, booking_url, ?4, ?4\n        FROM trip_options\n        WHERE trip_id = ?1 AND EXISTS (\n            SELECT 1 FROM users WHERE id = trip_options.user_id AND apprise_urls IS NOT NULL)\n        ORDER BY price_minor, departure_date, return_date, origin, destination LIMIT 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "bb3b52036bc5e7f8379f255a7f6260253c2671bb02c2f82ae2a9222ba25c2a13"
+}

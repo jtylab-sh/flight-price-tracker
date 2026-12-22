@@ -1,8 +1,24 @@
 import { useTranslations } from "use-intl";
-import { ApiError } from "../../api";
+import { ApiError, type Schemas } from "../../api";
 import { useFormat } from "../../app/i18n/useFormat";
 
 export type Action = "check" | "update" | "delete";
+
+/** Refusals of the notification settings: a trip's answer never gives them. */
+const NOTIFICATION_REFUSALS = [
+  "alerts_off",
+  "no_notification_urls",
+  "test_sent_recently",
+] as const;
+
+type TripRefusal = Exclude<
+  Schemas["Refusal"],
+  (typeof NOTIFICATION_REFUSALS)[number]
+>;
+
+function isTripRefusal(code: Schemas["Refusal"]): code is TripRefusal {
+  return !(NOTIFICATION_REFUSALS as readonly string[]).includes(code);
+}
 
 /** What a problem is worked out from: a mutation's error and when it was sent. */
 export interface Attempt {
@@ -24,7 +40,7 @@ export function useActionProblem(
     if (!error) return null;
     const apiError = error instanceof ApiError ? error : null;
     const code = apiError?.problem?.code;
-    if (!code) return t(`failed.${action}`);
+    if (!code || !isTripRefusal(code)) return t(`failed.${action}`);
     const retryAt = submittedAt + (apiError.retryAfter ?? 0) * 1000;
     return t(`refusals.${code}`, {
       time: format.relativeTime(new Date(retryAt), now),

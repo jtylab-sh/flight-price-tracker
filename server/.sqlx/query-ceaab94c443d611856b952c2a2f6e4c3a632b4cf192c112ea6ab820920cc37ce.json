@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT failed_at, last_error AS \"error?: SendError\" FROM alerts\n        WHERE user_id = ?1 AND (sent_at IS NOT NULL OR failed_at IS NOT NULL)\n        ORDER BY COALESCE(sent_at, failed_at) DESC, id DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "failed_at",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "failed_at"
+          }
+        }
+      },
+      {
+        "name": "error?: SendError",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "last_error"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "ceaab94c443d611856b952c2a2f6e4c3a632b4cf192c112ea6ab820920cc37ce"
+}

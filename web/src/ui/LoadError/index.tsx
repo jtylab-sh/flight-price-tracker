@@ -1,5 +1,5 @@
-import { Button } from "../../../../ui/Button";
-import { FormError } from "../../../../ui/FormError";
+import { Button } from "../Button";
+import { FormError } from "../FormError";
 import styles from "./index.module.css";
 
 interface Props {

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT apprise_urls AS \"urls?\" FROM users WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "urls?",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "apprise_urls"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "85a3b76967039878e31ecc8dc89de2e297299fc48646ac727e700dad8b6aea08"
+}

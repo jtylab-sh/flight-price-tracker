@@ -18,12 +18,13 @@ use tokio::{sync::watch, task::JoinHandle, time::sleep};
 use tracing::{error, info, instrument, warn};
 
 use crate::{
+    alerts::{self, Notifier},
     dates,
     providers::{CheckFailure, Engine, QuoteError},
     state::AppState,
     trips::TripSettings,
 };
-use save::DueTrip;
+use save::{Check, DueTrip};
 
 /// The longest nap: a changed clock is noticed within the hour.
 const MAX_SLEEP: Duration = Duration::from_secs(3600);
@@ -34,6 +35,8 @@ pub struct Checker {
     engine: Engine,
     db: SqlitePool,
     settings: Arc<TripSettings>,
+    /// Delivers alerts between checks; none without Apprise.
+    notifier: Option<Arc<Notifier>>,
 }
 
 /// Starts the checker. It stops when `stop` changes; a check cut short is
@@ -67,13 +70,34 @@ impl Checker {
             engine,
             db: state.db.clone(),
             settings: Arc::clone(&state.trips),
+            notifier: state.notifier.clone(),
         }
     }
 
-    /// Checks the trip that is due first, if it is due. Returns how long to
-    /// wait before the next step; a request that makes a trip due sooner
-    /// wakes the checker early.
+    /// Delivers the alerts that are due, then checks the trip that is due
+    /// first, if it is due. Returns how long to wait before the next step; a
+    /// request that makes a trip due sooner wakes the checker early.
     pub async fn step(&mut self) -> Duration {
+        let next_alert = self.deliver_alerts().await;
+        self.check_due().await.min(next_alert)
+    }
+
+    /// Sends due alerts; how long until the next one is due.
+    async fn deliver_alerts(&self) -> Duration {
+        let Some(notifier) = &self.notifier else {
+            return MAX_SLEEP;
+        };
+        match alerts::deliver(&self.db, notifier).await {
+            Ok(Some(next)) => until(next),
+            Ok(None) => MAX_SLEEP,
+            Err(error) => {
+                error!(error = %error, "alerts not delivered");
+                ERROR_SLEEP
+            }
+        }
+    }
+
+    async fn check_due(&mut self) -> Duration {
         let due = match save::next_due(&self.db).await {
             Ok(Some(trip)) => trip,
             Ok(None) => return MAX_SLEEP,
@@ -82,9 +106,8 @@ impl Checker {
                 return ERROR_SLEEP;
             }
         };
-        let wait = due.next_check_at - dates::now();
-        if wait > 0 {
-            return Duration::from_secs(wait.unsigned_abs()).min(MAX_SLEEP);
+        if due.next_check_at > dates::now() {
+            return until(due.next_check_at);
         }
         // A bug in a check must not stop the checker: the trip is marked
         // failed and backs off like any failure, and the rest carry on.
@@ -128,15 +151,21 @@ impl Checker {
         };
         let (calls, cached, quotes) = (fetched.calls, fetched.cached, fetched.quotes.len());
         let now = dates::now();
-        let next = schedule::after_success(now, self.interval(trip), schedule::random());
-        let keep = self.settings.cheapest_options;
-        let saved = save::quotes(&self.db, trip, &fetched.quotes, keep, today, now, next).await?;
+        let check = Check {
+            keep: self.settings.cheapest_options,
+            today,
+            now,
+            next_check_at: schedule::after_success(now, self.interval(trip), schedule::random()),
+            alerts: self.notifier.is_some(),
+        };
+        let saved = save::quotes(&self.db, trip, &fetched.quotes, &check).await?;
         let Some(saved) = saved else {
             info!("trip changed during its check, result dropped");
             return Ok(());
         };
         info!(calls, cached, quotes, best = saved.best, "price check done");
-        // Where alerts will hook in: lower than any price found before.
+        // Lower than any price found before: recorded as an alert when the
+        // owner has notification URLs.
         if let (Some(best), Some(lowest)) = (saved.best, saved.lowest_before)
             && best < lowest
         {
@@ -157,6 +186,12 @@ impl Checker {
         trip.check_interval_minutes
             .unwrap_or(self.settings.default_interval_minutes)
     }
+}
+
+/// From now until `at` (Unix seconds), at most `MAX_SLEEP`.
+fn until(at: i64) -> Duration {
+    let wait = at.saturating_sub(dates::now()).max(0);
+    Duration::from_secs(wait.unsigned_abs()).min(MAX_SLEEP)
 }
 
 /// The message of a panic, when it has one.

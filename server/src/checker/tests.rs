@@ -13,6 +13,7 @@ use crate::{
     trips::TripSettings,
 };
 
+mod new_lows;
 mod panics;
 
 /// A Travelpayouts answer around a month from now, whatever today is:
@@ -128,10 +129,8 @@ async fn a_check_of_a_search_that_changed_meanwhile_is_dropped() {
         .await
         .unwrap();
 
-    let saved = save::quotes(&db, &trip, &[], 3, day(0), 0, 0)
-        .await
-        .unwrap();
-    assert_eq!(saved, None);
+    let saved = save::quotes(&db, &trip, &[], &check_at(day(0), 0)).await;
+    assert_eq!(saved.unwrap(), None);
     assert_eq!(
         scalar(
             &db,
@@ -152,6 +151,17 @@ fn quote(out: i64, back: i64, price: i64, observed_at: i64) -> Quote {
     .unwrap()
 }
 
+/// How tests save a check: the 3 cheapest options kept, alerts on.
+pub fn check_at(today: Date, now: i64) -> save::Check {
+    save::Check {
+        keep: 3,
+        today,
+        now,
+        next_check_at: 0,
+        alerts: true,
+    }
+}
+
 /// Saves a check's quotes: the lowest price before it, and the best after.
 async fn save_at(
     db: &SqlitePool,
@@ -160,7 +170,7 @@ async fn save_at(
     now: i64,
 ) -> (Option<i64>, Option<i64>) {
     let trip = save::next_due(db).await.unwrap().unwrap();
-    let saved = save::quotes(db, &trip, quotes, 3, today, now, 0).await;
+    let saved = save::quotes(db, &trip, quotes, &check_at(today, now)).await;
     let saved = saved.unwrap().unwrap();
     (saved.lowest_before, saved.best)
 }

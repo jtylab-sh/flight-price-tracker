@@ -8,7 +8,9 @@ use tokio::{
 use tracing::{info, warn};
 
 use crate::{
-    airports, checker,
+    airports,
+    alerts::Notifier,
+    checker,
     config::Config,
     db,
     error::BoxError,
@@ -30,7 +32,14 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
     let provider = providers::configured(config)?;
     let capabilities = provider.as_ref().map(|provider| provider.capabilities());
     let settings = TripSettings::new(config, capabilities);
-    let state = AppState::new(db.clone(), config.public_url.as_ref()).with_trips(settings);
+    let mut state = AppState::new(db.clone(), config.public_url.as_ref()).with_trips(settings);
+    match &config.apprise_url.0 {
+        Some(apprise_url) => {
+            let notifier = Notifier::new(apprise_url, config.public_url.as_ref())?;
+            state = state.with_notifier(notifier);
+        }
+        None => warn!(hint = "set APPRISE_URL", "alerts are off"),
+    }
     state.auth.setup_code.offer(&db).await?;
     let (stop, stopped) = watch::channel(false);
     let checker = match provider {

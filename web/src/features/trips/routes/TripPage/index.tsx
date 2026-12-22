@@ -3,7 +3,7 @@ import { useParams } from "react-router";
 import { useTranslations } from "use-intl";
 import { BestPrice } from "../../components/BestPrice";
 import { CheckFailure } from "../../components/CheckFailure";
-import { LoadError } from "../../components/LoadError";
+import { LoadError } from "../../../../ui/LoadError";
 import { OptionRow } from "../../components/OptionRow";
 import { PriceChart } from "../../components/PriceChart";
 import { TripChecks } from "../../components/TripChecks";
@@ -18,7 +18,7 @@ import {
   type PriceOption,
   type TripDetail,
 } from "../../trips";
-import { useNow } from "../../useNow";
+import { useNow } from "../../../../lib/now";
 import { Skeleton } from "../../../../ui/Skeleton";
 import styles from "./index.module.css";
 

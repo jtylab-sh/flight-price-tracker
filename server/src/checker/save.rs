@@ -6,6 +6,7 @@ use time::Date;
 
 use super::options;
 use crate::{
+    alerts,
     money::Currency,
     providers::{CheckFailure, Query, Quote},
     trips,
@@ -46,7 +47,18 @@ impl DueTrip {
     }
 }
 
-/// What alerts will compare after a check.
+/// When and how a check that worked is saved.
+pub struct Check {
+    /// How many of the cheapest options stay.
+    pub keep: u16,
+    pub today: Date,
+    pub now: i64,
+    pub next_check_at: i64,
+    /// Whether a new lowest price records an alert: false without Apprise.
+    pub alerts: bool,
+}
+
+/// The prices a check leaves, for the log.
 #[derive(Debug, PartialEq)]
 pub struct Saved {
     /// The lowest price of every check since the search last changed,
@@ -79,18 +91,23 @@ pub async fn next_due(db: &SqlitePool) -> Result<Option<DueTrip>, sqlx::Error> {
 /// Merges a check's quotes into the trip's options: the ones returned are
 /// updated or added, the ones not returned stay until they are stale, the
 /// ones whose departure day has passed are dropped, and the cheapest `keep`
-/// remain. Then a history point records the best option and the lowest
-/// price follows it. None when the trip's search changed or the trip was
-/// deleted during the check: the quotes answer a question nobody asks now.
+/// remain. Then a history point records the best option, the lowest price
+/// follows it, and a new lowest price records its alert, all in one
+/// transaction. None when the trip's search changed or the trip was deleted
+/// during the check: the quotes answer a question nobody asks now.
 pub async fn quotes(
     db: &SqlitePool,
     trip: &DueTrip,
     quotes: &[Quote],
-    keep: u16,
-    today: Date,
-    now: i64,
-    next_check_at: i64,
+    check: &Check,
 ) -> Result<Option<Saved>, sqlx::Error> {
+    let &Check {
+        keep,
+        today,
+        now,
+        next_check_at,
+        alerts: record_alerts,
+    } = check;
     let mut transaction = db.begin().await?;
     let lowest_before = sqlx::query_scalar!(
         r#"UPDATE trips
@@ -115,6 +132,10 @@ pub async fn quotes(
     let best = options::prune(&mut transaction, trip.id, keep, today, now).await?;
     if let Some(best) = best {
         add_history(&mut transaction, trip, now, best).await?;
+    }
+    let alert = alerts::kind(lowest_before, best).filter(|_| record_alerts);
+    if let Some(kind) = alert {
+        alerts::record(&mut transaction, trip.id, kind, lowest_before, now).await?;
     }
     transaction.commit().await?;
     Ok(Some(Saved {

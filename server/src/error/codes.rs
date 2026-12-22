@@ -21,6 +21,12 @@ pub enum Refusal {
     RetryScheduled,
     /// The account's immediate checks for this hour are used up.
     HourlyChecksUsed,
+    /// The server has no Apprise (`APPRISE_URL`), so it sends no alerts.
+    AlertsOff,
+    /// The account has no notification URLs to send to.
+    NoNotificationUrls,
+    /// The account sent a test message a moment ago.
+    TestSentRecently,
 }
 
 impl Refusal {
@@ -33,6 +39,9 @@ impl Refusal {
             Self::CheckedRecently => "the trip was checked a moment ago, try again later",
             Self::RetryScheduled => "the last checks failed and a retry is scheduled",
             Self::HourlyChecksUsed => "the immediate checks of this hour are used up",
+            Self::AlertsOff => "this server sends no alerts: it has no Apprise",
+            Self::NoNotificationUrls => "the account has no notification URLs",
+            Self::TestSentRecently => "a test was sent a moment ago, try again later",
         }
     }
 }
@@ -56,6 +65,8 @@ pub enum Field {
     MaxStayDays,
     Name,
     CheckIntervalMinutes,
+    /// The notification URLs.
+    Urls,
 }
 
 /// The rules of `/api/server`'s limits and of the trip rules in `docs/api.md`.
@@ -87,6 +98,12 @@ pub enum Rule {
     InThePast,
     /// The window starts further ahead than the server allows.
     TooFarAhead,
+    /// Not of the form `scheme://...`, too long, or with spaces in it.
+    NotAnAppriseUrl,
+    /// A kind of Apprise URL this server refuses (generic webhooks).
+    SchemeNotAllowed,
+    /// More notification URLs than the server allows.
+    TooManyUrls,
 }
 
 impl Rule {
@@ -110,6 +127,9 @@ impl Rule {
                 "the window is over: no trip of the shortest stay leaves today or later"
             }
             Self::TooFarAhead => "the window must start within 365 days",
+            Self::NotAnAppriseUrl => "not an Apprise URL of the form scheme://...",
+            Self::SchemeNotAllowed => "generic webhook URLs (json, xml, form, apprise) are refused",
+            Self::TooManyUrls => "at most 10 notification URLs",
         }
     }
 }

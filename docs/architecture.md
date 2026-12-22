@@ -7,6 +7,7 @@ SQLite file on the `/data` volume.
 ```
 browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
                  └── price checker ──> Travelpayouts API
+                        └── alerts ──> Apprise API (sidecar) ──> ntfy, email, ...
 ```
 
 ## Server (`server/`)
@@ -54,6 +55,7 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   bound the calls one account can cause. `GET /api/server` returns them with
   the validation limits, so the web app never hard-codes them.
 - **Price checker** (`checker/`): see below.
+- **Alerts** (`alerts/`): see below.
 
 ### Price checker
 
@@ -79,7 +81,8 @@ source sees one caller; requests never check prices themselves.
   history point records the best of them (the newest 1000 are kept), and the
   next check is one interval later plus up to 5% jitter. The trip keeps its
   lowest price since the search last changed (`lowest_price`); the check
-  returns it with the new best: alerts will hook in there.
+  returns it with the new best, and a new low records an alert in the same
+  transaction (see Alerts).
 - **Failure**: the options stay, the error kind is recorded on the trip, and
   the next try is 15 minutes later, doubling with each failure in a row up to
   the interval. A panic inside a check is caught, logged as an error and
@@ -95,6 +98,54 @@ source sees one caller; requests never check prices themselves.
   flight's date is the date as written. Reads never show an option whose
   departure day has passed.
 - **Money**: prices are integers in minor units (cents) with their currency.
+
+### Alerts
+
+- **Rule** (`alerts::kind`): a check whose best price is lower than the
+  trip's `lowest_price` records a `new_low`; the first check that finds a
+  price (no `lowest_price`) records a `first_price`. Equal or higher prices
+  record nothing. `lowest_price` is reset when the search changes, currency
+  included, so prices in two currencies are never compared.
+- **Recorded once**: the alert row is written in the transaction that saves
+  the check's prices and moves `lowest_price`. A check that is not saved
+  records no alert, and a saved one cannot record it twice: the next check
+  compares with the new low. Rows are only written when the server has an
+  Apprise and the owner has notification URLs, so a backlog never builds up.
+  The row copies the option (route, dates, price, airline, stops, booking
+  link), so a later check changing the options does not change the message.
+  A new alert deletes the trip's undelivered ones (they are out of date),
+  and a trigger deletes them when the search changes.
+- **Delivery** (`alerts/deliver.rs`): the checker loop sends due alerts
+  before each check and sleeps no longer than the next retry. One `POST
+  /notify` per URL (stateless: the URL, title and plain text body go with
+  the call; redirects are not followed; 30 s timeout, as Apprise's email
+  plugin alone waits 15 s to connect). Per URL, because with
+  several Apprise fails the whole call when one service fails, so a retry
+  would repeat the message to the others. The row keeps the SHA-256 of each
+  URL that is done (`done_urls`), never the URL, and a retry goes only to
+  the rest, the URLs whose last call failed (`failed_urls`, hashes too)
+  after the others. A `400` (Apprise cannot use the URL) ends that URL at
+  once and the alert as failed. Other failures are retried after as long as the alert
+  is old (1, 2, 4... minutes, at most an hour) until it is a day old, then
+  `failed_at` and `last_error` record it and Settings shows it
+  (`lastFailure`) until the URLs are saved or a test reaches every one. A
+  call that times out fails that URL only, and the round carries on: a slow
+  URL holds the price checks up 30 s per alert. A round stops only when the
+  sidecar refuses the connection (`unreachable`), so a stopped Apprise does
+  not hold the checks up; the day still counts. Delivery is at
+  least once per URL: if the server stops after Apprise delivered but before
+  the row is saved, that URL gets the message again; a missed low is worse
+  than a duplicate. Sent and given up rows are deleted after 30 days.
+- **Messages** (`alerts/message.rs`, `en.rs`, `it.rs`): every text is a
+  method of the `Texts` trait, so a language missing one fails to compile.
+  Money and dates are formatted in `format.rs` with the same rules as the
+  browser's `Intl` (tests compare with its output): `€1,234.50` and `Sat,
+  Jan 23, 2027` in English, `1234,50 €` and `sab 23 gen 2027` in Italian.
+  The account's locale picks the language.
+- **Notification URLs** are stored in `users.apprise_urls`, one per line,
+  never logged and only answered masked (scheme and 6 hex digits of the
+  hash). `alerts/urls.rs` checks their shape,
+  caps them at 10 and refuses the generic webhook schemes.
 
 ## Airport data (`data/airports.json`)
 
