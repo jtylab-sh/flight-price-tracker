@@ -1,4 +1,4 @@
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use tracing::debug;
 
 use super::{
@@ -15,12 +15,13 @@ const MAX_LIFETIME_SECS: i64 = 90 * DAY_SECS;
 
 /// Starts a session and returns its token, the cookie's value. Only the
 /// token's SHA-256 is stored, so a copy of the database signs nobody in.
-pub async fn create(db: &SqlitePool, user_id: i64) -> Result<String, AppError> {
+/// `connection` may be a transaction the session must be part of.
+pub async fn create(connection: &mut SqliteConnection, user_id: i64) -> Result<String, AppError> {
     let token = random_hex::<32>()?;
     let token_hash = sha256(&token).to_vec();
     // Sweeping expired sessions here needs no background job.
     sqlx::query!("DELETE FROM sessions WHERE expires_at <= unixepoch()")
-        .execute(db)
+        .execute(&mut *connection)
         .await?;
     sqlx::query!(
         "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?1, ?2, unixepoch() + ?3)",
@@ -28,7 +29,7 @@ pub async fn create(db: &SqlitePool, user_id: i64) -> Result<String, AppError> {
         user_id,
         IDLE_TIMEOUT_SECS,
     )
-    .execute(db)
+    .execute(&mut *connection)
     .await?;
     Ok(token)
 }

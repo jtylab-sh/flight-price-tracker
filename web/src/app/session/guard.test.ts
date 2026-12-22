@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { redirectFor, type Area } from "./guard";
 
 const user = { id: 1, username: "ada", isAdmin: true, locale: "en" } as const;
-const fresh = { setupRequired: true, user: null };
-const signedOut = { setupRequired: false, user: null };
-const signedIn = { setupRequired: false, user };
+const fresh = { setupRequired: true, user: null, passkeys: false };
+const signedOut = { setupRequired: false, user: null, passkeys: false };
+const signedIn = { setupRequired: false, user, passkeys: false };
 const areas: Area[] = ["setup", "sign-in", "app"];
 
 describe("redirectFor", () => {

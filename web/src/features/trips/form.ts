@@ -68,12 +68,14 @@ export type TripField =
   | "weekdays"
   | "passengers";
 
-/** Rules of the settings screens: a trip's answer never names them. */
+/** Rules of the settings screens and accounts: a trip's answer never names them. */
 const SETTINGS_RULES = [
   "too_many_urls",
   "not_an_apprise_url",
   "scheme_not_allowed",
   "unknown_airline",
+  "not_allowed_characters",
+  "punctuation_at_ends",
 ] as const;
 
 /** The server's rule codes, so both sides say the same thing the same way. */

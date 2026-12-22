@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT passkey_handle FROM users WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "passkey_handle",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "passkey_handle"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e91cb35412be66359179a13399064de5933e4e901e26514a8414f4b5f0cfed3a"
+}

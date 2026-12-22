@@ -31,6 +31,12 @@ pub enum Refusal {
     /// No active trip of the account (not paused, not over) has the weekly
     /// digest on.
     NoActiveTrips,
+    /// Another account has this username.
+    UsernameTaken,
+    /// The server needs at least one admin.
+    LastAdmin,
+    /// Passkeys need `PUBLIC_URL` set to the server's https address.
+    PasskeysOff,
 }
 
 impl Refusal {
@@ -47,6 +53,11 @@ impl Refusal {
             Self::NoNotificationUrls => "the account has no notification URLs",
             Self::TestSentRecently => "a message was sent a moment ago, try again later",
             Self::NoActiveTrips => "no active trip has the weekly summary on",
+            Self::UsernameTaken => "another account has this username",
+            Self::LastAdmin => "the last admin cannot be removed",
+            Self::PasskeysOff => {
+                "passkeys are off: they need PUBLIC_URL set to the server's https address"
+            }
         }
     }
 }
@@ -86,6 +97,8 @@ pub enum Field {
     Month,
     /// Explore's highest price.
     MaxPrice,
+    /// An account's username: at setup, sign-in and with an invite.
+    Username,
 }
 
 /// The rules of `/api/server`'s limits and of the trip rules in `docs/api.md`.
@@ -130,6 +143,11 @@ pub enum Rule {
     NotForTripType,
     /// No price source on this server prices this kind of trip.
     NoPriceSource,
+    /// A username with a character other than ASCII letters, digits, dot,
+    /// underscore and hyphen.
+    NotAllowedCharacters,
+    /// A username that starts or ends with a dot, underscore or hyphen.
+    PunctuationAtEnds,
 }
 
 impl Violation {
@@ -164,6 +182,8 @@ impl Violation {
             (Field::Month, Rule::InThePast) => "the month is over",
             (Field::Month, Rule::TooFarAhead) => "the month must start within 365 days",
             (Field::MaxPrice, Rule::OutOfRange) => "the highest price must be above 0",
+            (Field::Username, Rule::Required) => "the username is empty",
+            (Field::Username, Rule::TooLong) => "the username can have at most 64 characters",
             _ => self.code.message(),
         }
     }
@@ -196,6 +216,10 @@ impl Rule {
             Self::UnknownAirline => "unknown airline code",
             Self::NotForTripType => "only an open jaw has return airports",
             Self::NoPriceSource => "no price source on this server prices this kind of trip",
+            Self::NotAllowedCharacters => {
+                "a username has only letters a to z, digits, dots, underscores and hyphens"
+            }
+            Self::PunctuationAtEnds => "a username starts and ends with a letter or digit",
         }
     }
 }

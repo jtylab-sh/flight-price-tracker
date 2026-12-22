@@ -4,21 +4,21 @@ import { useFormat } from "../../app/i18n/useFormat";
 
 export type Action = "check" | "update" | "delete";
 
-/** Refusals of the notification settings: a trip's answer never gives them. */
-const NOTIFICATION_REFUSALS = [
+/** Refusals of the notification settings and accounts: a trip's answer never gives them. */
+const OTHER_REFUSALS = [
   "alerts_off",
   "no_notification_urls",
   "test_sent_recently",
   "no_active_trips",
+  "username_taken",
+  "last_admin",
+  "passkeys_off",
 ] as const;
 
-type TripRefusal = Exclude<
-  Schemas["Refusal"],
-  (typeof NOTIFICATION_REFUSALS)[number]
->;
+type TripRefusal = Exclude<Schemas["Refusal"], (typeof OTHER_REFUSALS)[number]>;
 
 function isTripRefusal(code: Schemas["Refusal"]): code is TripRefusal {
-  return !(NOTIFICATION_REFUSALS as readonly string[]).includes(code);
+  return !(OTHER_REFUSALS as readonly string[]).includes(code);
 }
 
 /** What a problem is worked out from: a mutation's error and when it was sent. */

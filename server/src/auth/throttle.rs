@@ -19,11 +19,18 @@ const FORGET_AFTER: Duration = Duration::from_secs(60 * 60);
 /// lock the owner out; there are few of them, so they cannot grow memory.
 const MAX_TRACKED: usize = 1024;
 const OVERFLOW: &str = "";
-/// The key wrong setup codes are counted under. Usernames cannot contain
-/// control characters, so it never meets one.
+/// The key wrong setup codes are counted under. Usernames are letters,
+/// digits, dots, underscores and hyphens, so no key here meets one.
 pub const SETUP: &str = "\0setup";
 
-/// Slows password guessing per username, in memory: a restart forgets it.
+/// The key an account's failed passkey signatures are counted under, apart
+/// from its password's: neither locks out the other.
+pub fn passkey(user_id: i64) -> String {
+    format!("\0passkey {user_id}")
+}
+
+/// Slows password guessing per username (and wrong setup codes and passkey
+/// signatures under their own keys), in memory: a restart forgets it.
 /// Keyed by username, not by address, because behind a reverse proxy every
 /// request comes from the proxy's address. The cost: someone who keeps
 /// guessing delays the owner's sign-in while they do (sessions already open
@@ -43,7 +50,8 @@ impl Throttle {
     /// Lets an attempt through, or says how long to wait. An attempt counts
     /// as failed until [`Self::succeeded`] says otherwise, so parallel
     /// guesses cannot slip past the count.
-    /// `known` says the username belongs to an account (or is [`SETUP`]).
+    /// `known` says the username belongs to an account (or is one of the
+    /// keys above that always keeps its own count).
     pub fn attempt(&self, username: &str, known: bool, now: Instant) -> Result<(), Duration> {
         let mut accounts = self.accounts.lock().unwrap_or_else(PoisonError::into_inner);
         let mut key = key(username);

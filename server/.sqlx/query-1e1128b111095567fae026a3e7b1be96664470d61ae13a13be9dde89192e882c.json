@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE passkeys SET last_used_at = unixepoch(), credential = coalesce(?2, credential)\n        WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "1e1128b111095567fae026a3e7b1be96664470d61ae13a13be9dde89192e882c"
+}

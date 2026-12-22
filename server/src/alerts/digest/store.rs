@@ -47,7 +47,8 @@ pub async fn due_accounts(db: &SqlitePool, due_at: i64) -> Result<Vec<Account>, 
     .await
 }
 
-/// Records the account's digest of `due_at`, due for delivery at once.
+/// Records the account's digest of `due_at`, due for delivery at once;
+/// nothing when the admin removed the account meanwhile.
 pub async fn record(
     db: &SqlitePool,
     user_id: i64,
@@ -57,7 +58,7 @@ pub async fn record(
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "INSERT INTO digests (user_id, due_at, title, body, created_at, next_attempt_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?5) ON CONFLICT DO NOTHING",
+        SELECT id, ?2, ?3, ?4, ?5, ?5 FROM users WHERE id = ?1 ON CONFLICT DO NOTHING",
         user_id,
         due_at,
         text.title,

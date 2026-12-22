@@ -10,9 +10,9 @@ same name, for example `--log-level debug`.
 | `PORT` | `8080` | Port the HTTP server listens on. |
 | `DATABASE_URL` | `sqlite:///data/fpt.db` | SQLite database. The file is created if missing. Before 1.0 a database from a version with another schema is not upgraded: the server stops at start, naming the file; delete it and set the app up again. |
 | `WEB_DIST` | `/app/web` | Folder of the built web app. Without an `index.html` there, only the API is served and a warning is logged. |
-| `LOG_LEVEL` | `info` | Log filter: `error`, `warn`, `info`, `debug` or `trace`, optionally per module, for example `info,tower_http=debug` to log every request. |
+| `LOG_LEVEL` | `info` | Log filter: `error`, `warn`, `info`, `debug` or `trace`, optionally per module, for example `info,tower_http=debug` to log every request. The passkey library's own logs stay off at every level, since they would show challenges and credentials. |
 | `LOG_FORMAT` | `pretty` (`json` in the image) | `pretty` for people, `json` for log collectors. |
-| `PUBLIC_URL` | none | The address people open, for example `https://flights.example.com`. Only needed when a reverse proxy rewrites the `Host` header: requests from this origin then still pass the cross-origin check. Alerts end with a link to the trip page when it is set (it has the Book button), else with the booking link. |
+| `PUBLIC_URL` | none | The address people open, for example `https://flights.example.com`. Needed when a reverse proxy rewrites the `Host` header: requests from this origin then still pass the cross-origin check. Alerts end with a link to the trip page when it is set (it has the Book button), else with the booking link. Passkeys need it to be `https` with a host name (`http://localhost` too, for development): its host is the passkeys' relying party, so they work only at that host, and a new host name stops the passkeys made for the old one. Without it, or over plain HTTP elsewhere, passkeys are off and passwords still work. |
 | `APPRISE_URL` | none (`http://apprise:8000` in `compose.yaml`) | Where the [Apprise API](https://github.com/caronc/apprise-api) is, the service that sends alerts. Unset or empty: no alerts are sent, a warning is logged and Settings says so. Same URL rules as `TRAVELPAYOUTS_BASE_URL`. |
 | `DIGEST_WEEKDAY` | `monday` | The day the [weekly summary](#weekly-summary) goes out, `monday` to `sunday`, in the server's time zone. |
 | `DIGEST_HOUR` | `8` | The hour it goes out, 0 to 23 (on the hour), in the server's time zone. |
@@ -83,8 +83,9 @@ that source's time above after it was last seen. The trip page tells which
 sources answered, which were skipped or held and why. Changing the sources
 is not a new search: prices, history and alerts stay. `GET /api/server`
 reports each source: configured or not, its caps, whether it is held and
-why, and when the month resets; the calls this month and today only to the
-admin.
+why, and when the month resets; the calls this month and today, and the
+daily share (with the cap and the date it tells the month's calls), only to
+the admin.
 
 A trip's filters (most stops, longest travel time, weekdays) and the
 account's blocked airlines leave prices out before they are saved; the trip
@@ -367,7 +368,13 @@ latest. Five wrong passwords for a username start a wait of 30 seconds that
 doubles up to 15 minutes. Someone who keeps guessing can delay the owner's
 sign-in that way for as long as they keep at it (and at most 15 minutes
 after); browsers that are already signed in keep working. Wrong setup codes
-are throttled the same way.
+are throttled the same way, and so are failed passkey signatures, per
+account and apart from the password. Invites are not: a token cannot be
+guessed, and a wrong one never holds back a right one.
+
+A username has 1 to 64 characters, each an ASCII letter, digit, dot,
+underscore or hyphen, starts and ends with a letter or digit, and is unique
+without regard to case: no two usernames can look alike.
 
 ## Commands
 
@@ -378,7 +385,7 @@ The binary is `fpt`. Without a command it starts the server.
 | `fpt healthcheck` | Exits 0 if the server on `PORT` answers on `/api/health`. The image uses it as its Docker healthcheck. |
 | `fpt openapi` | Prints the OpenAPI description to stdout. |
 | `fpt safety-list-seed eu` | Reads the official safety list, checks it as a refresh does and prints it as the bundled copy, `data/safety-lists/eu.tsv`. For development. |
-| `fpt reset-password <username>` | Sets a new password and ends all of that account's sessions. Reads the password from stdin; run from a terminal, it makes a random one and prints it. |
+| `fpt reset-password <username>` | Sets a new password, ends all of that account's sessions and removes its passkeys (someone who took the account over may have added one). Reads the password from stdin; run from a terminal, it makes a random one and prints it. |
 | `fpt --help` | Lists the options. |
 
 In the container the binary is `/app/fpt`. To reset a lost password:

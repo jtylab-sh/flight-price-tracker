@@ -6,7 +6,8 @@ use super::{password, secret::random_hex, user};
 use crate::{db, error::BoxError};
 
 /// `fpt reset-password <username>`: the way back in when the password is
-/// lost. Sets a new password and ends every session of the account.
+/// lost. Sets a new password, ends every session of the account and
+/// removes its passkeys, so no one who took it over stays in.
 pub async fn reset_password(database_url: &str, username: &str) -> Result<(), BoxError> {
     let db = db::connect(database_url).await?;
     let generated = stdin().is_terminal();
@@ -23,7 +24,10 @@ pub async fn reset_password(database_url: &str, username: &str) -> Result<(), Bo
     let user_id = user::set_password(&db, username.trim(), &password_hash)
         .await?
         .ok_or("no account has that username")?;
-    info!(user_id, "password reset, all sessions ended");
+    info!(
+        user_id,
+        "password reset, all sessions ended and passkeys removed"
+    );
     if generated {
         writeln!(stdout().lock(), "{password}")?;
     }

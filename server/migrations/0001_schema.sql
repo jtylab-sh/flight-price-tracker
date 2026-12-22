@@ -5,14 +5,20 @@
 -- Times are Unix seconds, dates are calendar dates (YYYY-MM-DD) with no
 -- time zone, prices are integers in minor units plus a currency code.
 
--- Accounts. Usernames are unique ignoring ASCII case.
+-- Accounts: the first one, made at setup, is the admin; the others come
+-- from invites. Usernames are unique ignoring ASCII case. AUTOINCREMENT, so
+-- the id of a removed account is never given to another: log lines and
+-- anything kept in memory by id always mean the same person.
 CREATE TABLE users (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
     is_admin BOOLEAN NOT NULL DEFAULT FALSE,
     locale TEXT NOT NULL,
     created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    -- The WebAuthn user handle its passkeys carry: random, so it says
+    -- nothing about the account.
+    passkey_handle BLOB NOT NULL UNIQUE DEFAULT (randomblob(16)),
     -- Where the account's alerts go: Apprise URLs, one per line; NULL for
     -- none. They hold tokens, so they are never logged and the API shows
     -- them masked.
@@ -25,8 +31,8 @@ CREATE TABLE users (
     new_low_alerts BOOLEAN NOT NULL DEFAULT TRUE,
     weekly_digest BOOLEAN NOT NULL DEFAULT TRUE,
     -- The official air safety lists whose airlines the account leaves out
-    -- (`safety_lists`), their keys joined by commas; NULL for none. The
-    -- account made at setup starts with every list.
+    -- (`safety_lists`), their keys joined by commas; NULL for none. A new
+    -- account starts with every list.
     safety_lists TEXT
 );
 
@@ -40,6 +46,33 @@ CREATE TABLE sessions (
 ) WITHOUT ROWID;
 
 CREATE INDEX sessions_user_id ON sessions (user_id);
+
+-- Links the admin made for one person each to create an account with, the
+-- only way to make one after setup. Only a SHA-256 of the link's token is
+-- stored. A row lives until its account is made (in the same transaction)
+-- or the admin revokes it; past expires_at it is never accepted.
+CREATE TABLE invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash BLOB NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    expires_at INTEGER NOT NULL
+);
+
+-- Passkeys people sign in with (WebAuthn credentials). Public keys, not
+-- secrets: a copy of the database signs nobody in with them.
+CREATE TABLE passkeys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    credential_id BLOB NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    -- The credential as the WebAuthn library keeps it, JSON: the public
+    -- key and its algorithm, the signature counter and the backup flags.
+    credential TEXT NOT NULL,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    last_used_at INTEGER
+);
+
+CREATE INDEX passkeys_user_id ON passkeys (user_id);
 
 -- Trips to watch: round trips, one-way trips and open jaws (out from A to B,
 -- back from C to D). Airports are IATA codes joined by commas.

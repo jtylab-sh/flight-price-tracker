@@ -1,0 +1,166 @@
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+use sqlx::{AssertSqlSafe, SqlitePool};
+
+use super::with_admin;
+use crate::{
+    airports,
+    auth::{password, user},
+    dates,
+    testing::{PASSWORD, body_json, send, session_cookie, signed_in},
+};
+
+/// The tables with a `user_id` column: everything that belongs to an account.
+async fn owned_tables(db: &SqlitePool) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT m.name FROM sqlite_master m, pragma_table_info(m.name) c
+        WHERE m.type = 'table' AND c.name = 'user_id' ORDER BY m.name",
+    )
+    .fetch_all(db)
+    .await
+    .unwrap()
+}
+
+async fn rows_of(db: &SqlitePool, table: &str, user_id: i64) -> i64 {
+    // The table names come from the schema, not from a request.
+    let sql = format!("SELECT COUNT(*) FROM {table} WHERE user_id = ?1");
+    sqlx::query_scalar(AssertSqlSafe(sql))
+        .bind(user_id)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+/// One row in every table an account has, for `user_id`, besides the trip
+/// and the session the API made.
+async fn fill(db: &SqlitePool, user_id: i64) {
+    let day = dates::add_days(dates::today(), 30).unwrap().to_string();
+    let rows = [
+        "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
+            price_minor, currency, source, observed_at, expires_at)
+        SELECT id, user_id, 'MXP', 'FNC', ?2, 9900, 'EUR', 'ryanair', 1, 4102444800
+        FROM trips WHERE user_id = ?1",
+        "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)
+        SELECT id, user_id, 1, 9900, 'EUR' FROM trips WHERE user_id = ?1",
+        "INSERT INTO alerts (trip_id, user_id, kind, price_minor, currency, origin,
+            destination, departure_date, created_at, next_attempt_at)
+        SELECT id, user_id, 'first_price', 9900, 'EUR', 'MXP', 'FNC', ?2, 1, 1
+        FROM trips WHERE user_id = ?1",
+        "INSERT INTO trip_sources (trip_id, user_id, source, outcome)
+        SELECT id, user_id, 'ryanair', 'answered' FROM trips WHERE user_id = ?1",
+        "INSERT INTO immediate_checks (user_id, requested_at) VALUES (?1, 1)",
+        "INSERT INTO digests (user_id, due_at, title, body, created_at, next_attempt_at)
+        VALUES (?1, 1, 'title', 'body', 1, 1)",
+        "INSERT INTO passkeys (user_id, credential_id, name, credential)
+        VALUES (?1, randomblob(16), 'Phone', '{}')",
+    ];
+    for sql in rows {
+        sqlx::query(sql)
+            .bind(user_id)
+            .bind(&day)
+            .execute(db)
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
+async fn removing_an_account_takes_everything_of_it_and_nothing_else() {
+    airports::init().unwrap();
+    let (app, db, ada) = with_admin(None).await;
+    let bob = signed_in(&app, &db, "bob").await;
+    let trip = json!({
+        "origins": ["MXP"], "destinations": ["FNC"],
+        "earliestDeparture": dates::add_days(dates::today(), 30).unwrap().to_string(),
+        "latestReturn": dates::add_days(dates::today(), 45).unwrap().to_string(),
+        "minStayDays": 5, "maxStayDays": 7,
+    });
+    for cookie in [&ada, &bob] {
+        let created = send(&app, "POST", "/api/trips", cookie, trip.clone()).await;
+        assert_eq!(created.status(), StatusCode::CREATED);
+    }
+    for user_id in [1, 2] {
+        fill(&db, user_id).await;
+    }
+    let tables = owned_tables(&db).await;
+    for table in &tables {
+        // A table added later fails here until this test fills it too.
+        assert!(
+            rows_of(&db, table, 2).await > 0,
+            "{table} has no row of bob"
+        );
+    }
+
+    let removed = send(&app, "DELETE", "/api/users/2", &ada, Value::Null).await;
+    assert_eq!(removed.status(), StatusCode::NO_CONTENT);
+    for table in &tables {
+        assert_eq!(rows_of(&db, table, 2).await, 0, "{table}");
+        assert!(rows_of(&db, table, 1).await > 0, "{table}");
+    }
+    // His session ended with him.
+    let after = send(&app, "GET", "/api/trips", &bob, Value::Null).await;
+    assert_eq!(after.status(), StatusCode::UNAUTHORIZED);
+    let accounts = body_json(send(&app, "GET", "/api/users", &ada, Value::Null).await).await;
+    assert_eq!(accounts.as_array().unwrap().len(), 1);
+    assert_eq!(accounts[0]["username"], "Ada");
+    assert_eq!(accounts[0]["isAdmin"], true);
+}
+
+#[tokio::test]
+async fn the_last_admin_cannot_be_removed() {
+    let (app, db, ada) = with_admin(None).await;
+    signed_in(&app, &db, "bob").await;
+
+    let accounts = body_json(send(&app, "GET", "/api/users", &ada, Value::Null).await).await;
+    assert_eq!(accounts[1]["username"], "bob");
+    assert_eq!(accounts[1]["isAdmin"], false);
+    let herself = send(&app, "DELETE", "/api/users/1", &ada, Value::Null).await;
+    assert_eq!(herself.status(), StatusCode::CONFLICT);
+    assert_eq!(body_json(herself).await["code"], "last_admin");
+    let nobody = send(&app, "DELETE", "/api/users/99", &ada, Value::Null).await;
+    assert_eq!(nobody.status(), StatusCode::NOT_FOUND);
+    // With a second admin, one of them may go.
+    sqlx::query("UPDATE users SET is_admin = TRUE WHERE username = 'bob'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let removed = send(&app, "DELETE", "/api/users/1", &ada, Value::Null).await;
+    assert_eq!(removed.status(), StatusCode::NO_CONTENT);
+}
+
+async fn passkey_of(db: &SqlitePool, user_id: i64) -> i64 {
+    sqlx::query_scalar(
+        "INSERT INTO passkeys (user_id, credential_id, name, credential)
+        VALUES (?1, randomblob(16), 'Phone', '{}') RETURNING id",
+    )
+    .bind(user_id)
+    .fetch_one(db)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn removing_a_passkey_or_resetting_the_password_shuts_others_out() {
+    let (app, db, here) = with_admin(None).await;
+    let credentials = json!({ "username": "ada", "password": PASSWORD });
+    let login = send(&app, "POST", "/api/auth/login", "", credentials.clone()).await;
+    let elsewhere = session_cookie(&login);
+    let path = format!("/api/me/passkeys/{}", passkey_of(&db, 1).await);
+
+    let removed = send(&app, "DELETE", &path, &here, Value::Null).await;
+    assert_eq!(removed.status(), StatusCode::NO_CONTENT);
+    let trips = |cookie| send(&app, "GET", "/api/trips", cookie, Value::Null);
+    assert_eq!(trips(&elsewhere).await.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(trips(&here).await.status(), StatusCode::OK);
+
+    // A reset is the way back in after a takeover: it removes the passkeys
+    // an intruder may have added, and ends every session.
+    passkey_of(&db, 1).await;
+    let hash = password::hash("a new password".to_owned()).await.unwrap();
+    assert_eq!(
+        user::set_password(&db, "ADA", &hash).await.unwrap(),
+        Some(1)
+    );
+    assert_eq!(rows_of(&db, "passkeys", 1).await, 0);
+    assert_eq!(trips(&here).await.status(), StatusCode::UNAUTHORIZED);
+}

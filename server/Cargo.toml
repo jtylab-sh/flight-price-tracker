@@ -37,9 +37,17 @@ tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
 url = "2.5.9"
 utoipa = { version = "6.0.0", features = ["time"] }
 utoipa-axum = "0.3.0"
+# Passkeys. Pure Rust (RustCrypto) since 0.6; `conditional-ui` has the
+# sign-in without a username (discoverable credentials).
+webauthn-rs = { version = "0.6.3", features = ["conditional-ui"] }
+# The WebAuthn option types webauthn-rs does not re-export; already in the
+# tree through it.
+webauthn-rs-proto = "0.6.3"
 
 [dev-dependencies]
 tower = { version = "0.5.3", features = ["util"] }
+# A software authenticator, to run the passkey ceremonies in tests.
+webauthn-authenticator-rs = { version = "0.6.3", features = ["softpasskey"] }
 wiremock = "0.6.5"
 
 # Password hashing is far too slow unoptimized, which makes tests crawl.

@@ -29,9 +29,49 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   with stable codes for the web app to word (`error/codes.rs`).
 - **Accounts** (`auth/`): argon2id passwords, sessions in SQLite (only a
   hash of each token is stored), a `CurrentUser` extractor for endpoints that
-  need an account, a per-username sign-in throttle and a cross-origin check
-  on writes (`http/csrf.rs`). The first account is created with a one-time
-  setup code from the log.
+  need an account and an `Admin` one for the admin's, a sign-in throttle and
+  a cross-origin check on writes (`http/csrf.rs`). The first account, the
+  admin, is created with a one-time setup code from the log; every other
+  comes from an invite (`auth/invites/`: single use, 7 days, only a SHA-256
+  of the token stored, used up in the same transaction that creates the
+  account). Every table of an account's things has `user_id` with
+  `ON DELETE CASCADE`, so removing an account (`auth/users.rs`) takes all of
+  it, sessions included, in one statement that also refuses the last admin;
+  ids are `AUTOINCREMENT`, never given again. Usernames are ASCII letters,
+  digits, dots, underscores and hyphens, starting and ending with a letter
+  or digit, unique without regard to case (`COLLATE NOCASE`), so no two
+  look alike. The throttle keeps one count per
+  username, one per account for failed passkey signatures and one for wrong
+  setup codes; its own keys start with a control character, so no username
+  meets them. Invites are not throttled: their tokens cannot be guessed, and
+  a shared count would let anyone hold back a real invitee. Refusals anyone
+  can cause without an account (a made-up invite, an unknown ceremony or
+  passkey) are logged at `debug`, so they cannot fill the log. Removing a
+  passkey ends the account's other sessions, and `fpt reset-password` ends
+  them all and removes the passkeys, so no one who took over the account
+  stays in.
+- **Passkeys** (`auth/passkeys/`): webauthn-rs (pure Rust, RustCrypto; no
+  OpenSSL) does every ceremony and cryptographic check; this code keeps the
+  state. It is on only when `PUBLIC_URL` is `https` with a host name (or
+  `http://localhost`), whose host is the relying party id and whose origin
+  is the only one allowed. Ceremonies live in memory (`ceremonies.rs`), each
+  under a random id for 5 minutes, taken out on its first answer whatever
+  it is, at most 1024 at once (the oldest goes); a registration also
+  belongs to the account that started it. Passkeys are discoverable and
+  carry the account's random `passkey_handle` as their user handle, so a
+  sign-in names no username; the handle and the credential id must both
+  match a stored passkey before the library checks the signature. The
+  library's credential record is stored as JSON and updated after each
+  sign-in (signature counter, backup state), in the same transaction as the
+  new session and only if the passkey is still there, so a passkey removed
+  during a sign-in opens no session. The webauthn crates log
+  challenges and credentials at trace level and a client's failures at
+  error level, so `telemetry.rs` drops every event of a `webauthn` target
+  with a filter of its own, which no `LOG_LEVEL` directive can turn back
+  on; the handlers log the outcome instead. A ceremony that is unknown or
+  expired, or pushed out of the store by a flood of others, fails without
+  counting against anyone: only a signature checked against one of the
+  account's passkeys counts.
 - **Trips** (`trips/`): the trips API, its validation and queries. Every
   query takes the user id, and another user's trip answers 404. Reads send a
   weak ETag (`http/etag.rs`) and answer `304` to `If-None-Match`.

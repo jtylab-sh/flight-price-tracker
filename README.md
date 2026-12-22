@@ -12,8 +12,9 @@ when; it watches the prices and notifies you when a new lowest price shows up.
 price checks from three sources (each trip can pick its own, and shows what
 each source did), history, alerts and a weekly summary are all there. The
 SerpApi source is written from SerpApi's public documentation and has not
-been run against the real service yet. Planned next: more accounts with
-passkeys, and access for AI agents.
+been run against the real service yet. Accounts for more people and
+passkeys are in the server's API; their screens come next, then access for
+AI agents.
 
 ## Features
 
@@ -61,6 +62,12 @@ passkeys, and access for AI agents.
   SQLite file. The server talks only to the price sources you turn on, with
   your own keys, and to Apprise. The globe's map comes from OpenFreeMap,
   loaded by your browser (see [The map](#the-map)).
+- **Accounts by invite**: the first account is the admin, and nobody can
+  sign up. The admin invites people with a link that works once, for a week;
+  each person sees only their own trips, alerts and settings, and everyone
+  shares the server's source budgets. Sign in with a password or a passkey
+  (passkeys need `PUBLIC_URL` on https). Through the API for now; the
+  screens come next.
 - **An open API**, described in [OpenAPI](docs/api.md).
 
 ## How it works
@@ -259,8 +266,8 @@ tag (`X.Y` or `X.Y.Z`) from the
 
    This runs the app (a few MB of memory) and the Apprise API that sends the
    alerts (about 150 MB). Only the app publishes a port, 8080.
-5. Open http://localhost:8080 and create your account. It asks for a
-   one-time setup code that the server prints to its log:
+5. Open http://localhost:8080 and create your account, the admin. It asks
+   for a one-time setup code that the server prints to its log:
 
    ```sh
    docker compose logs app | grep setup_code
@@ -272,14 +279,17 @@ tag (`X.Y` or `X.Y.Z`) from the
    `mailto://user:password@example.com`, then send a test.
 
 Set `PUBLIC_URL` to the address you open the app at (for example
-`https://flights.example.com`), so alerts can link to the trip; behind a
-reverse proxy that rewrites the `Host` header it is needed for sign-in too.
+`https://flights.example.com`), so alerts can link to the trip and passkeys
+work (they need an https address with a host name, and stay tied to it);
+behind a reverse proxy that rewrites the `Host` header it is needed for
+sign-in too.
 Lost the password? `docker compose exec app /app/fpt reset-password <username>`
-prints a new one.
+prints a new one; it also signs the account out everywhere and removes its
+passkeys.
 
 Before 1.0 databases are not upgraded: when a new version changes the
 schema, the app stops at start, logs the database file and keeps
-restarting. Delete the database (trips, history and account go with it),
+restarting. Delete the database (trips, history and accounts go with it),
 then open the app and create your account again with the new setup code:
 
 ```sh
@@ -320,7 +330,7 @@ ones:
 | `DEFAULT_CURRENCY` | `EUR` | Currency of new trips. |
 | `SAFETY_LIST_REFRESH_DAYS` | `7` | Days between reads of the EU Air Safety List from the European Commission's site; `0` for never. |
 | `APPRISE_URL` | `http://apprise:8000` in `compose.yaml` | The Apprise API that sends alerts. Empty: no alerts. |
-| `PUBLIC_URL` | none | The address people open; alerts link to trips only when it is set. |
+| `PUBLIC_URL` | none | The address people open; alerts link to trips, and passkeys work, only when it is set (passkeys: https). |
 | `DIGEST_WEEKDAY`, `DIGEST_HOUR` | `monday`, `8` | When the weekly summary goes out, in the server's time zone (`TZ`, for example `Europe/Rome`; UTC by default). |
 | `LOG_LEVEL` | `info` | How much the server logs. |
 

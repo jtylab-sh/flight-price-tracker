@@ -25,11 +25,21 @@ pub enum AppError {
     Unauthorized,
     #[error("wrong username or password")]
     BadCredentials,
+    /// The same answer for every token that does not open an account:
+    /// unknown, used, revoked or expired.
+    #[error("the invite is not valid: it was used, revoked or has expired")]
+    BadInvite,
+    /// The same answer for every passkey sign-in that fails, whatever the
+    /// reason.
+    #[error("the passkey was not accepted")]
+    PasskeyRefused,
     #[error("cross-origin request refused")]
     CrossOrigin,
+    #[error("only the admin can do this")]
+    AdminOnly,
     #[error("the first account already exists")]
     SetupDone,
-    #[error("too many failed sign-ins, try again later")]
+    #[error("too many failed attempts, try again later")]
     Throttled { retry_after: Duration },
     #[error("the setup code is wrong")]
     WrongSetupCode,
@@ -69,11 +79,13 @@ pub struct Problem {
     status: u16,
     /// What went wrong, in English.
     detail: String,
-    /// Why a valid request was refused, on a `409` or `429` of trips and notifications.
+    /// Why a valid request was refused, on a `409` or `429` of trips,
+    /// notifications and accounts.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Refusal)]
     code: Option<Refusal>,
-    /// Every rule a trip broke, on its `422`.
+    /// Every rule a request broke, on a `422` of trips, settings and
+    /// account usernames.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     errors: Vec<Violation>,
 }
@@ -120,10 +132,12 @@ impl AppError {
     fn status(&self) -> StatusCode {
         match self {
             Self::NotFound => StatusCode::NOT_FOUND,
-            Self::Unauthorized | Self::BadCredentials | Self::WrongSetupCode => {
-                StatusCode::UNAUTHORIZED
-            }
-            Self::CrossOrigin => StatusCode::FORBIDDEN,
+            Self::Unauthorized
+            | Self::BadCredentials
+            | Self::BadInvite
+            | Self::PasskeyRefused
+            | Self::WrongSetupCode => StatusCode::UNAUTHORIZED,
+            Self::CrossOrigin | Self::AdminOnly => StatusCode::FORBIDDEN,
             Self::SetupDone | Self::Conflict(_) => StatusCode::CONFLICT,
             Self::Throttled { .. } | Self::TooSoon { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::Invalid(_) | Self::Rules(_) => StatusCode::UNPROCESSABLE_ENTITY,

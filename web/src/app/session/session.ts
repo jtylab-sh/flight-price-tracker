@@ -1,14 +1,22 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ApiError, api, unwrap, type Schemas } from "../../api";
 import { logger } from "../../lib/logger";
 import { useLanguage } from "../i18n/useLanguage";
-import {
-  authStatusQuery,
-  forgetAccountData,
-  type AuthStatus,
-  type User,
-} from "./authStatus";
+import { authStatusQuery, forgetAccountData, type User } from "./authStatus";
+
+/** Sets who is signed in, or nobody; whether passkeys work stays as it was. */
+function setUser(queryClient: QueryClient, user: User | null) {
+  queryClient.setQueryData(authStatusQuery.queryKey, (status) => ({
+    setupRequired: false,
+    user,
+    passkeys: status?.passkeys ?? false,
+  }));
+}
 
 /** Remembers the account, takes its language and opens the app. */
 function useEnterApp() {
@@ -17,8 +25,7 @@ function useEnterApp() {
   const { setLanguage } = useLanguage();
   return (user: User) => {
     forgetAccountData(queryClient);
-    const status: AuthStatus = { setupRequired: false, user };
-    queryClient.setQueryData(authStatusQuery.queryKey, status);
+    setUser(queryClient, user);
     setLanguage(user.locale);
     void navigate("/trips", { replace: true });
   };
@@ -43,8 +50,7 @@ export function useSetup() {
     // Setup was done meanwhile: the page says so and sign-in opens up.
     onError: (error) => {
       if (!(error instanceof ApiError) || error.status !== 409) return;
-      const status: AuthStatus = { setupRequired: false, user: null };
-      queryClient.setQueryData(authStatusQuery.queryKey, status);
+      setUser(queryClient, null);
     },
   });
 }
@@ -56,8 +62,7 @@ export function useSignOut() {
     mutationFn: () => unwrap(api.POST("/api/auth/logout")),
     onSuccess: () => {
       forgetAccountData(queryClient);
-      const status: AuthStatus = { setupRequired: false, user: null };
-      queryClient.setQueryData(authStatusQuery.queryKey, status);
+      setUser(queryClient, null);
       void navigate("/sign-in", { replace: true });
     },
     onError: (error) => {

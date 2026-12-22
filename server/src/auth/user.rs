@@ -1,9 +1,12 @@
 use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use utoipa::ToSchema;
 
 use super::password;
-use crate::{error::AppError, safety_lists};
+use crate::{
+    error::{AppError, Field, Rule, Violation},
+    safety_lists,
+};
 
 const MAX_USERNAME_LENGTH: usize = 64;
 
@@ -32,14 +35,29 @@ pub struct StoredUser {
     pub password_hash: String,
 }
 
-/// The username trimmed, if it has 1 to 64 characters. Checked before
-/// anything else, so no longer string reaches a query or the throttle.
+/// The username trimmed, if it has 1 to 64 ASCII letters, digits, dots,
+/// underscores and hyphens, starting and ending with a letter or digit. So
+/// no two look alike (no Cyrillic `а` for a Latin `a`, nothing invisible,
+/// no `.` or `ada.`; case never counts, see the schema), and none meets the
+/// throttle's keys. Checked first, so no other string reaches a query.
 pub fn check_username(username: &str) -> Result<&str, AppError> {
     let username = username.trim();
-    if username.is_empty() || username.chars().count() > MAX_USERNAME_LENGTH {
-        return Err(AppError::Invalid("the username needs 1 to 64 characters"));
-    }
-    Ok(username)
+    let bytes = username.as_bytes();
+    let plain = |byte: &u8| byte.is_ascii_alphanumeric() || b"._-".contains(byte);
+    let alphanumeric = |byte: Option<&u8>| byte.is_some_and(u8::is_ascii_alphanumeric);
+    let code = if username.is_empty() {
+        Rule::Required
+    } else if username.len() > MAX_USERNAME_LENGTH {
+        Rule::TooLong
+    } else if !bytes.iter().all(plain) {
+        Rule::NotAllowedCharacters
+    } else if !alphanumeric(bytes.first()) || !alphanumeric(bytes.last()) {
+        Rule::PunctuationAtEnds
+    } else {
+        return Ok(username);
+    };
+    let field = Field::Username;
+    Err(AppError::Rules(vec![Violation { field, code }]))
 }
 
 /// Passwords are never trimmed: every character counts.
@@ -54,11 +72,6 @@ pub fn check_password(password: &str) -> Result<(), AppError> {
 /// The trimmed username of a new account, if both meet the account rules.
 pub fn check_new_account<'a>(username: &'a str, password: &str) -> Result<&'a str, AppError> {
     let username = check_username(username)?;
-    if username.chars().any(char::is_control) {
-        return Err(AppError::Invalid(
-            "the username contains control characters",
-        ));
-    }
     check_password(password)?;
     Ok(username)
 }
@@ -93,6 +106,44 @@ pub async fn create_first_admin(
         all_lists,
     )
     .fetch_optional(db)
+    .await?)
+}
+
+/// Creates an account that is not an admin, leaving out the airlines of
+/// every safety list like the first. `None` when the username is taken.
+pub async fn create(
+    connection: &mut SqliteConnection,
+    username: &str,
+    password_hash: &str,
+    locale: Locale,
+) -> Result<Option<User>, AppError> {
+    let all_lists = safety_lists::joined(&safety_lists::SafetyListId::ALL);
+    let created = sqlx::query_as!(
+        User,
+        r#"INSERT INTO users (username, password_hash, locale, safety_lists)
+        VALUES (?1, ?2, ?3, ?4)
+        RETURNING id AS "id!", username AS "username!", is_admin AS "is_admin!: bool",
+            locale AS "locale!: Locale""#,
+        username,
+        password_hash,
+        locale,
+        all_lists,
+    )
+    .fetch_one(connection)
+    .await;
+    match created {
+        Ok(user) => Ok(Some(user)),
+        Err(sqlx::Error::Database(error)) if error.is_unique_violation() => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+pub async fn username_taken(db: &SqlitePool, username: &str) -> Result<bool, AppError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM users WHERE username = ?1) AS "taken!: bool""#,
+        username,
+    )
+    .fetch_one(db)
     .await?)
 }
 
@@ -132,7 +183,8 @@ pub async fn set_locale(db: &SqlitePool, user_id: i64, locale: Locale) -> Result
     .await?)
 }
 
-/// Replaces the password and ends the account's sessions; `None` without
+/// Replaces the password, ends the account's sessions and removes its
+/// passkeys: whoever took the account may have added one; `None` without
 /// such an account.
 pub async fn set_password(
     db: &SqlitePool,
@@ -151,6 +203,9 @@ pub async fn set_password(
         sqlx::query!("DELETE FROM sessions WHERE user_id = ?1", user_id)
             .execute(&mut *transaction)
             .await?;
+        sqlx::query!("DELETE FROM passkeys WHERE user_id = ?1", user_id)
+            .execute(&mut *transaction)
+            .await?;
     }
     transaction.commit().await?;
     Ok(user_id)
@@ -165,6 +220,31 @@ mod tests {
         assert_eq!(check_new_account("  ada ", "twelve chars").unwrap(), "ada");
         assert!(check_new_account("ada", "eleven char").is_err());
         assert!(check_new_account("   ", "twelve chars").is_err());
-        assert!(check_new_account("a\u{7}b", "twelve chars").is_err());
+    }
+
+    #[test]
+    fn usernames_are_plain_ascii() {
+        for good in ["ada", "Ada.Lovelace", "ada_1815", "a-b"] {
+            assert_eq!(check_username(good).unwrap(), good);
+        }
+        let broken = |name: &str| match check_username(name) {
+            Err(AppError::Rules(violations)) => violations[0].code,
+            _ => panic!("{name:?} was accepted"),
+        };
+        // Cyrillic, invisible, full-width, accented, spaced, control.
+        for bad in [
+            "\u{410}da",
+            "Ada\u{200b}",
+            "\u{ff21}da",
+            "Jos\u{e9}",
+            "a b",
+            "\0x",
+        ] {
+            assert_eq!(broken(bad), Rule::NotAllowedCharacters, "{bad:?}");
+        }
+        assert_eq!(broken(&"a".repeat(65)), Rule::TooLong);
+        for bad in [".", "-", "_", "..", ".ada", "ada.", "_ada-"] {
+            assert_eq!(broken(bad), Rule::PunctuationAtEnds, "{bad:?}");
+        }
     }
 }

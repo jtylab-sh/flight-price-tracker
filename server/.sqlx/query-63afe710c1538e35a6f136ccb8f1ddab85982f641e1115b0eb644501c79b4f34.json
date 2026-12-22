@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM invites WHERE token_hash = ?1 AND expires_at > unixepoch()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "63afe710c1538e35a6f136ccb8f1ddab85982f641e1115b0eb644501c79b4f34"
+}

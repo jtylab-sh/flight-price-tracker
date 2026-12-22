@@ -9,6 +9,8 @@ export const PASSWORD_MAX_LENGTH = 256;
 export type Problem =
   | "required"
   | "usernameTooLong"
+  | "usernameCharacters"
+  | "usernameEnds"
   | "passwordTooShort"
   | "passwordTooLong"
   | "passwordsDiffer"
@@ -31,9 +33,16 @@ export function checkPassword(value: string): Problem | null {
   return value ? null : "required";
 }
 
+/** Plain ASCII, so no two usernames look alike. */
+const USERNAME_CHARACTERS = /^[A-Za-z0-9._-]+$/;
+const USERNAME_ENDS = /^[A-Za-z0-9](.*[A-Za-z0-9])?$/;
+
 export function checkUsername(value: string): Problem | null {
-  if (!value.trim()) return "required";
-  return length(value.trim()) > USERNAME_MAX_LENGTH ? "usernameTooLong" : null;
+  const username = value.trim();
+  if (!username) return "required";
+  if (length(username) > USERNAME_MAX_LENGTH) return "usernameTooLong";
+  if (!USERNAME_CHARACTERS.test(username)) return "usernameCharacters";
+  return USERNAME_ENDS.test(username) ? null : "usernameEnds";
 }
 
 export function checkNewPassword(value: string): Problem | null {

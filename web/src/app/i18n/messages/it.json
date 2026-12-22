@@ -458,6 +458,8 @@
     "problems": {
       "required": "Compila questo campo.",
       "usernameTooLong": "Usa al massimo {max} caratteri.",
+      "usernameCharacters": "Usa solo lettere dalla a alla z, cifre, punti, trattini bassi e trattini.",
+      "usernameEnds": "Inizia e finisci con una lettera o una cifra.",
       "passwordTooShort": "Usa almeno {min} caratteri.",
       "passwordTooLong": "Usa al massimo {max} caratteri.",
       "passwordsDiffer": "Le password non coincidono.",

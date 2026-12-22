@@ -38,3 +38,20 @@ impl FromRequestParts<AppState> for CurrentUser {
             .ok_or(AppError::Unauthorized)
     }
 }
+
+/// A signed-in admin: 401 without a session, 403 for any other account.
+pub struct Admin;
+
+impl FromRequestParts<AppState> for Admin {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+        let CurrentUser(user) =
+            <CurrentUser as FromRequestParts<AppState>>::from_request_parts(parts, state).await?;
+        if user.is_admin {
+            Ok(Self)
+        } else {
+            Err(AppError::AdminOnly)
+        }
+    }
+}

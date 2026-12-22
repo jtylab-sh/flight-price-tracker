@@ -166,8 +166,9 @@ async fn the_server_reports_every_source_with_its_caps_and_calls() {
     let calls = (
         &info["sources"][0]["callsThisMonth"],
         &info["sources"][0]["callsToday"],
+        &info["sources"][0]["dailyShare"],
     );
-    assert_eq!(calls, (&Value::Null, &Value::Null));
+    assert_eq!(calls, (&Value::Null, &Value::Null, &Value::Null));
     assert_eq!(info["sources"][0]["monthlyCap"], 100);
     let ryanair = &info["sources"][1];
     assert_eq!(ryanair["configured"], true);

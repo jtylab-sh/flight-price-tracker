@@ -76,7 +76,8 @@ pub struct SourceInfo {
     #[schema(required = true)]
     pub monthly_cap: Option<u32>,
     /// Calls per UTC day at most: what the days before left of the monthly
-    /// cap, spread over the days left in the month.
+    /// cap, spread over the days left in the month. Null for users who are
+    /// not the admin: with the cap and the date it tells the month's calls.
     #[schema(required = true)]
     pub daily_share: Option<u32>,
     /// Hours between two checks of one trip that ask it, at least: the
@@ -188,7 +189,7 @@ pub async fn describe(
             setting: setup.setting.to_owned(),
             stale_after_hours: hours(capabilities.stale_after.saturating_add(stretch)),
             monthly_cap: limits.map(|limits| limits.monthly),
-            daily_share: limits.map(|limits| share(limits.monthly)),
+            daily_share: limits.filter(|_| admin).map(|limits| share(limits.monthly)),
             trip_interval_hours: limits
                 .map(|limits| hours(limits.trip_interval.saturating_add(stretch))),
             calls_this_month: admin.then_some(calls.month),

@@ -169,7 +169,12 @@ describe("capsOf and usageOf", () => {
   });
 
   it("leave the use out for anyone but the admin", () => {
-    const user = { ...serpapi, callsThisMonth: null, callsToday: null };
+    const user = {
+      ...serpapi,
+      dailyShare: null,
+      callsThisMonth: null,
+      callsToday: null,
+    };
     expect(capsOf(user)).toEqual({ monthly: 250, hours: 24 });
     expect(usageOf(user)).toBe(null);
   });

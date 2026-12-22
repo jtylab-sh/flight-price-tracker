@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO digests (user_id, due_at, title, body, created_at, next_attempt_at)\n        SELECT id, ?2, ?3, ?4, ?5, ?5 FROM users WHERE id = ?1 ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "f9488cf3a8b0ebcb642cb52e073306f1afd8b273ef360fcb6a97d175669e39ba"
+}

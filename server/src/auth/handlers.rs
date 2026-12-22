@@ -28,6 +28,9 @@ pub struct AuthStatus {
     setup_required: bool,
     #[schema(required = true)]
     user: Option<User>,
+    /// Whether signing in with a passkey is possible: `PUBLIC_URL` is set
+    /// to the server's https address.
+    passkeys: bool,
 }
 
 /// The first account, an admin.
@@ -48,9 +51,10 @@ pub struct Credentials {
     password: String,
 }
 
-type SignedIn = (StatusCode, [(HeaderName, String); 1], Json<User>);
+pub type SignedIn = (StatusCode, [(HeaderName, String); 1], Json<User>);
 
-/// Whether the first account still has to be created, and who is signed in.
+/// Whether the first account still has to be created, who is signed in and
+/// whether passkeys are on.
 #[utoipa::path(
     get,
     path = "/api/auth/status",
@@ -70,6 +74,7 @@ pub async fn status(
     Ok(Json(AuthStatus {
         setup_required,
         user,
+        passkeys: state.auth.passkeys_on(),
     }))
 }
 
@@ -184,12 +189,12 @@ pub async fn logout(
     Ok((StatusCode::NO_CONTENT, cookie::clear()))
 }
 
-async fn sign_in(
+pub async fn sign_in(
     state: &AppState,
     headers: &HeaderMap,
     user: User,
     status: StatusCode,
 ) -> Result<SignedIn, AppError> {
-    let token = session::create(&state.db, user.id).await?;
+    let token = session::create(&mut *state.db.acquire().await?, user.id).await?;
     Ok((status, cookie::set(headers, &token), Json(user)))
 }

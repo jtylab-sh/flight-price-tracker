@@ -82,6 +82,9 @@ pub struct ServerInfo {
     next_digest_at: Option<OffsetDateTime>,
     /// The server's time zone (`TZ`): a zone name, a POSIX TZ string or `UTC`.
     time_zone: String,
+    /// Whether people can add passkeys and sign in with them: `PUBLIC_URL`
+    /// is set to the server's https address.
+    passkeys: bool,
 }
 
 /// Checks the trip as soon as the checker is free, instead of at its next
@@ -213,6 +216,7 @@ pub async fn server_info(
             .around(dates::now())
             .map(|(_, next)| dates::instant(next)),
         time_zone: state.digest.zone.name.clone(),
+        passkeys: state.auth.passkeys_on(),
     };
     etag::json(&headers, &info)
 }

@@ -458,6 +458,8 @@
     "problems": {
       "required": "Fill in this field.",
       "usernameTooLong": "Use at most {max} characters.",
+      "usernameCharacters": "Use only letters a to z, digits, dots, underscores and hyphens.",
+      "usernameEnds": "Start and end with a letter or a digit.",
       "passwordTooShort": "Use at least {min} characters.",
       "passwordTooLong": "Use at most {max} characters.",
       "passwordsDiffer": "The passwords do not match.",

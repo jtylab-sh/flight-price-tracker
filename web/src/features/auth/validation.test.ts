@@ -8,10 +8,19 @@ import {
 } from "./validation";
 
 describe("account checks", () => {
-  it("need a username of at most 64 characters", () => {
+  it("need a username of at most 64 plain characters", () => {
     expect(checkUsername("  ")).toBe("required");
     expect(checkUsername(" ada ")).toBeNull();
+    expect(checkUsername("Ada.Lovelace_1815-x")).toBeNull();
     expect(checkUsername("a".repeat(65))).toBe("usernameTooLong");
+    // Cyrillic A, a zero-width space, an accent, a space.
+    for (const name of ["\u0410da", "Ada\u200b", "José", "a b"]) {
+      expect(checkUsername(name)).toBe("usernameCharacters");
+    }
+    for (const name of [".", "-", "..", ".ada", "ada.", "_ada-"]) {
+      expect(checkUsername(name)).toBe("usernameEnds");
+    }
+    expect(checkUsername("a")).toBeNull();
   });
 
   it("need a password of 12 characters, counted like the server", () => {
