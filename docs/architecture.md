@@ -113,6 +113,9 @@ source sees one caller; requests never check prices themselves.
   Apprise and the owner has notification URLs, so a backlog never builds up.
   The row copies the option (route, dates, price, airline, stops, booking
   link), so a later check changing the options does not change the message.
+  The message ends with one link: the trip page with `PUBLIC_URL`, else the
+  booking link (a few hundred characters, too long for a phone
+  notification when there is a better one).
   A new alert deletes the trip's undelivered ones (they are out of date),
   and a trigger deletes them when the search changes.
 - **Delivery** (`alerts/deliver.rs`): the checker loop sends due alerts

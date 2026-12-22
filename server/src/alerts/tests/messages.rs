@@ -6,7 +6,8 @@ use super::super::{
 };
 use crate::{auth::Locale, money::Currency};
 
-/// A new low on a named trip, with every detail and both links.
+/// A new low on a named trip, with every detail and both links: only the
+/// trip link is sent.
 fn new_low() -> Alert {
     Alert {
         kind: AlertKind::NewLow,
@@ -28,7 +29,8 @@ fn new_low() -> Alert {
     }
 }
 
-/// The first price of an unnamed trip, nothing else known.
+/// The first price of an unnamed trip without `PUBLIC_URL`: the booking
+/// link is the only one.
 fn first_price() -> Alert {
     Alert {
         kind: AlertKind::FirstPrice,
@@ -38,7 +40,6 @@ fn first_price() -> Alert {
         stops_out: None,
         stops_back: None,
         trip_link: None,
-        booking_url: None,
         ..new_low()
     }
 }
@@ -58,7 +59,6 @@ fn a_new_low_in_english() {
         "€120, €22.50 lower than the previous low of €142.50",
         "Airline W4, out direct, back 1 stop",
         "Trip: https://flights.example.com/trips/7",
-        "Book: https://www.aviasales.com/search/MXP2301FNC30011",
     ]);
     assert_eq!(message.body, body);
 }
@@ -75,7 +75,6 @@ fn a_new_low_in_italian() {
         "120\u{a0}€, 22,50\u{a0}€ in meno del minimo precedente di 142,50\u{a0}€",
         "Compagnia W4, andata diretta, ritorno con 1 scalo",
         "Viaggio: https://flights.example.com/trips/7",
-        "Prenota: https://www.aviasales.com/search/MXP2301FNC30011",
     ]);
     assert_eq!(message.body, body);
 }
@@ -89,6 +88,7 @@ fn the_first_price_in_both_languages() {
         "Out: Sat, Jan 23, 2027",
         "Back: Sat, Jan 30, 2027",
         "Best price so far: €120",
+        "Book: https://www.aviasales.com/search/MXP2301FNC30011",
     ]);
     assert_eq!(en.body, body);
 
@@ -100,6 +100,7 @@ fn the_first_price_in_both_languages() {
         "Andata: sab 23 gen 2027",
         "Ritorno: sab 30 gen 2027",
         "Miglior prezzo finora: 120\u{a0}€",
+        "Prenota: https://www.aviasales.com/search/MXP2301FNC30011",
     ]);
     assert_eq!(it.body, body);
 }

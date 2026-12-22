@@ -97,10 +97,12 @@ pub fn alert(locale: Locale, alert: &Alert) -> Message {
     if !details.is_empty() {
         lines.push(details.join(", "));
     }
+    // One link: the trip page (it has the Book button and fresher prices),
+    // or without `PUBLIC_URL` the booking link, long enough to fill a phone
+    // notification.
     if let Some(link) = &alert.trip_link {
         lines.push(texts.trip_link(link));
-    }
-    if let Some(link) = &alert.booking_url {
+    } else if let Some(link) = &alert.booking_url {
         lines.push(texts.booking_link(link));
     }
     Message {
