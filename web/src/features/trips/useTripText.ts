@@ -1,4 +1,5 @@
 import { useTranslations } from "use-intl";
+import type { Schemas } from "../../api";
 import { useFormat } from "../../app/i18n/useFormat";
 import { dayToDate } from "../../lib/dates";
 
@@ -32,6 +33,19 @@ export function useTripText() {
     dates: (departure: string, back: string) =>
       format.dateRange(dayToDate(departure), dayToDate(back), SHORT_DAY),
     stops: (count: number) => t("stops", { count }),
+    /**
+     * What the party pays, "per person, about €184 for 2", or without
+     * "per person" when `short`; null for one passenger. Every total is an
+     * estimate: most sources price one adult, and an option does not say
+     * whether SerpApi priced it for the whole party.
+     */
+    party: (price: Schemas["Money"], passengers: number, short = false) =>
+      passengers > 1
+        ? t(short ? "partyShort" : "party", {
+            total: format.price(price.amount * passengers, price.currency),
+            count: passengers,
+          })
+        : null,
     /** Facts side by side, "7 days · MXP to FNC · Direct". */
     details: (parts: readonly (string | null)[]) =>
       parts.filter((part) => part !== null && part !== "").join(" · "),

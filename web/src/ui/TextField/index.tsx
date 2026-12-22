@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import {
   FieldError,
   Input,
@@ -12,14 +13,26 @@ interface Props extends Omit<TextFieldProps, "children" | "className"> {
   label: string;
   /** Supporting text under the field; the error takes its place. */
   description?: string;
+  placeholder?: string;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 /** Material 3 outlined text field with a visible label and its error. */
-export function TextField({ label, description, ...props }: Props) {
+export function TextField({
+  label,
+  description,
+  placeholder,
+  inputRef,
+  ...props
+}: Props) {
   return (
     <AriaTextField {...props} className={styles.field}>
       <Label className={styles.label}>{label}</Label>
-      <Input className={styles.input} />
+      <Input
+        ref={inputRef}
+        className={styles.input}
+        placeholder={placeholder}
+      />
       {description && (
         <Text slot="description" className={styles.description}>
           {description}

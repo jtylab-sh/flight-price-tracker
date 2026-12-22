@@ -1,0 +1,104 @@
+.nav {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  outline: none;
+}
+
+.nav[data-hovered] {
+  background: color-mix(
+    in srgb,
+    currentColor var(--md-sys-state-hover),
+    transparent
+  );
+}
+
+.nav[data-focus-visible] {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.nav[data-disabled] {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month {
+  margin: 0;
+  font: var(--md-sys-typescale-title-small);
+}
+
+.grid {
+  border-collapse: collapse;
+}
+
+.grid th {
+  padding-bottom: var(--space-1);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.grid td {
+  padding: 1px 0;
+}
+
+/* Material 3 date cell; the range between the ends gets a tonal band. */
+.cell {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  font: var(--md-sys-typescale-body-large);
+  cursor: pointer;
+  outline: none;
+}
+
+.cell[data-outside-month] {
+  visibility: hidden;
+}
+
+.cell[data-hovered] {
+  background: color-mix(
+    in srgb,
+    currentColor var(--md-sys-state-hover),
+    transparent
+  );
+}
+
+.cell[data-selected] {
+  border-radius: 0;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.cell[data-selection-start],
+.cell[data-selection-end] {
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.cell[data-disabled],
+.cell[data-unavailable] {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  cursor: default;
+}
+
+.cell[data-focus-visible] {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}

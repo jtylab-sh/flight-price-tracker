@@ -363,8 +363,9 @@ when the window gets the focus back. Reads send the ETag of the last answer
 and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
-The trip form, the date picker, the chart and the airport list load only
-with the pages that use them. Prices are in minor units as the server
+The trip form, the chart and the airport list load only with the pages
+that use them, and the date range calendar only when its popover is about
+to open. Prices are in minor units as the server
 stores them: 1 per yen or won, 100 per unit of any other currency. The form
 checks the server's rules with the limits `GET /api/server` publishes, and words problems by the server's own
 codes, so a refusal (`422` with `errors`, or a `409`/`429` with a `code`) is
@@ -380,6 +381,25 @@ more than one source; the form offers the choice on a server with more
 than one, or for a trip with a list of its own (so it can go back to the
 default). Its checkboxes are native inputs, so the form carries no
 checkbox script.
+
+A trip's filters (`features/trips/filters.ts`) are in a Filters section of
+the form, a native `details` that is closed while nothing is set. The same
+one line summary ("Direct only, up to 6 hr, leave Fri or Sat, 2
+passengers") heads that section and the trip page. Weekdays follow the
+locale's week, as the calendar does (Sunday first in English, Monday in
+Italian); a day this build does not know is worded neutrally and kept on
+save. The week's first day comes from `Intl.Locale` week info, or from
+a small table of regions where the browser has none. Travel time is
+entered in hours within the server's bounds. An edit
+that changes a filter says that saving starts the search over. Prices stay
+per person: with more than one passenger the trip page adds about what the
+party pays, always as an estimate, because an option does not say whether
+its source priced the whole party (only SerpApi flight searches do), and
+the trip list says "per person". Settings lists the blocked airlines as
+chips; under the search box the matching airlines (name or code, case and
+accents aside, at most 8) are buttons, announced as they change, and Enter
+takes the only match. `GET /api/airlines` is read when the box is first
+used and kept for the session.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,

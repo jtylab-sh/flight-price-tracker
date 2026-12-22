@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Button as AriaButton,
-  CheckboxButton,
-  CheckboxField,
-  CheckboxGroup,
-  Label,
-} from "react-aria-components";
+import { Button as AriaButton } from "react-aria-components";
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
-import { Icon } from "../../../../ui/Icon";
-import { check } from "../../../../ui/icons";
+import { Checkboxes } from "../../../../ui/Checkboxes";
 import type { NearbyAirport } from "../../nearest";
 import styles from "./index.module.css";
 
@@ -38,27 +31,23 @@ export function NearbyChoice({ nearby, onConfirm, onCancel }: Props) {
 
   return (
     <div className={styles.panel} ref={root}>
-      <CheckboxGroup
-        className={styles.group}
-        value={chosen}
-        onChange={setChosen}
-      >
-        <Label className={styles.title}>{t("nearbyTitle")}</Label>
-        {nearby.map(({ airport, distanceKm }) => (
-          <CheckboxField key={airport.code} value={airport.code}>
-            <CheckboxButton className={styles.option}>
-              <span className={styles.box}>
-                <Icon path={check} />
-              </span>
+      <Checkboxes
+        legend={t("nearbyTitle")}
+        items={nearby.map(({ airport, distanceKm }) => ({
+          id: airport.code,
+          label: (
+            <>
               <span className={styles.code}>{airport.code}</span>
               <span className={styles.name}>{airport.name}</span>
               <span className={styles.distance}>
                 {format.distance(distanceKm)}
               </span>
-            </CheckboxButton>
-          </CheckboxField>
-        ))}
-      </CheckboxGroup>
+            </>
+          ),
+        }))}
+        value={chosen}
+        onChange={setChosen}
+      />
       <div className={styles.actions}>
         <Button
           isDisabled={chosen.length === 0}

@@ -1,0 +1,75 @@
+.filters {
+  display: grid;
+}
+
+/* The section's legend, with a chevron that turns when it opens. */
+.summary {
+  --icon-size: 1.5rem;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-left: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  border-radius: var(--md-sys-shape-corner-small);
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  background: color-mix(
+    in srgb,
+    var(--md-sys-color-on-surface) var(--md-sys-state-hover),
+    transparent
+  );
+}
+
+.summary:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.summary svg {
+  flex: none;
+  color: var(--md-sys-color-on-surface-variant);
+  transition: transform var(--md-sys-motion-duration-short)
+    var(--md-sys-motion-easing-standard);
+}
+
+.filters[open] .summary svg {
+  transform: rotate(90deg);
+}
+
+.heading {
+  display: grid;
+  gap: 2px;
+}
+
+.title {
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.line {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-5);
+  padding-top: var(--space-4);
+}
+
+.weekdays {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}

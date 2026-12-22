@@ -29,10 +29,9 @@ const landing = "src/features/trips/routes/TripsPage/index.tsx";
 // is not built, so the file itself is measured.
 const airports = "../data/airports.json";
 const entry = keys.find((key) => manifest[key].isEntry);
-// The trip form carries React Aria's date range picker and its calendar
-// (one module: the picker imports the calendar's, so it cannot load later),
-// about 103 KB; its budget is that plus a small margin. Every other lazy
-// route gets 60 KB.
+// The trip form carries React Aria's date range picker, combo box and
+// number fields; the calendar of the date range is a chunk of its own,
+// loaded when its popover opens. Every other lazy module gets 60 KB.
 const formRoutes = [
   "src/features/trips/routes/NewTripPage/index.tsx",
   "src/features/trips/routes/EditTripPage/index.tsx",

@@ -17,11 +17,16 @@ export function useCheckText() {
   const { since, interval } = useSourceText();
   return (state: CheckState, { checkedAt, currency, now }: CheckContext) => {
     switch (state.key) {
-      case "answered":
-        return t("check.answered", {
+      case "answered": {
+        const answered = t("check.answered", {
           prices: state.prices,
           time: since(checkedAt, now),
         });
+        // "Answered 2 hours ago, 4 prices, 2 left out by your filters"
+        return state.leftOut > 0
+          ? `${answered}, ${t("check.leftOut", { count: state.leftOut })}`
+          : answered;
+      }
       case "failed":
         return t("check.failed", {
           time: since(checkedAt, now),

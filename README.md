@@ -5,16 +5,16 @@ when; it watches the prices and notifies you when a new lowest price shows up.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-dark.png">
-  <img alt="A trip page: the best price now with its dates, flights and booking link, the price history as a chart, and the cheapest options, each with the source that found it" src="docs/images/trip-light.png">
+  <img alt="A trip page for two passengers with filters: the best price now per person and about the total for two, with its dates, flights and booking link, the price history as a chart, and the cheapest options, each with the source that found it" src="docs/images/trip-light.png">
 </picture>
 
 **Status: early (0.x).** It works for one person on a home server: trips,
 price checks from three sources (each trip can pick its own, and shows what
 each source did), history and alerts are all there. The
 SerpApi source is written from SerpApi's public documentation and has not
-been run against the real service yet. Planned next: filters
-(airlines, stops, times) and a weekly digest, a map to explore destinations,
-more accounts with passkeys, and access for AI agents.
+been run against the real service yet. Planned next: a weekly digest, a
+map to explore destinations, more accounts with passkeys, and access for AI
+agents.
 
 ## Features
 
@@ -24,6 +24,10 @@ more accounts with passkeys, and access for AI agents.
 - **Automatic checks**: every trip is checked on an interval (6 hours by
   default, 1 to 24 hours per trip), and "Check now" is there when you cannot
   wait.
+- **Filters**: the most stops, the longest travel time each way, the
+  weekdays to leave and come back on, and how many people travel (prices
+  per person, with about what the party pays). Settings keeps a list of
+  airlines you never want, for every trip.
 - **Trips you control**: edit, pause, resume or delete a trip at any time.
 - **Best price and history**: each trip shows the cheapest options with
   their dates, flights, stops and travel time, a booking link, and a chart of
@@ -47,11 +51,13 @@ Say you live near Milan and want a week in Madeira this winter.
 
 1. **Add a trip**: from MXP, LIN and BGY to FNC, any dates between two days
    you choose, 5 to 7 days long. That one trip covers every combination of
-   airports, departure days and lengths.
+   airports, departure days and lengths. Filters narrow it down when you
+   want: here at most one stop, up to 8 hours each way, leaving on a
+   Tuesday, Thursday or Friday, for two people.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-new-dark.png">
-     <img alt="The Add trip form filled in: from MXP, LIN and BGY to FNC, a travel window, 5 to 7 days" src="docs/images/trip-new-light.png" width="600">
+     <img alt="The Add trip form filled in: from MXP, LIN and BGY to FNC, a travel window, 5 to 7 days, and a closed Filters section" src="docs/images/trip-new-light.png" width="600">
    </picture>
 
 2. **It checks the prices** every 6 hours and keeps the cheapest options. The
@@ -62,7 +68,7 @@ Say you live near Milan and want a week in Madeira this winter.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/images/trips-dark.png">
-     <img alt="The trip list with the Madeira trip and its best price" src="docs/images/trips-light.png" width="600">
+     <img alt="The trip list with the Madeira trip and its best price per person" src="docs/images/trips-light.png" width="600">
    </picture>
 
 3. **It tells you when the price drops.** Add a notification address in

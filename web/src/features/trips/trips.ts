@@ -70,10 +70,18 @@ export function toFormValues(trip: Trip): TripFormValues {
     maxDays: trip.maxStayDays,
     intervalMinutes: trip.checkIntervalMinutes,
     sources: trip.sources ?? null,
+    maxStops: trip.maxStops,
+    maxTravelMinutes: trip.maxTravelMinutes,
+    departureWeekdays: trip.departureWeekdays,
+    returnWeekdays: trip.returnWeekdays,
+    passengers: trip.passengers,
   };
 }
 
-/** The request body for checked form values: a new trip, or all of an edited one. */
+/**
+ * The request body for checked form values: a new trip, or all of an edited
+ * one. A filter is cleared with null, or an empty list of days.
+ */
 export function toNewTrip(values: TripFormValues): Schemas["NewTrip"] {
   return {
     name: values.name.trim() || null,
@@ -85,6 +93,11 @@ export function toNewTrip(values: TripFormValues): Schemas["NewTrip"] {
     maxStayDays: values.maxDays ?? 0,
     checkIntervalMinutes: values.intervalMinutes,
     sources: values.sources,
+    maxStops: values.maxStops,
+    maxTravelMinutes: values.maxTravelMinutes,
+    departureWeekdays: values.departureWeekdays,
+    returnWeekdays: values.returnWeekdays,
+    passengers: values.passengers ?? 1,
   };
 }
 

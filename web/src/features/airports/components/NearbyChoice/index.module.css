@@ -8,48 +8,6 @@
   background: var(--md-sys-color-surface-container);
 }
 
-.group {
-  display: flex;
-  flex-direction: column;
-}
-
-.title {
-  margin-bottom: var(--space-1);
-  font: var(--md-sys-typescale-title-small);
-}
-
-.option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 3rem;
-  cursor: pointer;
-}
-
-/* Material 3 checkbox: outlined box, filled with a tick when selected. */
-.box {
-  --icon-size: 1rem;
-  display: inline-grid;
-  place-items: center;
-  width: 1.125rem;
-  height: 1.125rem;
-  flex: none;
-  border: 2px solid var(--md-sys-color-on-surface-variant);
-  border-radius: 2px;
-  color: transparent;
-}
-
-.option[data-selected] .box {
-  border-color: var(--md-sys-color-primary);
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-}
-
-.option[data-focus-visible] .box {
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: 3px;
-}
-
 .code {
   font: var(--md-sys-typescale-label-large);
 }

@@ -4,6 +4,7 @@
 // and a TAP connection from Linate through Lisbon, which is the cheapest
 // of the trip on the fake Ryanair's cheap day. The calendar engine is not
 // faked: the server asks it only when the other sources found nothing.
+// Prices are for everyone asked (`adults`), as Google Flights gives them.
 import type { IncomingHttpHeaders } from "node:http";
 import { cheapDay } from "./fake-ryanair.ts";
 import type { Reply } from "./fake-sources.ts";
@@ -14,7 +15,7 @@ interface Itinerary {
   hops: Hop[];
   airline: string;
   minutes: number;
-  /** Euros for the round trip leaving on `date`. */
+  /** Euros per person for the round trip leaving on `date`. */
   price: (date: string) => number;
 }
 
@@ -49,6 +50,7 @@ export function serpapi(url: URL, _headers: IncomingHttpHeaders): Reply {
   const date = params.get("outbound_date") ?? "";
   const origins = (params.get("departure_id") ?? "").split(",");
   const destinations = (params.get("arrival_id") ?? "").split(",");
+  const adults = Number(params.get("adults") ?? "1");
   const search_metadata = { id: "fake", status: "Success" };
   const engine = params.get("engine");
   if (url.pathname !== "/search.json" || engine !== "google_flights") {
@@ -66,7 +68,7 @@ export function serpapi(url: URL, _headers: IncomingHttpHeaders): Reply {
       flight_number,
     })),
     total_duration: minutes,
-    price: price(date),
+    price: price(date) * adults,
     type: "Round trip",
   }));
   if (found.length === 0) {

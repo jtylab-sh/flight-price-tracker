@@ -57,6 +57,22 @@ describe("names of values from the server", () => {
   });
 });
 
+describe("checkState answers", () => {
+  it("words an answer with its prices and those its filters left out", () => {
+    expect(checkState(check({ prices: 0 }), undefined, now)).toEqual({
+      key: "answered",
+      prices: 0,
+      leftOut: 0,
+    });
+    const filtered = check({ prices: 4, leftOut: 2 });
+    expect(checkState(filtered, undefined, now)).toEqual({
+      key: "answered",
+      prices: 4,
+      leftOut: 2,
+    });
+  });
+});
+
 describe("checkState", () => {
   const serpapi = info({
     source: "serpapi",
@@ -64,15 +80,14 @@ describe("checkState", () => {
     tripIntervalHours: 24,
   });
 
-  it("words an answer with its prices", () => {
-    expect(checkState(check({ prices: 0 }), undefined, now)).toEqual({
-      key: "answered",
-      prices: 0,
-    });
-  });
-
   it("gives each skip its reason, and an unknown one a plain skip", () => {
-    for (const reason of ["monthly_cap", "daily_share", "currency"] as const) {
+    const reasons = [
+      "monthly_cap",
+      "daily_share",
+      "currency",
+      "no_dates",
+    ] as const;
+    for (const reason of reasons) {
       const skipped = check({ outcome: "skipped", skipped: reason });
       expect(checkState(skipped, undefined, now)).toEqual({ key: reason });
     }

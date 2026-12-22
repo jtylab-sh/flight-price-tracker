@@ -1,8 +1,9 @@
 import { useTranslations } from "use-intl";
 import type { Schemas } from "../../../../api";
+import { Checkboxes } from "../../../../ui/Checkboxes";
 import { Select } from "../../../../ui/Select";
 import { configuredSources, type Source } from "../../sources";
-import { SourceChoices } from "../SourceChoices";
+import { useSourceText } from "../../useSourceText";
 import styles from "./index.module.css";
 
 interface Props {
@@ -31,6 +32,8 @@ export function SourcesField(props: Props) {
 
 function Field({ value, onChange, saved, server, error }: Props) {
   const t = useTranslations("tripForm");
+  const sourcesT = useTranslations("sources");
+  const text = useSourceText();
   // A source the trip chose stays on offer after the server drops it.
   const items = server.sources.filter(
     (info) => info.configured || saved?.includes(info.source),
@@ -49,8 +52,15 @@ function Field({ value, onChange, saved, server, error }: Props) {
         }}
       />
       {value !== null && (
-        <SourceChoices
-          items={items}
+        <Checkboxes
+          legend={t("sourcesPick")}
+          items={items.map((info) => ({
+            id: info.source,
+            label: text.name(info.source),
+            hint: info.configured
+              ? text.limit(info)
+              : sourcesT("check.notSetUp"),
+          }))}
           value={value}
           onChange={onChange}
           error={error}

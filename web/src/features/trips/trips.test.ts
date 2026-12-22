@@ -107,9 +107,46 @@ describe("form and API", () => {
       maxStayDays: 7,
       checkIntervalMinutes: null,
       sources: null,
+      maxStops: null,
+      maxTravelMinutes: null,
+      departureWeekdays: [],
+      returnWeekdays: [],
+      passengers: 1,
     });
     const chosen = toFormValues({ ...madeira, sources: ["ryanair"] });
     expect(toNewTrip(chosen).sources).toEqual(["ryanair"]);
+  });
+
+  it("sends the filters, and clears them with null or no days", () => {
+    const filtered = trip({
+      maxStops: 0,
+      maxTravelMinutes: 360,
+      departureWeekdays: ["friday", "saturday"],
+      returnWeekdays: ["sunday"],
+      passengers: 2,
+    });
+    const values = toFormValues(filtered);
+    expect(toNewTrip(values)).toMatchObject({
+      maxStops: 0,
+      maxTravelMinutes: 360,
+      departureWeekdays: ["friday", "saturday"],
+      returnWeekdays: ["sunday"],
+      passengers: 2,
+    });
+    const cleared = {
+      ...values,
+      maxStops: null,
+      maxTravelMinutes: null,
+      departureWeekdays: [],
+      returnWeekdays: [],
+    };
+    expect(toNewTrip(cleared)).toMatchObject({
+      maxStops: null,
+      maxTravelMinutes: null,
+      departureWeekdays: [],
+      returnWeekdays: [],
+      passengers: 2,
+    });
   });
 
   it("sends a blank name as no name", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  capitalize,
   formatDate,
   formatDateRange,
   formatDistance,
@@ -7,6 +8,7 @@ import {
   formatList,
   formatPrice,
   formatRegion,
+  formatWeekday,
   minorPerMajor,
   formatRelativeTime,
   pluralCategory,
@@ -106,5 +108,16 @@ describe("distances and countries", () => {
   it("names a country in the active language", () => {
     expect(formatRegion("en", "IT")).toBe("Italy");
     expect(formatRegion("it", "PT")).toBe("Portogallo");
+  });
+});
+
+describe("weekdays", () => {
+  it("names a day from Monday as 0", () => {
+    expect(formatWeekday("en", 4)).toBe("Fri");
+    expect(formatWeekday("it", 6, "long")).toBe("domenica");
+  });
+
+  it("starts a phrase with a capital letter", () => {
+    expect(capitalize("it", "solo voli diretti")).toBe("Solo voli diretti");
   });
 });

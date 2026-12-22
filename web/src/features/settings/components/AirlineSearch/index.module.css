@@ -1,0 +1,54 @@
+.search {
+  display: grid;
+  gap: var(--space-1);
+  width: min(28rem, 100%);
+}
+
+.status {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.status:empty {
+  display: none;
+}
+
+/* The matches, one per line, as a Material 3 list. */
+.matches {
+  margin: 0;
+  padding: var(--space-1) 0;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container);
+  list-style: none;
+}
+
+.match {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-body-large);
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+}
+
+.match:hover:not([aria-disabled]) {
+  background: color-mix(
+    in srgb,
+    currentColor var(--md-sys-state-hover),
+    transparent
+  );
+}
+
+.match:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+.match[aria-disabled] {
+  opacity: 0.38;
+  cursor: default;
+}

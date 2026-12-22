@@ -11,9 +11,12 @@ import styles from "./index.module.css";
 /** The headline of a trip: its cheapest option, each way in detail. */
 export function BestPrice({
   option,
+  passengers,
   now,
 }: {
   option: PriceOption;
+  /** The trip's party: above 1, what it pays shows under the price. */
+  passengers: number;
   /** From `useNow`, for when the option was seen. */
   now: number;
 }) {
@@ -22,6 +25,7 @@ export function BestPrice({
   const format = useFormat();
   const sourceText = useSourceText();
   const days = daysBetween(option.departureDate, option.returnDate);
+  const party = text.party(option.price, passengers);
   return (
     <section className={styles.best} aria-labelledby="best-title">
       <h2 id="best-title" className={styles.label}>
@@ -30,6 +34,7 @@ export function BestPrice({
       <p className={styles.amount}>
         {format.price(option.price.amount, option.price.currency)}
       </p>
+      {party && <p className={styles.party}>{party}</p>}
       <p className={styles.dates}>
         {text.details([
           text.dates(option.departureDate, option.returnDate),

@@ -1,9 +1,21 @@
 .group {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.items {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
 }
 
 .legend {
@@ -73,8 +85,14 @@
   background: var(--md-sys-color-error);
 }
 
-/* Under the name, past the box's 40 px target. */
+/* About the whole group, under the legend. */
 .hint {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+/* Under the name, past the box's 40 px target. */
+.itemHint {
   display: block;
   margin: -0.5rem 0 var(--space-1) calc(2.5rem + var(--space-2));
   color: var(--md-sys-color-on-surface-variant);

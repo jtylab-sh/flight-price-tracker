@@ -41,7 +41,7 @@ export const failureKey = (
 
 /** What a source did in the trip's last check, as the trip page words it. */
 export type CheckState =
-  | { key: "answered"; prices: number }
+  | { key: "answered"; prices: number; leftOut: number }
   | {
       key: "monthly_cap" | "daily_share" | "currency" | "no_dates" | "skipped";
     }
@@ -69,7 +69,11 @@ export function checkState(
       : { key: "wasHeld" };
   switch (check.outcome as string) {
     case "answered":
-      return { key: "answered", prices: check.prices };
+      return {
+        key: "answered",
+        prices: check.prices,
+        leftOut: check.leftOut,
+      };
     case "skipped":
       return skipState(check.skipped, info);
     case "failed":

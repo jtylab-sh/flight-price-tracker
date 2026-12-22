@@ -8,6 +8,7 @@ import { useTheme } from "../../../../app/theme/useTheme";
 import { Button } from "../../../../ui/Button";
 import { Select } from "../../../../ui/Select";
 import { SourcesSection } from "../../../sources/components/SourcesSection";
+import { BlockedAirlinesSection } from "../../components/BlockedAirlinesSection";
 import { NotificationsSection } from "../../components/NotificationsSection";
 import styles from "./index.module.css";
 
@@ -37,6 +38,7 @@ export function SettingsPage() {
         }}
       />
       <NotificationsSection />
+      <BlockedAirlinesSection />
       <SourcesSection />
       <section className={styles.account} aria-labelledby="account-title">
         <h2 id="account-title">{t("auth.account")}</h2>

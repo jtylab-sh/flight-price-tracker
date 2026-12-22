@@ -1,5 +1,6 @@
 import type { Schemas } from "../../api";
 import { addDays, daysBetween } from "../../lib/dates";
+import { checkFilters, type TripFilters } from "./filters";
 
 /** The server's limits for a trip, from GET /api/server. */
 export type TripLimits = Pick<
@@ -9,10 +10,14 @@ export type TripLimits = Pick<
   | "maxStayDays"
   | "maxNameLength"
   | "maxDaysAhead"
+  | "stopChoices"
+  | "minTravelMinutes"
+  | "maxTravelMinutes"
+  | "maxPassengers"
 >;
 
 /** What the trip form holds while it is filled in. Days are ISO strings. */
-export interface TripFormValues {
+export interface TripFormValues extends TripFilters {
   name: string;
   origins: string[];
   destinations: string[];
@@ -34,7 +39,11 @@ export type TripField =
   | "minDays"
   | "maxDays"
   | "interval"
-  | "sources";
+  | "sources"
+  | "stops"
+  | "travel"
+  | "weekdays"
+  | "passengers";
 
 /** Rules of the settings screens: a trip's answer never names them. */
 const SETTINGS_RULES = [
@@ -65,6 +74,11 @@ export const emptyTripForm: TripFormValues = {
   maxDays: null,
   intervalMinutes: null,
   sources: null,
+  maxStops: null,
+  maxTravelMinutes: null,
+  departureWeekdays: [],
+  returnWeekdays: [],
+  passengers: 1,
 };
 
 function checkDestinations(
@@ -120,13 +134,21 @@ function checkMinDays(
   return days >= 1 && minDays > days ? "stay_longer_than_window" : null;
 }
 
+/** The filters: part of the search, so a change starts it over. */
+const FILTER_FIELDS: TripField[] = ["stops", "travel", "weekdays"];
+
 const SEARCH_FIELDS: TripField[] = [
   "origins",
   "destinations",
   "window",
   "minDays",
   "maxDays",
+  ...FILTER_FIELDS,
 ];
+
+/** Whether an edit changes the filters, so saving starts the search over. */
+export const changesFilters = (values: TripFormValues, saved: TripFormValues) =>
+  FILTER_FIELDS.some((field) => !sameField(field, values, saved));
 
 /**
  * Every problem of the form, by field, with the server's rules and codes.
@@ -150,6 +172,7 @@ export function checkTripForm(
     ["minDays", checkMinDays(values, limits)],
     ["maxDays", checkMaxDays(values, limits)],
     ["sources", values.sources?.length === 0 ? "required" : null],
+    ...checkFilters(values, limits),
   ];
   const problems: TripProblems = {};
   for (const [field, problem] of found) if (problem) problems[field] = problem;
@@ -165,9 +188,13 @@ const FIELD_KEYS: Record<TripField, (keyof TripFormValues)[]> = {
   maxDays: ["maxDays"],
   interval: ["intervalMinutes"],
   sources: ["sources"],
+  stops: ["maxStops"],
+  travel: ["maxTravelMinutes"],
+  weekdays: ["departureWeekdays", "returnWeekdays"],
+  passengers: ["passengers"],
 };
 
-/** Airports and sources are sets here: their order means nothing. */
+/** Airports, sources and weekdays are sets here: their order means nothing. */
 const comparable = (value: TripFormValues[keyof TripFormValues]) =>
   JSON.stringify(Array.isArray(value) ? value.toSorted() : value);
 
@@ -192,6 +219,9 @@ const FORM_FIELD: Partial<Record<Schemas["Field"], TripField>> = {
   maxStayDays: "maxDays",
   name: "name",
   checkIntervalMinutes: "interval",
+  maxStops: "stops",
+  maxTravelMinutes: "travel",
+  passengers: "passengers",
 };
 
 /** The rules a 422 names, on the form's fields (the first one per field). */

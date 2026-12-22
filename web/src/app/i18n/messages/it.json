@@ -31,6 +31,9 @@
     "daysRange": "{min}-{max} giorni",
     "stops": "{count, plural, =0 {Diretto} one {# scalo} other {# scali}}",
     "bestNow": "Migliore ora",
+    "perPerson": "a persona",
+    "party": "a persona, circa {total} in totale per {count} persone",
+    "partyShort": "circa {total} in totale per {count} persone",
     "checked": "Controllato {time}",
     "notChecked": "Non ancora controllato",
     "status": {
@@ -56,6 +59,7 @@
     "window": "Periodo del viaggio",
     "windowHint": "Tutto il viaggio, andata e ritorno, cade tra questi giorni.",
     "openCalendar": "Apri il calendario",
+    "calendarFailed": "Non è stato possibile caricare il calendario. Scrivi i giorni nel campo.",
     "previousMonth": "Mese precedente",
     "nextMonth": "Mese successivo",
     "length": "Durata del viaggio",
@@ -72,6 +76,7 @@
     "nameHint": "Facoltativo. Senza nome, il viaggio prende il nome dal percorso.",
     "save": "Salva viaggio",
     "cancel": "Annulla",
+    "restarts": "Salvando, la ricerca del viaggio riparte con i nuovi filtri: i prezzi trovati finora vengono cancellati.",
     "problems": {
       "required": "Compila questo campo.",
       "requiredAirport": "Scegli almeno un aeroporto.",
@@ -89,11 +94,35 @@
       "stay_longer_than_window": "La durata minima non sta nel periodo.",
       "in_the_past": "In questo periodo nessun viaggio della durata minima può partire da oggi in poi.",
       "too_far_ahead": "Il periodo può iniziare al massimo tra {max} giorni.",
+      "travelOutOfRange": "Usa da {min, number} a {max, number} ore.",
+      "passengersOutOfRange": "Usa da 1 a {max, number} passeggeri.",
+      "stopsNotAChoice": "Scegli una delle opzioni di scali offerte.",
       "too_many_trips": "Hai già tutti i viaggi che questo server consente ({max}). Eliminane uno per aggiungerne un altro.",
       "generic": "Qualcosa non ha funzionato. Riprova."
     },
     "loadFailed": "Non è stato possibile caricare il modulo.",
     "retry": "Riprova"
+  },
+  "filters": {
+    "title": "Filtri",
+    "stops": "Scali",
+    "anyStops": "Qualsiasi numero di scali",
+    "stopChoice": "{count, plural, =0 {Solo voli diretti} one {Al massimo # scalo} other {Al massimo # scali}}",
+    "travel": "Durata massima del viaggio per tratta",
+    "travelHint": "Scali compresi. Lascia vuoto per qualsiasi durata.",
+    "leaveOn": "Giorni di partenza",
+    "backOn": "Giorni di ritorno",
+    "anyDay": "Qualsiasi giorno, se non ne scegli qualcuno.",
+    "passengers": "Passeggeri",
+    "passengersHint": "I prezzi restano a persona; il viaggio mostra anche il totale per tutti.",
+    "summary": {
+      "stops": "{count, plural, =0 {solo voli diretti} one {al massimo # scalo} other {al massimo # scali}}",
+      "travel": "fino a {duration}",
+      "leave": "partenza {days}",
+      "back": "ritorno {days}",
+      "passengers": "{count, plural, one {# passeggero} other {# passeggeri}}",
+      "otherDay": "un altro giorno"
+    }
   },
   "trip": {
     "bestNow": "Prezzo migliore ora",
@@ -197,6 +226,25 @@
     "removeBody": "Gli avvisi si fermano finché non aggiungi di nuovo un URL. Gli URL salvati non possono essere mostrati di nuovo: tienine una copia se ti serviranno.",
     "cancel": "Annulla"
   },
+  "airlines": {
+    "title": "Compagnie aeree da evitare",
+    "intro": "I loro prezzi non vengono mai mostrati né segnalati. Una modifica fa ripartire da capo la ricerca di ogni viaggio: i suoi prezzi vengono cancellati e ritrovati, senza avvisi per quello che trova per primo; un biglietto con scali può comunque includere una compagnia che la fonte non nomina.",
+    "none": "Nessuna compagnia bloccata.",
+    "list": "Compagnie bloccate",
+    "remove": "Rimuovi {airline}",
+    "search": "Blocca una compagnia",
+    "placeholder": "Nome o codice",
+    "matchList": "Compagnie che corrispondono",
+    "matches": "{count, plural, one {Corrisponde una compagnia: sceglila, o premi Invio, per bloccarla.} other {Corrispondono # compagnie: scegli quella da bloccare.}}",
+    "tooMany": "Corrispondono {count, number} compagnie; sono mostrate le prime {shown, number}. Scrivi di più per restringere l'elenco.",
+    "noMatch": "Nessuna compagnia corrisponde. Usa il nome o il codice di due caratteri.",
+    "loading": "L'elenco delle compagnie si sta ancora caricando. Riprova tra un momento.",
+    "listFailed": "Non è stato possibile caricare l'elenco delle compagnie.",
+    "unknown_airline": "Il server non conosce questa compagnia.",
+    "saveFailed": "Non è stato possibile salvare la modifica. Riprova.",
+    "loadError": "Non è stato possibile caricare le compagnie bloccate.",
+    "retry": "Riprova"
+  },
   "sources": {
     "title": "Fonti dei prezzi",
     "names": {
@@ -217,11 +265,12 @@
     "usage": "Ricerche usate questo mese: {month, number} su {cap, number}; oggi {today, number} su {share, number}. Il conteggio riparte il {date}.",
     "check": {
       "answered": "{prices, plural, =0 {Ha risposto {time}, nessun prezzo per questo viaggio} one {Ha risposto {time}, # prezzo} other {Ha risposto {time}, # prezzi}}",
+      "leftOut": "{count, plural, one {# escluso dai tuoi filtri o dalle compagnie bloccate} other {# esclusi dai tuoi filtri o dalle compagnie bloccate}}",
       "monthly_cap": "Saltata: le ricerche di questo mese sono esaurite",
       "daily_share": "Saltata: la quota di ricerche di oggi è esaurita",
       "trip_interval": "Saltata: interrogata {interval}",
       "currency": "Saltata: nessun prezzo in {currency} per questo viaggio. Verrà interrogata di nuovo quando cambi la ricerca.",
-      "no_dates": "Saltata: nessuna data del periodo va bene per i giorni e la durata del viaggio",
+      "no_dates": "Saltata: nessuna data del periodo va bene per i giorni della settimana e la durata scelti",
       "skipped": "Saltata nell'ultimo controllo",
       "failed": "Errore {time}: {reason}",
       "held": "In pausa dopo alcuni errori, si riprova {time}",
@@ -260,6 +309,7 @@
   "airports": {
     "placeholder": "Città, aeroporto o codice",
     "selected": "{field}: aeroporti scelti",
+    "remove": "Rimuovi {airport}",
     "noMatch": "Nessun aeroporto con voli di linea corrisponde.",
     "loading": "Caricamento degli aeroporti",
     "loadFailed": "Non è stato possibile caricare l'elenco degli aeroporti.",

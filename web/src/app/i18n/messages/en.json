@@ -31,6 +31,9 @@
     "daysRange": "{min} to {max} days",
     "stops": "{count, plural, =0 {Direct} one {# stop} other {# stops}}",
     "bestNow": "Best now",
+    "perPerson": "per person",
+    "party": "per person, about {total} in all for {count} people",
+    "partyShort": "about {total} for {count} people",
     "checked": "Checked {time}",
     "notChecked": "Not checked yet",
     "status": {
@@ -56,6 +59,7 @@
     "window": "Travel window",
     "windowHint": "The whole trip, out and back, falls between these days.",
     "openCalendar": "Open the calendar",
+    "calendarFailed": "The calendar could not load. Type the days in the field instead.",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
     "length": "Trip length",
@@ -72,6 +76,7 @@
     "nameHint": "Optional. Without one, the trip is named after its route.",
     "save": "Save trip",
     "cancel": "Cancel",
+    "restarts": "Saving starts this trip's search over with the new filters: the prices found so far are cleared.",
     "problems": {
       "required": "Fill in this field.",
       "requiredAirport": "Pick at least one airport.",
@@ -89,11 +94,35 @@
       "stay_longer_than_window": "The shortest stay does not fit in the window.",
       "in_the_past": "No trip of the shortest stay can leave today or later in this window.",
       "too_far_ahead": "The window can start at most {max} days from today.",
+      "travelOutOfRange": "Use {min, number} to {max, number} hours.",
+      "passengersOutOfRange": "Use 1 to {max, number} passengers.",
+      "stopsNotAChoice": "Pick one of the stop choices offered.",
       "too_many_trips": "You have as many trips as this server allows ({max}). Delete one to add another.",
       "generic": "Something went wrong. Try again."
     },
     "loadFailed": "The form could not be loaded.",
     "retry": "Try again"
+  },
+  "filters": {
+    "title": "Filters",
+    "stops": "Stops",
+    "anyStops": "Any number of stops",
+    "stopChoice": "{count, plural, =0 {Direct only} one {Up to # stop} other {Up to # stops}}",
+    "travel": "Longest travel time each way",
+    "travelHint": "Stopovers included. Leave it empty for any.",
+    "leaveOn": "Leave on",
+    "backOn": "Come back on",
+    "anyDay": "Any day, unless you pick some.",
+    "passengers": "Passengers",
+    "passengersHint": "Prices stay per person; the trip also shows the total for everyone.",
+    "summary": {
+      "stops": "{count, plural, =0 {direct only} one {up to # stop} other {up to # stops}}",
+      "travel": "up to {duration}",
+      "leave": "leave {days}",
+      "back": "back {days}",
+      "passengers": "{count, plural, one {# passenger} other {# passengers}}",
+      "otherDay": "another day"
+    }
   },
   "trip": {
     "bestNow": "Best price now",
@@ -197,6 +226,25 @@
     "removeBody": "Alerts stop until you add a URL again. The saved URLs cannot be shown again, so keep a copy if you want them back.",
     "cancel": "Cancel"
   },
+  "airlines": {
+    "title": "Airlines you never want",
+    "intro": "Their prices are never shown or alerted on. A change starts every trip's search over: its prices are cleared and found again, quietly, with no alert for what it finds first; a ticket with changes may still include an airline its source does not name.",
+    "none": "No airlines blocked.",
+    "list": "Blocked airlines",
+    "remove": "Remove {airline}",
+    "search": "Block an airline",
+    "placeholder": "Name or code",
+    "matchList": "Airlines that match",
+    "matches": "{count, plural, one {One airline matches: pick it, or press Enter, to block it.} other {# airlines match: pick the one to block.}}",
+    "tooMany": "{count, number} airlines match; the first {shown, number} are shown. Type more to narrow them down.",
+    "noMatch": "No airline matches. Use its name or its two character code.",
+    "loading": "The airline list is still loading. Try again in a moment.",
+    "listFailed": "The airline list could not be loaded.",
+    "unknown_airline": "The server does not know this airline.",
+    "saveFailed": "The change could not be saved. Try again.",
+    "loadError": "Could not load your blocked airlines.",
+    "retry": "Try again"
+  },
   "sources": {
     "title": "Price sources",
     "names": {
@@ -217,11 +265,12 @@
     "usage": "Searches used this month: {month, number} of {cap, number}; today: {today, number} of {share, number}. The count starts over on {date}.",
     "check": {
       "answered": "{prices, plural, =0 {Answered {time}, no prices for this trip} one {Answered {time}, # price} other {Answered {time}, # prices}}",
+      "leftOut": "{count, plural, one {# left out by your filters or blocked airlines} other {# left out by your filters or blocked airlines}}",
       "monthly_cap": "Skipped: this month's searches are used up",
       "daily_share": "Skipped: today's share of searches is used up",
       "trip_interval": "Skipped: asked {interval}",
       "currency": "Skipped: no prices in {currency} for this trip. Asked again when the search changes.",
-      "no_dates": "Skipped: no dates in the window fit this trip's days and stay",
+      "no_dates": "Skipped: no dates in the window fit your weekdays and trip length",
       "skipped": "Skipped in the last check",
       "failed": "Failed {time}: {reason}",
       "held": "On hold after errors, trying again {time}",
@@ -260,6 +309,7 @@
   "airports": {
     "placeholder": "City, airport or code",
     "selected": "{field}: chosen airports",
+    "remove": "Remove {airport}",
     "noMatch": "No airport with scheduled flights matches this.",
     "loading": "Loading airports",
     "loadFailed": "The airport list could not be loaded.",

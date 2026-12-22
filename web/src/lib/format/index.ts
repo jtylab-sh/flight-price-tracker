@@ -133,3 +133,24 @@ export function pluralCategory(
 ): Intl.LDMLPluralRule {
   return new Intl.PluralRules(locale).select(count);
 }
+
+/**
+ * A day of the week, "Fri" or "Friday" ("ven", "venerdì"), from its index
+ * with Monday as 0.
+ */
+export function formatWeekday(
+  locale: string,
+  index: number,
+  weekday: "long" | "short" = "short",
+): string {
+  // 1 January 2024 was a Monday.
+  const day = new Date(Date.UTC(2024, 0, 1 + index));
+  return new Intl.DateTimeFormat(locale, { weekday, timeZone: "UTC" }).format(
+    day,
+  );
+}
+
+/** The text with its first letter upper case, as the locale writes it. */
+export function capitalize(locale: string, text: string): string {
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}

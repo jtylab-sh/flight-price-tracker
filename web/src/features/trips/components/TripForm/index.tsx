@@ -10,8 +10,13 @@ import { Select } from "../../../../ui/Select";
 import { TextField } from "../../../../ui/TextField";
 import { AirportPicker } from "../../../airports/components/AirportPicker";
 import { SourcesField } from "../../../sources/components/SourcesField";
-import type { TripField, TripFormValues } from "../../form";
+import {
+  changesFilters,
+  type TripField,
+  type TripFormValues,
+} from "../../form";
 import { DateRangeField } from "../DateRangeField";
+import { TripFilters } from "../TripFilters";
 import { TripLengthFields } from "../TripLengthFields";
 import { useTripForm } from "./useTripForm";
 import styles from "./index.module.css";
@@ -27,11 +32,13 @@ interface Props {
   submitLabel: string;
   cancelTo: string;
   onSubmit: (values: TripFormValues) => void;
+  /** An existing trip: a change of its filters starts its search over. */
+  isEdit?: boolean;
 }
 
 type TripFormState = ReturnType<typeof useTripForm>;
 
-/** Add and edit trip: route, window, stay and how often to check. */
+/** Add and edit trip: route, window, stay, filters and how often to check. */
 export function TripForm(props: Props) {
   const t = useTranslations("tripForm");
   const form = useTripForm(
@@ -50,12 +57,16 @@ export function TripForm(props: Props) {
     >
       <RouteSection form={form} />
       <WhenSection form={form} maxStay={props.server.maxStayDays} />
+      <TripFilters form={form} server={props.server} />
       <MoreSection
         form={form}
         server={props.server}
         saved={props.initial.sources}
       />
       {props.formError && <FormError>{props.formError}</FormError>}
+      {props.isEdit && changesFilters(form.values, props.initial) && (
+        <p className={styles.note}>{t("restarts")}</p>
+      )}
       <div className={styles.actions}>
         <Link to={props.cancelTo} className={styles.cancel}>
           {t("cancel")}

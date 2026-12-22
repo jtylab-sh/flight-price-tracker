@@ -71,14 +71,7 @@ function TripView({ detail, partial }: ViewProps) {
         <CheckFailure failure={trip.lastError} />
       )}
       <div className={styles.columns}>
-        {trip.best ? (
-          <BestPrice option={trip.best} now={now} />
-        ) : (
-          <section className={styles.noPrices}>
-            <h2>{t("noPricesTitle")}</h2>
-            <p>{t("noPricesBody")}</p>
-          </section>
-        )}
+        <Best trip={trip} now={now} />
         <section className={styles.card} aria-labelledby="history-title">
           <h2 id="history-title">{t("historyTitle")}</h2>
           {partial ? (
@@ -95,7 +88,7 @@ function TripView({ detail, partial }: ViewProps) {
         </section>
       </div>
       {!partial && cheapest.length > 0 && (
-        <Options options={cheapest} now={now} />
+        <Options options={cheapest} passengers={trip.passengers} now={now} />
       )}
       {!partial && (
         <SourceReport
@@ -115,7 +108,28 @@ function TripView({ detail, partial }: ViewProps) {
   );
 }
 
-function Options({ options, now }: { options: PriceOption[]; now: number }) {
+/** The best price, or why there is none yet. */
+function Best({ trip, now }: { trip: TripDetail["trip"]; now: number }) {
+  const t = useTranslations("trip");
+  return trip.best ? (
+    <BestPrice option={trip.best} passengers={trip.passengers} now={now} />
+  ) : (
+    <section className={styles.noPrices}>
+      <h2>{t("noPricesTitle")}</h2>
+      <p>{t("noPricesBody")}</p>
+    </section>
+  );
+}
+
+function Options({
+  options,
+  passengers,
+  now,
+}: {
+  options: PriceOption[];
+  passengers: number;
+  now: number;
+}) {
   const t = useTranslations("trip");
   return (
     <section className={styles.card} aria-labelledby="options-title">
@@ -125,6 +139,7 @@ function Options({ options, now }: { options: PriceOption[]; now: number }) {
           <OptionRow
             key={`${option.origin}${option.destination}${option.departureDate}${option.returnDate}`}
             option={option}
+            passengers={passengers}
             now={now}
           />
         ))}

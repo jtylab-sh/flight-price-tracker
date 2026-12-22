@@ -77,10 +77,44 @@ export async function pickSources(page: Page, language: Language) {
   await page.getByRole("heading", { level: 1 }).click();
 }
 
-/** Adds the Madeira trip through the page; it gets id 1 on a fresh server. */
+/** A weekday's short name in `language`, as the form's boxes show it; Monday is 0. */
+function weekday(language: Language, index: number) {
+  const day = new Date(Date.UTC(2024, 0, 1 + index));
+  return new Intl.DateTimeFormat(language, {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(day);
+}
+
+/**
+ * Fills the form, then opens Filters: at most 1 stop, up to 8 hours each
+ * way, leaving on a Tuesday, Thursday or Friday, for 2 passengers. Every
+ * source still has prices that pass: Ryanair flies on Tuesdays and
+ * Thursdays, and the TAP connection has one stop.
+ */
+export async function setFilters(page: Page, language: Language) {
+  await fillTrip(page, language);
+  const text = CATALOGS[language].filters;
+  await page.locator("summary", { hasText: text.title }).click();
+  await page.getByRole("button", { name: text.anyStops }).click();
+  // Any, direct only, then up to 1 stop.
+  await page.getByRole("option").nth(2).click();
+  await page.getByLabel(text.travel, { exact: true }).fill("8");
+  const leave = page.getByRole("group", { name: text.leaveOn, exact: true });
+  for (const day of [1, 3, 4]) {
+    await leave.locator("label", { hasText: weekday(language, day) }).click();
+  }
+  await page.getByLabel(text.passengers, { exact: true }).fill("2");
+  await page.getByRole("heading", { level: 1 }).click();
+}
+
+/**
+ * Adds the Madeira trip, with its filters, through the page; it gets id 1
+ * on a fresh server.
+ */
 export async function addTrip(page: Page) {
   await page.goto("/trips/new");
-  await fillTrip(page, "en");
+  await setFilters(page, "en");
   await page.getByRole("button", { name: en.tripForm.save }).click();
   await page.waitForURL("**/trips/1");
 }

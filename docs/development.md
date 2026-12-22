@@ -200,7 +200,8 @@ pictures taken in CI. The `screenshots` workflow runs only when started. It
 builds the web app of a ref (`pnpm build`), serves it from a published
 server image (`ghcr.io/jtylab-sh/flight-price-tracker:<tag>`, no Rust build),
 creates the admin with the setup code from the server log, signs in, saves
-one notification URL and takes every shot in `screenshots/shots.ts`. The
+one notification URL, blocks two airlines and takes every shot in
+`screenshots/shots.ts`. The
 server gets an `APPRISE_URL` where nothing listens, so Settings shows alerts
 as on while no message leaves the runner. A run takes about a minute and a half;
 GitHub bills each job by started minute, so it costs 2 of the 2,000 monthly
@@ -244,7 +245,9 @@ screen:
 
 `stage` says when it is taken: `first-run` (no account yet), `signed-out`,
 `signed-in` (no trips yet) or `with-trip` (after the capture adds the Madeira
-trip, id 1, through the Add trip page). A shot can also `prepare` the page
+trip, id 1, through the Add trip page, with filters: at most 1 stop, up to
+8 hours each way, leaving on a Tuesday, Thursday or Friday, for 2
+passengers). A shot can also `prepare` the page
 before the picture, in the language of each variant, as `trip-new` does to
 fill in the form, and `scrollTo` names a heading (in the variant's
 language) to bring to the top of the picture, for a lower part of a page,
@@ -275,7 +278,10 @@ the last four days of a month). Every source state in the pictures is the
 server's own record of the first check: Ryanair and Travelpayouts are
 asked first, SerpApi searches the cheapest pair they found and then stops
 at today's share, so the trip shows three options from three sources and
-Settings shows today's searches used up. The job fails when a source did
+Settings shows today's searches used up. The account blocks easyJet and
+Wizz Air before the trip is added; with the trip's weekdays, some of
+Travelpayouts' days are left out, which its line in Price sources counts
+(`settings-airlines` then types "wizz" to show the matches). The job fails when a source did
 not answer with prices. Once the first check is done, the capture runs
 `screenshots/history.sql` on the server's database: the page's clock
 stands still while the server's runs on, so it moves that check to the

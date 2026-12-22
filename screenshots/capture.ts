@@ -8,7 +8,12 @@ import {
   type BrowserContext,
   type Page,
 } from "playwright";
-import { createAdmin, saveNotificationUrl, signIn } from "./account.ts";
+import {
+  blockAirlines,
+  createAdmin,
+  saveNotificationUrl,
+  signIn,
+} from "./account.ts";
 import { shots, type Shot, type Stage } from "./shots.ts";
 import { addTrip, backdateChecks, NOW, waitForPrices } from "./trip.ts";
 import {
@@ -149,6 +154,7 @@ async function main() {
       async (page, context) => {
         await signIn(page);
         await saveNotificationUrl(page);
+        await blockAirlines(page);
         return context.storageState();
       },
     );

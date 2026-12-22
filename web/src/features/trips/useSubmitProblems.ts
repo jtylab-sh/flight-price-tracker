@@ -17,6 +17,8 @@ const FIELDS_WITH_ERRORS: TripField[] = [
   "window",
   "minDays",
   "maxDays",
+  "travel",
+  "passengers",
 ];
 
 /** What to tell the user about a trip the server would not save. */
@@ -39,9 +41,12 @@ export function useSubmitProblems(
   const fieldErrors: Partial<Record<TripField, string>> = {};
   for (const field of FIELDS_WITH_ERRORS)
     fieldErrors[field] = problemText(field, problems[field]) ?? undefined;
-  // The interval is a choice from the server's list; it has no error slot.
+  // The interval and the stops are choices from the server's lists; they
+  // have no error slot.
   return {
     fieldErrors,
-    formError: problemText("interval", problems.interval),
+    formError:
+      problemText("interval", problems.interval) ??
+      problemText("stops", problems.stops),
   };
 }

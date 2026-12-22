@@ -71,6 +71,10 @@ export function useTripForm(
   };
 }
 
+/** Focuses the first invalid field, opening the closed section it is in. */
 function focusFirstInvalid(form: HTMLFormElement | null) {
-  form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  const field = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+  const section = field?.closest("details");
+  if (section) section.open = true;
+  field?.focus();
 }

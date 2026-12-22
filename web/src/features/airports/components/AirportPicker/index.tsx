@@ -1,10 +1,10 @@
 import { useRef } from "react";
 import { Button } from "react-aria-components";
 import { useTranslations } from "use-intl";
+import { Chips } from "../../../../ui/Chips";
 import { useAirports } from "../../useAirports";
 import { AirportSearch } from "../AirportSearch";
 import { NearbyAirports } from "../NearbyAirports";
-import { SelectedAirports } from "../SelectedAirports";
 import styles from "./index.module.css";
 
 interface Props {
@@ -57,12 +57,17 @@ export function AirportPicker({
         </p>
       )}
       <div className={styles.chips}>
-        <SelectedAirports
-          label={label}
-          codes={value}
-          byCode={data?.byCode}
+        <Chips
+          label={t("selected", { field: label })}
+          items={value.map((code) => ({
+            id: code,
+            label: code,
+            removeLabel: t("remove", {
+              airport: [code, data?.byCode.get(code)?.name].join(" ").trim(),
+            }),
+          }))}
           onRemove={(removed) => {
-            const rest = value.filter((code) => !removed.has(code));
+            const rest = value.filter((code) => code !== removed);
             onChange(rest);
             // The last chip takes the chip list with it; keep the focus in the picker.
             if (rest.length === 0) input.current?.focus();

@@ -1,29 +1,46 @@
-import { parseDate, type CalendarDate } from "@internationalized/date";
+import { parseDate } from "@internationalized/date";
+import { Component, lazy, Suspense, type ReactNode } from "react";
 import {
   Button,
-  CalendarCell,
-  CalendarGrid,
   DateInput,
   DateRangePicker,
   DateSegment,
   Dialog,
   FieldError,
   Group,
-  Heading,
   Label,
-  RangeCalendar,
   Text,
 } from "react-aria-components";
 import { useTranslations } from "use-intl";
 import { Icon } from "../../../../ui/Icon";
-import {
-  arrowForward,
-  calendarMonth,
-  chevronLeft,
-  chevronRight,
-} from "../../../../ui/icons";
+import { arrowForward, calendarMonth } from "../../../../ui/icons";
 import { Popover } from "../../../../ui/Popover";
+import { Skeleton } from "../../../../ui/Skeleton";
 import styles from "./index.module.css";
+
+const loadCalendar = () => import("../RangeCalendar");
+const RangeCalendar = lazy(async () => ({
+  default: (await loadCalendar()).RangeCalendar,
+}));
+// A failed preload is shown, if at all, when the calendar opens.
+const preload = () => void loadCalendar().catch(() => undefined);
+
+/**
+ * Keeps a calendar that could not load (offline, a new deploy) to its
+ * popover: the form and what was typed stay.
+ */
+class CalendarBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 interface Props {
   label: string;
@@ -38,8 +55,8 @@ interface Props {
 }
 
 /**
- * A first and a last day, typed or picked on a calendar. Its code (and the
- * calendar's) loads with the trip form only.
+ * A first and a last day, typed or picked on a calendar. Its code loads
+ * with the trip form; the calendar's when it is about to open.
  */
 export function DateRangeField(props: Props) {
   const t = useTranslations("tripForm");
@@ -74,7 +91,12 @@ export function DateRangeField(props: Props) {
             <DateSegment segment={segment} className={styles.segment} />
           )}
         </DateInput>
-        <Button className={styles.open} aria-label={t("openCalendar")}>
+        <Button
+          className={styles.open}
+          aria-label={t("openCalendar")}
+          onHoverStart={preload}
+          onFocus={preload}
+        >
           <Icon path={calendarMonth} />
         </Button>
       </Group>
@@ -84,33 +106,15 @@ export function DateRangeField(props: Props) {
       <FieldError className={styles.error}>{error}</FieldError>
       <Popover>
         <Dialog className={styles.dialog}>
-          <Calendar minValue={parseDate(props.minDay)} />
+          <CalendarBoundary
+            fallback={<p className={styles.failed}>{t("calendarFailed")}</p>}
+          >
+            <Suspense fallback={<Skeleton className={styles.loading} />}>
+              <RangeCalendar minDay={props.minDay} />
+            </Suspense>
+          </CalendarBoundary>
         </Dialog>
       </Popover>
     </DateRangePicker>
-  );
-}
-
-function Calendar({ minValue }: { minValue: CalendarDate }) {
-  const t = useTranslations("tripForm");
-  return (
-    <RangeCalendar className={styles.calendar} minValue={minValue}>
-      <header className={styles.header}>
-        <Button
-          slot="previous"
-          className={styles.nav}
-          aria-label={t("previousMonth")}
-        >
-          <Icon path={chevronLeft} />
-        </Button>
-        <Heading className={styles.month} />
-        <Button slot="next" className={styles.nav} aria-label={t("nextMonth")}>
-          <Icon path={chevronRight} />
-        </Button>
-      </header>
-      <CalendarGrid className={styles.grid}>
-        {(date) => <CalendarCell date={date} className={styles.cell} />}
-      </CalendarGrid>
-    </RangeCalendar>
   );
 }

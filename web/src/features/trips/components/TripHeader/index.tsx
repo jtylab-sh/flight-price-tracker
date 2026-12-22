@@ -4,6 +4,7 @@ import { useFormat } from "../../../../app/i18n/useFormat";
 import { Icon } from "../../../../ui/Icon";
 import { arrowBack } from "../../../../ui/icons";
 import type { Trip, TripStatus } from "../../trips";
+import { useFilterSummary } from "../../useFilterSummary";
 import { useTripText } from "../../useTripText";
 import { TripState } from "../TripState";
 import styles from "./index.module.css";
@@ -15,11 +16,12 @@ interface Props {
   defaultInterval: number | undefined;
 }
 
-/** A trip page's title and the facts of its search. */
+/** A trip page's title and the facts of its search, its filters among them. */
 export function TripHeader({ trip, status, defaultInterval }: Props) {
   const t = useTranslations("trip");
   const text = useTripText();
   const format = useFormat();
+  const filters = useFilterSummary()(trip);
   const route = text.route(trip.origins, trip.destinations);
   const interval = trip.checkIntervalMinutes ?? defaultInterval;
   return (
@@ -36,6 +38,7 @@ export function TripHeader({ trip, status, defaultInterval }: Props) {
         {trip.name && <li>{route}</li>}
         <li>{text.window(trip.earliestDeparture, trip.latestReturn)}</li>
         <li>{text.length(trip.minStayDays, trip.maxStayDays)}</li>
+        {filters && <li>{filters}</li>}
         {interval !== undefined && (
           <li>{t("every", { duration: format.duration(interval, "long") })}</li>
         )}

@@ -40,6 +40,7 @@ function EditTrip({ id }: { id: number }) {
           isPending={update.isPending}
           submitLabel={t("save")}
           cancelTo={`/trips/${String(id)}`}
+          isEdit
           onSubmit={(values) => {
             update.mutate(toNewTrip(values), {
               onSuccess: () =>

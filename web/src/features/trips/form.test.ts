@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  changesFilters,
   checkTripForm,
   sameField,
   serverProblems,
   type TripFormValues,
   type TripLimits,
 } from "./form";
+import type { Weekday } from "./filters";
 
 const today = "2026-12-22";
 const limits: TripLimits = {
@@ -14,6 +16,10 @@ const limits: TripLimits = {
   maxStayDays: 30,
   maxNameLength: 100,
   maxDaysAhead: 365,
+  stopChoices: [0, 1, 2],
+  minTravelMinutes: 60,
+  maxTravelMinutes: 2880,
+  maxPassengers: 9,
 };
 const madeira: TripFormValues = {
   name: "Milan to Madeira",
@@ -25,6 +31,11 @@ const madeira: TripFormValues = {
   maxDays: 7,
   intervalMinutes: null,
   sources: null,
+  maxStops: null,
+  maxTravelMinutes: null,
+  departureWeekdays: [],
+  returnWeekdays: [],
+  passengers: 1,
 };
 const check = (change: Partial<TripFormValues>) =>
   checkTripForm({ ...madeira, ...change }, today, limits);
@@ -103,6 +114,44 @@ describe("checkTripForm sources", () => {
   });
 });
 
+describe("checkTripForm filters", () => {
+  it("takes the server's stop choices, travel time range and party size", () => {
+    expect(check({ maxStops: 0, maxTravelMinutes: 60, passengers: 9 })).toEqual(
+      {},
+    );
+    expect(check({ maxStops: 3 }).stops).toBe("not_a_choice");
+    expect(check({ maxTravelMinutes: 59 }).travel).toBe("out_of_range");
+    expect(check({ maxTravelMinutes: 2881 }).travel).toBe("out_of_range");
+    expect(check({ passengers: 0 }).passengers).toBe("out_of_range");
+    expect(check({ passengers: 10 }).passengers).toBe("out_of_range");
+    expect(check({ passengers: null }).passengers).toBe("required");
+  });
+
+  it("makes a changed filter a new search, but not the party", () => {
+    const old = {
+      ...madeira,
+      windowStart: "2026-12-01",
+      windowEnd: "2026-12-26",
+    };
+    const direct = { ...old, maxStops: 0 };
+    expect(checkTripForm(direct, today, limits, old).window).toBe(
+      "in_the_past",
+    );
+    expect(changesFilters(direct, old)).toBe(true);
+    const party = { ...old, passengers: 3 };
+    expect(checkTripForm(party, today, limits, old)).toEqual({});
+    expect(changesFilters(party, old)).toBe(false);
+    const leave = (...days: Weekday[]) => ({
+      ...madeira,
+      departureWeekdays: days,
+    });
+    expect(
+      changesFilters(leave("friday", "monday"), leave("monday", "friday")),
+    ).toBe(false);
+    expect(changesFilters(leave("friday"), madeira)).toBe(true);
+  });
+});
+
 describe("sameField", () => {
   it("tells whether a field changed since it was sent", () => {
     const moved = { ...madeira, windowEnd: "2027-03-27" };
@@ -127,11 +176,15 @@ describe("serverProblems", () => {
         { field: "latestReturn", code: "in_the_past" },
         { field: "earliestDeparture", code: "too_far_ahead" },
         { field: "checkIntervalMinutes", code: "not_a_choice" },
+        { field: "maxTravelMinutes", code: "out_of_range" },
+        { field: "passengers", code: "out_of_range" },
       ]),
     ).toEqual({
       destinations: "overlap",
       window: "in_the_past",
       interval: "not_a_choice",
+      travel: "out_of_range",
+      passengers: "out_of_range",
     });
   });
 });

@@ -12,9 +12,12 @@ import styles from "./index.module.css";
 /** One of the cheapest options, as a row of the options list. */
 export function OptionRow({
   option,
+  passengers,
   now,
 }: {
   option: PriceOption;
+  /** The trip's party: above 1, what it pays shows under the price. */
+  passengers: number;
   /** From `useNow`, for when the option was seen. */
   now: number;
 }) {
@@ -25,6 +28,7 @@ export function OptionRow({
   const dates = text.dates(option.departureDate, option.returnDate);
   const price = format.price(option.price.amount, option.price.currency);
   const days = daysBetween(option.departureDate, option.returnDate);
+  const party = text.party(option.price, passengers, true);
 
   return (
     <li className={styles.row}>
@@ -41,7 +45,10 @@ export function OptionRow({
           ])}
         </span>
       </div>
-      <span className={styles.price}>{price}</span>
+      <span className={styles.price}>
+        {price}
+        {party && <span className={styles.party}>{party}</span>}
+      </span>
       {option.bookingUrl && (
         <a
           className={styles.book}

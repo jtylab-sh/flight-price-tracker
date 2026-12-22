@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import type { Language } from "../web/src/app/i18n/language.ts";
-import { CATALOGS, fillTrip, pickSources } from "./trip.ts";
+import { searchAirline } from "./account.ts";
+import { CATALOGS, fillTrip, pickSources, setFilters } from "./trip.ts";
 
 /**
  * Where the server is when a shot is taken. The capture runs the stages in
@@ -41,6 +42,13 @@ export const shots: Shot[] = [
     prepare: fillTrip,
   },
   {
+    name: "trip-new-filters",
+    path: "/trips/new",
+    stage: "signed-in",
+    prepare: setFilters,
+    scrollTo: (language) => CATALOGS[language].filters.title,
+  },
+  {
     name: "trip-new-sources",
     path: "/trips/new",
     stage: "signed-in",
@@ -54,6 +62,13 @@ export const shots: Shot[] = [
     path: "/trips/1",
     stage: "with-trip",
     scrollTo: (language) => CATALOGS[language].sources.title,
+  },
+  {
+    name: "settings-airlines",
+    path: "/settings",
+    stage: "with-trip",
+    prepare: searchAirline,
+    scrollTo: (language) => CATALOGS[language].airlines.title,
   },
   {
     name: "settings-sources",

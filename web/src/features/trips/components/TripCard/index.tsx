@@ -50,6 +50,9 @@ export function TripCard({ trip, status, now, onIntent }: Props) {
             <span className={styles.amount}>
               {format.price(trip.best.price.amount, trip.best.price.currency)}
             </span>
+            {trip.passengers > 1 && (
+              <span className={styles.priceLabel}>{t("perPerson")}</span>
+            )}
           </>
         )}
       </div>
