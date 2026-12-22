@@ -78,7 +78,7 @@ Say you live near Milan and want a week in Madeira this winter.
    Out: Tue, Feb 2, 2027
    Back: Mon, Feb 8, 2027
    €122, €14 lower than the previous low of €136
-   Airline W4, out 1 stop, back 1 stop
+   Wizz Air Malta, out 1 stop, back 1 stop
    Trip: https://flights.example.com/trips/1
    ```
 
@@ -197,7 +197,8 @@ people and coding agents alike. Security issues:
 Airport data comes from [OurAirports](https://ourairports.com/data/) (public
 domain) and [OpenTravelData](https://github.com/opentraveldata/opentraveldata)
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), selected and
-merged by `scripts/update-airports.mjs`.
+merged by `scripts/update-airports.mjs`. Airline names come from
+OpenTravelData too, selected by `scripts/update-airlines.mjs`.
 
 ## License
 

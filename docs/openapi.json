@@ -1760,6 +1760,7 @@
           "returnDate",
           "price",
           "airline",
+          "airlineName",
           "flightNumber",
           "stopsOut",
           "stopsBack",
@@ -1776,6 +1777,13 @@
               "null"
             ],
             "description": "IATA code of the outbound airline."
+          },
+          "airlineName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The airline's name; null when the code is missing or unknown."
           },
           "bookingUrl": {
             "type": [

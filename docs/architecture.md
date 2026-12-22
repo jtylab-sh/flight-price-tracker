@@ -160,6 +160,17 @@ and "nearest airports" run in the browser, so typing sends no requests and
 the position never leaves it. Sources and refresh:
 [development.md](development.md#airport-data).
 
+## Airline names (`data/airlines.tsv`)
+
+Server only. The server embeds the file at compile time and reads it the
+first time a name is needed; it is sorted by code, so a lookup is a binary
+search. Each option in the API
+carries `airline` (the IATA code) and `airlineName` (null when the code is
+missing or not in the file); the web app shows the name, or the code without
+one. Alerts write the name alone ("Wizz Air Malta, out direct") or, without
+one, the code ("Airline W4"). Sources and refresh:
+[development.md](development.md#airline-names).
+
 ## Web app (`web/`)
 
 React with React Router in data mode, built by Vite into static files with

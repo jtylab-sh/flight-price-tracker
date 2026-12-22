@@ -5,7 +5,7 @@
 use time::Date;
 
 use super::{AlertKind, en, format, it};
-use crate::{auth::Locale, money::Currency};
+use crate::{airlines, auth::Locale, money::Currency};
 
 /// A message as Apprise sends it: a short title and a plain text body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +44,7 @@ pub trait Texts {
     fn lower_than_before(&self, price: &str, difference: &str, previous: &str) -> String;
     fn route(&self, origin: &str, destination: &str) -> String;
     fn dates(&self, departure: &str, back: &str) -> String;
+    /// An airline we know only by its code; a known one is just its name.
     fn airline(&self, code: &str) -> String;
     /// None when neither is known.
     fn stops(&self, out: Option<u8>, back: Option<u8>) -> Option<String>;
@@ -89,7 +90,7 @@ pub fn alert(locale: Locale, alert: &Alert) -> Message {
         texts.dates(&departure, &back),
         price_line,
     ];
-    let airline = alert.airline.as_deref().map(|code| texts.airline(code));
+    let airline = alert.airline.as_deref().map(|code| airline(texts, code));
     let details: Vec<String> = [airline, texts.stops(alert.stops_out, alert.stops_back)]
         .into_iter()
         .flatten()
@@ -108,5 +109,13 @@ pub fn alert(locale: Locale, alert: &Alert) -> Message {
     Message {
         title,
         body: lines.join("\n"),
+    }
+}
+
+/// The airline's name, or its code in words when the name is unknown.
+fn airline(texts: &dyn Texts, code: &str) -> String {
+    match airlines::name(code) {
+        Some(name) => name.to_owned(),
+        None => texts.airline(code),
     }
 }

@@ -100,6 +100,9 @@ pub struct PriceOption {
     /// IATA code of the outbound airline.
     #[schema(required = true)]
     pub airline: Option<String>,
+    /// The airline's name; null when the code is missing or unknown.
+    #[schema(required = true)]
+    pub airline_name: Option<String>,
     /// Outbound flight, for example `FR6672`.
     #[schema(required = true)]
     pub flight_number: Option<String>,

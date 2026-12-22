@@ -32,7 +32,7 @@ export function OptionRow({
             text.length(days, days),
             t("airports", { from: option.origin, to: option.destination }),
             option.stopsOut === null ? null : text.stops(option.stopsOut),
-            option.airline,
+            option.airlineName ?? option.airline,
             t("seen", {
               time: format.relativeTime(new Date(option.observedAt), now),
             }),

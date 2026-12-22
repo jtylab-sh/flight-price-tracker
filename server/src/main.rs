@@ -1,3 +1,4 @@
+mod airlines;
 mod airports;
 mod alerts;
 mod auth;

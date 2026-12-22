@@ -7,6 +7,7 @@
 // Plain Node (fetch, fs), no dependencies. Every run gives the same file for
 // the same sources, so a diff shows only real changes.
 import { writeFile } from "node:fs/promises";
+import { download, optdRecords, toRecords } from "./sources.mjs";
 
 const OURAIRPORTS =
   "https://davidmegginson.github.io/ourairports-data/airports.csv";
@@ -39,14 +40,6 @@ const LANDMARKS = {
   FNC: [32.7, -16.77, ""],
 };
 
-async function download(url) {
-  const response = await fetch(url, {
-    headers: { "User-Agent": "flight-price-tracker-data-script" },
-  });
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  return response.text();
-}
-
 /** RFC 4180 CSV: quoted fields may hold commas, quotes ("") and newlines. */
 function parseCsv(text) {
   const rows = [];
@@ -71,12 +64,6 @@ function parseCsv(text) {
   }
   if (field || row.length) rows.push([...row, field]);
   return rows;
-}
-
-function toRecords([header, ...body]) {
-  return body.map((cells) =>
-    Object.fromEntries(header.map((key, i) => [key, cells[i] ?? ""])),
-  );
 }
 
 const normalize = (text) =>
@@ -109,9 +96,7 @@ function servedCities(text) {
   const airportCity = new Map();
   const cities = new Map();
   // Current points of reference only: an envelope id marks a retired one.
-  for (const record of toRecords(
-    text.split("\n").map((line) => line.split("^")),
-  )) {
+  for (const record of optdRecords(text)) {
     if (record.envelope_id || !record.iata_code) continue;
     const code = record.iata_code;
     if (record.location_type.includes("A") && !airportCity.has(code))

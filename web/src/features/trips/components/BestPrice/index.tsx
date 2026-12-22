@@ -91,7 +91,7 @@ function Legs({ option }: { option: PriceOption }) {
       {option.airline && (
         <>
           <dt>{t("airline")}</dt>
-          <dd>{option.airline}</dd>
+          <dd>{option.airlineName ?? option.airline}</dd>
         </>
       )}
     </dl>

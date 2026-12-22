@@ -9,7 +9,8 @@ Read [`AGENTS.md`](../AGENTS.md) first: it has the rules every change follows.
 | `server/` | Rust server (axum, sqlx, SQLite). Builds the `fpt` binary. |
 | `web/` | React web app (Vite, strict TypeScript). |
 | `data/airports.json` | The airport list. The server embeds it, the web app loads it on demand. |
-| `scripts/` | `update-airports.mjs`, which rebuilds the airport list. |
+| `data/airlines.tsv` | Airline names by IATA code. The server embeds it. |
+| `scripts/` | `update-airports.mjs` and `update-airlines.mjs`, which rebuild those two files. |
 | `screenshots/` | The Playwright script that takes pictures of the web app, run in CI. |
 | `docs/` | These docs and `openapi.json`. |
 | `Dockerfile`, `compose.yaml`, `.env.example` | The container image and how people run it. |
@@ -127,6 +128,30 @@ Sources:
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the script
   selects these fields and merges them with OurAirports. Keep this credit
   here, in the README and in the file header.
+
+## Airline names
+
+`data/airlines.tsv` holds one line per two character IATA airline code in
+use today: the code, a tab, the name. The server embeds it at compile time
+(`server/src/airlines.rs`). It comes from OpenTravelData's
+`optd_airlines.csv` (CC BY 4.0, credited in the file header and the README).
+Refresh it when the airport data is refreshed, or when a name is missing or
+wrong:
+
+```sh
+node scripts/update-airlines.mjs
+```
+
+The script keeps the airline records (key `air-`, not booking systems or IT
+services) in service today (no end date passed, not retired), strips legal
+forms from the end of names ("Lufthansa City Airlines GmbH" becomes
+"Lufthansa City Airlines"), renames the few brands that rule cannot derive
+(`RENAMES` in the script: DY and D8 are "Norwegian"), refuses names with a
+comma, and checks a few known codes. IATA codes are reused, and a few are held by two carriers at once;
+the script then prefers a passenger carrier over cargo and the rest,
+then the one with more flights, then the most recent holder, then the record
+key. The same source on the same day gives the same file. Commit it; the
+`server` and `image` workflows run again.
 
 ## CI
 

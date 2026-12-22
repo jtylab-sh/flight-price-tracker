@@ -20,6 +20,9 @@ notifies you through Apprise when a new lowest price shows up.
   file header and the docs). One file for both sides: the server embeds it at
   compile time, the web app loads it as a lazy chunk. Refresh it with
   `node scripts/update-airports.mjs` and commit the result.
+- `data/airlines.tsv`: the name of each IATA airline code in use, from
+  OpenTravelData (same license and attribution). Server only, embedded at
+  compile time. Refresh it with `node scripts/update-airlines.mjs`.
 - `compose.yaml`, `Dockerfile`: how people run it.
 - `docs/`: development, architecture, configuration and the API
   (`docs/openapi.json`, generated from the server).

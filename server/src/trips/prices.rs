@@ -7,7 +7,7 @@ use time::Date;
 
 use super::model::{HistoryPoint, PriceOption};
 use crate::{
-    dates,
+    airlines, dates,
     money::{Currency, Money},
 };
 
@@ -40,6 +40,7 @@ pub async fn options(
     Ok(rows
         .into_iter()
         .map(|row| {
+            let airline_name = row.airline.as_deref().and_then(airlines::name);
             let option = PriceOption {
                 origin: row.origin,
                 destination: row.destination,
@@ -50,6 +51,7 @@ pub async fn options(
                     currency: row.currency,
                 },
                 airline: row.airline,
+                airline_name: airline_name.map(str::to_owned),
                 flight_number: row.flight_number,
                 stops_out: row.stops_out,
                 stops_back: row.stops_back,

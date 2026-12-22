@@ -57,7 +57,7 @@ fn a_new_low_in_english() {
         "Out: Sat, Jan 23, 2027",
         "Back: Sat, Jan 30, 2027",
         "€120, €22.50 lower than the previous low of €142.50",
-        "Airline W4, out direct, back 1 stop",
+        "Wizz Air Malta, out direct, back 1 stop",
         "Trip: https://flights.example.com/trips/7",
     ]);
     assert_eq!(message.body, body);
@@ -73,7 +73,7 @@ fn a_new_low_in_italian() {
         "Andata: sab 23 gen 2027",
         "Ritorno: sab 30 gen 2027",
         "120\u{a0}€, 22,50\u{a0}€ in meno del minimo precedente di 142,50\u{a0}€",
-        "Compagnia W4, andata diretta, ritorno con 1 scalo",
+        "Wizz Air Malta, andata diretta, ritorno con 1 scalo",
         "Viaggio: https://flights.example.com/trips/7",
     ]);
     assert_eq!(message.body, body);
@@ -123,9 +123,25 @@ fn stops_agree_with_each_leg() {
     };
     assert_eq!(detail(Locale::En, &direct), "direct flights");
     assert_eq!(detail(Locale::It, &direct), "voli diretti");
-    assert_eq!(detail(Locale::En, &two_stops), "Airline W4, out 2 stops");
-    let italian = "Compagnia W4, andata con 2 scali";
+    let english = "Wizz Air Malta, out 2 stops";
+    assert_eq!(detail(Locale::En, &two_stops), english);
+    let italian = "Wizz Air Malta, andata con 2 scali";
     assert_eq!(detail(Locale::It, &two_stops), italian);
+}
+
+#[test]
+fn an_unknown_airline_shows_its_code() {
+    let unknown = Alert {
+        airline: Some("XX".to_owned()),
+        ..new_low()
+    };
+    let detail = |locale| {
+        let body = message::alert(locale, &unknown).body;
+        body.lines().nth(4).unwrap_or_default().to_owned()
+    };
+    assert_eq!(detail(Locale::En), "Airline XX, out direct, back 1 stop");
+    let italian = "Compagnia XX, andata diretta, ritorno con 1 scalo";
+    assert_eq!(detail(Locale::It), italian);
 }
 
 #[test]
