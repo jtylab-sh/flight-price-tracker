@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.1.0...v0.2.0) (2026-12-22)
+
+
+### Features
+
+* airline names instead of codes ([#16](https://github.com/jtylab-sh/flight-price-tracker/issues/16)) ([6c3ee1d](https://github.com/jtylab-sh/flight-price-tracker/commit/6c3ee1d17369583429251e7816e57b6d570d6f46))
+* price sources in the trip page, the form and Settings ([#19](https://github.com/jtylab-sh/flight-price-tracker/issues/19)) ([f1acaba](https://github.com/jtylab-sh/flight-price-tracker/commit/f1acabad760e9d4fbcbcd0472a7944a1df51e735))
+* Ryanair and SerpApi price sources with caps and fallback ([#17](https://github.com/jtylab-sh/flight-price-tracker/issues/17)) ([fbf38c8](https://github.com/jtylab-sh/flight-price-tracker/commit/fbf38c8ccdf66bcd3c42f59bd35b25aff6e69c54))
+
 ## 0.1.0 (2026-12-22)
 
 
