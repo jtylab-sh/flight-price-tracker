@@ -37,6 +37,10 @@ notifies you through Apprise when a new lowest price shows up.
 4. A PR that changes behaviour, configuration, setup or an endpoint updates
    `README.md`, the files under `docs/` and `docs/openapi.json` in the same PR.
    Docs say only what is true on the branch they land with.
+5. The README pictures in `docs/images/` come from the `screenshots`
+   workflow (see `docs/development.md`, Screenshots): when a screen they
+   show changes, run it on the branch and commit the refreshed, resized
+   pictures in the same PR.
 
 ## Code rules (both sides)
 

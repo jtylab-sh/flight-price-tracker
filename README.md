@@ -1,86 +1,196 @@
 # Flight Price Tracker
 
-Self-hosted flight price tracker. Add a trip, let the server watch the prices,
-and get a notification when a new lowest price shows up.
+A self-hosted flight price tracker. Tell it where you want to go and roughly
+when; it watches the prices and notifies you when a new lowest price shows up.
 
-**Status: early.** Version 0.1 is in progress. Trips can be added, checked
-and followed in the web app, and new lows are sent as alerts.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-dark.png">
+  <img alt="A trip page: the best price now with its dates, flights and booking link, the price history as a chart, and the cheapest options" src="docs/images/trip-light.png">
+</picture>
 
-## What works today
+**Status: early (0.1).** It works for one person on a home server: trips,
+price checks, history and alerts are all there. Planned next: price sources
+closer to live, filters (airlines, stops, times) and a weekly digest, a map
+to explore destinations, more accounts with passkeys, and access for AI
+agents.
 
-- One container: a Rust server that serves the web app and a JSON API, with
-  its data in a single SQLite file.
-- Web app shell in English and Italian, with light and dark themes.
-- One account, created on first run, with password sign-in.
-- Trips: one or more origin and destination airports, a date window and a
-  range of trip lengths, for example Milan (MXP, LIN, BGY) to Madeira between
-  1 January and 28 March, 5 to 7 days. Add, edit, pause and delete them in
-  the web app; "Use my location" suggests the airports near you.
-- A trip page with the best price now (dates, airports, stops and travel
-  time each way), the cheapest options with their booking links, the price
-  history as a chart, and a "Check now" button.
-- A price checker that checks each trip on an interval (6 hours by default)
-  through [Travelpayouts](https://www.travelpayouts.com/), keeps the cheapest
-  options and a price history, and reuses answers so trips on the same route
-  share calls.
-- Alerts when a check finds a new lowest price, through
-  [Apprise](https://github.com/caronc/apprise) (ntfy, email, Telegram,
-  Discord and many more), in English or Italian. Each account sets its own
-  notification URLs in Settings and can send a test message.
-- Health check and an [OpenAPI description](docs/api.md) of the API.
+## Features
+
+- **Flexible trips**: several origin and destination airports, a window of
+  dates and a range of trip lengths, for example any 5 to 7 days in six
+  weeks. "Use my location" suggests the airports near you.
+- **Automatic checks**: every trip is checked on an interval (6 hours by
+  default, 1 to 24 hours per trip), and "Check now" is there when you cannot
+  wait.
+- **Trips you control**: edit, pause, resume or delete a trip at any time.
+- **Best price and history**: each trip shows the cheapest options with
+  their dates, flights, stops and travel time, a booking link, and a chart of
+  how the best price moved.
+- **Alerts through [Apprise](https://github.com/caronc/apprise)**: ntfy,
+  email, Telegram, Discord, Matrix and many more, sent when a trip finds a
+  new lowest price. Settings has a test button.
+- **Light and dark, English and Italian**, on desktop and phone.
+- **Small and private**: one container plus the Apprise sidecar, data in one
+  SQLite file. The server talks only to the price source, with your own free
+  token, and to Apprise.
+- **An open API**, described in [OpenAPI](docs/api.md).
+
+## How it works
+
+Say you live near Milan and want a week in Madeira this winter.
+
+1. **Add a trip**: from MXP, LIN and BGY to FNC, any dates between two days
+   you choose, 5 to 7 days long. That one trip covers every combination of
+   airports, departure days and lengths.
+
+   <picture>
+     <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-new-dark.png">
+     <img alt="The Add trip form filled in: from MXP, LIN and BGY to FNC, a travel window, 5 to 7 days" src="docs/images/trip-new-light.png" width="600">
+   </picture>
+
+2. **It checks the prices** every 6 hours and keeps the cheapest options. The
+   first picture shows the best one now (LIN to FNC, 6 days, €122),
+   the runners-up and the price history; the trip list shows the best price
+   of every trip at a glance.
+
+   <picture>
+     <source media="(prefers-color-scheme: dark)" srcset="docs/images/trips-dark.png">
+     <img alt="The trip list with the Madeira trip and its best price" src="docs/images/trips-light.png" width="600">
+   </picture>
+
+3. **It tells you when the price drops.** Add a notification address in
+   Settings, such as `ntfy://ntfy.sh/your-topic`, and send a test. Saved
+   addresses are only ever shown masked.
+
+   <picture>
+     <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+     <img alt="The notification settings with one saved, masked address and the Send a test button" src="docs/images/settings-light.png" width="600">
+   </picture>
+
+   When a check finds a price lower than any the trip has seen, you get a
+   message like this one (the first price a trip finds sends "Tracking
+   started for Madeira: ..." instead):
+
+   ```text
+   New lowest price for Madeira: €122
+
+   LIN to FNC
+   Out: Tue, Feb 2, 2027
+   Back: Mon, Feb 8, 2027
+   €122, €14 lower than the previous low of €136
+   Airline W4, out 1 stop, back 1 stop
+   Trip: https://flights.example.com/trips/1
+   ```
+
+   The trip link needs `PUBLIC_URL`; without it the message ends with the
+   booking link instead. Messages are in the language of your account,
+   English or Italian.
+
+On a phone it is the same app:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-phone-dark.png">
+  <img alt="The trip page on a phone" src="docs/images/trip-phone-light.png" width="260">
+</picture>
+
+### Where the prices come from
+
+Prices come from [Travelpayouts](https://www.travelpayouts.com/) (the
+Aviasales data API), a cache of what other people searched recently, not a
+live quote. A price can be hours or days old and may have changed when you
+book, and routes or days that few people search have gaps or no prices at
+all. The app shows how long ago each price was seen. Sources closer to live
+are planned.
 
 ## Quick start
 
-You need Docker with Compose.
+You need Docker with Compose 2.24 or later. `compose.yaml` runs the image
+tag `edge`, the latest build of `main`; for a stable install, pin a version
+tag from the [releases](https://github.com/jtylab-sh/flight-price-tracker/releases)
+once there are any.
 
 1. Put [`compose.yaml`](compose.yaml) and [`.env.example`](.env.example) in a
-   folder. Rename `.env.example` to `.env` if you want to change a setting.
-2. While the repository is private, the image is too. Log in to the registry
-   with a GitHub token that has the `read:packages` scope:
-   `docker login ghcr.io`.
-3. Start it:
+   folder and rename `.env.example` to `.env`.
+2. Get a free API token from [Travelpayouts](https://www.travelpayouts.com/)
+   (sign up, then Profile, API token) and set it in `.env`:
+
+   ```sh
+   TRAVELPAYOUTS_TOKEN=your-token
+   ```
+
+   Without it the app runs, but no prices are checked.
+3. While the repository is private, the image is too: log in with a GitHub
+   token that has the `read:packages` scope, `docker login ghcr.io`.
+4. Start it:
 
    ```sh
    docker compose up -d
    ```
 
-4. Open http://localhost:8080 and create the admin account. It asks for a
-   setup code, which the server prints to its log:
-   `docker compose logs app | grep setup_code`.
-5. For alerts, add your [Apprise URLs](https://github.com/caronc/apprise/wiki#notification-services)
-   in Settings, for example `ntfy://ntfy.sh/your-topic`, and send a test.
-   `compose.yaml` already runs the Apprise API next to the app.
+   This runs the app (a few MB of memory) and the Apprise API that sends the
+   alerts (about 150 MB). Only the app publishes a port, 8080.
+5. Open http://localhost:8080 and create your account. It asks for a
+   one-time setup code that the server prints to its log:
 
+   ```sh
+   docker compose logs app | grep setup_code
+   ```
+
+6. Add a trip. For alerts, open Settings and add one or more
+   [Apprise URLs](https://github.com/caronc/apprise/wiki#notification-services),
+   one per line, for example `ntfy://ntfy.sh/your-topic` or
+   `mailto://user:password@example.com`, then send a test.
+
+Set `PUBLIC_URL` to the address you open the app at (for example
+`https://flights.example.com`), so alerts can link to the trip; behind a
+reverse proxy that rewrites the `Host` header it is needed for sign-in too.
 Lost the password? `docker compose exec app /app/fpt reset-password <username>`
 prints a new one.
 
+To back up, stop the app and copy its volume, named after the folder
+(`docker volume ls` shows it), here `flights_data`:
+
+```sh
+docker compose stop app
+docker run --rm -v flights_data:/data:ro -v "$PWD":/backup alpine \
+  tar czf /backup/fpt-backup.tgz -C /data .
+docker compose start app
+```
+
 ## Configuration
 
-Everything is optional, but without `TRAVELPAYOUTS_TOKEN` no prices are
-checked. The settings are environment variables, set in `.env`;
-[docs/configuration.md](docs/configuration.md) lists them all.
+Every setting is an optional environment variable in `.env`. The common
+ones:
 
 | Variable | Default | What it does |
 |---|---|---|
 | `TRAVELPAYOUTS_TOKEN` | none | The price source's API token (free). Without it no prices are checked. |
-| `CHECK_INTERVAL_MINUTES` | `360` | Minutes between price checks of a trip. |
+| `CHECK_INTERVAL_MINUTES` | `360` | Minutes between checks of trips that do not choose their own interval. |
 | `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps. |
 | `DEFAULT_CURRENCY` | `EUR` | Currency of new trips. |
 | `APPRISE_URL` | `http://apprise:8000` in `compose.yaml` | The Apprise API that sends alerts. Empty: no alerts. |
 | `PUBLIC_URL` | none | The address people open; alerts link to trips only when it is set. |
 | `LOG_LEVEL` | `info` | How much the server logs. |
-| `LOG_FORMAT` | `json` in the image | `json` or `pretty`. |
+
+All of them, with how checks and alerts behave:
+[docs/configuration.md](docs/configuration.md).
 
 ## Docs
 
-- [Configuration](docs/configuration.md)
-- [Architecture](docs/architecture.md)
-- [API](docs/api.md)
-- [Development](docs/development.md)
+- [Configuration](docs/configuration.md): settings, price checks, alerts,
+  first run and sign-in, commands.
+- [Architecture](docs/architecture.md): how the server and the web app work.
+- [API](docs/api.md): conventions and endpoints; the spec is
+  [docs/openapi.json](docs/openapi.json).
+- [Development](docs/development.md): running it locally, checks, CI,
+  screenshots, releases.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md), the rules for
+people and coding agents alike. Security issues:
+[SECURITY.md](SECURITY.md).
 
 ## Credits
 

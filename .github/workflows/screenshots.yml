@@ -102,6 +102,8 @@ jobs:
 
       # As compose.yaml runs it, with the fresh web app where WEB_DIST points,
       # and its data in a runner folder, so the capture can add price history.
+      # APPRISE_URL points at a closed port: Settings shows alerts as on, and
+      # no message leaves the runner (delivery logs a warning and retries).
       - name: Start the server
         run: |
           mkdir -m 777 "$RUNNER_TEMP/data"
@@ -112,6 +114,7 @@ jobs:
             --add-host=host.docker.internal:host-gateway \
             -e TRAVELPAYOUTS_TOKEN=fake-token-for-screenshots \
             -e TRAVELPAYOUTS_BASE_URL=http://host.docker.internal:8099 \
+            -e APPRISE_URL=http://127.0.0.1:9 \
             "$IMAGE"
           for _ in $(seq 30); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' fpt)" = healthy ] && break

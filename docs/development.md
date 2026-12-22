@@ -137,7 +137,7 @@ pinned by commit, and each job gets only the permissions it needs.
 | Workflow | Runs when | What it does |
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
-| `web` | `web/`, `data/` or `docs/openapi.json` changes | Lint, type check, tests, build, size budgets. |
+| `web` | `web/`, `data/`, `screenshots/` or `docs/openapi.json` changes | Lint, type check (with the screenshot script), tests, build, size budgets. |
 | `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`). `main`: also `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |
@@ -167,14 +167,17 @@ No browser runs on the maintainer's machine, so the web app is seen through
 pictures taken in CI. The `screenshots` workflow runs only when started. It
 builds the web app of a ref (`pnpm build`), serves it from a published
 server image (`ghcr.io/jtylab-sh/flight-price-tracker:<tag>`, no Rust build),
-creates the admin with the setup code from the server log, signs in and takes
-every shot in `screenshots/shots.ts`. A run takes about a minute and a half;
+creates the admin with the setup code from the server log, signs in, saves
+one notification URL and takes every shot in `screenshots/shots.ts`. The
+server gets an `APPRISE_URL` where nothing listens, so Settings shows alerts
+as on while no message leaves the runner. A run takes about a minute and a half;
 GitHub bills each job by started minute, so it costs 2 of the 2,000 monthly
 minutes.
 
 ```sh
 gh workflow run screenshots.yml                         # the web app on main, image edge
 gh workflow run screenshots.yml -f ref=my-branch        # the web app (and shot list) of a branch
+gh workflow run screenshots.yml --ref my-branch -f ref=my-branch  # also the branch's workflow file
 gh workflow run screenshots.yml -f image_tag=sha-1a2b3c # another server image
 gh run list -w screenshots.yml -L 1                     # the run id
 gh run download <run id> -n screenshots -D screenshots/out
@@ -213,7 +216,7 @@ trip, id 1, through the Add trip page). A shot can also `prepare` the page
 before the picture, in the language of each variant, as `trip-new` does to
 fill in the form. The page must have an `h1`, and the capture fails if the app
 redirects away from `path`. The `web` workflow typechecks the script on
-every pull request; run the screenshot workflow on the branch to see the
+pull requests; run the screenshot workflow on the branch to see the
 pictures.
 
 Prices come from `screenshots/fake-travelpayouts.ts`, a stand-in for the
@@ -226,7 +229,9 @@ clock stands still while the server's runs on, so it moves that check to the
 page's clock and adds four days of earlier checks for the chart.
 
 Pictures for the README are committed by hand, from a downloaded
-`screenshots` artifact, to `docs/images/`.
+`screenshots` artifact, to `docs/images/`, resized to keep them small (the
+README's set stays under about 700 KB). Refresh them when a screen they show
+changes.
 
 ## Releases
 

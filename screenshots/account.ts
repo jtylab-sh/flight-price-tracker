@@ -26,3 +26,17 @@ export async function signIn(page: Page) {
   await page.getByRole("button", { name: text.signIn }).click();
   await page.waitForURL("**/trips");
 }
+
+/** Saves one notification URL, so Settings shows the masked list. */
+export async function saveNotificationUrl(page: Page) {
+  const notifications = en.notifications;
+  await page.goto("/settings");
+  await page
+    .getByLabel(notifications.urls, { exact: true })
+    .fill("ntfy://ntfy.example.com/flights");
+  await page.getByRole("button", { name: notifications.save }).click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: notifications.saved })
+    .waitFor();
+}
