@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* databases from 0.3.0 or older must be deleted and seeded again (one schema, scripts/seed.ts) ([#32](https://github.com/jtylab-sh/flight-price-tracker/issues/32))
+
+### Features
+
+* databases from 0.3.0 or older must be deleted and seeded again (one schema, scripts/seed.ts) ([#32](https://github.com/jtylab-sh/flight-price-tracker/issues/32)) ([51fc900](https://github.com/jtylab-sh/flight-price-tracker/commit/51fc9001dbcc09eec0954e1943365994b0fbe93a))
+* explore API, the cheapest round trip per destination from your airports in a month ([#35](https://github.com/jtylab-sh/flight-price-tracker/issues/35)) ([bcf7743](https://github.com/jtylab-sh/flight-price-tracker/commit/bcf774327d135e7a0d6c7a7b9b87bee97052b79d))
+* Explore, the cheapest destinations from your airports ranked and priced on the globe, one click from a trip ([#36](https://github.com/jtylab-sh/flight-price-tracker/issues/36)) ([97fb609](https://github.com/jtylab-sh/flight-price-tracker/commit/97fb609090399c85b7c93eb5236a367974040f67))
+* trips as arcs on a MapLibre globe beside the list ([#34](https://github.com/jtylab-sh/flight-price-tracker/issues/34)) ([a19d67e](https://github.com/jtylab-sh/flight-price-tracker/commit/a19d67ed71950323c8bf2d18d8613c2f89e21155))
+
 ## [0.3.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
