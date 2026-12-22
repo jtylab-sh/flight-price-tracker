@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.id AS \"id!\", u.locale AS \"locale!: Locale\" FROM users u\n        WHERE u.apprise_urls IS NOT NULL AND NOT EXISTS (\n            SELECT 1 FROM digests d WHERE d.user_id = u.id AND d.due_at > ?1 - ?2)\n        ORDER BY u.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "locale!: Locale",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "locale"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e008871c692b30e7fb651a91ab344ba3d6fd130af0292920d183be23fa8876d0"
+}

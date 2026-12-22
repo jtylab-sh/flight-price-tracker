@@ -14,6 +14,8 @@ mod validate;
 #[cfg(test)]
 mod tests;
 
+pub use prices::best as best_prices;
+
 use std::{ops::RangeInclusive, time::Duration};
 
 use axum::extract::DefaultBodyLimit;

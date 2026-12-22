@@ -5,6 +5,7 @@ use time::Date;
 
 use super::{MAX_TRIPS, model::TripType, row::StoredTrip, validate::ValidTrip};
 use crate::{
+    alerts,
     money::Currency,
     providers::{CheckFailure, Source},
 };
@@ -26,8 +27,8 @@ pub async fn trips(
             max_stops AS "max_stops?: u8", max_travel_minutes AS "max_travel_minutes?: u32",
             departure_weekdays AS "departure_weekdays!: u8",
             return_weekdays AS "return_weekdays!: u8", passengers AS "passengers!: u8",
-            paused AS "paused!: bool",
-            next_check_at AS "next_check_at!", last_checked_at AS "last_checked_at?",
+            paused AS "paused!: bool", new_low_alerts AS "new_low_alerts!: bool",
+            weekly_digest AS "weekly_digest!: bool", next_check_at AS "next_check_at!", last_checked_at AS "last_checked_at?",
             last_error AS "last_error?: CheckFailure", created_at AS "created_at!"
         FROM trips WHERE user_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY id"#,
         user_id,
@@ -37,7 +38,8 @@ pub async fn trips(
     .await
 }
 
-/// Adds the trip, first checked one interval from now; None when the user
+/// Adds the trip, first checked one interval from now, with the account's
+/// defaults for what it sends unless it has its own; None when the user
 /// has `MAX_TRIPS` already. The count and the insert are one statement, so
 /// requests at the same time cannot pass the limit together.
 pub async fn insert(
@@ -56,10 +58,12 @@ pub async fn insert(
         "INSERT INTO trips (user_id, name, trip_type, origins, destinations, earliest_departure,
             latest_return, min_stay_days, max_stay_days, currency, check_interval_minutes, paused,
             next_check_at, sources, max_stops, max_travel_minutes, departure_weekdays,
-            return_weekdays, passengers)
+            return_weekdays, passengers, new_low_alerts, weekly_digest)
         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, unixepoch() + ?13, ?15, ?16,
-            ?17, ?18, ?19, ?20
-        WHERE (SELECT COUNT(*) FROM trips WHERE user_id = ?1) < ?14",
+            ?17, ?18, ?19, ?20, COALESCE(?21, users.new_low_alerts),
+            COALESCE(?22, users.weekly_digest)
+        FROM users WHERE users.id = ?1
+            AND (SELECT COUNT(*) FROM trips WHERE user_id = ?1) < ?14",
         user_id,
         trip.name,
         trip.trip_type,
@@ -80,6 +84,8 @@ pub async fn insert(
         out_days,
         back_days,
         search.passengers,
+        trip.new_low_alerts,
+        trip.weekly_digest,
     )
     .execute(db)
     .await?;
@@ -88,7 +94,7 @@ pub async fn insert(
 
 /// Saves a changed trip; false if the user has no such trip. A new search
 /// starts over (`start_over`) and its lowest price is forgotten, and its
-/// first price is announced again. A shorter interval brings the next check
+/// first price is announced again. Alerts turned off drop the one waiting. A shorter interval brings the next check
 /// closer; nothing else moves it.
 pub async fn update(
     db: &SqlitePool,
@@ -109,7 +115,9 @@ pub async fn update(
             latest_return = ?7, min_stay_days = ?8, max_stay_days = ?9, currency = ?10,
             check_interval_minutes = ?11, paused = ?12, sources = ?14, max_stops = ?15,
             max_travel_minutes = ?16, departure_weekdays = ?17, return_weekdays = ?18,
-            passengers = ?19, next_check_at = MIN(next_check_at, unixepoch() + ?13)
+            passengers = ?19, new_low_alerts = COALESCE(?20, new_low_alerts),
+            weekly_digest = COALESCE(?21, weekly_digest),
+            next_check_at = MIN(next_check_at, unixepoch() + ?13)
         WHERE user_id = ?1 AND id = ?2",
         user_id,
         id,
@@ -130,6 +138,8 @@ pub async fn update(
         out_days,
         back_days,
         search.passengers,
+        trip.new_low_alerts,
+        trip.weekly_digest,
     )
     .execute(&mut *transaction)
     .await?;
@@ -139,6 +149,9 @@ pub async fn update(
     }
     if new_search {
         start_over(&mut transaction, id, false).await?;
+    }
+    if trip.new_low_alerts == Some(false) {
+        alerts::drop_pending(&mut transaction, id).await?;
     }
     transaction.commit().await?;
     Ok(true)

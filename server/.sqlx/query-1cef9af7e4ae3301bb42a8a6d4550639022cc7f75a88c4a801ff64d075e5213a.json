@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT new_low_alerts AS \"new_low!: bool\", weekly_digest AS \"weekly!: bool\"\n        FROM users WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "new_low!: bool",
+        "ordinal": 0,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "new_low_alerts"
+          }
+        }
+      },
+      {
+        "name": "weekly!: bool",
+        "ordinal": 1,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "weekly_digest"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1cef9af7e4ae3301bb42a8a6d4550639022cc7f75a88c4a801ff64d075e5213a"
+}

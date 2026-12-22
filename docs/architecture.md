@@ -276,7 +276,8 @@ source sees one caller; requests never check prices themselves.
   trip's `lowest_price` records a `new_low`; the first check that finds a
   price (no `lowest_price`) records a `first_price`. Equal or higher prices
   record nothing. `lowest_price` is reset when the search changes, currency
-  included, so prices in two currencies are never compared.
+  included, so prices in two currencies are never compared. A trip with
+  `new_low_alerts` off records neither (its lowest price still moves).
 - **Recorded once**: the alert row is written in the transaction that saves
   the check's prices and moves `lowest_price`. A check that is not saved
   records no alert, and a saved one cannot record it twice: the next check
@@ -289,7 +290,8 @@ source sees one caller; requests never check prices themselves.
   notification when there is a better one).
   A new alert deletes the trip's undelivered ones (they are out of date),
   and a trigger deletes them when the search changes.
-- **Delivery** (`alerts/deliver.rs`): the checker loop sends due alerts
+- **Delivery** (`alerts/deliver.rs`, the round itself in `alerts/round.rs`,
+  shared with the digest): the checker loop sends due alerts
   before each check and sleeps no longer than the next retry. One `POST
   /notify` per URL (stateless: the URL, title and plain text body go with
   the call; redirects are not followed; 30 s timeout, as Apprise's email
@@ -320,6 +322,56 @@ source sees one caller; requests never check prices themselves.
   never logged and only answered masked (scheme and 6 hex digits of the
   hash). `alerts/urls.rs` checks their shape,
   caps them at 10 and refuses the generic webhook schemes.
+
+### What each trip sends
+
+- Two columns on `trips`, `new_low_alerts` and `weekly_digest`, always a
+  real value. The same two on `users` are only what a new trip starts with:
+  the insert takes them when the request leaves the fields out
+  (`COALESCE` in `trips/store.rs`), and nothing copies them later. Neither
+  is part of the search, so changing one never starts it over.
+
+### Weekly summary (`alerts/digest`)
+
+- **When** (`alerts/digest/schedule.rs`): one weekday and hour for every
+  account (`DIGEST_WEEKDAY`, `DIGEST_HOUR`) in the server's time zone. `TZ`
+  is read at start by [jiff](https://github.com/BurntSushi/jiff), as a zone
+  name from its bundled database (never the system's, so every host keeps
+  the same rules) or a POSIX TZ string; one it cannot read stops the server.
+  A skipped hour comes at the end of the gap, a repeated one at the first.
+  Every function takes `now`; the checker passes the clock, the tests a
+  fixed time.
+- **Recorded once** (`alerts/digest/mod.rs`, `store.rs`): at each step the
+  checker loop asks whether a summary time passed less than a day ago. If one
+  did, each account with notification URLs, and without a
+  digest whose time is less than six days before, gets a `digests` row with
+  the message text, written before anything is sent. That row is the week's
+  digest whatever becomes of it, so a restart, a retry or a weekday changed
+  to a later one never sends a second one that week. Six days, not seven,
+  because summer time moves the hour. An account without an active trip
+  that has `weekly_digest` on gets no row and is looked at again until the
+  day is over.
+- **Text** (`alerts/digest/summary.rs`, `alerts/message.rs`): the active
+  trips with `weekly_digest` on (not paused, not over, the checker's SQL
+  rule with the given day),
+  each with its cheapest option as the trip page shows it
+  (`trips::best_prices`), the price history's last point at or before seven
+  days ago, and `lowest_price`. It only reads stored data: no check, no
+  search. The texts are `Texts` methods like the alerts', so both languages
+  have each one.
+- **Delivery** (`alerts/digest/deliver.rs`): the same rounds as alerts
+  (`alerts/round.rs`): per URL hashes in `done_urls` and `failed_urls`,
+  retries for a day, `failed_at` and `last_error` when given up, shown as
+  `lastFailure`. Saving the URLs or a delivered test clears that by
+  setting `last_error` to NULL, keeping the row (deleting it would let the
+  week's summary be recorded again). A summary whose owner removed the URLs
+  before it went out ends the same way. Rows are deleted
+  30 days after they end. As with alerts, a crash after Apprise took a
+  summary but before the row was saved sends it again to that URL after the
+  restart.
+- **Send it now** (`POST /api/me/notifications/digest`): builds the same
+  message at the moment and sends it like the test message, sharing its
+  limit per account; nothing is recorded.
 
 ## Airport data (`data/airports.json`)
 

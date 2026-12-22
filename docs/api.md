@@ -47,18 +47,19 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 | `POST /api/auth/logout` | Ends this browser's session. |
 | `PATCH /api/me` | Changes the signed-in account's language. |
 | `GET /api/trips` | The signed-in user's trips, each with its status, last and next check and best price. |
-| `POST /api/trips` | Adds a trip (origins, destinations, window, stay range, optional name, currency, interval, sources, filters and passengers, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
+| `POST /api/trips` | Adds a trip (origins, destinations, window, stay range, optional name, currency, interval, sources, filters, passengers and what it sends, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
 | `GET /api/trips/{id}` | One trip with its cheapest options that have not left yet (one per route and departure day, each with its `source`), its price history, and `sources`: what each source did in the last check, in the order asked. |
-| `PATCH /api/trips/{id}` | Changes a trip, pauses or resumes it. A new search (airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources` or `passengers` is not a new search. `409 trip_over` when resuming a trip that is over. |
+| `PATCH /api/trips/{id}` | Changes a trip, pauses or resumes it. A new search (airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources`, `passengers`, `newLowAlerts` or `weeklyDigest` is not a new search. `409 trip_over` when resuming a trip that is over. |
 | `DELETE /api/trips/{id}` | Deletes a trip and its prices. |
 | `POST /api/trips/{id}/check` | Checks a trip as soon as the checker is free. `409` with `no_price_source`, `trip_over` or `trip_paused`; `429` with `checked_recently` (within an hour of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`. |
-| `GET /api/me/notifications` | Whether the server sends alerts (`alertsAvailable`, false without `APPRISE_URL`), whether the account has notification URLs, each URL masked as its scheme and a hash fingerprint (`ntfy://… #3f9a1c`), and `lastFailure` (`{at, error}`) when the latest finished alert could not be delivered. URLs are never answered in full. |
-| `PUT /api/me/notifications` | Replaces the account's notification URLs (`{"urls": [...]}`, a URL given twice kept once; an empty list removes them), clears `lastFailure` and answers like the `GET`. |
-| `POST /api/me/notifications/test` | Sends a test message to each of the account's URLs on its own: `200 {"delivered": true, "error": null}`, or `delivered: false` with the last `error`: `unreachable` (no connection to Apprise), `refused` (Apprise cannot use a URL) or `failed` (a service did not take it or did not answer within 30 s). Delivered to every URL, it clears `lastFailure`, as saving the URLs does. `409` with `alerts_off` or `no_notification_urls`; `429 test_sent_recently` within 30 seconds of the last test. |
+| `GET /api/me/notifications` | Whether the server sends alerts (`alertsAvailable`, false without `APPRISE_URL`), whether the account has notification URLs, what a new trip starts with (`newLowAlerts`, `weeklyDigest`, both on at first), each URL masked as its scheme and a hash fingerprint (`ntfy://… #3f9a1c`), and `lastFailure` (`{at, error}`) when the latest finished alert or weekly summary could not be delivered. URLs are never answered in full. |
+| `PUT /api/me/notifications` | Changes the notification settings and answers like the `GET`; a field left out stays as it is. `urls` replaces the account's notification URLs (a URL given twice kept once; an empty list removes them) and clears `lastFailure`; `newLowAlerts` and `weeklyDigest` set what a new trip starts with, and change no existing trip. |
+| `POST /api/me/notifications/test` | Sends a test message to each of the account's URLs on its own: `200 {"delivered": true, "error": null}`, or `delivered: false` with the last `error`: `unreachable` (no connection to Apprise), `refused` (Apprise cannot use a URL) or `failed` (a service did not take it or did not answer within 30 s). Delivered to every URL, it clears `lastFailure`, as saving the URLs does. `409` with `alerts_off` or `no_notification_urls`; `429 test_sent_recently` within 30 seconds of the last test or summary sent now. |
+| `POST /api/me/notifications/digest` | Sends the account's weekly summary now, as it would be at this moment; it does not count as the week's. Answers like the test, with the same limit (one test or summary every 30 seconds, `429 test_sent_recently`); `409` with `alerts_off`, `no_notification_urls` or `no_active_trips` (no trip that is active, not paused or over, has the weekly summary on, or there is no trip). |
 | `GET /api/airlines` | Every airline in service as `{code, name}`, sorted by code, for choosing blocked ones. Sent with an ETag and cached a day: it changes only with a new server version. |
 | `GET /api/me/blocked-airlines` | The account's blocked airlines, `{"airlines": [{"code": "FR", "name": "Ryanair"}]}`, with an ETag; `name` is null for an airline no longer in `GET /api/airlines`. |
 | `PUT /api/me/blocked-airlines` | Replaces them with `{"airlines": ["FR"]}` (codes in any case, each kept once, an empty list for none) and answers like the `GET`. A different list starts every trip of the account that is not over again, like a new search: the unpaused ones are due at once, without using the account's immediate checks, and a trip that had a price sends no "tracking started" alert. `422` with `field` `airlines` and `unknown_airline` for a code neither in `GET /api/airlines` nor already blocked. |
-| `GET /api/server` | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, every limit the trip form needs, `defaultSources` (the order a trip without its own uses) and `sources`, one entry per source (see below). |
+| `GET /api/server` | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, every limit the trip form needs, `defaultSources` (the order a trip without its own uses), `sources`, one entry per source (see below), when the weekly summary goes out next (`nextDigestAt`, an instant in UTC; then every week at the same local hour) and the server's time zone (`timeZone`). |
 
 ### Sources
 
@@ -107,7 +108,10 @@ left out while the filter is set (see
 [architecture](architecture.md#filters-and-passengers)). `passengers` (1 to
 9, default 1) does not change the search: every price stays per person, and
 the client multiplies it for a total, an estimate for sources that price one
-adult.
+adult. `newLowAlerts` (an alert for a new lowest price, and for the first
+price) and `weeklyDigest` (a place in the weekly summary) are the trip's own;
+left out of a new trip, they are the account's defaults from
+`GET /api/me/notifications`, and left out of a change, they stay.
 
 ### Trip rules
 

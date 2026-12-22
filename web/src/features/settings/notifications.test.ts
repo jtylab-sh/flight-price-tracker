@@ -33,4 +33,18 @@ describe("notification settings", () => {
       "refused",
     );
   });
+
+  it("say what became of a digest sent now", () => {
+    const sent = { delivered: true, error: null };
+    expect(lastTest(null, sent, "digestDelivered")).toBe("digestDelivered");
+    const problem = new ApiError(409, {
+      title: "",
+      status: 409,
+      detail: "",
+      code: "no_active_trips",
+    });
+    expect(lastTest(problem, undefined, "digestDelivered")).toBe(
+      "noActiveTrips",
+    );
+  });
 });

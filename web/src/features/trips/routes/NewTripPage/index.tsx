@@ -3,7 +3,8 @@ import { useTranslations } from "use-intl";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
-import { emptyTripForm } from "../../form";
+import { notificationsQuery } from "../../../settings/notifications";
+import { newTripForm } from "../../form";
 import { useCreateTrip } from "../../mutations";
 import { serverInfoQuery } from "../../queries";
 import { toNewTrip } from "../../trips";
@@ -13,14 +14,17 @@ import styles from "./index.module.css";
 export function NewTripPage() {
   const t = useTranslations("tripForm");
   const server = useQuery(serverInfoQuery);
+  const defaults = useQuery(notificationsQuery);
   const create = useCreateTrip();
   const problems = useSubmitProblems(create.error, server.data);
   return (
     <section className={styles.page} aria-labelledby="new-trip-title">
       <h1 id="new-trip-title">{t("addTitle")}</h1>
+      {/* The defaults are not waited for: without them, the server applies them. */}
       {server.data ? (
         <TripForm
-          initial={emptyTripForm}
+          initial={newTripForm(defaults.data)}
+          alertsAvailable={defaults.data?.alertsAvailable ?? false}
           server={server.data}
           serverErrors={problems.fieldErrors}
           formError={problems.formError}

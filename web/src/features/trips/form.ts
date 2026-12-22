@@ -1,6 +1,7 @@
 import type { Schemas } from "../../api";
 import { addDays, daysBetween } from "../../lib/dates";
 import { checkFilters, type TripFilters } from "./filters";
+import type { NotifyChoices } from "./notify";
 
 /** The server's limits for a trip, from GET /api/server. */
 export type TripLimits = Pick<
@@ -29,6 +30,11 @@ export interface TripFormValues extends TripFilters {
   intervalMinutes: number | null;
   /** The price sources to ask, null for the server default. */
   sources: Schemas["Source"][] | null;
+  /**
+   * What the trip sends. Null for a new trip whose account defaults did not
+   * load: left out of the request, the server applies them.
+   */
+  notify: NotifyChoices | null;
 }
 
 export type TripField =
@@ -79,7 +85,19 @@ export const emptyTripForm: TripFormValues = {
   departureWeekdays: [],
   returnWeekdays: [],
   passengers: 1,
+  notify: null,
 };
+
+/** A new trip's form: empty, with the account's defaults when they loaded. */
+export const newTripForm = (defaults?: NotifyChoices): TripFormValues => ({
+  ...emptyTripForm,
+  notify: defaults
+    ? {
+        newLowAlerts: defaults.newLowAlerts,
+        weeklyDigest: defaults.weeklyDigest,
+      }
+    : null,
+});
 
 function checkDestinations(
   { origins, destinations }: TripFormValues,

@@ -36,6 +36,7 @@ const madeira: TripFormValues = {
   departureWeekdays: [],
   returnWeekdays: [],
   passengers: 1,
+  notify: null,
 };
 const check = (change: Partial<TripFormValues>) =>
   checkTripForm({ ...madeira, ...change }, today, limits);

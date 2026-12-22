@@ -332,6 +332,11 @@ The release pull request is opened with the default `GITHUB_TOKEN`, and pull
 requests made that way start no workflows, so it gets no CI by itself. Close
 and reopen it to run the checks; no extra token is needed.
 
+A change that touches only configuration does not refresh an open release
+pull request. Edit its description by hand, then run the `release` workflow
+again: it has no manual trigger, so re-run its latest run on `main`
+(`gh run rerun <run id>`).
+
 ### Turning releases on (owner)
 
 1. In the organization settings, Actions, General, Workflow permissions:

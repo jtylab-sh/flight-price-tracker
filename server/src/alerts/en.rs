@@ -70,4 +70,44 @@ impl Texts for En {
             body: TEST_BODY.to_owned(),
         }
     }
+
+    fn digest_title(&self) -> String {
+        "Your trips this week".to_owned()
+    }
+
+    fn per_person(&self, price: &str) -> String {
+        format!("{price} per person")
+    }
+
+    fn best_now(&self, price: &str, departure: &str, back: &str) -> String {
+        format!("Best now: {price}, {departure} to {back}")
+    }
+
+    fn lower_than_week_ago(&self, difference: &str) -> String {
+        format!("{difference} lower than a week ago")
+    }
+
+    fn higher_than_week_ago(&self, difference: &str) -> String {
+        format!("{difference} higher than a week ago")
+    }
+
+    fn same_as_week_ago(&self) -> String {
+        "Same as a week ago".to_owned()
+    }
+
+    fn new_this_week(&self) -> String {
+        "New this week".to_owned()
+    }
+
+    fn lowest_so_far(&self, price: &str) -> String {
+        format!("Lowest so far: {price}")
+    }
+
+    fn no_price_yet(&self) -> String {
+        "No price yet".to_owned()
+    }
+
+    fn no_current_price(&self) -> String {
+        "No current price: the dates found have passed".to_owned()
+    }
 }

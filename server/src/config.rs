@@ -3,7 +3,7 @@ use std::{fmt, path::PathBuf};
 use clap::{Parser, Subcommand, ValueEnum};
 use url::Url;
 
-use crate::{money::Currency, trips};
+use crate::{alerts::DigestConfig, money::Currency, trips};
 
 /// Self-hosted flight price tracker.
 ///
@@ -114,6 +114,9 @@ pub struct Config {
         value_parser = optional_http_url,
     )]
     pub apprise_url: OptionalUrl,
+
+    #[command(flatten)]
+    pub digest: DigestConfig,
 }
 
 /// `url` as a base that paths join onto. A proxy may serve an API under a
@@ -221,6 +224,13 @@ mod tests {
         let apprise = optional_http_url("http://apprise:8000").unwrap();
         assert!(apprise.0.is_some());
         assert!(optional_http_url("apprise:8000").is_err());
+    }
+
+    #[test]
+    fn a_time_zone_that_cannot_be_read_stops_only_the_server() {
+        let config = Config::try_parse_from(["fpt", "--tz", "Europe/Roma", "openapi"]).unwrap();
+        assert!(matches!(config.command, Some(Command::Openapi)));
+        assert!(config.digest.schedule().is_err());
     }
 
     #[test]

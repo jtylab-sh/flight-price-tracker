@@ -1,3 +1,5 @@
+mod digest;
+mod digest_api;
 mod messages;
 mod money;
 
@@ -58,6 +60,8 @@ async fn urls_are_write_only_and_shown_masked() {
     let none = json!({
         "alertsAvailable": true,
         "urlsSet": false,
+        "newLowAlerts": true,
+        "weeklyDigest": true,
         "maskedUrls": [],
         "lastFailure": null,
     });
@@ -69,6 +73,8 @@ async fn urls_are_write_only_and_shown_masked() {
     let masked = json!({
         "alertsAvailable": true,
         "urlsSet": true,
+        "newLowAlerts": true,
+        "weeklyDigest": true,
         "maskedUrls": [urls::mask(SECRET_URL), urls::mask("tgram://123456/789")],
         "lastFailure": null,
     });

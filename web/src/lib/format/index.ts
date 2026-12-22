@@ -150,6 +150,19 @@ export function formatWeekday(
   );
 }
 
+/** The time of day of an instant, "8:00 AM" or "8:00", in the reader's time zone by default. */
+export function formatTime(
+  locale: string,
+  at: Date,
+  timeZone?: string,
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  }).format(at);
+}
+
 /** The text with its first letter upper case, as the locale writes it. */
 export function capitalize(locale: string, text: string): string {
   return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);

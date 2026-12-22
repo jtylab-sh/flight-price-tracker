@@ -10,11 +10,10 @@ when; it watches the prices and notifies you when a new lowest price shows up.
 
 **Status: early (0.x).** It works for one person on a home server: trips,
 price checks from three sources (each trip can pick its own, and shows what
-each source did), history and alerts are all there. The
+each source did), history, alerts and a weekly summary are all there. The
 SerpApi source is written from SerpApi's public documentation and has not
-been run against the real service yet. Planned next: a weekly digest, a
-map to explore destinations, more accounts with passkeys, and access for AI
-agents.
+been run against the real service yet. Planned next: a map to explore
+destinations, more accounts with passkeys, and access for AI agents.
 
 ## Features
 
@@ -39,6 +38,11 @@ agents.
 - **Alerts through [Apprise](https://github.com/caronc/apprise)**: ntfy,
   email, Telegram, Discord, Matrix and many more, sent when a trip finds a
   new lowest price. Settings has a test button.
+- **A weekly summary**: once a week, one message with each active trip's best
+  price, how it moved since last week and its lowest so far. Settings can
+  send it now to see it.
+- **Notifications per trip**: each trip has its own switches for new low
+  alerts and the weekly summary; Settings holds what a new trip starts with.
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
   SQLite file. The server talks only to the price sources you turn on, with
@@ -223,6 +227,7 @@ ones:
 | `DEFAULT_CURRENCY` | `EUR` | Currency of new trips. |
 | `APPRISE_URL` | `http://apprise:8000` in `compose.yaml` | The Apprise API that sends alerts. Empty: no alerts. |
 | `PUBLIC_URL` | none | The address people open; alerts link to trips only when it is set. |
+| `DIGEST_WEEKDAY`, `DIGEST_HOUR` | `monday`, `8` | When the weekly summary goes out, in the server's time zone (`TZ`, for example `Europe/Rome`; UTC by default). |
 | `LOG_LEVEL` | `info` | How much the server logs. |
 
 All of them, with how checks and alerts behave:

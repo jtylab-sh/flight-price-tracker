@@ -55,12 +55,22 @@ pub struct NewTrip {
     pub passengers: Option<u8>,
     #[serde(default)]
     pub paused: bool,
+    /// Alerts for a new lowest price. Missing: the account's default for new
+    /// trips (`newLowAlerts` in `GET /api/me/notifications`).
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = bool)]
+    pub new_low_alerts: Option<bool>,
+    /// A place in the weekly summary. Missing: the account's default for new
+    /// trips (`weeklyDigest` in `GET /api/me/notifications`).
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = bool)]
+    pub weekly_digest: Option<bool>,
 }
 
 /// Changes to a trip; what is missing stays as it is. A change to the
 /// airports, dates, stay, currency or filters (stops, travel time, weekdays)
 /// starts the trip's prices over; the order of the airports does not count,
-/// and neither do its sources or passengers.
+/// and neither do its sources, passengers or what it sends.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TripChanges {
@@ -122,6 +132,12 @@ pub struct TripChanges {
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = bool)]
     pub paused: Option<bool>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = bool)]
+    pub new_low_alerts: Option<bool>,
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = bool)]
+    pub weekly_digest: Option<bool>,
 }
 
 /// A field that is present, even as null: `Some(None)`. Missing stays `None`.
@@ -171,6 +187,8 @@ impl TripChanges {
                 .unwrap_or_else(|| trip.return_weekdays.clone()),
             passengers: Some(self.passengers.unwrap_or(trip.passengers)),
             paused: self.paused.unwrap_or(trip.paused),
+            new_low_alerts: Some(self.new_low_alerts.unwrap_or(trip.new_low_alerts)),
+            weekly_digest: Some(self.weekly_digest.unwrap_or(trip.weekly_digest)),
         }
     }
 }

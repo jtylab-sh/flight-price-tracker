@@ -73,4 +73,44 @@ impl Texts for It {
             body: TEST_BODY.to_owned(),
         }
     }
+
+    fn digest_title(&self) -> String {
+        "I tuoi viaggi questa settimana".to_owned()
+    }
+
+    fn per_person(&self, price: &str) -> String {
+        format!("{price} a persona")
+    }
+
+    fn best_now(&self, price: &str, departure: &str, back: &str) -> String {
+        format!("Miglior prezzo ora: {price}, dal {departure} al {back}")
+    }
+
+    fn lower_than_week_ago(&self, difference: &str) -> String {
+        format!("{difference} in meno rispetto a una settimana fa")
+    }
+
+    fn higher_than_week_ago(&self, difference: &str) -> String {
+        format!("{difference} in più rispetto a una settimana fa")
+    }
+
+    fn same_as_week_ago(&self) -> String {
+        "Uguale a una settimana fa".to_owned()
+    }
+
+    fn new_this_week(&self) -> String {
+        "Nuovo questa settimana".to_owned()
+    }
+
+    fn lowest_so_far(&self, price: &str) -> String {
+        format!("Minimo finora: {price}")
+    }
+
+    fn no_price_yet(&self) -> String {
+        "Ancora nessun prezzo".to_owned()
+    }
+
+    fn no_current_price(&self) -> String {
+        "Nessun prezzo attuale: le date trovate sono passate".to_owned()
+    }
 }

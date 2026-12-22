@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import type { Schemas } from "../../../../api";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
+import { Checkboxes } from "../../../../ui/Checkboxes";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
 import { Select } from "../../../../ui/Select";
@@ -15,6 +16,7 @@ import {
   type TripField,
   type TripFormValues,
 } from "../../form";
+import { notifyChoices, notifyList, type NotifyChoices } from "../../notify";
 import { DateRangeField } from "../DateRangeField";
 import { TripFilters } from "../TripFilters";
 import { TripLengthFields } from "../TripLengthFields";
@@ -34,6 +36,8 @@ interface Props {
   onSubmit: (values: TripFormValues) => void;
   /** An existing trip: a change of its filters starts its search over. */
   isEdit?: boolean;
+  /** Whether the server sends notifications: without, what a trip sends is not asked. */
+  alertsAvailable: boolean;
 }
 
 type TripFormState = ReturnType<typeof useTripForm>;
@@ -62,6 +66,7 @@ export function TripForm(props: Props) {
         form={form}
         server={props.server}
         saved={props.initial.sources}
+        alertsAvailable={props.alertsAvailable}
       />
       {props.formError && <FormError>{props.formError}</FormError>}
       {props.isEdit && changesFilters(form.values, props.initial) && (
@@ -149,16 +154,47 @@ function WhenSection({
   );
 }
 
+/** What the trip sends: its own switches, a new trip's from the account. */
+function NotifyField({
+  form,
+  notify,
+}: {
+  form: TripFormState;
+  notify: NotifyChoices;
+}) {
+  const t = useTranslations("tripForm");
+  const on = notifyList(notify);
+  return (
+    <>
+      <Checkboxes
+        legend={t("notify")}
+        description={t("notifyHint")}
+        items={[
+          { id: "newLowAlerts", label: t("newLowAlerts") },
+          { id: "weeklyDigest", label: t("weeklyDigest") },
+        ]}
+        value={on}
+        onChange={(chosen) => {
+          form.change({ notify: notifyChoices(chosen) });
+        }}
+      />
+      {on.length === 0 && <p className={styles.note}>{t("notifyNone")}</p>}
+    </>
+  );
+}
+
 const DEFAULT = "default";
 
 function MoreSection({
   form,
   server,
   saved,
+  alertsAvailable,
 }: {
   form: TripFormState;
   server: Schemas["ServerInfo"];
   saved: TripFormValues["sources"];
+  alertsAvailable: boolean;
 }) {
   const t = useTranslations("tripForm");
   const format = useFormat();
@@ -194,6 +230,9 @@ function MoreSection({
         server={server}
         error={form.errorOf("sources")}
       />
+      {alertsAvailable && form.values.notify && (
+        <NotifyField form={form} notify={form.values.notify} />
+      )}
       <TextField
         label={t("name")}
         description={t("nameHint")}

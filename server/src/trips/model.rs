@@ -79,6 +79,10 @@ pub struct Trip {
     #[schema(minimum = 1, maximum = 9)]
     pub passengers: u8,
     pub paused: bool,
+    /// Whether a new lowest price (and the first price) sends an alert.
+    pub new_low_alerts: bool,
+    /// Whether the trip is in the weekly summary.
+    pub weekly_digest: bool,
     pub status: TripStatus,
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(required = true)]

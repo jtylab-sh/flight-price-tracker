@@ -19,7 +19,7 @@ use tokio::{sync::watch, task::JoinHandle, time::sleep};
 use tracing::{error, info, instrument, warn};
 
 use crate::{
-    alerts::{self, Notifier},
+    alerts::{self, Notifier, Schedule},
     dates,
     providers::{CheckFailure, Checked, Engine, Query, Source},
     state::AppState,
@@ -38,6 +38,7 @@ pub struct Checker {
     settings: Arc<TripSettings>,
     /// Delivers alerts between checks; none without Apprise.
     notifier: Option<Arc<Notifier>>,
+    digest: Arc<Schedule>,
 }
 
 /// Starts the checker. It stops when `stop` changes; a check cut short is
@@ -70,15 +71,33 @@ impl Checker {
             db: state.db.clone(),
             settings: Arc::clone(&state.trips),
             notifier: state.notifier.clone(),
+            digest: Arc::clone(&state.digest),
         }
     }
 
-    /// Delivers the alerts that are due, then checks the trip that is due
-    /// first, if it is due. Returns how long to wait before the next step; a
-    /// request that makes a trip due sooner wakes the checker early.
+    /// Delivers the alerts and digests that are due, then checks the trip
+    /// that is due first, if it is due. Returns how long to wait before the
+    /// next step; a request that makes a trip due sooner wakes the checker
+    /// early.
     pub async fn step(&mut self) -> Duration {
         let next_alert = self.deliver_alerts().await;
-        self.check_due().await.min(next_alert)
+        let next_digest = self.send_digests().await;
+        self.check_due().await.min(next_alert).min(next_digest)
+    }
+
+    /// Records the weekly summarys when they are due and sends them; how long
+    /// until the next is due.
+    async fn send_digests(&self) -> Duration {
+        let Some(notifier) = &self.notifier else {
+            return MAX_SLEEP;
+        };
+        match alerts::send_digests(&self.db, notifier, &self.digest, dates::now()).await {
+            Ok(next) => until(next),
+            Err(error) => {
+                error!(error = %error, "digests not sent");
+                ERROR_SLEEP
+            }
+        }
     }
 
     /// Sends due alerts; how long until the next one is due.

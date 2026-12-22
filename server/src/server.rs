@@ -23,6 +23,7 @@ use crate::{
 /// Runs the HTTP server and the price checker until SIGTERM or Ctrl-C, then
 /// lets open requests finish and stops the checker.
 pub async fn serve(config: &Config) -> Result<(), BoxError> {
+    let schedule = config.digest.schedule()?;
     let airports = airports::init()?;
     info!(airports, "airport data loaded");
     let db = db::connect(&config.database_url).await?;
@@ -31,7 +32,9 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
     }
     let setup = providers::configured(config)?;
     let settings = TripSettings::new(config, setup.sources);
-    let mut state = AppState::new(db.clone(), config.public_url.as_ref()).with_trips(settings);
+    let mut state = AppState::new(db.clone(), config.public_url.as_ref())
+        .with_trips(settings)
+        .with_digest(schedule);
     match &config.apprise_url.0 {
         Some(apprise_url) => {
             let notifier = Notifier::new(apprise_url, config.public_url.as_ref())?;

@@ -4,6 +4,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ApiError, api, unwrap, type Schemas } from "../../api";
+import type { NotifyChoices } from "../trips/notify";
 
 export type NotificationSettings = Schemas["NotificationSettings"];
 export type TestResult = Schemas["TestResult"];
@@ -15,22 +16,43 @@ export const notificationsQuery = queryOptions({
   staleTime: 30_000,
 });
 
-/** Replaces the account's notification URLs; an empty list removes them. */
-export function useSaveUrls() {
+type Changes = Schemas["NotificationChanges"];
+
+/**
+ * Changes the notification settings; what is left out stays. Saves run one
+ * after another, so quick changes end in the last one.
+ */
+function useSaveSettings<T>(changes: (value: T) => Changes) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (urls: string[]) =>
-      unwrap(api.PUT("/api/me/notifications", { body: { urls } })),
+    scope: { id: "notification-settings" },
+    mutationFn: (value: T) =>
+      unwrap(api.PUT("/api/me/notifications", { body: changes(value) })),
     onSuccess: (settings) => {
       queryClient.setQueryData(notificationsQuery.queryKey, settings);
     },
   });
 }
 
+/** Replaces the account's notification URLs; an empty list removes them. */
+export const useSaveUrls = () =>
+  useSaveSettings((urls: string[]) => ({ urls }));
+
+/** Changes what new trips start with; existing trips keep their own. */
+export const useSaveTripDefaults = () =>
+  useSaveSettings((defaults: NotifyChoices) => defaults);
+
 /** Sends a test message to the saved URLs. */
 export function useSendTest() {
   return useMutation({
     mutationFn: () => unwrap(api.POST("/api/me/notifications/test")),
+  });
+}
+
+/** Sends this account's weekly digest now; it does not count as the week's. */
+export function useSendDigest() {
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/api/me/notifications/digest")),
   });
 }
 
@@ -50,7 +72,9 @@ export type Outcome =
   | "alertsOff"
   | "noUrls"
   | "testSentRecently"
+  | "noActiveTrips"
   | "testDelivered"
+  | "digestDelivered"
   | "unreachable"
   | "refused"
   | "failed"
@@ -63,6 +87,7 @@ const BY_CODE: Record<string, Outcome> = {
   alerts_off: "alertsOff",
   no_notification_urls: "noUrls",
   test_sent_recently: "testSentRecently",
+  no_active_trips: "noActiveTrips",
 };
 
 /** What a failed save or test means for the user. */
@@ -72,17 +97,21 @@ export function failureOutcome(error: unknown): Outcome {
   return (code && BY_CODE[code]) ?? "generic";
 }
 
-/** What a test that reached Apprise means for the user. */
-export function testOutcome(result: TestResult): Outcome {
-  if (result.delivered) return "testDelivered";
+/** What a message sent now that reached Apprise means for the user. */
+export function testOutcome(
+  result: TestResult,
+  delivered: Outcome = "testDelivered",
+): Outcome {
+  if (result.delivered) return delivered;
   return result.error ?? "failed";
 }
 
-/** What the last test said, if one was sent. */
+/** What the last test (or digest sent now) said, if one was sent. */
 export function lastTest(
   error: unknown,
   result: TestResult | undefined,
+  delivered: Outcome = "testDelivered",
 ): Outcome | null {
   if (error) return failureOutcome(error);
-  return result ? testOutcome(result) : null;
+  return result ? testOutcome(result, delivered) : null;
 }

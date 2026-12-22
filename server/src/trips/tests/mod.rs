@@ -1,5 +1,6 @@
 mod filters;
 mod limits;
+mod notify;
 mod sources;
 
 use std::path::Path;

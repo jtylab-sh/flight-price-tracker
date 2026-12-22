@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Icon } from "../../../../ui/Icon";
 import { arrowBack } from "../../../../ui/icons";
+import { notifyOff } from "../../notify";
 import type { Trip, TripStatus } from "../../trips";
 import { useFilterSummary } from "../../useFilterSummary";
 import { useTripText } from "../../useTripText";
@@ -24,6 +25,7 @@ export function TripHeader({ trip, status, defaultInterval }: Props) {
   const filters = useFilterSummary()(trip);
   const route = text.route(trip.origins, trip.destinations);
   const interval = trip.checkIntervalMinutes ?? defaultInterval;
+  const off = notifyOff(trip);
   return (
     <header className={styles.header}>
       <Link to="/trips" className={styles.back}>
@@ -42,6 +44,7 @@ export function TripHeader({ trip, status, defaultInterval }: Props) {
         {interval !== undefined && (
           <li>{t("every", { duration: format.duration(interval, "long") })}</li>
         )}
+        {off && <li>{t("notifyOff", { what: off })}</li>}
       </ul>
     </header>
   );

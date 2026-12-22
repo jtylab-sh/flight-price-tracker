@@ -75,6 +75,10 @@ export function toFormValues(trip: Trip): TripFormValues {
     departureWeekdays: trip.departureWeekdays,
     returnWeekdays: trip.returnWeekdays,
     passengers: trip.passengers,
+    notify: {
+      newLowAlerts: trip.newLowAlerts,
+      weeklyDigest: trip.weeklyDigest,
+    },
   };
 }
 
@@ -98,6 +102,7 @@ export function toNewTrip(values: TripFormValues): Schemas["NewTrip"] {
     departureWeekdays: values.departureWeekdays,
     returnWeekdays: values.returnWeekdays,
     passengers: values.passengers ?? 1,
+    ...values.notify,
   };
 }
 

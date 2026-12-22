@@ -101,7 +101,12 @@
       "generic": "Something went wrong. Try again."
     },
     "loadFailed": "The form could not be loaded.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "notify": "Notifications",
+    "newLowAlerts": "New lowest price",
+    "weeklyDigest": "Weekly summary",
+    "notifyHint": "The new lowest price alert also comes for the first price found.",
+    "notifyNone": "This trip sends no notifications."
   },
   "filters": {
     "title": "Filters",
@@ -189,7 +194,8 @@
       "checked_recently": "Checked less than {gap} ago. You can check it again {time}.",
       "retry_scheduled": "The last check failed and a retry is planned {time}.",
       "hourly_checks_used": "No immediate checks left this hour. You can check again {time}."
-    }
+    },
+    "notifyOff": "{what, select, newLow {No alert for a new lowest price} digest {Not in the weekly summary} other {No alerts, not in the weekly summary}}"
   },
   "settings": {
     "title": "Settings"
@@ -209,22 +215,31 @@
     "test": "Send a test",
     "saved": "Saved.",
     "testDelivered": "Test sent. Check that it arrived.",
+    "digest": "Weekly summary",
+    "digestWhen": "Every {weekday} at {time}, your time: each trip's best price, how it moved in the week and its lowest so far.",
+    "digestNoUrls": "Add a notification URL to get alerts and the weekly summary.",
+    "digestNow": "Send it now",
+    "digestDelivered": "Summary sent. Check that it arrived.",
+    "noActiveTrips": "No active trip is in the weekly summary. Include one from its trip page, or resume a paused one.",
     "unreachable": "Could not connect to Apprise. Check that it is running, then try again.",
     "refused": "Apprise could not use these URLs. Check them against the Apprise URL formats.",
-    "failed": "A service did not take the test or did not answer in time. Check the URLs and the service, then try again.",
+    "failed": "A service did not take the message or did not answer in time. Check the URLs and the service, then try again.",
     "tooManyUrls": "Use at most 10 URLs.",
     "notAnAppriseUrl": "Each line must be one URL of the form scheme://..., without spaces.",
     "schemeNotAllowed": "Generic webhook URLs (json, xml, form, apprise) are not allowed. Use the URL of a named service.",
     "alertsOff": "This server sends no alerts: it has no Apprise.",
     "noUrls": "Save a URL first.",
-    "testSentRecently": "A test went out a moment ago. Wait 30 seconds, then try again.",
+    "testSentRecently": "A message went out a moment ago. Wait 30 seconds, then try again.",
     "generic": "Something went wrong. Try again.",
     "loadError": "Could not load the notification settings.",
     "retry": "Try again",
-    "lastFailure": "The last alert could not be delivered, {time}. {error, select, unreachable {Could not connect to Apprise.} refused {Apprise could not use one of the URLs.} other {A service did not take it or did not answer in time.}}",
+    "lastFailure": "The last alert or summary could not be delivered, {time}. {error, select, unreachable {Could not connect to Apprise.} refused {Apprise could not use one of the URLs.} other {A service did not take it or did not answer in time.}}",
     "removeTitle": "Remove all notification URLs?",
     "removeBody": "Alerts stop until you add a URL again. The saved URLs cannot be shown again, so keep a copy if you want them back.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "defaults": "Defaults for new trips",
+    "defaultsHint": "A new trip starts with these. Each trip keeps its own, which you change in the trip.",
+    "newLow": "New lowest price"
   },
   "airlines": {
     "title": "Airlines you never want",

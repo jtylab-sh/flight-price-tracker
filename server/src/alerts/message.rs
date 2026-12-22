@@ -1,4 +1,4 @@
-//! The text of alerts, in the account's language. Each language implements
+//! The text of alerts and digests, in the account's language. Each language implements
 //! [`Texts`], so a message missing from one fails to compile; money and
 //! dates come from `format`, with each locale's rules.
 
@@ -56,6 +56,17 @@ pub trait Texts {
     /// one passenger.
     fn party(&self, per_person: &str, total: &str, passengers: u8) -> String;
     fn test(&self) -> Message;
+    fn digest_title(&self) -> String;
+    fn per_person(&self, price: &str) -> String;
+    fn best_now(&self, price: &str, departure: &str, back: &str) -> String;
+    fn lower_than_week_ago(&self, difference: &str) -> String;
+    fn higher_than_week_ago(&self, difference: &str) -> String;
+    fn same_as_week_ago(&self) -> String;
+    fn new_this_week(&self) -> String;
+    fn lowest_so_far(&self, price: &str) -> String;
+    fn no_price_yet(&self) -> String;
+    /// A trip that had prices, all for dates that have passed.
+    fn no_current_price(&self) -> String;
 }
 
 fn texts(locale: Locale) -> &'static dyn Texts {
@@ -74,10 +85,11 @@ pub fn alert(locale: Locale, alert: &Alert) -> Message {
     let texts = texts(locale);
     let money = |amount| format::money(locale, amount, alert.currency);
     let price = money(alert.price);
-    let trip = alert.trip_name.clone().unwrap_or_else(|| {
-        let (origins, destinations) = (alert.origins.join(", "), alert.destinations.join(", "));
-        format!("{origins} → {destinations}")
-    });
+    let trip = trip_title(
+        alert.trip_name.as_deref(),
+        &alert.origins,
+        &alert.destinations,
+    );
     let (title, price_line) = match (alert.kind, alert.previous) {
         (AlertKind::NewLow, Some(previous)) => (
             texts.new_low_title(&trip, &price),
@@ -127,4 +139,89 @@ fn airline(texts: &dyn Texts, code: &str) -> String {
         Some(name) => name.to_owned(),
         None => texts.airline(code),
     }
+}
+
+/// The trip's name, or its airports when it has none.
+pub fn trip_title(name: Option<&str>, origins: &[String], destinations: &[String]) -> String {
+    name.map_or_else(
+        || format!("{} → {}", origins.join(", "), destinations.join(", ")),
+        str::to_owned,
+    )
+}
+
+/// What a digest tells of one active trip.
+pub struct TripSummary {
+    pub title: String,
+    /// The best price now and its dates; none without a price.
+    pub best: Option<(i64, Date, Date)>,
+    /// The best price at the last check at least a week ago.
+    pub week_ago: Option<i64>,
+    /// The lowest price since the search last changed.
+    pub lowest: Option<i64>,
+    pub currency: Currency,
+    pub passengers: u8,
+    pub trip_link: Option<String>,
+}
+
+/// How the best price compares with a week ago.
+#[derive(Debug, PartialEq, Eq)]
+pub enum WeekChange {
+    Lower(i64),
+    Higher(i64),
+    Same,
+    /// No price a week ago.
+    New,
+}
+
+pub fn week_change(now: i64, week_ago: Option<i64>) -> WeekChange {
+    match week_ago {
+        None => WeekChange::New,
+        Some(before) if now < before => WeekChange::Lower(before - now),
+        Some(before) if now > before => WeekChange::Higher(now - before),
+        Some(_) => WeekChange::Same,
+    }
+}
+
+/// The weekly summary: a block per trip, in the order given.
+pub fn digest(locale: Locale, trips: &[TripSummary]) -> Message {
+    let texts = texts(locale);
+    let blocks: Vec<String> = trips
+        .iter()
+        .map(|trip| digest_block(texts, locale, trip))
+        .collect();
+    Message {
+        title: texts.digest_title(),
+        body: blocks.join("\n\n"),
+    }
+}
+
+fn digest_block(texts: &dyn Texts, locale: Locale, trip: &TripSummary) -> String {
+    let money = |amount| format::money(locale, amount, trip.currency);
+    let mut lines = vec![trip.title.clone()];
+    if let Some((price, departure, back)) = trip.best {
+        let mut each = money(price);
+        if trip.passengers > 1 {
+            each = texts.per_person(&each);
+        }
+        let dates = (format::date(locale, departure), format::date(locale, back));
+        lines.push(texts.best_now(&each, &dates.0, &dates.1));
+        lines.push(match week_change(price, trip.week_ago) {
+            WeekChange::Lower(difference) => texts.lower_than_week_ago(&money(difference)),
+            WeekChange::Higher(difference) => texts.higher_than_week_ago(&money(difference)),
+            WeekChange::Same => texts.same_as_week_ago(),
+            WeekChange::New => texts.new_this_week(),
+        });
+        if let Some(lowest) = trip.lowest {
+            lines.push(texts.lowest_so_far(&money(lowest)));
+        }
+    } else if let Some(lowest) = trip.lowest {
+        lines.push(texts.no_current_price());
+        lines.push(texts.lowest_so_far(&money(lowest)));
+    } else {
+        lines.push(texts.no_price_yet());
+    }
+    if let Some(link) = &trip.trip_link {
+        lines.push(texts.trip_link(link));
+    }
+    lines.join("\n")
 }

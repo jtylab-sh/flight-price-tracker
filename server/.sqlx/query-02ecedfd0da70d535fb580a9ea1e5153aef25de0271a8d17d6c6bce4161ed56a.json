@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE digests SET last_error = NULL WHERE user_id = ?1 AND failed_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "02ecedfd0da70d535fb580a9ea1e5153aef25de0271a8d17d6c6bce4161ed56a"
+}

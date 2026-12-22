@@ -5,6 +5,7 @@ import {
   formatDateRange,
   formatDistance,
   formatDuration,
+  formatTime,
   formatList,
   formatPrice,
   formatRegion,
@@ -119,5 +120,14 @@ describe("weekdays", () => {
 
   it("starts a phrase with a capital letter", () => {
     expect(capitalize("it", "solo voli diretti")).toBe("Solo voli diretti");
+  });
+});
+
+describe("formatTime", () => {
+  it("writes the time of an instant as the locale does, in a time zone", () => {
+    const at = new Date("2027-01-04T07:00:00Z");
+    expect(plain(formatTime("en", at, "UTC"))).toBe("7:00 AM");
+    expect(plain(formatTime("en", at, "America/New_York"))).toBe("2:00 AM");
+    expect(formatTime("it", at, "Europe/Rome")).toBe("8:00");
   });
 });

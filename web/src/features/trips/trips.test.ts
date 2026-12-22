@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyTripForm } from "./form";
+import { emptyTripForm, newTripForm } from "./form";
 import {
   refreshDelay,
   toFormValues,
@@ -31,6 +31,8 @@ const madeira: Trip = {
   returnWeekdays: [],
   passengers: 1,
   paused: false,
+  newLowAlerts: true,
+  weeklyDigest: true,
   status: "ok",
   lastCheckedAt: at(-60),
   nextCheckAt: at(300),
@@ -112,6 +114,8 @@ describe("form and API", () => {
       departureWeekdays: [],
       returnWeekdays: [],
       passengers: 1,
+      newLowAlerts: true,
+      weeklyDigest: true,
     });
     const chosen = toFormValues({ ...madeira, sources: ["ryanair"] });
     expect(toNewTrip(chosen).sources).toEqual(["ryanair"]);
@@ -151,5 +155,20 @@ describe("form and API", () => {
 
   it("sends a blank name as no name", () => {
     expect(toNewTrip({ ...emptyTripForm, name: "  " }).name).toBe(null);
+  });
+});
+
+describe("what a trip sends, in the form", () => {
+  it("starts a new trip from the defaults and an edit from the trip", () => {
+    const defaults = { newLowAlerts: false, weeklyDigest: true };
+    expect(toNewTrip(newTripForm(defaults))).toMatchObject(defaults);
+    // Defaults not loaded: left out, so the server applies them.
+    const unknown = toNewTrip(newTripForm());
+    expect("newLowAlerts" in unknown || "weeklyDigest" in unknown).toBe(false);
+    const own = trip({ newLowAlerts: true, weeklyDigest: false });
+    expect(toNewTrip(toFormValues(own))).toMatchObject({
+      newLowAlerts: true,
+      weeklyDigest: false,
+    });
   });
 });

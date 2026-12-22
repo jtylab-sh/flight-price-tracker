@@ -9,6 +9,7 @@ const NOTIFICATION_REFUSALS = [
   "alerts_off",
   "no_notification_urls",
   "test_sent_recently",
+  "no_active_trips",
 ] as const;
 
 type TripRefusal = Exclude<

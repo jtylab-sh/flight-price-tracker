@@ -5,11 +5,13 @@
 
 mod apprise;
 mod deliver;
+mod digest;
 mod en;
 mod format;
 mod handlers;
 mod it;
 mod message;
+mod round;
 mod store;
 mod urls;
 
@@ -27,13 +29,15 @@ use url::Url;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 pub use deliver::deliver;
-pub use store::record;
+pub use digest::{DigestConfig, Schedule, run as send_digests};
+pub use store::{drop_pending, record};
 
 use crate::{config, error::BoxError, state::AppState};
 
 /// Ten URLs of a couple of kilobytes at most.
 const BODY_LIMIT: usize = 32 * 1024;
-/// The shortest time between two test messages of an account.
+/// The shortest time between two messages an account sends now (a test or
+/// the digest).
 const TEST_GAP: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
@@ -62,7 +66,7 @@ pub fn kind(lowest_before: Option<i64>, best: Option<i64>) -> Option<AlertKind> 
 pub struct Notifier {
     apprise: apprise::Apprise,
     public_url: Option<Url>,
-    /// When each account last sent a test message.
+    /// When each account last sent a message now.
     tests: Mutex<HashMap<i64, Instant>>,
 }
 
@@ -81,8 +85,8 @@ impl Notifier {
         link.ok().map(String::from)
     }
 
-    /// Lets a test message through, or says how long to wait. In memory: a
-    /// restart forgets it, which costs one extra test at most.
+    /// Lets a message sent now through, or says how long to wait. In
+    /// memory: a restart forgets it, which costs one extra message at most.
     fn may_test(&self, user_id: i64, now: Instant) -> Result<(), Duration> {
         let mut tests = self.tests.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(last) = tests.get(&user_id) {
@@ -103,6 +107,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
             handlers::replace_notifications
         ))
         .routes(routes!(handlers::send_test))
+        .routes(routes!(digest::handlers::send_digest))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
 }
 

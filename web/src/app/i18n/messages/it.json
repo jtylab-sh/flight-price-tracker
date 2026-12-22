@@ -101,7 +101,12 @@
       "generic": "Qualcosa non ha funzionato. Riprova."
     },
     "loadFailed": "Non è stato possibile caricare il modulo.",
-    "retry": "Riprova"
+    "retry": "Riprova",
+    "notify": "Notifiche",
+    "newLowAlerts": "Nuovo prezzo minimo",
+    "weeklyDigest": "Riepilogo settimanale",
+    "notifyHint": "L'avviso del nuovo prezzo minimo arriva anche per il primo prezzo trovato.",
+    "notifyNone": "Questo viaggio non invia notifiche."
   },
   "filters": {
     "title": "Filtri",
@@ -189,7 +194,8 @@
       "checked_recently": "Controllato meno di {gap} fa. Puoi controllarlo di nuovo {time}.",
       "retry_scheduled": "L'ultimo controllo non è riuscito ed è previsto un nuovo tentativo {time}.",
       "hourly_checks_used": "Controlli immediati esauriti per quest'ora. Puoi controllare di nuovo {time}."
-    }
+    },
+    "notifyOff": "{what, select, newLow {Nessun avviso per un nuovo prezzo minimo} digest {Escluso dal riepilogo settimanale} other {Nessun avviso, escluso dal riepilogo settimanale}}"
   },
   "settings": {
     "title": "Impostazioni"
@@ -209,22 +215,31 @@
     "test": "Invia una prova",
     "saved": "Salvato.",
     "testDelivered": "Prova inviata. Controlla che sia arrivata.",
+    "digest": "Riepilogo settimanale",
+    "digestWhen": "Ogni {weekday} {one, select, yes {all''} other {alle }}{time}, nel tuo fuso orario: il miglior prezzo di ogni viaggio, come è cambiato nella settimana e il suo minimo finora.",
+    "digestNoUrls": "Aggiungi un URL di notifica per ricevere gli avvisi e il riepilogo settimanale.",
+    "digestNow": "Invialo ora",
+    "digestDelivered": "Riepilogo inviato. Controlla che sia arrivato.",
+    "noActiveTrips": "Nessun viaggio attivo è incluso nel riepilogo settimanale. Includine uno dalla pagina del viaggio o riprendi un viaggio in pausa.",
     "unreachable": "Impossibile collegarsi ad Apprise. Controlla che sia in funzione, poi riprova.",
     "refused": "Apprise non può usare questi URL. Confrontali con i formati degli URL Apprise.",
-    "failed": "Un servizio non ha accettato la prova o non ha risposto in tempo. Controlla gli URL e il servizio, poi riprova.",
+    "failed": "Un servizio non ha accettato il messaggio o non ha risposto in tempo. Controlla gli URL e il servizio, poi riprova.",
     "tooManyUrls": "Usa al massimo 10 URL.",
     "notAnAppriseUrl": "Ogni riga deve essere un URL della forma schema://..., senza spazi.",
     "schemeNotAllowed": "Gli URL di webhook generici (json, xml, form, apprise) non sono ammessi. Usa l'URL di un servizio specifico.",
     "alertsOff": "Questo server non invia avvisi: non ha Apprise.",
     "noUrls": "Prima salva un URL.",
-    "testSentRecently": "Una prova è appena partita. Attendi 30 secondi, poi riprova.",
+    "testSentRecently": "Un messaggio è appena partito. Attendi 30 secondi, poi riprova.",
     "generic": "Qualcosa è andato storto. Riprova.",
     "loadError": "Impossibile caricare le impostazioni delle notifiche.",
     "retry": "Riprova",
-    "lastFailure": "L'ultimo avviso non è stato consegnato, {time}. {error, select, unreachable {Impossibile collegarsi ad Apprise.} refused {Apprise non ha potuto usare uno degli URL.} other {Un servizio non l'ha accettato o non ha risposto in tempo.}}",
+    "lastFailure": "L'ultimo avviso o riepilogo non è stato consegnato, {time}. {error, select, unreachable {Impossibile collegarsi ad Apprise.} refused {Apprise non ha potuto usare uno degli URL.} other {Un servizio non l'ha accettato o non ha risposto in tempo.}}",
     "removeTitle": "Rimuovere tutti gli URL di notifica?",
     "removeBody": "Gli avvisi si fermano finché non aggiungi di nuovo un URL. Gli URL salvati non possono essere mostrati di nuovo: tienine una copia se ti serviranno.",
-    "cancel": "Annulla"
+    "cancel": "Annulla",
+    "defaults": "Predefiniti per i nuovi viaggi",
+    "defaultsHint": "Un nuovo viaggio parte da queste scelte. Ogni viaggio tiene le sue, che cambi dal viaggio.",
+    "newLow": "Nuovo prezzo minimo"
   },
   "airlines": {
     "title": "Compagnie aeree da evitare",

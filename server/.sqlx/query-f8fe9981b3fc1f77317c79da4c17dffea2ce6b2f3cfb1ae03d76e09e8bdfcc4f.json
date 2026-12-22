@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", name AS \"name?\", trip_type AS \"trip_type!: TripType\",\n            origins AS \"origins!\",\n            destinations AS \"destinations!\", earliest_departure AS \"earliest_departure!: Date\",\n            latest_return AS \"latest_return!: Date\", min_stay_days AS \"min_stay_days!: u16\",\n            max_stay_days AS \"max_stay_days!: u16\", currency AS \"currency!: Currency\",\n            check_interval_minutes AS \"check_interval_minutes?: u32\", sources AS \"sources?\",\n            max_stops AS \"max_stops?: u8\", max_travel_minutes AS \"max_travel_minutes?: u32\",\n            departure_weekdays AS \"departure_weekdays!: u8\",\n            return_weekdays AS \"return_weekdays!: u8\", passengers AS \"passengers!: u8\",\n            paused AS \"paused!: bool\",\n            next_check_at AS \"next_check_at!\", last_checked_at AS \"last_checked_at?\",\n            last_error AS \"last_error?: CheckFailure\", created_at AS \"created_at!\"\n        FROM trips WHERE user_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY id",
+  "query": "SELECT id AS \"id!\", name AS \"name?\", trip_type AS \"trip_type!: TripType\",\n            origins AS \"origins!\",\n            destinations AS \"destinations!\", earliest_departure AS \"earliest_departure!: Date\",\n            latest_return AS \"latest_return!: Date\", min_stay_days AS \"min_stay_days!: u16\",\n            max_stay_days AS \"max_stay_days!: u16\", currency AS \"currency!: Currency\",\n            check_interval_minutes AS \"check_interval_minutes?: u32\", sources AS \"sources?\",\n            max_stops AS \"max_stops?: u8\", max_travel_minutes AS \"max_travel_minutes?: u32\",\n            departure_weekdays AS \"departure_weekdays!: u8\",\n            return_weekdays AS \"return_weekdays!: u8\", passengers AS \"passengers!: u8\",\n            paused AS \"paused!: bool\", new_low_alerts AS \"new_low_alerts!: bool\",\n            weekly_digest AS \"weekly_digest!: bool\", next_check_at AS \"next_check_at!\", last_checked_at AS \"last_checked_at?\",\n            last_error AS \"last_error?: CheckFailure\", created_at AS \"created_at!\"\n        FROM trips WHERE user_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -202,8 +202,30 @@
         }
       },
       {
-        "name": "next_check_at!",
+        "name": "new_low_alerts!: bool",
         "ordinal": 18,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "new_low_alerts"
+          }
+        }
+      },
+      {
+        "name": "weekly_digest!: bool",
+        "ordinal": 19,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "weekly_digest"
+          }
+        }
+      },
+      {
+        "name": "next_check_at!",
+        "ordinal": 20,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -214,7 +236,7 @@
       },
       {
         "name": "last_checked_at?",
-        "ordinal": 19,
+        "ordinal": 21,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -225,7 +247,7 @@
       },
       {
         "name": "last_error?: CheckFailure",
-        "ordinal": 20,
+        "ordinal": 22,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -236,7 +258,7 @@
       },
       {
         "name": "created_at!",
-        "ordinal": 21,
+        "ordinal": 23,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -269,10 +291,12 @@
       false,
       false,
       false,
+      false,
+      false,
       true,
       true,
       false
     ]
   },
-  "hash": "89882cb6a33e3549edaa9c39d32650d7c0b81918941eb44172cc80dd5cdc6b78"
+  "hash": "f8fe9981b3fc1f77317c79da4c17dffea2ce6b2f3cfb1ae03d76e09e8bdfcc4f"
 }

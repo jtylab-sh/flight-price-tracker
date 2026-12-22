@@ -8,6 +8,7 @@ use axum::{
 };
 use clap::ValueEnum;
 use serde::Serialize;
+use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::{
@@ -73,6 +74,14 @@ pub struct ServerInfo {
     min_travel_minutes: u32,
     max_travel_minutes: u32,
     max_passengers: u8,
+    /// When the weekly summary goes out next; then every week at the same
+    /// local hour of the server's time zone. Null only if it cannot be
+    /// worked out.
+    #[serde(with = "time::serde::rfc3339::option")]
+    #[schema(required = true)]
+    next_digest_at: Option<OffsetDateTime>,
+    /// The server's time zone (`TZ`): a zone name, a POSIX TZ string or `UTC`.
+    time_zone: String,
 }
 
 /// Checks the trip as soon as the checker is free, instead of at its next
@@ -199,6 +208,11 @@ pub async fn server_info(
         min_travel_minutes: *TRAVEL_MINUTES.start(),
         max_travel_minutes: *TRAVEL_MINUTES.end(),
         max_passengers: *PASSENGERS.end(),
+        next_digest_at: state
+            .digest
+            .around(dates::now())
+            .map(|(_, next)| dates::instant(next)),
+        time_zone: state.digest.zone.name.clone(),
     };
     etag::json(&headers, &info)
 }

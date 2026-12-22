@@ -25,8 +25,11 @@ pub enum Refusal {
     AlertsOff,
     /// The account has no notification URLs to send to.
     NoNotificationUrls,
-    /// The account sent a test message a moment ago.
+    /// The account sent a test message or its digest a moment ago.
     TestSentRecently,
+    /// No active trip of the account (not paused, not over) has the weekly
+    /// digest on.
+    NoActiveTrips,
 }
 
 impl Refusal {
@@ -41,7 +44,8 @@ impl Refusal {
             Self::HourlyChecksUsed => "the immediate checks of this hour are used up",
             Self::AlertsOff => "this server sends no alerts: it has no Apprise",
             Self::NoNotificationUrls => "the account has no notification URLs",
-            Self::TestSentRecently => "a test was sent a moment ago, try again later",
+            Self::TestSentRecently => "a message was sent a moment ago, try again later",
+            Self::NoActiveTrips => "no active trip has the weekly summary on",
         }
     }
 }

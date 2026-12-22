@@ -25,6 +25,7 @@ import {
   useSendTest,
   type NotificationSettings,
 } from "../../notifications";
+import { TripDefaults } from "../TripDefaults";
 import styles from "./index.module.css";
 
 const APPRISE_URLS_DOCS =
@@ -156,6 +157,7 @@ export function NotificationsSection() {
       <>
         <CurrentUrls settings={settings.data} />
         <UrlsForm settings={settings.data} />
+        <TripDefaults settings={settings.data} />
       </>
     );
   } else if (settings.isError) {

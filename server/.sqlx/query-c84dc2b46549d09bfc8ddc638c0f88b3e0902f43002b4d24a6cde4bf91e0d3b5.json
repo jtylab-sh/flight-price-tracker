@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT MIN(next_attempt_at) AS \"next?: i64\" FROM digests\n        WHERE sent_at IS NULL AND failed_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "next?: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "c84dc2b46549d09bfc8ddc638c0f88b3e0902f43002b4d24a6cde4bf91e0d3b5"
+}

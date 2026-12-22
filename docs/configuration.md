@@ -14,6 +14,9 @@ same name, for example `--log-level debug`.
 | `LOG_FORMAT` | `pretty` (`json` in the image) | `pretty` for people, `json` for log collectors. |
 | `PUBLIC_URL` | none | The address people open, for example `https://flights.example.com`. Only needed when a reverse proxy rewrites the `Host` header: requests from this origin then still pass the cross-origin check. Alerts end with a link to the trip page when it is set (it has the Book button), else with the booking link. |
 | `APPRISE_URL` | none (`http://apprise:8000` in `compose.yaml`) | Where the [Apprise API](https://github.com/caronc/apprise-api) is, the service that sends alerts. Unset or empty: no alerts are sent, a warning is logged and Settings says so. Same URL rules as `TRAVELPAYOUTS_BASE_URL`. |
+| `DIGEST_WEEKDAY` | `monday` | The day the [weekly summary](#weekly-summary) goes out, `monday` to `sunday`, in the server's time zone. |
+| `DIGEST_HOUR` | `8` | The hour it goes out, 0 to 23 (on the hour), in the server's time zone. |
+| `TZ` | none (UTC) | The server's time zone, for the weekly summary's day and hour: a zone name such as `Europe/Rome`, a POSIX TZ string such as `CET-1CEST,M3.5.0,M10.5.0/3`, or the path of a zone file such as `/etc/localtime` (a path under a `zoneinfo` folder is read as the zone name after it). A leading `:` is ignored. Unset or empty: UTC. One the server cannot read (a typo such as `Europe/Roma`) stops the server at start, naming the value; the other commands (`healthcheck`, `openapi`, `reset-password`) still run. |
 | `TRAVELPAYOUTS_TOKEN` | none | API token of [Travelpayouts](https://www.travelpayouts.com/), a price source (free; in your account under Profile, API token). Never logged. Without any price source the server runs and trips can be added, but no prices are checked and a warning is logged. |
 | `TRAVELPAYOUTS_BASE_URL` | `https://api.travelpayouts.com` | Where the Travelpayouts API is. Meant for tests (a fake price source) and proxies; a path is kept, so `https://proxy.example/tp` works. The token is sent to this host, so point it only at a host you trust. Must be an `http` or `https` URL without a query or credentials (`user:password@` is refused). Redirects are not followed. |
 | `SERPAPI_KEY` | none | API key of [SerpApi](https://serpapi.com/), for Google Flights prices (in your account under Api Key; see [not confirmed yet](#serpapi-not-confirmed-yet)). Never logged and never part of a cache key; it is sent to `SERPAPI_BASE_URL` only. |
@@ -220,7 +223,7 @@ again after 1 minute, then 2, 4 and so on up to once an hour, for a day; the
 URLs that already have the alert are not sent it again, and the ones that
 failed are tried after the others, so a slow mail server does not hold them
 up. A URL Apprise cannot use ends the alert at once. A given up alert shows
-in Settings ("the last alert could not be delivered") and in the log, until
+in Settings ("the last alert or summary could not be delivered") and in the log, until
 the URLs are saved again or a test message reaches all of them. Each URL
 gets each alert at least once: when an answer from Apprise is lost (a
 restart, a timeout) that one message can arrive twice. A newer low replaces
@@ -243,6 +246,48 @@ runs read-only as uid 1000, keeps nothing, publishes no port and logs no
 targets (see `SECURITY.md`). It answers `200` when the service took the
 message, `424` when it failed (after about 4 seconds for a host that cannot
 be reached) and `400` for a URL it cannot use or denies.
+
+## Weekly summary
+
+Once a week, at `DIGEST_WEEKDAY` and `DIGEST_HOUR` in the server's time
+zone (`TZ`), every account with notification URLs gets one message through
+them, in its language: "Your trips this week", then a block per active
+trip (not paused, not over) with its best price now and its dates, how that
+compares with a week ago (lower or higher by how much, the same, or new
+this week when the trip had no price then), its lowest price so far and,
+with `PUBLIC_URL`, a link to the trip. A trip without a price says so. An
+account gets nothing when none of its active trips has the weekly summary on.
+
+What a trip sends is its own choice: two switches on the trip, "New lowest
+price" (the alert, and the first price found) and "Weekly summary". Settings
+holds the account's defaults for new trips, both on at first; changing them
+changes no existing trip. Trips added before these switches existed have
+both on.
+
+"A week ago" is the best price of the last check at least seven days
+before, from the price history the trip page charts. The summary only reads
+what the checks stored: it never checks a price and never spends a SerpApi
+search.
+
+An account gets at most one summary a week, across restarts: the server
+records each one before sending it, and does not record another for the
+account within six days. A server that was down at the hour sends it when
+it is back, if that is within a day of the hour; later, it waits for the
+next week. A summary is delivered like an alert (each URL on its own, retried
+for a day) and a given up one shows in Settings in the same place. Settings
+also has "Send it now", which sends the account's summary at once without
+counting as the week's; it shares the test message's limit of one every 30
+seconds.
+
+The time zone's rules come from the IANA time zone database built into the
+server (the `jiff-tzdb` crate), not from the system's zone files (only a
+`TZ` that is a path outside a `zoneinfo` folder reads one), so the
+image and a bare install keep the same hour, summer time included. A change
+of a country's rules reaches the server with an update of that crate. An
+hour that summer time skips comes at the end of the gap; an hour that
+happens twice is sent at the first. Settings shows the time of the next
+summary in the reader's own time zone. The summary is sent by the price
+checker, so a server without a price source sends none.
 
 ## First run and sign-in
 

@@ -6,6 +6,7 @@ import { focusPageState } from "../../../../app/shell/Shell";
 import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { TripNotFound } from "../../components/TripNotFound";
+import { notificationsQuery } from "../../../settings/notifications";
 import { tripId } from "../../loaders";
 import { useUpdateTrip } from "../../mutations";
 import { serverInfoQuery, useTrip } from "../../queries";
@@ -23,6 +24,7 @@ function EditTrip({ id }: { id: number }) {
   const navigate = useNavigate();
   const trip = useTrip(id);
   const server = useQuery(serverInfoQuery);
+  const notifications = useQuery(notificationsQuery);
   const update = useUpdateTrip(id);
   const problems = useSubmitProblems(update.error, server.data);
   if (isNotFound(trip.error)) return <TripNotFound />;
@@ -34,6 +36,7 @@ function EditTrip({ id }: { id: number }) {
       {trip.data && !trip.isPlaceholderData && server.data ? (
         <TripForm
           initial={toFormValues(trip.data.trip)}
+          alertsAvailable={notifications.data?.alertsAvailable ?? false}
           server={server.data}
           serverErrors={problems.fieldErrors}
           formError={problems.formError}

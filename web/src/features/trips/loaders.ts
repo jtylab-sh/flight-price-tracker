@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { queryClient } from "../../app/queryClient";
 import { airportsQuery } from "../airports/useAirports";
+import { notificationsQuery } from "../settings/notifications";
 import { serverInfoQuery, tripQuery, tripsQuery } from "./queries";
 
 // Route loaders: they start a page's reads while its code downloads and
@@ -24,7 +25,11 @@ export function tripsLoader() {
 }
 
 export function newTripLoader() {
-  start(queryClient.query(serverInfoQuery), queryClient.query(airportsQuery));
+  start(
+    queryClient.query(serverInfoQuery),
+    queryClient.query(airportsQuery),
+    queryClient.query(notificationsQuery),
+  );
   return null;
 }
 
@@ -42,6 +47,7 @@ export function editTripLoader({ params }: LoaderFunctionArgs) {
       queryClient.query(tripQuery(id)),
       queryClient.query(serverInfoQuery),
       queryClient.query(airportsQuery),
+      queryClient.query(notificationsQuery),
     );
   return null;
 }

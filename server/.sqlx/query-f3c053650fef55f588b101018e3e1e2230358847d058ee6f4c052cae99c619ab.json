@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE users SET new_low_alerts = COALESCE(?2, new_low_alerts),\n            weekly_digest = COALESCE(?3, weekly_digest)\n        WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "f3c053650fef55f588b101018e3e1e2230358847d058ee6f4c052cae99c619ab"
+}

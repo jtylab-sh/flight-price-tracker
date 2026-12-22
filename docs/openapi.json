@@ -818,13 +818,13 @@
         "tags": [
           "notifications"
         ],
-        "summary": "Replaces the signed-in account's notification URLs (duplicates dropped)\nand clears `lastFailure`. They can be set while the server has no\nApprise; alerts start once it has one.",
+        "summary": "Changes the signed-in account's notification settings. New URLs replace\nthe old ones (duplicates dropped) and clear `lastFailure`. They can be\nset while the server has no Apprise; alerts start once it has one.",
         "operationId": "replace_notifications",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NotificationUrls"
+                "$ref": "#/components/schemas/NotificationChanges"
               }
             }
           },
@@ -919,12 +919,98 @@
         ]
       }
     },
+    "/api/me/notifications/digest": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Sends the signed-in account's weekly summary now, as it would be at this\nmoment, so it can be seen without waiting. It does not count as the\nweek's summary, and shares the limit of the test message: one of them\nevery 30 seconds. Delivered to every URL, it clears `lastFailure`.",
+        "operationId": "send_digest",
+        "responses": {
+          "200": {
+            "description": "Whether Apprise delivered it, and why not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to send; `code`: `alerts_off` (the server has no Apprise), `no_notification_urls` or `no_active_trips` (no active trip has the weekly summary on)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A test or the weekly summary was sent less than 30 seconds ago; `code`: `test_sent_recently`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Seconds until the next message"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/me/notifications/test": {
       "post": {
         "tags": [
           "notifications"
         ],
-        "summary": "Sends a test message to the signed-in account's notification URLs, at\nmost one every 30 seconds. Delivered to every URL, it clears\n`lastFailure`.",
+        "summary": "Sends a test message to the signed-in account's notification URLs, at\nmost one message sent now (a test or the weekly summary) every 30 seconds.\nDelivered to every URL, it clears `lastFailure`.",
         "operationId": "send_test",
         "responses": {
           "200": {
@@ -968,7 +1054,7 @@
             }
           },
           "429": {
-            "description": "A test was sent less than 30 seconds ago; `code`: `test_sent_recently`",
+            "description": "A test or the weekly summary was sent less than 30 seconds ago; `code`: `test_sent_recently`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2032,6 +2118,10 @@
               "null"
             ]
           },
+          "newLowAlerts": {
+            "type": "boolean",
+            "description": "Alerts for a new lowest price. Missing: the account's default for new\ntrips (`newLowAlerts` in `GET /api/me/notifications`)."
+          },
           "origins": {
             "type": "array",
             "items": {
@@ -2067,6 +2157,41 @@
           },
           "tripType": {
             "$ref": "#/components/schemas/TripType"
+          },
+          "weeklyDigest": {
+            "type": "boolean",
+            "description": "A place in the weekly summary. Missing: the account's default for new\ntrips (`weeklyDigest` in `GET /api/me/notifications`)."
+          }
+        },
+        "additionalProperties": false
+      },
+      "NotificationChanges": {
+        "type": "object",
+        "description": "Changes to the notification settings; what is left out stays as it is.",
+        "properties": {
+          "newLowAlerts": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "What a new trip starts with: alerts for a new lowest price."
+          },
+          "urls": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "New notification URLs: they replace the ones set before, and an\nempty list removes them. Apprise URLs, for example\n`ntfy://ntfy.sh/my-topic`; at most 10. Generic webhooks (`json`,\n`xml`, `form`, `apprise` and their `s` forms) are refused."
+          },
+          "weeklyDigest": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "What a new trip starts with: a place in the weekly summary."
           }
         },
         "additionalProperties": false
@@ -2077,6 +2202,8 @@
         "required": [
           "alertsAvailable",
           "urlsSet",
+          "newLowAlerts",
+          "weeklyDigest",
           "maskedUrls",
           "lastFailure"
         ],
@@ -2089,7 +2216,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/LastFailure",
-                "description": "Set when the latest finished alert could not be delivered, until the\nURLs are saved again or a test reaches every one."
+                "description": "Set when the latest finished alert or digest could not be delivered, until the\nURLs are saved again or a test reaches every one."
               },
               {
                 "type": "null"
@@ -2103,28 +2230,19 @@
             },
             "description": "Each URL as its scheme and a fingerprint of its hash, for example\n`ntfy://… #3f9a1c`; nothing of the URL itself."
           },
+          "newLowAlerts": {
+            "type": "boolean",
+            "description": "Whether a new trip starts with alerts for a new lowest price on\n(`newLowAlerts` of the trip). Changing it changes no existing trip."
+          },
           "urlsSet": {
             "type": "boolean",
             "description": "Whether the account has notification URLs."
+          },
+          "weeklyDigest": {
+            "type": "boolean",
+            "description": "Whether a new trip starts in the weekly summary (`weeklyDigest` of the\ntrip). Changing it changes no existing trip."
           }
         }
-      },
-      "NotificationUrls": {
-        "type": "object",
-        "description": "New notification URLs: they replace the ones set before, and an empty\nlist removes them.",
-        "required": [
-          "urls"
-        ],
-        "properties": {
-          "urls": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Apprise URLs, for example `ntfy://ntfy.sh/my-topic`; at most 10.\nGeneric webhooks (`json`, `xml`, `form`, `apprise` and their `s`\nforms) are refused."
-          }
-        },
-        "additionalProperties": false
       },
       "PriceOption": {
         "type": "object",
@@ -2284,7 +2402,8 @@
           "hourly_checks_used",
           "alerts_off",
           "no_notification_urls",
-          "test_sent_recently"
+          "test_sent_recently",
+          "no_active_trips"
         ]
       },
       "Rule": {
@@ -2343,7 +2462,9 @@
           "stopChoices",
           "minTravelMinutes",
           "maxTravelMinutes",
-          "maxPassengers"
+          "maxPassengers",
+          "nextDigestAt",
+          "timeZone"
         ],
         "properties": {
           "cheapestOptions": {
@@ -2441,6 +2562,14 @@
             "description": "The shortest and longest `maxTravelMinutes` a trip may set.",
             "minimum": 0
           },
+          "nextDigestAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the weekly summary goes out next; then every week at the same\nlocal hour of the server's time zone. Null only if it cannot be\nworked out."
+          },
           "priceSource": {
             "type": "boolean",
             "description": "Whether a price source is configured. Without one, trips can be\nadded but no prices are checked."
@@ -2460,6 +2589,10 @@
               "minimum": 0
             },
             "description": "What a trip's `maxStops` may be."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The server's time zone (`TZ`): a zone name, a POSIX TZ string or `UTC`."
           }
         }
       },
@@ -2675,7 +2808,7 @@
       },
       "TestResult": {
         "type": "object",
-        "description": "What became of a test message, sent to each URL on its own.",
+        "description": "What became of a message sent now (a test or the weekly summary), sent to each\nURL on its own.",
         "required": [
           "delivered",
           "error"
@@ -2718,6 +2851,8 @@
           "returnWeekdays",
           "passengers",
           "paused",
+          "newLowAlerts",
+          "weeklyDigest",
           "status",
           "lastCheckedAt",
           "nextCheckAt",
@@ -2834,6 +2969,10 @@
               "null"
             ]
           },
+          "newLowAlerts": {
+            "type": "boolean",
+            "description": "Whether a new lowest price (and the first price) sends an alert."
+          },
           "nextCheckAt": {
             "type": [
               "string",
@@ -2881,12 +3020,16 @@
           },
           "tripType": {
             "$ref": "#/components/schemas/TripType"
+          },
+          "weeklyDigest": {
+            "type": "boolean",
+            "description": "Whether the trip is in the weekly summary."
           }
         }
       },
       "TripChanges": {
         "type": "object",
-        "description": "Changes to a trip; what is missing stays as it is. A change to the\nairports, dates, stay, currency or filters (stops, travel time, weekdays)\nstarts the trip's prices over; the order of the airports does not count,\nand neither do its sources or passengers.",
+        "description": "Changes to a trip; what is missing stays as it is. A change to the\nairports, dates, stay, currency or filters (stops, travel time, weekdays)\nstarts the trip's prices over; the order of the airports does not count,\nand neither do its sources, passengers or what it sends.",
         "properties": {
           "checkIntervalMinutes": {
             "type": [
@@ -2958,6 +3101,9 @@
             ],
             "description": "Null removes the name."
           },
+          "newLowAlerts": {
+            "type": "boolean"
+          },
           "origins": {
             "type": "array",
             "items": {
@@ -2990,6 +3136,9 @@
               "$ref": "#/components/schemas/Source"
             },
             "description": "Null goes back to the server's default sources. Not a new search:\nthe trip keeps its prices."
+          },
+          "weeklyDigest": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false

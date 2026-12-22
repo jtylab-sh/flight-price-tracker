@@ -40,6 +40,9 @@ pub struct ValidTrip {
     /// The trip's sources in its order, each once; None for the default.
     pub sources: Option<Vec<Source>>,
     pub paused: bool,
+    /// None for a new trip that leaves them to the account's defaults.
+    pub new_low_alerts: Option<bool>,
+    pub weekly_digest: Option<bool>,
     /// Whether the search differs from the trip's current one; always for a
     /// new trip.
     pub new_search: bool,
@@ -98,6 +101,8 @@ pub fn check(
             .map(once_each)
             .filter(|sources| !sources.is_empty()),
         paused: trip.paused,
+        new_low_alerts: trip.new_low_alerts,
+        weekly_digest: trip.weekly_digest,
         new_search,
     })
 }

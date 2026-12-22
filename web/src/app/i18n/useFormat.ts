@@ -7,6 +7,7 @@ import {
   formatPrice,
   formatRegion,
   formatRelativeTime,
+  formatTime,
   formatWeekday,
   pluralCategory,
 } from "../../lib/format";
@@ -34,5 +35,6 @@ export function useFormat() {
     duration: bind(formatDuration, language),
     region: bind(formatRegion, language),
     weekday: bind(formatWeekday, language),
+    time: bind(formatTime, language),
   };
 }

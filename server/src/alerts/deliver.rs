@@ -11,17 +11,17 @@ use sqlx::SqlitePool;
 use time::Date;
 use tracing::{error, info, instrument, warn};
 
-use super::{AlertKind, Notifier, apprise::SendError, message, urls};
+use super::{
+    AlertKind, Notifier,
+    apprise::SendError,
+    message,
+    round::{self, Attempt, KEPT_SECS, Outcome, Progress},
+    urls,
+};
 use crate::{auth::Locale, dates, money::Currency};
 
-const MIN_RETRY_SECS: i64 = 60;
-const MAX_RETRY_SECS: i64 = 3600;
-/// How long an alert is tried, whatever went wrong.
-const MAX_AGE_SECS: i64 = 24 * 3600;
 /// Alerts handled per round, so a backlog never holds price checks up long.
-const BATCH: i64 = 20;
-/// Delivered and given up alerts are kept this long, then deleted.
-const KEPT_SECS: i64 = 30 * 24 * 3600;
+pub const BATCH: i64 = 20;
 
 /// A pending alert with what its message needs.
 struct Pending {
@@ -127,17 +127,6 @@ async fn due(db: &SqlitePool, now: i64) -> Result<Vec<Pending>, sqlx::Error> {
     .await
 }
 
-/// What one round did for an alert.
-struct Attempt {
-    done_urls: String,
-    failed_urls: String,
-    refused_urls: i64,
-    /// The last failure, unless Apprise refused the URL.
-    error: Option<SendError>,
-    /// Whether a URL still waits for the alert.
-    remaining: bool,
-}
-
 /// Sends the alert to each URL that does not have it yet. Returns the last
 /// failure.
 #[instrument(skip_all, fields(alert_id = alert.id, trip_id = alert.trip_id))]
@@ -155,73 +144,25 @@ async fn deliver_one(
             .await?;
         return Ok(None);
     }
-    let attempt = attempt(notifier, &alert, &urls).await;
+    let progress = Progress {
+        done_urls: &alert.done_urls,
+        failed_urls: &alert.failed_urls,
+        refused_urls: alert.refused_urls,
+    };
+    let attempt = round::attempt(notifier, &alert.message(notifier), &progress, &urls).await;
     finish(db, &alert, &attempt).await?;
     Ok(attempt.error)
 }
 
-/// One call per URL still waiting, the ones that failed before last, so a
-/// slow one (a mail server that drops packets) does not hold up the others.
-/// After an unreachable Apprise, no more calls.
-async fn attempt(notifier: &Notifier, alert: &Pending, urls: &[String]) -> Attempt {
-    let text = alert.message(notifier);
-    let mut done: Vec<String> = alert.done_urls.lines().map(str::to_owned).collect();
-    let mut failed: Vec<String> = alert.failed_urls.lines().map(str::to_owned).collect();
-    let mut waiting: Vec<(&str, String)> = urls
-        .iter()
-        .map(|url| (url.as_str(), urls::hash(url)))
-        .filter(|(_, hash)| !done.contains(hash))
-        .collect();
-    waiting.sort_by_key(|(_, hash)| failed.contains(hash));
-    let (mut refused_urls, mut error) = (alert.refused_urls, None);
-    for (url, hash) in &waiting {
-        if error == Some(SendError::Unreachable) {
-            break;
-        }
-        match notifier.apprise.send(url, &text).await {
-            Ok(()) => done.push(hash.clone()),
-            Err(SendError::Refused) => {
-                done.push(hash.clone());
-                refused_urls += 1;
-            }
-            Err(failure) => {
-                error = Some(failure);
-                if failure == SendError::Failed && !failed.contains(hash) {
-                    failed.push(hash.clone());
-                }
-            }
-        }
-    }
-    failed.retain(|hash| !done.contains(hash));
-    let remaining = waiting.iter().any(|(_, hash)| !done.contains(hash));
-    Attempt {
-        done_urls: done.join("\n"),
-        failed_urls: failed.join("\n"),
-        refused_urls,
-        error,
-        remaining,
-    }
-}
-
 /// Saves a round: sent, retried later, or given up.
 async fn finish(db: &SqlitePool, alert: &Pending, attempt: &Attempt) -> Result<(), sqlx::Error> {
-    let now = dates::now();
-    let age = now - alert.created_at;
-    let kind = alert.kind;
-    let (mut next_attempt_at, mut sent_at, mut failed_at) = (now, None, None);
-    let mut last_error = attempt.error;
-    if !attempt.remaining && attempt.refused_urls == 0 {
-        info!(?kind, "alert sent");
-        sent_at = Some(now);
-    } else if !attempt.remaining {
-        error!(?kind, "alert not delivered, apprise refused a url");
-        (failed_at, last_error) = (Some(now), Some(SendError::Refused));
-    } else if age >= MAX_AGE_SECS {
-        error!(?kind, error = ?last_error, "alert not delivered, given up");
-        failed_at = Some(now);
-    } else {
-        warn!(?kind, error = ?last_error, "alert not delivered, retrying");
-        next_attempt_at = now + age.clamp(MIN_RETRY_SECS, MAX_RETRY_SECS);
+    let ending = attempt.ending(dates::now(), alert.created_at);
+    let (kind, error) = (alert.kind, ending.last_error);
+    match ending.outcome {
+        Outcome::Sent => info!(?kind, "alert sent"),
+        Outcome::Refused => error!(?kind, "alert not delivered, apprise refused a url"),
+        Outcome::GivenUp => error!(?kind, ?error, "alert not delivered, given up"),
+        Outcome::Retry => warn!(?kind, ?error, "alert not delivered, retrying"),
     }
     sqlx::query!(
         "UPDATE alerts SET attempts = attempts + 1, done_urls = ?2, refused_urls = ?3,
@@ -231,10 +172,10 @@ async fn finish(db: &SqlitePool, alert: &Pending, attempt: &Attempt) -> Result<(
         alert.id,
         attempt.done_urls,
         attempt.refused_urls,
-        last_error,
-        next_attempt_at,
-        sent_at,
-        failed_at,
+        ending.last_error,
+        ending.next_attempt_at,
+        ending.sent_at,
+        ending.failed_at,
         attempt.failed_urls,
     )
     .execute(db)

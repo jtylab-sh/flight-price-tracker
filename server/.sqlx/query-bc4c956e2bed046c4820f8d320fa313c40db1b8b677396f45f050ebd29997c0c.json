@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM digests WHERE sent_at < ?1 OR failed_at < ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "bc4c956e2bed046c4820f8d320fa313c40db1b8b677396f45f050ebd29997c0c"
+}
