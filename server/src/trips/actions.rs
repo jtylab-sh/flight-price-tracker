@@ -13,8 +13,9 @@ use utoipa::ToSchema;
 use super::{
     IMMEDIATE_CHECKS_PER_HOUR, INTERVAL_CHOICES, MAX_TRIPS,
     handlers::{detail, stored},
+    immediate,
     model::TripDetail,
-    store::{self, StoredTrip},
+    store::StoredTrip,
     validate::{
         MAX_AIRPORT_PAIRS, MAX_DAYS_AHEAD, MAX_NAME_LENGTH, MAX_STAY_DAYS, MAX_WINDOW_DAYS,
     },
@@ -25,6 +26,7 @@ use crate::{
     error::{AppError, Problem, Refusal, SessionProblems},
     http::{Id, etag},
     money::Currency,
+    providers::{self, Source, SourceInfo},
     state::AppState,
 };
 
@@ -43,6 +45,12 @@ pub struct ServerInfo {
     /// Whether a price source is configured. Without one, trips can be
     /// added but no prices are checked.
     price_source: bool,
+    /// The sources a trip asks when it chooses none, in order: the
+    /// configured ones, freshest first. Only these can answer a trip.
+    default_sources: Vec<Source>,
+    /// Every source this server knows, configured or not, with its caps and
+    /// the calls it made this month.
+    sources: Vec<SourceInfo>,
     /// Trips per account.
     max_trips: u32,
     /// Origins times destinations, at most.
@@ -84,14 +92,14 @@ pub async fn check_now(
 ) -> Result<(StatusCode, Json<TripDetail>), AppError> {
     let trip = stored(&state.db, user.id, id).await?;
     refuse(&state, &trip)?;
-    if let Err(retry_after) = store::take_immediate_check(&state.db, user.id).await? {
+    if let Err(retry_after) = immediate::take_immediate_check(&state.db, user.id).await? {
         let reason = Refusal::HourlyChecksUsed;
         return Err(AppError::TooSoon {
             reason,
             retry_after,
         });
     }
-    store::check_soon(&state.db, user.id, id).await?;
+    immediate::check_soon(&state.db, user.id, id).await?;
     state.checker.notify_one();
     Ok((
         StatusCode::ACCEPTED,
@@ -151,10 +159,18 @@ fn too_soon(wait_secs: i64, reason: Refusal) -> Result<(), AppError> {
 )]
 pub async fn server_info(
     State(state): State<AppState>,
-    CurrentUser(_): CurrentUser,
+    CurrentUser(user): CurrentUser,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let settings = &state.trips;
+    let today = dates::today();
+    let sources = providers::describe(&settings.sources, &state.db, today, user.is_admin).await?;
+    let default_sources = settings
+        .sources
+        .iter()
+        .filter(|setup| setup.off.is_none())
+        .map(|setup| setup.source)
+        .collect();
     let info = ServerInfo {
         default_check_interval_minutes: settings.default_interval_minutes,
         check_interval_choices: INTERVAL_CHOICES.to_vec(),
@@ -162,6 +178,8 @@ pub async fn server_info(
         currencies: Currency::value_variants().to_vec(),
         cheapest_options: settings.cheapest_options,
         price_source: settings.price_source,
+        default_sources,
+        sources,
         max_trips: MAX_TRIPS,
         max_airport_pairs: MAX_AIRPORT_PAIRS,
         max_window_days: MAX_WINDOW_DAYS,

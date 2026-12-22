@@ -47,6 +47,33 @@ pub struct Config {
     #[arg(long, env, default_value = "https://api.travelpayouts.com", value_parser = http_url)]
     pub travelpayouts_base_url: Url,
 
+    /// SerpApi key, for Google Flights prices. Without it SerpApi is not asked.
+    #[arg(long, env, hide_env_values = true)]
+    pub serpapi_key: Option<Secret>,
+
+    /// SerpApi searches per calendar month (UTC) at most: your plan's (1 to 1000000).
+    #[arg(
+        long,
+        env,
+        default_value_t = 250,
+        value_parser = clap::value_parser!(u32).range(1..=1_000_000),
+    )]
+    pub serpapi_monthly_searches: u32,
+
+    /// Hours between two SerpApi searches for one trip, at least (1 to 720).
+    #[arg(
+        long,
+        env,
+        default_value_t = 24,
+        value_parser = clap::value_parser!(u32).range(1..=720),
+    )]
+    pub serpapi_trip_interval_hours: u32,
+
+    /// Ask Ryanair's fare finder (true or false). Its terms allow personal,
+    /// non-commercial use only, so it is off unless you turn it on.
+    #[arg(long, env, value_parser = clap::builder::BoolishValueParser::new())]
+    pub ryanair_enabled: bool,
+
     /// Minutes between price checks of trips that do not set their own (60 to 10080).
     #[arg(
         long,

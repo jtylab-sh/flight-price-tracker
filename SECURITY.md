@@ -4,6 +4,16 @@ Please report vulnerabilities privately through GitHub: on the repository's
 **Security** tab, choose **Report a vulnerability**. Do not open a public
 issue.
 
+## Price source keys
+
+`TRAVELPAYOUTS_TOKEN` travels in a request header and `SERPAPI_KEY` as a
+query parameter, as SerpApi requires. The server adds the key only to the
+request it sends: it is not part of the stored request, the cache key or
+any log line, and errors are logged without the request URL. Redirects are
+never followed, so a key cannot be carried to another host. Tests check that
+the key is not in the error of a failed connection, a refused key or a
+redirect whose address carries it.
+
 ## Notification URLs
 
 Alerts are sent by the Apprise API next to the app. Each account's

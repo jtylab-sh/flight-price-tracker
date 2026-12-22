@@ -1,0 +1,40 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source AS \"source!: Source\", SUM(calls) AS \"month!: i64\",\n            SUM(CASE WHEN day = ?2 THEN calls ELSE 0 END) AS \"today!: i64\"\n        FROM source_usage WHERE day >= ?1 AND day <= ?2 GROUP BY source",
+  "describe": {
+    "columns": [
+      {
+        "name": "source!: Source",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "source_usage",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "month!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "today!: i64",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "29fb541590dbcd99c29fde9944de819b26e789fca9137758e8b19e74ec73aee7"
+}

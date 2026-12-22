@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO price_cache (cache_key, fetched_at, quotes, reuse_secs)\n        VALUES (?1, ?2, ?3, ?4)\n        ON CONFLICT (cache_key) DO UPDATE SET fetched_at = excluded.fetched_at,\n            quotes = excluded.quotes, reuse_secs = excluded.reuse_secs",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "84a5d806ea07c7f43a5e46d6733d3fd5c82b65a3adf6a3f9b795ddeb24ebe3b3"
+}

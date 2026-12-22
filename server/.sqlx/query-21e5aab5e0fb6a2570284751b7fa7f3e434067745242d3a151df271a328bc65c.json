@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT quotes AS \"quotes!\" FROM price_cache\n        WHERE cache_key = ?1 AND fetched_at > unixepoch() - ?2",
+  "query": "SELECT quotes AS \"quotes!\" FROM price_cache\n        WHERE cache_key = ?1 AND fetched_at + reuse_secs > ?2",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "e3741161cd545405e4a1cbe0c1d57564cf84f22fd1bad3d84c58765545063024"
+  "hash": "21e5aab5e0fb6a2570284751b7fa7f3e434067745242d3a151df271a328bc65c"
 }

@@ -1,0 +1,100 @@
+//! Reads a `cheapestPerDay` answer: every day of the month, with the
+//! cheapest fare of the day or `unavailable`. A day without a fare is no
+//! data, and so is a route Ryanair does not fly (every day unavailable).
+//! `day` is the local date of the flight. A currency Ryanair does not
+//! support is answered in another one without a word, so each fare's
+//! currency is checked: an answer with fares, none in the trip's currency,
+//! means Ryanair has no data for the trip.
+
+use serde::Deserialize;
+use serde_json::Value;
+use time::Date;
+
+use super::{CAPABILITIES, SOURCE};
+use crate::{
+    money::Currency,
+    providers::{Cause, CheckFailure, FetchError, Leg, answer::readable, http},
+};
+
+#[derive(Deserialize)]
+struct Answer {
+    outbound: Calendar,
+}
+
+#[derive(Deserialize)]
+struct Calendar {
+    #[serde(default)]
+    fares: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+struct Fare {
+    day: Date,
+    price: Price,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Price {
+    value: f64,
+    currency_code: String,
+}
+
+/// The fares of an answer for the route `from` to `to`.
+pub fn legs(
+    body: &[u8],
+    (from, to): (String, String),
+    currency: Currency,
+    observed_at: i64,
+) -> Result<Vec<Leg>, FetchError> {
+    let answer: Answer =
+        serde_json::from_slice(body).map_err(|error| http::unreadable(SOURCE, &error))?;
+    let offered: Vec<Value> = answer.outbound.fares.into_iter().filter(offered).collect();
+    let asked = currency.code();
+    let codes: Vec<&str> = offered.iter().filter_map(currency_code).collect();
+    if !codes.is_empty() && !codes.iter().any(|code| code.eq_ignore_ascii_case(&asked)) {
+        let detail = format!("ryanair answers in {}, not {asked}", codes[0]);
+        let error = FetchError::new(CheckFailure::BadAnswer, detail);
+        return Err(error.caused(Cause::Currency));
+    }
+    let expires_at = observed_at.saturating_add(stale_after_secs());
+    readable(SOURCE, offered, |fare| {
+        let fare: Fare = serde_json::from_value(fare).ok()?;
+        if !fare
+            .price
+            .currency_code
+            .eq_ignore_ascii_case(&currency.code())
+        {
+            return None;
+        }
+        Some(Leg {
+            origin: from.clone(),
+            destination: to.clone(),
+            date: fare.day,
+            price: currency.minor_units(fare.price.value)?,
+            currency,
+            airline: Some("FR".to_owned()),
+            flight_number: None,
+            stops: Some(0),
+            duration_minutes: None,
+            observed_at,
+            expires_at,
+            source: SOURCE,
+        })
+    })
+}
+
+/// A day with a fare on sale.
+fn offered(fare: &Value) -> bool {
+    let flag = |key: &str| fare.get(key).and_then(Value::as_bool).unwrap_or(false);
+    let priced = fare.get("price").is_some_and(|price| !price.is_null());
+    priced && !flag("unavailable") && !flag("soldOut")
+}
+
+fn currency_code(fare: &Value) -> Option<&str> {
+    fare.pointer("/price/currencyCode")?.as_str()
+}
+
+fn stale_after_secs() -> i64 {
+    i64::try_from(CAPABILITIES.stale_after.as_secs()).unwrap_or(i64::MAX)
+}

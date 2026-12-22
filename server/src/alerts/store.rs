@@ -4,7 +4,8 @@ use sqlx::{SqliteConnection, SqlitePool};
 
 use super::{AlertKind, apprise::SendError, urls};
 
-/// Records an alert for the trip's cheapest option, inside the transaction
+/// Records an alert for the trip's cheapest option (at the same price the
+/// newer observation, as the trip's screen shows it), inside the transaction
 /// that saved the check, in place of the trip's undelivered ones: a later
 /// low makes them out of date. Nothing when the trip's owner has no
 /// notification URLs: there is nobody to tell, and setting them later must
@@ -26,7 +27,9 @@ pub async fn record(
         FROM trip_options
         WHERE trip_id = ?1 AND EXISTS (
             SELECT 1 FROM users WHERE id = trip_options.user_id AND apprise_urls IS NOT NULL)
-        ORDER BY price_minor, departure_date, return_date, origin, destination LIMIT 1",
+        ORDER BY price_minor, observed_at DESC, departure_date, return_date, origin,
+            destination, CASE source WHEN 'serpapi' THEN 0 WHEN 'ryanair' THEN 1 ELSE 2 END
+        LIMIT 1",
         trip_id,
         kind,
         previous,

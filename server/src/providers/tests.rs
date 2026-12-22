@@ -1,19 +1,60 @@
-use time::macros::date;
+use std::collections::HashMap;
+
+use sqlx::SqlitePool;
+use time::{Date, macros::date};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{method, query_param},
 };
 
 use super::{
-    CheckFailure, Engine, Query,
+    Ask, CheckFailure, Checked, Engine, Provider, Query, Quote, Source, SourceCheck,
     testing::{SAMPLE, madeira, travelpayouts},
 };
-use crate::{airports, db};
+use crate::{airports, db, money::Currency};
 
-async fn engine(server: &MockServer) -> Engine {
+mod caps;
+mod sources;
+
+pub(super) async fn engine(providers: Vec<Box<dyn Provider>>) -> (Engine, SqlitePool) {
     airports::init().unwrap();
     let db = db::connect("sqlite::memory:").await.unwrap();
-    Engine::new(travelpayouts(&server.uri()), db)
+    (Engine::new(providers, db.clone()), db)
+}
+
+/// A check of `query` with the server's default sources, for a trip that
+/// knows nothing yet.
+pub(super) async fn check(engine: &mut Engine, query: &Query) -> Checked {
+    let ask = Ask {
+        query,
+        chosen: None,
+        known: &[],
+        last_tried: &HashMap::new(),
+        last_skipped: &HashMap::new(),
+    };
+    engine.check(&ask).await.unwrap()
+}
+
+/// A round trip from Malpensa to Madeira.
+fn quote(source: Source, out: Date, back: Date, price: i64) -> Quote {
+    Quote {
+        origin: "MXP".into(),
+        destination: "FNC".into(),
+        departure_date: out,
+        return_date: back,
+        price,
+        currency: Currency::Eur,
+        airline: None,
+        flight_number: None,
+        stops_out: None,
+        stops_back: None,
+        duration_out_minutes: None,
+        duration_back_minutes: None,
+        observed_at: 0,
+        expires_at: 0,
+        source,
+        booking_url: None,
+    }
 }
 
 fn sample() -> ResponseTemplate {
@@ -28,6 +69,14 @@ fn from_malpensa() -> Query {
     }
 }
 
+fn february(query: Query) -> Query {
+    Query {
+        earliest_departure: date!(2027 - 02 - 01),
+        latest_return: date!(2027 - 02 - 28),
+        ..query
+    }
+}
+
 #[tokio::test]
 async fn trips_on_the_same_route_share_one_call() {
     let server = MockServer::start().await;
@@ -36,16 +85,18 @@ async fn trips_on_the_same_route_share_one_call() {
         .expect(3)
         .mount(&server)
         .await;
-    let mut engine = engine(&server).await;
+    let (mut engine, _) = engine(vec![travelpayouts(&server.uri())]).await;
 
-    let first = engine.quotes(&from_malpensa()).await.unwrap();
+    let first = check(&mut engine, &from_malpensa()).await;
     assert_eq!((first.calls, first.cached, first.quotes.len()), (3, 0, 4));
+    let answered = SourceCheck::answered(Source::Travelpayouts, 4);
+    assert_eq!(first.report, [answered]);
     // Another trip on the route, back by 2 March: two of the same months.
     let shorter = Query {
         latest_return: date!(2027 - 03 - 02),
         ..from_malpensa()
     };
-    let second = engine.quotes(&shorter).await.unwrap();
+    let second = check(&mut engine, &shorter).await;
     assert_eq!((second.calls, second.cached), (0, 2));
     let returns: Vec<_> = second
         .quotes
@@ -77,21 +128,17 @@ async fn rate_limits_are_retried_and_refusals_are_not() {
         .expect(1)
         .mount(&server)
         .await;
-    let mut engine = engine(&server).await;
-    let february = Query {
-        earliest_departure: date!(2027 - 02 - 01),
-        latest_return: date!(2027 - 02 - 28),
-        ..from_malpensa()
-    };
+    let (mut engine, _) = engine(vec![travelpayouts(&server.uri())]).await;
 
-    let fetched = engine.quotes(&february).await.unwrap();
-    assert_eq!((fetched.calls, fetched.quotes.len()), (2, 2));
+    let checked = check(&mut engine, &february(from_malpensa())).await;
+    assert_eq!((checked.calls, checked.quotes.len()), (2, 2));
+    assert_eq!(checked.failure(), None);
     let refused = Query {
-        currency: crate::money::Currency::Usd,
-        ..february
+        currency: Currency::Usd,
+        ..february(from_malpensa())
     };
-    let error = engine.quotes(&refused).await.unwrap_err();
-    assert_eq!(error.failure(), CheckFailure::TokenRefused);
+    let checked = check(&mut engine, &refused).await;
+    assert_eq!(checked.failure(), Some(CheckFailure::TokenRefused));
 }
 
 #[tokio::test]
@@ -112,20 +159,16 @@ async fn a_pair_the_source_refuses_does_not_fail_the_others() {
             .mount(&server)
             .await;
     }
-    let mut engine = engine(&server).await;
-    let february = Query {
-        earliest_departure: date!(2027 - 02 - 01),
-        latest_return: date!(2027 - 02 - 28),
-        ..madeira()
-    };
+    let (mut engine, _) = engine(vec![travelpayouts(&server.uri())]).await;
 
-    let fetched = engine.quotes(&february).await.unwrap();
-    assert_eq!((fetched.calls, fetched.quotes.len()), (3, 2));
+    let checked = check(&mut engine, &february(madeira())).await;
+    assert_eq!((checked.calls, checked.quotes.len()), (3, 2));
+    assert_eq!(checked.failure(), None);
     // When every request is refused, the check fails.
     let linate = Query {
         origins: vec!["LIN".into()],
-        ..february
+        ..february(madeira())
     };
-    let error = engine.quotes(&linate).await.unwrap_err();
-    assert_eq!(error.failure(), CheckFailure::BadAnswer);
+    let checked = check(&mut engine, &linate).await;
+    assert_eq!(checked.failure(), Some(CheckFailure::BadAnswer));
 }

@@ -9,10 +9,11 @@ when; it watches the prices and notifies you when a new lowest price shows up.
 </picture>
 
 **Status: early (0.1).** It works for one person on a home server: trips,
-price checks, history and alerts are all there. Planned next: price sources
-closer to live, filters (airlines, stops, times) and a weekly digest, a map
-to explore destinations, more accounts with passkeys, and access for AI
-agents.
+price checks from three sources, history and alerts are all there. The
+SerpApi source is written from SerpApi's public documentation and has not
+been run against the real service yet. Planned next: filters
+(airlines, stops, times) and a weekly digest, a map to explore destinations,
+more accounts with passkeys, and access for AI agents.
 
 ## Features
 
@@ -26,13 +27,17 @@ agents.
 - **Best price and history**: each trip shows the cheapest options with
   their dates, flights, stops and travel time, a booking link, and a chart of
   how the best price moved.
+- **Three price sources**, chosen per trip, the cheapest answer winning:
+  Travelpayouts (free), Google Flights prices through SerpApi within a
+  monthly search budget, and Ryanair's own fares. A source that is capped,
+  held, rate limited or down is passed over.
 - **Alerts through [Apprise](https://github.com/caronc/apprise)**: ntfy,
   email, Telegram, Discord, Matrix and many more, sent when a trip finds a
   new lowest price. Settings has a test button.
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
-  SQLite file. The server talks only to the price source, with your own free
-  token, and to Apprise.
+  SQLite file. The server talks only to the price sources you turn on, with
+  your own keys, and to Apprise.
 - **An open API**, described in [OpenAPI](docs/api.md).
 
 ## How it works
@@ -95,12 +100,31 @@ On a phone it is the same app:
 
 ### Where the prices come from
 
-Prices come from [Travelpayouts](https://www.travelpayouts.com/) (the
-Aviasales data API), a cache of what other people searched recently, not a
-live quote. A price can be hours or days old and may have changed when you
-book, and routes or days that few people search have gaps or no prices at
-all. The app shows how long ago each price was seen. Sources closer to live
-are planned.
+Turn on any of three sources; each trip chooses which to ask (by default
+all of them) and shows the cheapest price per day, with the source it came
+from. The free sources are asked first and SerpApi last, so its searches go
+to the dates the others found cheapest.
+
+- [Travelpayouts](https://www.travelpayouts.com/) (the Aviasales data API,
+  free token): a cache of what other people searched recently, not a live
+  quote. A price can be hours or days old, and routes or days that few
+  people search have gaps or no prices at all.
+- [SerpApi](https://serpapi.com/) Google Flights: prices of every airline at
+  the time of the search. Searches cost money (the free plan has 250 a
+  month), so the server spends them deliberately: at most 3 per check, one
+  check per trip a day, and never more than `SERPAPI_MONTHLY_SEARCHES` a
+  month or the day's share of what is left. When more trips use it than the
+  share covers, each trip waits a little longer for its turn. A trip from
+  three Milan airports to Madeira uses about 93 a month. This source is
+  written from SerpApi's public documentation and has not been run against
+  the real service yet: [what is not confirmed](docs/configuration.md#serpapi-not-confirmed-yet).
+- Ryanair's fare finder (`RYANAIR_ENABLED=true`, no key): Ryanair fares a
+  few hours old. Ryanair sells one-way fares, so a round trip is our
+  pairing of two, the cheapest way back within your trip length. Its terms
+  allow personal, non-commercial use only.
+
+The app shows how long ago each price was seen, and which sources answered
+the last check.
 
 ## Quick start
 
@@ -118,7 +142,9 @@ once there are any.
    TRAVELPAYOUTS_TOKEN=your-token
    ```
 
-   Without it the app runs, but no prices are checked.
+   Without it the app runs, but no prices are checked. For Google Flights prices add
+   `SERPAPI_KEY` and, if you like, `RYANAIR_ENABLED=true` (see
+   [Where the prices come from](#where-the-prices-come-from)).
 3. While the repository is private, the image is too: log in with a GitHub
    token that has the `read:packages` scope, `docker login ghcr.io`.
 4. Start it:
@@ -164,7 +190,10 @@ ones:
 
 | Variable | Default | What it does |
 |---|---|---|
-| `TRAVELPAYOUTS_TOKEN` | none | The price source's API token (free). Without it no prices are checked. |
+| `TRAVELPAYOUTS_TOKEN` | none | Travelpayouts API token (free). Without a price source no prices are checked. |
+| `SERPAPI_KEY` | none | SerpApi key, for Google Flights prices (not yet run against the real service). |
+| `SERPAPI_MONTHLY_SEARCHES` | `250` | SerpApi searches the server may spend in a month (UTC). |
+| `RYANAIR_ENABLED` | `false` | Ask Ryanair's fare finder too. Personal, non-commercial use only. |
 | `CHECK_INTERVAL_MINUTES` | `360` | Minutes between checks of trips that do not choose their own interval. |
 | `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps. |
 | `DEFAULT_CURRENCY` | `EUR` | Currency of new trips. |

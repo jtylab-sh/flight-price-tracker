@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source AS \"source!: Source\", outcome AS \"outcome!: SourceOutcome\",\n            skipped AS \"skipped?: SkipReason\", failure AS \"failure?: CheckFailure\",\n            prices AS \"prices!: u32\", held_until AS \"held_until?: i64\"\n        FROM trip_sources WHERE user_id = ?1 AND trip_id = ?2 AND position IS NOT NULL\n        ORDER BY position",
+  "describe": {
+    "columns": [
+      {
+        "name": "source!: Source",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "outcome!: SourceOutcome",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "name": "skipped?: SkipReason",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "skipped"
+          }
+        }
+      },
+      {
+        "name": "failure?: CheckFailure",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "failure"
+          }
+        }
+      },
+      {
+        "name": "prices!: u32",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "prices"
+          }
+        }
+      },
+      {
+        "name": "held_until?: i64",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "held_until"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "3e290a19d078611a0b8740c2924bb79f2f77419a5a5dc48aeda44e5fd66e216e"
+}

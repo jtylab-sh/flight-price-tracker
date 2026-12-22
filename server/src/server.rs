@@ -29,9 +29,8 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
     if !config.web_dist.join("index.html").is_file() {
         warn!(web_dist = %config.web_dist.display(), "web app not found, serving the api only");
     }
-    let provider = providers::configured(config)?;
-    let capabilities = provider.as_ref().map(|provider| provider.capabilities());
-    let settings = TripSettings::new(config, capabilities);
+    let setup = providers::configured(config)?;
+    let settings = TripSettings::new(config, setup.sources);
     let mut state = AppState::new(db.clone(), config.public_url.as_ref()).with_trips(settings);
     match &config.apprise_url.0 {
         Some(apprise_url) => {
@@ -42,18 +41,15 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
     }
     state.auth.setup_code.offer(&db).await?;
     let (stop, stopped) = watch::channel(false);
-    let checker = match provider {
-        Some(provider) => {
-            let engine = Engine::new(provider, db.clone());
-            Some(checker::spawn(engine, &state, stopped))
-        }
-        None => {
-            warn!(
-                hint = "set TRAVELPAYOUTS_TOKEN",
-                "no price source configured"
-            );
-            None
-        }
+    let checker = if setup.providers.is_empty() {
+        warn!(
+            hint = "set TRAVELPAYOUTS_TOKEN, SERPAPI_KEY or RYANAIR_ENABLED",
+            "no price source configured"
+        );
+        None
+    } else {
+        let engine = Engine::new(setup.providers, db.clone());
+        Some(checker::spawn(engine, &state, stopped))
     };
     let app = http::app(state, &config.web_dist);
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, config.port)).await?;

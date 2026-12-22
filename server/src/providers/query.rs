@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use time::Date;
 
+use super::{DatePair, Source};
 use crate::{dates, money::Currency};
 
 /// What a trip asks the sources: round trips between these airports, inside
@@ -42,7 +43,10 @@ pub struct Quote {
     pub duration_back_minutes: Option<u32>,
     /// When this server fetched it from the source, in Unix seconds.
     pub observed_at: i64,
-    pub source: String,
+    /// Until when it is kept without the source offering it again: the
+    /// observation plus the source's staleness age, in Unix seconds.
+    pub expires_at: i64,
+    pub source: Source,
     pub booking_url: Option<String>,
 }
 
@@ -51,19 +55,20 @@ impl Query {
     /// earliest departure to the last one that still leaves room for the
     /// shortest stay. Empty when no trip fits any more.
     pub fn departure_months(&self) -> Vec<Date> {
-        let Some(last) = dates::last_departure(self.latest_return, self.min_stay_days) else {
-            return Vec::new();
-        };
-        let mut months = Vec::new();
-        if last < self.earliest_departure {
-            return months;
+        match dates::last_departure(self.latest_return, self.min_stay_days) {
+            Some(last) => months(self.earliest_departure, last),
+            None => Vec::new(),
         }
-        let mut month = Some(dates::month_start(self.earliest_departure));
-        while let Some(start) = month.filter(|start| *start <= last) {
-            months.push(start);
-            month = dates::next_month(start);
+    }
+
+    /// The first day of every month a return can fall in: from the earliest
+    /// departure plus the shortest stay to the latest return.
+    pub fn return_months(&self) -> Vec<Date> {
+        let first = dates::add_days(self.earliest_departure, i64::from(self.min_stay_days));
+        match first {
+            Some(first) => months(first, self.latest_return),
+            None => Vec::new(),
         }
-        months
     }
 
     /// Whether both ask the same; the order of the airports does not matter.
@@ -78,18 +83,47 @@ impl Query {
         query
     }
 
+    /// Whether a round trip on these dates fits the window and the stay range.
+    pub fn accepts_dates(&self, dates: DatePair) -> bool {
+        let stay = dates::days_between(dates.departure, dates.back);
+        let stays = i64::from(self.min_stay_days)..=i64::from(self.max_stay_days);
+        dates.departure >= self.earliest_departure
+            && dates.back <= self.latest_return
+            && stays.contains(&stay)
+    }
+
     /// Whether a quote answers this query. Sources answer for whole months
     /// and, for a city, for its other airports too.
     pub fn accepts(&self, quote: &Quote) -> bool {
-        let stay = dates::days_between(quote.departure_date, quote.return_date);
-        let stays = i64::from(self.min_stay_days)..=i64::from(self.max_stay_days);
         self.origins.contains(&quote.origin)
             && self.destinations.contains(&quote.destination)
-            && quote.departure_date >= self.earliest_departure
-            && quote.return_date <= self.latest_return
-            && stays.contains(&stay)
+            && self.accepts_dates(quote.dates())
             && quote.currency == self.currency
     }
+}
+
+impl Quote {
+    pub fn dates(&self) -> DatePair {
+        DatePair {
+            departure: self.departure_date,
+            back: self.return_date,
+        }
+    }
+}
+
+/// The first day of every month from `first`'s to `last`'s; empty when
+/// `last` comes first.
+fn months(first: Date, last: Date) -> Vec<Date> {
+    let mut months = Vec::new();
+    if last < first {
+        return months;
+    }
+    let mut month = Some(dates::month_start(first));
+    while let Some(start) = month.filter(|start| *start <= last) {
+        months.push(start);
+        month = dates::next_month(start);
+    }
+    months
 }
 
 #[cfg(test)]
@@ -126,7 +160,8 @@ pub mod tests {
             duration_out_minutes: None,
             duration_back_minutes: None,
             observed_at: 0,
-            source: "test".into(),
+            expires_at: 0,
+            source: Source::Travelpayouts,
             booking_url: None,
         }
     }
@@ -140,6 +175,7 @@ pub mod tests {
             date!(2027 - 03 - 01),
         ];
         assert_eq!(query.departure_months(), months);
+        assert_eq!(query.return_months(), months);
 
         let march_only = Query {
             earliest_departure: date!(2027 - 03 - 20),
@@ -151,6 +187,12 @@ pub mod tests {
             ..madeira()
         };
         assert!(too_short.departure_months().is_empty());
+        let into_april = Query {
+            earliest_departure: date!(2027 - 03 - 29),
+            latest_return: date!(2027 - 04 - 10),
+            ..madeira()
+        };
+        assert_eq!(into_april.return_months(), [date!(2027 - 04 - 01)]);
     }
 
     #[test]

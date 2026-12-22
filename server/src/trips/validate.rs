@@ -8,7 +8,7 @@ use crate::{
     airports, dates,
     error::{AppError, Field, Rule, Violation},
     money::Currency,
-    providers::Query,
+    providers::{Query, Source},
 };
 
 /// Each pair is a call per month of the window: this keeps a check short.
@@ -29,6 +29,8 @@ pub struct ValidTrip {
     /// What the trip searches.
     pub search: Query,
     pub check_interval_minutes: Option<u32>,
+    /// The trip's sources in its order, each once; None for the default.
+    pub sources: Option<Vec<Source>>,
     pub paused: bool,
     /// Whether the search differs from the trip's current one; always for a
     /// new trip.
@@ -80,9 +82,24 @@ pub fn check(
         trip_type: trip.trip_type,
         search,
         check_interval_minutes: trip.check_interval_minutes,
+        sources: trip
+            .sources
+            .map(once_each)
+            .filter(|sources| !sources.is_empty()),
         paused: trip.paused,
         new_search,
     })
+}
+
+/// The sources in their order, without repeats.
+fn once_each(sources: Vec<Source>) -> Vec<Source> {
+    let mut kept = Vec::new();
+    for source in sources {
+        if !kept.contains(&source) {
+            kept.push(source);
+        }
+    }
+    kept
 }
 
 fn add(broken: &mut Vec<Violation>, field: Field, code: Rule) {

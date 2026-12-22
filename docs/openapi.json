@@ -1178,7 +1178,7 @@
         "tags": [
           "trips"
         ],
-        "summary": "Changes a trip, pauses or resumes it. A new search (airports, dates,\nstay or currency) drops the trip's prices and is checked like a new trip.\nA trip that is over cannot be resumed.",
+        "summary": "Changes a trip, pauses or resumes it. A new search (airports, dates,\nstay or currency) drops the trip's prices and is checked like a new trip;\nother sources are not a new search. A trip that is over cannot be resumed.",
         "operationId": "update",
         "parameters": [
           {
@@ -1458,7 +1458,7 @@
       },
       "CheckFailure": {
         "type": "string",
-        "description": "Why the last check of a trip failed, for its owner (the web app words it).",
+        "description": "Why the last check of a trip failed, for its owner (the web app words it).\n`rate_limited` also covers a source whose quota is used up or that blocks\nthis server (a redirect, or a page in place of data).",
         "enum": [
           "unreachable",
           "rate_limited",
@@ -1554,6 +1554,24 @@
           },
           "price": {
             "$ref": "#/components/schemas/Money"
+          }
+        }
+      },
+      "Hold": {
+        "type": "object",
+        "description": "A source held: no call before `until`.",
+        "required": [
+          "until",
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/CheckFailure",
+            "description": "Why: `rate_limited` (it asked to wait, its quota is used up, or it\nblocks this server) or `bad_answer` (answers we cannot read)."
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -1688,6 +1706,16 @@
           },
           "paused": {
             "type": "boolean"
+          },
+          "sources": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "description": "The price sources to ask, in order; sources without a quota go\nfirst. Missing, null or empty: the server's default. A source the\nserver does not have is passed over; with none of them, the server's\nsources without a quota are asked."
           },
           "tripType": {
             "$ref": "#/components/schemas/TripType"
@@ -1840,8 +1868,8 @@
             "description": "Local date of the return flight."
           },
           "source": {
-            "type": "string",
-            "description": "The price source that found it."
+            "$ref": "#/components/schemas/Source",
+            "description": "The price source that found it. A Ryanair round trip is two one-way\nfares this server paired, not a fare Ryanair sells as a round trip."
           },
           "stopsBack": {
             "type": [
@@ -1953,6 +1981,8 @@
           "currencies",
           "cheapestOptions",
           "priceSource",
+          "defaultSources",
+          "sources",
           "maxTrips",
           "maxAirportPairs",
           "maxWindowDays",
@@ -1999,6 +2029,13 @@
           "defaultCurrency": {
             "$ref": "#/components/schemas/Currency"
           },
+          "defaultSources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "description": "The sources a trip asks when it chooses none, in order: the\nconfigured ones, freshest first. Only these can answer a trip."
+          },
           "immediateChecksPerHour": {
             "type": "integer",
             "format": "int32",
@@ -2038,8 +2075,217 @@
           "priceSource": {
             "type": "boolean",
             "description": "Whether a price source is configured. Without one, trips can be\nadded but no prices are checked."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceInfo"
+            },
+            "description": "Every source this server knows, configured or not, with its caps and\nthe calls it made this month."
           }
         }
+      },
+      "SkipReason": {
+        "type": "string",
+        "description": "Why a source was not asked: `monthly_cap` and `daily_share` (its calls\nare used up), `trip_interval` (it was asked for this trip less than its\nper-trip interval ago) or `currency` (it does not quote the trip's\ncurrency; asked again when the search changes).",
+        "enum": [
+          "monthly_cap",
+          "daily_share",
+          "trip_interval",
+          "currency"
+        ]
+      },
+      "Source": {
+        "type": "string",
+        "description": "A price source. Declared freshest first: that is the default order of a\ntrip's sources, and between two options at the same price the one from\nthe fresher source wins.",
+        "enum": [
+          "serpapi",
+          "ryanair",
+          "travelpayouts"
+        ]
+      },
+      "SourceCheck": {
+        "type": "object",
+        "description": "What one source did in a trip's check.",
+        "required": [
+          "source",
+          "outcome",
+          "skipped",
+          "failure",
+          "hold",
+          "prices"
+        ],
+        "properties": {
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CheckFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hold": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Hold",
+                "description": "The source is held for the whole server: not called until then."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SourceOutcome"
+          },
+          "prices": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Options it gave for the trip; 0 when it has no prices for these\nroutes and dates (Ryanair on a route it does not fly).",
+            "minimum": 0
+          },
+          "skipped": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SkipReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        }
+      },
+      "SourceInfo": {
+        "type": "object",
+        "description": "A source as `GET /api/server` shows it.",
+        "required": [
+          "source",
+          "configured",
+          "off",
+          "setting",
+          "staleAfterHours",
+          "monthlyCap",
+          "dailyShare",
+          "tripIntervalHours",
+          "callsThisMonth",
+          "callsToday",
+          "hold",
+          "resetsAt"
+        ],
+        "properties": {
+          "callsThisMonth": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Calls this server sent it this month (UTC), retries included; null\nfor users who are not the admin.",
+            "minimum": 0
+          },
+          "callsToday": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Calls this server sent it today (UTC); null for users who are not\nthe admin.",
+            "minimum": 0
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "Whether this server asks it."
+          },
+          "dailyShare": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Calls per UTC day at most: what the days before left of the monthly\ncap, spread over the days left in the month.",
+            "minimum": 0
+          },
+          "hold": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Hold",
+                "description": "The source is held for the whole server: not called until then."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthlyCap": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Calls per calendar month (UTC) at most; null for a source without a quota.",
+            "minimum": 0
+          },
+          "off": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceOff",
+                "description": "Why it is off; null when configured."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resetsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the monthly count starts over: the first of next month, 00:00 UTC."
+          },
+          "setting": {
+            "type": "string",
+            "description": "The environment variable that turns it on."
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
+          "staleAfterHours": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Hours one of its prices is kept without the source offering it again;\nfor a source with a quota, as much longer as its trip interval is\nstretched.",
+            "minimum": 0
+          },
+          "tripIntervalHours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Hours between two checks of one trip that ask it, at least: the\nconfigured interval, stretched while the daily share cannot give\nevery trip that uses the source its turn.",
+            "minimum": 0
+          }
+        }
+      },
+      "SourceOff": {
+        "type": "string",
+        "description": "Why a source is off: `no_key` (its key or token is not set) or\n`not_enabled` (it needs no key but is off until the admin turns it on:\nRyanair, whose terms allow personal, non-commercial use of its website\nonly, so each admin decides whether their server asks it).",
+        "enum": [
+          "no_key",
+          "not_enabled"
+        ]
+      },
+      "SourceOutcome": {
+        "type": "string",
+        "description": "What a source did in a check.",
+        "enum": [
+          "answered",
+          "skipped",
+          "failed"
+        ]
       },
       "TestResult": {
         "type": "object",
@@ -2188,6 +2434,16 @@
           "paused": {
             "type": "boolean"
           },
+          "sources": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "description": "The price sources the trip asks; sources without a quota are asked\nfirst, and this order decides among each. Missing: the server's\ndefault (`defaultSources` in `GET /api/server`)."
+          },
           "status": {
             "$ref": "#/components/schemas/TripStatus"
           },
@@ -2251,6 +2507,16 @@
           },
           "paused": {
             "type": "boolean"
+          },
+          "sources": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "description": "Null goes back to the server's default sources. Not a new search:\nthe trip keeps its prices."
           }
         },
         "additionalProperties": false
@@ -2269,7 +2535,7 @@
             "items": {
               "$ref": "#/components/schemas/PriceOption"
             },
-            "description": "The cheapest options known that have not left yet, cheapest first.\nAn option the source has not offered again for 48 hours is dropped."
+            "description": "The cheapest options known that have not left yet, cheapest first:\none per route and departure day, the cheapest of the sources (at the\nsame price, the one seen last). An option its source has not\noffered again within the source's staleness age is dropped."
           },
           "history": {
             "type": "array",
@@ -2277,6 +2543,13 @@
               "$ref": "#/components/schemas/HistoryPoint"
             },
             "description": "The best price of each check, oldest first."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCheck"
+            },
+            "description": "What each source did in the last check, in the order they were\nasked. Missing until the search's first check."
           },
           "trip": {
             "$ref": "#/components/schemas/Trip"

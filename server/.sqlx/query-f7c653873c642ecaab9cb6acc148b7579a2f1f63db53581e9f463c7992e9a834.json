@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", name AS \"name?\", trip_type AS \"trip_type!: TripType\",\n            origins AS \"origins!\",\n            destinations AS \"destinations!\", earliest_departure AS \"earliest_departure!: Date\",\n            latest_return AS \"latest_return!: Date\", min_stay_days AS \"min_stay_days!: u16\",\n            max_stay_days AS \"max_stay_days!: u16\", currency AS \"currency!: Currency\",\n            check_interval_minutes AS \"check_interval_minutes?: u32\", paused AS \"paused!: bool\",\n            next_check_at AS \"next_check_at!\", last_checked_at AS \"last_checked_at?\",\n            last_error AS \"last_error?: CheckFailure\", created_at AS \"created_at!\"\n        FROM trips WHERE user_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY id",
+  "query": "SELECT id AS \"id!\", name AS \"name?\", trip_type AS \"trip_type!: TripType\",\n            origins AS \"origins!\",\n            destinations AS \"destinations!\", earliest_departure AS \"earliest_departure!: Date\",\n            latest_return AS \"latest_return!: Date\", min_stay_days AS \"min_stay_days!: u16\",\n            max_stay_days AS \"max_stay_days!: u16\", currency AS \"currency!: Currency\",\n            check_interval_minutes AS \"check_interval_minutes?: u32\", sources AS \"sources?\",\n            paused AS \"paused!: bool\",\n            next_check_at AS \"next_check_at!\", last_checked_at AS \"last_checked_at?\",\n            last_error AS \"last_error?: CheckFailure\", created_at AS \"created_at!\"\n        FROM trips WHERE user_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -125,8 +125,19 @@
         }
       },
       {
-        "name": "paused!: bool",
+        "name": "sources?",
         "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "sources"
+          }
+        }
+      },
+      {
+        "name": "paused!: bool",
+        "ordinal": 12,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -137,7 +148,7 @@
       },
       {
         "name": "next_check_at!",
-        "ordinal": 12,
+        "ordinal": 13,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +159,7 @@
       },
       {
         "name": "last_checked_at?",
-        "ordinal": 13,
+        "ordinal": 14,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -159,7 +170,7 @@
       },
       {
         "name": "last_error?: CheckFailure",
-        "ordinal": 14,
+        "ordinal": 15,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -170,7 +181,7 @@
       },
       {
         "name": "created_at!",
-        "ordinal": 15,
+        "ordinal": 16,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -195,6 +206,7 @@
       false,
       false,
       true,
+      true,
       false,
       false,
       true,
@@ -202,5 +214,5 @@
       false
     ]
   },
-  "hash": "5a2638e6a33f010b8a6d06fbd6254bd7cc706760648d6f1ff05076bf019b62f5"
+  "hash": "f7c653873c642ecaab9cb6acc148b7579a2f1f63db53581e9f463c7992e9a834"
 }

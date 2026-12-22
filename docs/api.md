@@ -47,15 +47,47 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 | `POST /api/auth/logout` | Ends this browser's session. |
 | `PATCH /api/me` | Changes the signed-in account's language. |
 | `GET /api/trips` | The signed-in user's trips, each with its status, last and next check and best price. |
-| `POST /api/trips` | Adds a trip (origins, destinations, window, stay range, optional name, currency and interval). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
-| `GET /api/trips/{id}` | One trip with its cheapest options that have not left yet, and its price history. |
-| `PATCH /api/trips/{id}` | Changes a trip, pauses or resumes it. A new search drops its prices and is checked like a new trip; the order of the airports does not count. `409 trip_over` when resuming a trip that is over. |
+| `POST /api/trips` | Adds a trip (origins, destinations, window, stay range, optional name, currency, interval and sources). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
+| `GET /api/trips/{id}` | One trip with its cheapest options that have not left yet (one per route and departure day, each with its `source`), its price history, and `sources`: what each source did in the last check, in the order asked. |
+| `PATCH /api/trips/{id}` | Changes a trip, pauses or resumes it. A new search drops its prices and is checked like a new trip; the order of the airports does not count. Changing `sources` is not a new search. `409 trip_over` when resuming a trip that is over. |
 | `DELETE /api/trips/{id}` | Deletes a trip and its prices. |
 | `POST /api/trips/{id}/check` | Checks a trip as soon as the checker is free. `409` with `no_price_source`, `trip_over` or `trip_paused`; `429` with `checked_recently` (within an hour of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`. |
 | `GET /api/me/notifications` | Whether the server sends alerts (`alertsAvailable`, false without `APPRISE_URL`), whether the account has notification URLs, each URL masked as its scheme and a hash fingerprint (`ntfy://… #3f9a1c`), and `lastFailure` (`{at, error}`) when the latest finished alert could not be delivered. URLs are never answered in full. |
 | `PUT /api/me/notifications` | Replaces the account's notification URLs (`{"urls": [...]}`, a URL given twice kept once; an empty list removes them), clears `lastFailure` and answers like the `GET`. |
 | `POST /api/me/notifications/test` | Sends a test message to each of the account's URLs on its own: `200 {"delivered": true, "error": null}`, or `delivered: false` with the last `error`: `unreachable` (no connection to Apprise), `refused` (Apprise cannot use a URL) or `failed` (a service did not take it or did not answer within 30 s). Delivered to every URL, it clears `lastFailure`, as saving the URLs does. `409` with `alerts_off` or `no_notification_urls`; `429 test_sent_recently` within 30 seconds of the last test. |
-| `GET /api/server` | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, and every limit the trip form needs. |
+| `GET /api/server` | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, every limit the trip form needs, `defaultSources` (the order a trip without its own uses) and `sources`, one entry per source (see below). |
+
+### Sources
+
+A trip's `sources` is a list of `serpapi`, `ryanair` and `travelpayouts`,
+each kept once; missing, `null` or empty means the server's default, every
+configured source (`defaultSources`). Sources without a quota are asked
+first and SerpApi last; the order of the list decides among each. A source
+that is not configured is accepted and passed over; when none of the trip's
+sources is configured, the trip asks the configured sources without a
+quota, never SerpApi. The web app should offer only the sources
+`GET /api/server` reports as `configured`.
+
+Each entry of `sources` in `GET /api/server` has `source`, `configured`,
+`off` (why not: `no_key`, or `not_enabled` for Ryanair, whose terms allow
+personal, non-commercial use only, else `null`), `setting` (the variable
+that turns it on), `staleAfterHours` (how long its prices are kept),
+`monthlyCap`, `dailyShare` (what is left of the month over the days left)
+and `tripIntervalHours` (the interval in use, stretched when the daily share
+cannot give every trip its turn; all three `null` without caps),
+`callsThisMonth` and `callsToday` (`null` unless you are the admin), `hold`
+(`{until, reason}` while the source is held for the whole server, else
+`null`; `reason` is `rate_limited` or `bad_answer`) and
+`resetsAt` (when the month's count starts over, the first of next month at
+00:00 UTC).
+
+Each entry of a trip's `sources` (`GET /api/trips/{id}`) has `source`,
+`outcome` (`answered`, `skipped` or `failed`), `skipped` (`monthly_cap`,
+`daily_share`, `trip_interval` or `currency`, the last when the source does
+not quote the trip's currency; else `null`), `failure` (the failure kind, as
+in the trip's `lastError`, else `null`), `hold` (as above, when the source
+was held) and `prices` (how many prices it gave). The field is missing until
+the trip's first check, and after a new search.
 
 ### Trip rules
 

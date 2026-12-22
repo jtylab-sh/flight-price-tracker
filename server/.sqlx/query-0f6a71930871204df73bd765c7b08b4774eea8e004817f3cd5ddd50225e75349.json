@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM trip_options WHERE trip_id = ?1\n        AND (origin, destination, departure_date) NOT IN (\n            SELECT origin, destination, departure_date FROM trip_options\n            WHERE trip_id = ?1 GROUP BY origin, destination, departure_date\n            ORDER BY MIN(price_minor), departure_date, origin, destination LIMIT ?2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "0f6a71930871204df73bd765c7b08b4774eea8e004817f3cd5ddd50225e75349"
+}

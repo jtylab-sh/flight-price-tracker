@@ -6,7 +6,7 @@ SQLite file on the `/data` volume.
 
 ```
 browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
-                 └── price checker ──> Travelpayouts API
+                 └── price checker ──> SerpApi, Ryanair, Travelpayouts
                         └── alerts ──> Apprise API (sidecar) ──> ntfy, email, ...
 ```
 
@@ -32,23 +32,7 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 - **Trips** (`trips/`): the trips API, its validation and queries. Every
   query takes the user id, and another user's trip answers 404. Reads send a
   weak ETag (`http/etag.rs`) and answer `304` to `If-None-Match`.
-- **Price sources** (`providers/`): each source implements the `Provider`
-  trait: its capabilities (the gap between calls, how long an answer stays
-  fresh), `plan` (a query becomes requests, each with a stable cache key) and
-  `fetch` (one request). The `Engine` around a provider owns the rest: the
-  request cache in SQLite (`price_cache`; trips asking the same thing share a
-  call), pacing (one call at a time, and none before a `Retry-After` the
-  source sent, whichever trip it came from), retries of rate limits and
-  server errors, counting calls, and filtering quotes to the query's window
-  and stay range. A request the source refuses or answers badly gives no
-  quotes; a query fails only when all its requests did, or on a failure that
-  hits every request (source down, rate limited, token refused). Nothing
-  outside `providers/` knows which source answered. The one source today is
-  Travelpayouts: one `grouped_prices` call per origin, destination and
-  departure month, without following redirects (they would carry the token
-  elsewhere) and reading at most 1 MiB of answer. An entry it cannot read is
-  skipped with a warning; an answer with entries but none readable counts as
-  a bad answer, so a change in the source's format shows as failed checks.
+- **Price sources** (`providers/`): see below.
 - **Limits** (`trips/`): at most 50 trips per account, a new search must
   start within 365 days, and 10 immediate checks (Check now, a new trip, a
   changed search) per account and hour, counted in `immediate_checks`. These
@@ -56,6 +40,99 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   the validation limits, so the web app never hard-codes them.
 - **Price checker** (`checker/`): see below.
 - **Alerts** (`alerts/`): see below.
+
+### Price sources
+
+Each source implements the `Provider` trait: its capabilities (the gap
+between calls, how long an answer stays fresh, how long its prices stay
+valid, its caps), `plan` (a query, and the date pairs found promising so far,
+become requests, each with a stable cache key) and `fetch` (one request,
+answered as round trip quotes or one-way legs). The `Engine` owns the rest,
+the same for every source:
+
+- **Order** (`engine.rs`): a check asks the trip's sources
+  (`trips.sources`), the configured ones only, or every configured source
+  when it has no list. Sources without a quota are asked first and the ones
+  with a quota last (a stable sort, so the trip's order decides among
+  each), so a quota is spent on what the free sources found. When none of a
+  trip's sources is configured, the fallback is the configured sources
+  without a quota: a source that costs is asked only for trips that chose
+  it or take the default. Each source is told the date pairs the trip's
+  stored options and the sources before it found, cheapest first.
+- **Per source** (`run.rs`, `finish.rs`): the request cache in SQLite
+  (`price_cache`; trips asking the same thing share a call; an answer
+  without any price is reused for the source's `no_data_for`, a week for
+  Ryanair, when every request of the check in its group had none
+  (`Provider::group`, a route for Ryanair: one it does not fly costs no
+  calls meanwhile), else for a day at most (a month not on sale yet)), pacing
+  (`pacing.rs`: one call at a time, and none before a short `Retry-After`
+  the source sent, whichever trip it came from), retries of rate limits and
+  server errors, and filtering quotes to the query's window and stay range.
+  One-way legs are paired into round trips (`pairing.rs`): for each
+  departure leg, the cheapest return leg in the same currency within the
+  stay range. A request the source refuses gives no quotes and the others go
+  on; the source stops on a failure that hits every request (source down,
+  rate limited, token refused, blocked) and, for a source with a quota, on
+  any failure that was counted, since it may have been billed. Each source's
+  result is its cheapest quote per route and departure day, and a report
+  (`SourceCheck`): answered with how many prices, skipped (monthly cap,
+  daily share, trip interval, currency) or failed (the failure kind, and
+  the hold when the source is held).
+- **Holds** (`holds.rs`, table `source_holds`): a source is held for the
+  whole server, and not called until the hold ends, when it asks to wait
+  longer than a minute (`Retry-After`, a day at most), when it refuses us
+  without a token, redirects or answers a page in place of JSON (an hour:
+  it blocks us or moved; `FetchError::cause` is `Blocked`), and after two
+  answers in a row we cannot read (a day, logged as an error: its format may
+  have changed). Holds survive a restart and show in `GET /api/server` and
+  in the trip's report.
+- **Currency**: Ryanair answers some currencies in another one without a
+  word. An answer with fares, none in the trip's currency, is no data for
+  the trip, not a failure: the report says `currency`, and the trip does not
+  ask Ryanair again until its search changes.
+- **Caps** (`usage.rs`): every call is counted per source and UTC day in
+  `source_usage`, sources without caps too. Before each call (a retry
+  included) one SQL statement adds it only if the month's total is under the
+  monthly cap and the day's under the daily share: what the days before
+  left of the monthly cap, divided by the days left in the month, rounded
+  up, so the month's calls last the month. SQLite runs one write at a time,
+  so two checks, or a check and a restarted server, can never both take the
+  last call. A failure the source says it did not bill (`FetchError::free`)
+  gives the call back. Rows older than the previous month are deleted.
+- **Turns**: a source with a quota is asked for a trip at most once per
+  trip interval, counted from when it was last asked (`trip_sources.tried_at`,
+  answered or not, kept across edits). When the trips using it times its
+  calls per check need more than the daily share, the interval stretches to
+  what the share covers, so the trips checked first after midnight do not
+  take every day's share; the source's prices are kept as much longer.
+- **Fallback**: a capped source is skipped; a held source is failed without
+  a call; either way the next source is asked. The check fails only when no
+  source answered and one failed.
+
+Nothing outside `providers/` knows which source answered: the checker gets
+quotes (each carrying its source and validity) and the reports. Answers are
+read with 1 MiB at most, without following redirects (they would carry a key
+elsewhere). An entry a source cannot read is skipped with a warning; an
+answer with entries but none readable counts as a bad answer, so a change in
+the source's format shows as failed checks, and then as a hold.
+
+- **Travelpayouts**: one `grouped_prices` call per origin, destination and
+  departure month; prices kept 48 hours.
+- **Ryanair** (opt in): one `cheapestPerDay` call per route, direction and
+  month, the cheapest one-way fare per day, paired by the engine; prices kept
+  24 hours. A fare sold out or unavailable is not a price.
+- **SerpApi**: Google Flights round trips. Without known date pairs, Google's
+  price calendar for the first origin and destination (60 departure days a
+  search); with them, a search per date pair (3 at most) covering every
+  origin and destination. The key is added to the sent URL only, never to
+  the cache key, an error detail or a log. SerpApi's documentation says
+  failed searches (`"status": "Error"`, or an HTTP error) are not billed, so
+  their call is given back. A 429 holds it for a day (the plan's searches,
+  or the hour's, are used up). Its prices are kept 12
+  hours longer than its trip interval, so they last until its next check.
+  Written from SerpApi's public documentation, not yet run against the real
+  service: what is not confirmed is listed in
+  [configuration](configuration.md#serpapi-not-confirmed-yet).
 
 ### Price checker
 
@@ -72,17 +149,31 @@ source sees one caller; requests never check prices themselves.
   keeps the next check, brought closer when the interval is shorter: a resumed
   trip is due at once only if its next check passed while it was paused.
 - **Success**: the check's quotes are merged into the trip's options, because
-  the source is sparse (a date missing from one answer is often back in the
-  next). Options are kept one per route and departure day, since the source
-  answers with the cheapest itinerary per day: a day returned replaces the
-  option stored for it, whatever its return date. The others stay until 48
-  hours after they were last seen (`observed_at`, our fetch time); departures
-  that have passed are dropped; the `CHEAPEST_OPTIONS` cheapest remain. One
-  history point records the best of them (the newest 1000 are kept), and the
-  next check is one interval later plus up to 5% jitter. The trip keeps its
-  lowest price since the search last changed (`lowest_price`); the check
-  returns it with the new best, and a new low records an alert in the same
-  transaction (see Alerts).
+  sources are sparse (a date missing from one answer is often back in the
+  next). Options are kept one per source, route and departure day, since a
+  source answers with the cheapest itinerary per day: a day returned replaces
+  that source's option for it, whatever its return date. The others stay
+  until their source's validity ends (`expires_at`, from our fetch time);
+  departures that have passed are dropped; the `CHEAPEST_OPTIONS` cheapest
+  routes and days remain, with every source's option for them. Reads show
+  one option per route and day, the cheapest; at the same price the newer
+  observation, then the fresher source. The alert's query orders the same
+  way, so the alert and the trip name the same option. One history point records the best price (the newest 1000 are
+  kept), and the next check is one interval later plus up to 5% jitter. The
+  trip keeps its lowest price since the search last changed
+  (`lowest_price`); the check returns it with the new best, and a new low
+  from any source records one alert in the same transaction (see Alerts).
+  What each source did is saved in `trip_sources` in the same transaction
+  as the prices (with when it was last asked, for its per-trip interval),
+  so a source with a quota is never marked asked without its prices, and
+  shown on the trip. A changed search hides the reports and keeps the times;
+  a search changed during the check drops its prices but still saves when
+  each source was asked, since its calls were spent. A check that asked no
+  source clears the report.
+- **Sources are not the search**: changing a trip's sources keeps its
+  options, history, lowest price and pending alerts (the alerts trigger does
+  not look at `sources`); options of a source no longer asked expire on
+  their own.
 - **Failure**: the options stay, the error kind is recorded on the trip, and
   the next try is 15 minutes later, doubling with each failure in a row up to
   the interval. A panic inside a check is caught, logged as an error and
@@ -93,9 +184,9 @@ source sees one caller; requests never check prices themselves.
 - **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
   cut short is not saved and runs again at the next start.
 - **Time**: trip dates are calendar dates without a time zone; the checker
-  works in UTC. A trip's past days are dropped from the query. The source
-  gives departure and return as local wall times with their offset, so a
-  flight's date is the date as written. Reads never show an option whose
+  works in UTC. A trip's past days are dropped from the query. Sources give
+  departure and return as local wall times, so a flight's date is the date
+  as written. Reads never show an option whose
   departure day has passed.
 - **Money**: prices are integers in minor units (cents) with their currency.
 

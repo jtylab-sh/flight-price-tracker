@@ -1,49 +1,55 @@
 //! The request cache: every answer a source gave, by cache key, in SQLite.
-//! Trips that ask the same thing inside the freshness window share one call.
+//! Trips that ask the same thing while it is fresh share one call. How long
+//! an answer is reused is decided when it is stored (see `run::gather`).
 
 use std::time::Duration;
 
 use sqlx::SqlitePool;
 
-use super::Quote;
+use super::Answer;
+use crate::dates;
 
-/// Answers older than this are deleted; none is fresh for that long.
-const KEEP_SECS: i64 = 24 * 3600;
-
-/// The stored answer to `cache_key`, if it is younger than `fresh_for`.
-pub async fn fresh(
-    db: &SqlitePool,
-    cache_key: &str,
-    fresh_for: Duration,
-) -> Result<Option<Vec<Quote>>, sqlx::Error> {
-    let max_age = i64::try_from(fresh_for.as_secs()).unwrap_or(KEEP_SECS);
+/// The stored answer to `cache_key`, if it is still reused.
+pub async fn fresh(db: &SqlitePool, cache_key: &str) -> Result<Option<Answer>, sqlx::Error> {
+    let now = dates::now();
     let quotes = sqlx::query_scalar!(
         r#"SELECT quotes AS "quotes!" FROM price_cache
-        WHERE cache_key = ?1 AND fetched_at > unixepoch() - ?2"#,
+        WHERE cache_key = ?1 AND fetched_at + reuse_secs > ?2"#,
         cache_key,
-        max_age,
+        now,
     )
     .fetch_optional(db)
     .await?;
     // An answer stored by an older version may not parse: then it is a miss.
-    Ok(quotes.and_then(|json| serde_json::from_str(&json).ok()))
+    Ok(quotes.and_then(|quotes| serde_json::from_str(&quotes).ok()))
 }
 
-/// Stores a new answer and forgets old ones.
-pub async fn store(db: &SqlitePool, cache_key: &str, quotes: &[Quote]) -> Result<(), sqlx::Error> {
-    let json = serde_json::to_string(quotes).map_err(|error| sqlx::Error::Encode(error.into()))?;
+/// Stores a new answer, reused for `reuse`, and forgets the ones no longer
+/// reused.
+pub async fn store(
+    db: &SqlitePool,
+    cache_key: &str,
+    answer: &Answer,
+    reuse: Duration,
+) -> Result<(), sqlx::Error> {
+    let json = serde_json::to_string(answer).map_err(|error| sqlx::Error::Encode(error.into()))?;
+    let reuse = i64::try_from(reuse.as_secs()).unwrap_or(i64::MAX);
+    let now = dates::now();
     sqlx::query!(
-        "INSERT INTO price_cache (cache_key, fetched_at, quotes) VALUES (?1, unixepoch(), ?2)
-        ON CONFLICT (cache_key) DO UPDATE
-        SET fetched_at = excluded.fetched_at, quotes = excluded.quotes",
+        "INSERT INTO price_cache (cache_key, fetched_at, quotes, reuse_secs)
+        VALUES (?1, ?2, ?3, ?4)
+        ON CONFLICT (cache_key) DO UPDATE SET fetched_at = excluded.fetched_at,
+            quotes = excluded.quotes, reuse_secs = excluded.reuse_secs",
         cache_key,
+        now,
         json,
+        reuse,
     )
     .execute(db)
     .await?;
     sqlx::query!(
-        "DELETE FROM price_cache WHERE fetched_at < unixepoch() - ?1",
-        KEEP_SECS
+        "DELETE FROM price_cache WHERE fetched_at + reuse_secs <= ?1",
+        now
     )
     .execute(db)
     .await?;

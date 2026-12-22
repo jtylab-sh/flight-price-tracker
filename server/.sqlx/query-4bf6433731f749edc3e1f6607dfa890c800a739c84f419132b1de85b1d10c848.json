@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT sources AS \"sources?\" FROM trips WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "sources?",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "sources"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "4bf6433731f749edc3e1f6607dfa890c800a739c84f419132b1de85b1d10c848"
+}

@@ -5,25 +5,30 @@ use url::Url;
 use super::{checker, scalar};
 use crate::{
     checker::ERROR_SLEEP,
-    providers::{BoxFuture, Capabilities, FetchError, Provider, Query, Quote, Request},
+    providers::{
+        Answer, BoxFuture, Capabilities, DatePair, FetchError, Provider, Query, Request, Source,
+    },
 };
 
 /// A source with a bug: every call panics.
 struct Panicking;
 
 impl Provider for Panicking {
-    fn name(&self) -> &'static str {
-        "panicking"
+    fn source(&self) -> Source {
+        Source::Travelpayouts
     }
 
     fn capabilities(&self) -> Capabilities {
         Capabilities {
             min_call_gap: Duration::ZERO,
             fresh_for: Duration::ZERO,
+            no_data_for: Duration::ZERO,
+            stale_after: Duration::ZERO,
+            limits: None,
         }
     }
 
-    fn plan(&self, query: &Query) -> Vec<Request> {
+    fn plan(&self, query: &Query, _promising: &[DatePair]) -> Vec<Request> {
         vec![Request {
             cache_key: "panicking".into(),
             url: Url::parse("http://localhost/").unwrap(),
@@ -31,10 +36,10 @@ impl Provider for Panicking {
         }]
     }
 
-    fn fetch<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, Result<Vec<Quote>, FetchError>> {
+    fn fetch<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, Result<Answer, FetchError>> {
         Box::pin(async move {
             assert!(request.cache_key.is_empty(), "a bug in the source");
-            Ok::<Vec<Quote>, FetchError>(Vec::new())
+            Ok::<Answer, FetchError>(Answer::default())
         })
     }
 }

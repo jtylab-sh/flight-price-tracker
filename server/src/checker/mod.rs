@@ -1,11 +1,12 @@
 //! The price checker: one background task that checks due trips one at a
-//! time, so a trip is never checked twice at once and the price source sees
-//! one caller. Its schedule lives in the database (`next_check_at`), so it
+//! time, so a trip is never checked twice at once and each price source
+//! sees one caller. Its schedule lives in the database (`next_check_at`), so it
 //! picks up where it left off after a restart.
 
 mod options;
 mod save;
 mod schedule;
+mod sources;
 
 #[cfg(test)]
 mod tests;
@@ -20,7 +21,7 @@ use tracing::{error, info, instrument, warn};
 use crate::{
     alerts::{self, Notifier},
     dates,
-    providers::{CheckFailure, Engine, QuoteError},
+    providers::{CheckFailure, Checked, Engine, Query, Source},
     state::AppState,
     trips::TripSettings,
 };
@@ -45,10 +46,8 @@ pub fn spawn(engine: Engine, state: &AppState, mut stop: watch::Receiver<bool>) 
     let mut checker = Checker::new(engine, state);
     let wake = Arc::clone(&state.checker);
     tokio::spawn(async move {
-        info!(
-            provider = checker.engine.provider_name(),
-            "price checker started"
-        );
+        let sources = Source::join(&checker.engine.sources());
+        info!(sources = %sources, "price checker started");
         loop {
             let wait = tokio::select! {
                 _ = stop.changed() => break,
@@ -125,7 +124,8 @@ impl Checker {
                     panic,
                     "price check panicked"
                 );
-                if let Err(error) = self.failed(&due, CheckFailure::Internal).await {
+                let nothing = Checked::default();
+                if let Err(error) = self.failed(&due, CheckFailure::Internal, &nothing).await {
                     error!(error = %error, "price check not saved");
                 }
                 ERROR_SLEEP
@@ -136,20 +136,19 @@ impl Checker {
     #[instrument(skip_all, fields(trip_id = trip.id, user_id = trip.user_id))]
     async fn check(&mut self, trip: &DueTrip) -> Result<(), sqlx::Error> {
         let today = dates::today();
-        let result = self.engine.quotes(&trip.query(today)).await;
-        let fetched = match result {
-            Ok(fetched) => fetched,
+        let checked = match self.ask(trip, &trip.query(today)).await {
+            Ok(checked) => checked,
             Err(error) => {
-                match &error {
-                    QuoteError::Source(source) => {
-                        warn!(failure = ?source.failure, error = %source, "price check failed");
-                    }
-                    QuoteError::Database(cause) => error!(error = %cause, "price check failed"),
-                }
-                return self.failed(trip, error.failure()).await;
+                error!(error = %error, "price check failed");
+                let nothing = Checked::default();
+                return self.failed(trip, CheckFailure::Internal, &nothing).await;
             }
         };
-        let (calls, cached, quotes) = (fetched.calls, fetched.cached, fetched.quotes.len());
+        if let Some(failure) = checked.failure() {
+            warn!(failure = ?failure, "price check failed, no source answered");
+            return self.failed(trip, failure, &checked).await;
+        }
+        let (calls, cached, quotes) = (checked.calls, checked.cached, checked.quotes.len());
         let now = dates::now();
         let check = Check {
             keep: self.settings.cheapest_options,
@@ -158,7 +157,7 @@ impl Checker {
             next_check_at: schedule::after_success(now, self.interval(trip), schedule::random()),
             alerts: self.notifier.is_some(),
         };
-        let saved = save::quotes(&self.db, trip, &fetched.quotes, &check).await?;
+        let saved = save::quotes(&self.db, trip, &checked, &check).await?;
         let Some(saved) = saved else {
             info!("trip changed during its check, result dropped");
             return Ok(());
@@ -174,12 +173,23 @@ impl Checker {
         Ok(())
     }
 
+    /// Asks the trip's sources.
+    async fn ask(&mut self, trip: &DueTrip, query: &Query) -> Result<Checked, sqlx::Error> {
+        let asked = sources::load(&self.db, trip.id).await?;
+        self.engine.check(&asked.ask(query)).await
+    }
+
     /// Records a failed check; the next try backs off.
-    async fn failed(&self, trip: &DueTrip, failure: CheckFailure) -> Result<(), sqlx::Error> {
+    async fn failed(
+        &self,
+        trip: &DueTrip,
+        failure: CheckFailure,
+        checked: &Checked,
+    ) -> Result<(), sqlx::Error> {
         let now = dates::now();
         let failures = trip.failures.saturating_add(1);
         let next = schedule::after_failure(now, failures, self.interval(trip), schedule::random());
-        save::failure(&self.db, trip, failure, now, next).await
+        save::failure(&self.db, trip, checked, failure, (now, next)).await
     }
 
     fn interval(&self, trip: &DueTrip) -> u32 {

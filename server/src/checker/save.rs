@@ -4,11 +4,11 @@
 use sqlx::{SqliteConnection, SqlitePool};
 use time::Date;
 
-use super::options;
+use super::{options, sources};
 use crate::{
     alerts,
     money::Currency,
-    providers::{CheckFailure, Query, Quote},
+    providers::{CheckFailure, Checked, Query},
     trips,
 };
 
@@ -92,13 +92,15 @@ pub async fn next_due(db: &SqlitePool) -> Result<Option<DueTrip>, sqlx::Error> {
 /// updated or added, the ones not returned stay until they are stale, the
 /// ones whose departure day has passed are dropped, and the cheapest `keep`
 /// remain. Then a history point records the best option, the lowest price
-/// follows it, and a new lowest price records its alert, all in one
-/// transaction. None when the trip's search changed or the trip was deleted
-/// during the check: the quotes answer a question nobody asks now.
+/// follows it, a new lowest price records its alert and what each source
+/// did is recorded, all in one transaction: a source with a quota is never
+/// marked asked without its prices. None when the trip's search changed or
+/// the trip was deleted during the check: the quotes answer a question
+/// nobody asks now, and only when each source was asked is kept.
 pub async fn quotes(
     db: &SqlitePool,
     trip: &DueTrip,
-    quotes: &[Quote],
+    checked: &Checked,
     check: &Check,
 ) -> Result<Option<Saved>, sqlx::Error> {
     let &Check {
@@ -122,13 +124,15 @@ pub async fn quotes(
     .fetch_optional(&mut *transaction)
     .await?;
     let Some(lowest_before) = lowest_before else {
-        // Ended now: a dropped transaction rolls back later, still locking.
-        transaction.rollback().await?;
+        // The prices are dropped, but the calls were spent.
+        sources::tried(&mut transaction, trip, checked, now).await?;
+        transaction.commit().await?;
         return Ok(None);
     };
-    for quote in quotes {
+    for quote in &checked.quotes {
         options::upsert(&mut transaction, trip, quote).await?;
     }
+    sources::record(&mut transaction, trip, checked, now).await?;
     let best = options::prune(&mut transaction, trip.id, keep, today, now).await?;
     if let Some(best) = best {
         add_history(&mut transaction, trip, now, best).await?;
@@ -144,15 +148,18 @@ pub async fn quotes(
     }))
 }
 
-/// Records a failed check. The trip's options stay: they are the last
-/// prices known.
+/// Records a failed check and what each source did. The trip's options
+/// stay: they are the last prices known.
 pub async fn failure(
     db: &SqlitePool,
     trip: &DueTrip,
+    checked: &Checked,
     failure: CheckFailure,
-    now: i64,
-    next_check_at: i64,
+    times: (i64, i64),
 ) -> Result<(), sqlx::Error> {
+    let (now, next_check_at) = times;
+    let mut transaction = db.begin().await?;
+    sources::record(&mut transaction, trip, checked, now).await?;
     sqlx::query!(
         "UPDATE trips SET last_checked_at = ?3, last_error = ?4, failures = failures + 1,
             next_check_at = ?5
@@ -163,9 +170,9 @@ pub async fn failure(
         failure,
         next_check_at,
     )
-    .execute(db)
+    .execute(&mut *transaction)
     .await?;
-    Ok(())
+    transaction.commit().await
 }
 
 /// One point per check, only the newest kept; the lowest price follows.

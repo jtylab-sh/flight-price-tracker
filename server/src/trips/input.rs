@@ -7,7 +7,7 @@ use time::Date;
 use utoipa::ToSchema;
 
 use super::model::{Trip, TripType};
-use crate::money::Currency;
+use crate::{money::Currency, providers::Source};
 
 /// A new trip. Airport codes are IATA codes of airports, any case.
 #[derive(Debug, Deserialize, ToSchema)]
@@ -28,6 +28,11 @@ pub struct NewTrip {
     pub currency: Option<Currency>,
     /// Missing or null: the server's default interval. Otherwise one of its choices.
     pub check_interval_minutes: Option<u32>,
+    /// The price sources to ask, in order; sources without a quota go
+    /// first. Missing, null or empty: the server's default. A source the
+    /// server does not have is passed over; with none of them, the server's
+    /// sources without a quota are asked.
+    pub sources: Option<Vec<Source>>,
     #[serde(default)]
     pub paused: bool,
 }
@@ -67,6 +72,11 @@ pub struct TripChanges {
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<u32>)]
     pub check_interval_minutes: Option<Option<u32>>,
+    /// Null goes back to the server's default sources. Not a new search:
+    /// the trip keeps its prices.
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<Vec<Source>>)]
+    pub sources: Option<Option<Vec<Source>>>,
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = bool)]
     pub paused: Option<bool>,
@@ -108,6 +118,7 @@ impl TripChanges {
             check_interval_minutes: self
                 .check_interval_minutes
                 .unwrap_or(trip.check_interval_minutes),
+            sources: self.sources.unwrap_or_else(|| trip.sources.clone()),
             paused: self.paused.unwrap_or(trip.paused),
         }
     }

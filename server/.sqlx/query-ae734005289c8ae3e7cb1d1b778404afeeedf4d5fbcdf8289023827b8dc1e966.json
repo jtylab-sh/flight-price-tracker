@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE source_usage SET calls = calls - 1\n        WHERE source = ?1 AND day = ?2 AND calls > 0",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ae734005289c8ae3e7cb1d1b778404afeeedf4d5fbcdf8289023827b8dc1e966"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE trip_sources SET position = NULL WHERE trip_id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "e32683d913068cfc663bba5b1b29a3b06180a51ed7c028ebb3d7f042d885c064"
+}

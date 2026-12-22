@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE trips SET name = ?3, origins = ?4, destinations = ?5, earliest_departure = ?6,\n            latest_return = ?7, min_stay_days = ?8, max_stay_days = ?9, currency = ?10,\n            check_interval_minutes = ?11, paused = ?12, sources = ?15,\n            search_revision = search_revision + ?13,\n            next_check_at = MIN(next_check_at, unixepoch() + ?14),\n            last_checked_at = CASE WHEN ?13 THEN NULL ELSE last_checked_at END,\n            last_error = CASE WHEN ?13 THEN NULL ELSE last_error END,\n            failures = CASE WHEN ?13 THEN 0 ELSE failures END,\n            lowest_price = CASE WHEN ?13 THEN NULL ELSE lowest_price END\n        WHERE user_id = ?1 AND id = ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 15
+    },
+    "nullable": []
+  },
+  "hash": "114b5970e1b0783033dfda8c3d74d1bbb4720729773298d413d687ebbd736893"
+}

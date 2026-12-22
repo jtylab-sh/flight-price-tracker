@@ -1,6 +1,9 @@
 //! The prices the checker stored for a user's trips.
 
-use std::collections::HashMap;
+use std::{
+    cmp::Reverse,
+    collections::{HashMap, HashSet},
+};
 
 use sqlx::SqlitePool;
 use time::Date;
@@ -9,10 +12,11 @@ use super::model::{HistoryPoint, PriceOption};
 use crate::{
     airlines, dates,
     money::{Currency, Money},
+    providers::{CheckFailure, Hold, SkipReason, Source, SourceCheck, SourceOutcome},
 };
 
 /// The options of the user's trips that have not left by `today`, cheapest
-/// first; with `trip_id`, only that trip's.
+/// first, one per route and departure day; with `trip_id`, only that trip's.
 pub async fn options(
     db: &SqlitePool,
     user_id: i64,
@@ -27,7 +31,8 @@ pub async fn options(
             stops_out AS "stops_out?: u8", stops_back AS "stops_back?: u8",
             duration_out_minutes AS "duration_out_minutes?: u32",
             duration_back_minutes AS "duration_back_minutes?: u32",
-            source AS "source!", booking_url AS "booking_url?", observed_at AS "observed_at!"
+            source AS "source!: Source", booking_url AS "booking_url?",
+            observed_at AS "observed_at!"
         FROM trip_options
         WHERE user_id = ?1 AND (?2 IS NULL OR trip_id = ?2) AND departure_date >= ?3
         ORDER BY trip_id, price_minor, departure_date, return_date, origin, destination"#,
@@ -37,7 +42,7 @@ pub async fn options(
     )
     .fetch_all(db)
     .await?;
-    Ok(rows
+    let options = rows
         .into_iter()
         .map(|row| {
             let airline_name = row.airline.as_deref().and_then(airlines::name);
@@ -62,6 +67,67 @@ pub async fn options(
                 observed_at: dates::instant(row.observed_at),
             };
             (row.trip_id, option)
+        })
+        .collect();
+    Ok(best_per_day(options))
+}
+
+/// Each source keeps its own option per route and day: the trip shows the
+/// cheapest, at the same price the newer observation, then the fresher
+/// source's. The same order as the alert's (`alerts::store::record`), so
+/// both name the same option.
+fn best_per_day(mut options: Vec<(i64, PriceOption)>) -> Vec<(i64, PriceOption)> {
+    options.sort_by_key(|(trip_id, option)| {
+        let route = (option.origin.clone(), option.destination.clone());
+        let dates = (option.departure_date, option.return_date);
+        let newer = Reverse(option.observed_at);
+        (
+            *trip_id,
+            option.price.amount,
+            newer,
+            dates,
+            route,
+            option.source,
+        )
+    });
+    // Sorted, so the first of each route and day is its best.
+    let mut seen = HashSet::new();
+    options.retain(|(trip_id, option)| {
+        let route = (option.origin.clone(), option.destination.clone());
+        seen.insert((*trip_id, route, option.departure_date))
+    });
+    options
+}
+
+/// What each source did in the trip's last check, in the order asked.
+pub async fn sources(
+    db: &SqlitePool,
+    user_id: i64,
+    trip_id: i64,
+) -> Result<Vec<SourceCheck>, sqlx::Error> {
+    let rows = sqlx::query!(
+        r#"SELECT source AS "source!: Source", outcome AS "outcome!: SourceOutcome",
+            skipped AS "skipped?: SkipReason", failure AS "failure?: CheckFailure",
+            prices AS "prices!: u32", held_until AS "held_until?: i64"
+        FROM trip_sources WHERE user_id = ?1 AND trip_id = ?2 AND position IS NOT NULL
+        ORDER BY position"#,
+        user_id,
+        trip_id,
+    )
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| SourceCheck {
+            source: row.source,
+            outcome: row.outcome,
+            skipped: row.skipped,
+            failure: row.failure,
+            hold: row
+                .held_until
+                .zip(row.failure)
+                .map(|(until, reason)| Hold::new(until, reason)),
+            prices: row.prices,
         })
         .collect())
 }

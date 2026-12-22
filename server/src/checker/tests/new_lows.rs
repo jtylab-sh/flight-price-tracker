@@ -12,7 +12,7 @@ use wiremock::{
     matchers::{body_string_contains, method},
 };
 
-use super::{check_at, day, quote, scalar};
+use super::{check_at, day, quote, scalar, sources::found};
 use crate::{
     airports,
     alerts::{self, Notifier},
@@ -26,7 +26,7 @@ use crate::{
 
 /// Ada, her notification URL, and her trip from Malpensa to Madeira a month
 /// from now, made through the API; alerts go to `apprise`.
-async fn ada(apprise: &MockServer) -> (Router, SqlitePool, String, Notifier) {
+pub(super) async fn ada(apprise: &MockServer) -> (Router, SqlitePool, String, Notifier) {
     airports::init().unwrap();
     let db = db::connect("sqlite::memory:").await.unwrap();
     let state = AppState::new(db.clone(), None).with_trips(TripSettings::default());
@@ -49,7 +49,7 @@ async fn check(db: &SqlitePool, price: i64) {
     let trip = save::next_due(db).await.unwrap().unwrap();
     let (today, now) = (dates::today(), dates::now());
     let quotes = [quote(31, 37, price, now)];
-    let saved = save::quotes(db, &trip, &quotes, &check_at(today, now)).await;
+    let saved = save::quotes(db, &trip, &found(&quotes), &check_at(today, now)).await;
     saved.unwrap().unwrap();
 }
 
@@ -58,7 +58,7 @@ async fn run(db: &SqlitePool, sql: &'static str) {
 }
 
 /// Each alert recorded: kind, price and the lowest price before it.
-async fn recorded(db: &SqlitePool) -> Vec<(String, i64, Option<i64>)> {
+pub(super) async fn recorded(db: &SqlitePool) -> Vec<(String, i64, Option<i64>)> {
     let sql = "SELECT kind, price_minor, previous_minor FROM alerts ORDER BY id";
     sqlx::query_as(sql).fetch_all(db).await.unwrap()
 }

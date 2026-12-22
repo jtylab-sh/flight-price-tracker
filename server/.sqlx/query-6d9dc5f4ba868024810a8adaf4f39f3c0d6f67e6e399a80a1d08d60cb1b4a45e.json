@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO trip_sources (trip_id, user_id, source, outcome, tried_at)\n            SELECT id, user_id, ?2, ?3, ?4 FROM trips WHERE id = ?1\n            ON CONFLICT (trip_id, source) DO UPDATE SET tried_at = excluded.tried_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6d9dc5f4ba868024810a8adaf4f39f3c0d6f67e6e399a80a1d08d60cb1b4a45e"
+}

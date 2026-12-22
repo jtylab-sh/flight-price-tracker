@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM trip_options\n        WHERE trip_id = ?1 AND (expires_at < ?2 OR departure_date < ?3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "81aa41687d0050591cfc1a9342cf56bf800aa0c9751b62fb7ca195395bc3fe99"
+}

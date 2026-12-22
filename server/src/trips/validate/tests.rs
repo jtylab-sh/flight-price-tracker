@@ -41,7 +41,23 @@ fn a_good_trip_is_cleaned_up() {
     assert_eq!(trip.name.as_deref(), Some("Madeira"));
     assert_eq!(trip.search, crate::providers::testing::madeira());
     assert_eq!(trip.check_interval_minutes, None);
+    assert_eq!(trip.sources, None);
     assert!(trip.new_search);
+}
+
+#[test]
+fn sources_keep_their_order_once_each_and_empty_is_the_default() {
+    airports::init().unwrap();
+    let mut trip = madeira();
+    trip.sources = Some(vec![Source::Ryanair, Source::Serpapi, Source::Ryanair]);
+    let valid = check(trip, Currency::Eur, None, TODAY).unwrap();
+    assert_eq!(valid.sources, Some(vec![Source::Ryanair, Source::Serpapi]));
+    let mut empty = madeira();
+    empty.sources = Some(Vec::new());
+    assert_eq!(
+        check(empty, Currency::Eur, None, TODAY).unwrap().sources,
+        None
+    );
 }
 
 #[test]

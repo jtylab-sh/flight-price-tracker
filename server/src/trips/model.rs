@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 use crate::{
     money::{Currency, Money},
-    providers::{CheckFailure, Query},
+    providers::{CheckFailure, Query, Source, SourceCheck},
 };
 
 /// Only round trips for now.
@@ -56,6 +56,11 @@ pub struct Trip {
     /// Null: the server's default interval.
     #[schema(required = true)]
     pub check_interval_minutes: Option<u32>,
+    /// The price sources the trip asks; sources without a quota are asked
+    /// first, and this order decides among each. Missing: the server's
+    /// default (`defaultSources` in `GET /api/server`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sources: Option<Vec<Source>>,
     pub paused: bool,
     pub status: TripStatus,
     #[serde(with = "time::serde::rfc3339::option")]
@@ -79,11 +84,17 @@ pub struct Trip {
 #[serde(rename_all = "camelCase")]
 pub struct TripDetail {
     pub trip: Trip,
-    /// The cheapest options known that have not left yet, cheapest first.
-    /// An option the source has not offered again for 48 hours is dropped.
+    /// The cheapest options known that have not left yet, cheapest first:
+    /// one per route and departure day, the cheapest of the sources (at the
+    /// same price, the one seen last). An option its source has not
+    /// offered again within the source's staleness age is dropped.
     pub cheapest: Vec<PriceOption>,
     /// The best price of each check, oldest first.
     pub history: Vec<HistoryPoint>,
+    /// What each source did in the last check, in the order they were
+    /// asked. Missing until the search's first check.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<SourceCheck>,
 }
 
 /// A round trip a source offered.
@@ -114,8 +125,9 @@ pub struct PriceOption {
     pub duration_out_minutes: Option<u32>,
     #[schema(required = true)]
     pub duration_back_minutes: Option<u32>,
-    /// The price source that found it.
-    pub source: String,
+    /// The price source that found it. A Ryanair round trip is two one-way
+    /// fares this server paired, not a fare Ryanair sells as a round trip.
+    pub source: Source,
     /// Where to book it.
     #[schema(required = true)]
     pub booking_url: Option<String>,

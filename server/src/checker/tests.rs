@@ -12,9 +12,11 @@ use crate::{
     state::AppState,
     trips::TripSettings,
 };
+use sources::found;
 
 mod new_lows;
 mod panics;
+mod sources;
 
 /// A Travelpayouts answer around a month from now, whatever today is:
 /// two round trips that fit the trip, one from another airport and one
@@ -73,7 +75,7 @@ async fn checker(provider: Box<dyn Provider>) -> (Checker, SqlitePool) {
     .await
     .unwrap();
     let state = AppState::new(db.clone(), None).with_trips(TripSettings::default());
-    let engine = Engine::new(provider, db.clone());
+    let engine = Engine::new(vec![provider], db.clone());
     (Checker::new(engine, &state), db)
 }
 
@@ -129,7 +131,7 @@ async fn a_check_of_a_search_that_changed_meanwhile_is_dropped() {
         .await
         .unwrap();
 
-    let saved = save::quotes(&db, &trip, &[], &check_at(day(0), 0)).await;
+    let saved = save::quotes(&db, &trip, &found(&[]), &check_at(day(0), 0)).await;
     assert_eq!(saved.unwrap(), None);
     assert_eq!(
         scalar(
@@ -141,12 +143,14 @@ async fn a_check_of_a_search_that_changed_meanwhile_is_dropped() {
     );
 }
 
-/// A quote from Malpensa, leaving and back `out` and `back` days from today.
+/// A Travelpayouts quote from Malpensa, leaving and back `out` and `back`
+/// days from today, kept 48 hours.
 fn quote(out: i64, back: i64, price: i64, observed_at: i64) -> Quote {
     serde_json::from_value(json!({
         "origin": "MXP", "destination": "FNC",
         "departure_date": day(out), "return_date": day(back),
-        "price": price, "currency": "EUR", "observed_at": observed_at, "source": "test",
+        "price": price, "currency": "EUR", "observed_at": observed_at,
+        "expires_at": observed_at + 48 * 3600, "source": "travelpayouts",
     }))
     .unwrap()
 }
@@ -170,7 +174,7 @@ async fn save_at(
     now: i64,
 ) -> (Option<i64>, Option<i64>) {
     let trip = save::next_due(db).await.unwrap().unwrap();
-    let saved = save::quotes(db, &trip, quotes, &check_at(today, now)).await;
+    let saved = save::quotes(db, &trip, &found(quotes), &check_at(today, now)).await;
     let saved = saved.unwrap().unwrap();
     (saved.lowest_before, saved.best)
 }

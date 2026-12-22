@@ -1,0 +1,12 @@
+{
+  "search_metadata": {
+    "id": "fixture-empty",
+    "status": "Success",
+    "json_endpoint": "https://serpapi.com/searches/fixture/fixture-empty.json",
+    "created_at": "2026-12-22 10:00:00 UTC",
+    "processed_at": "2026-12-22 10:00:00 UTC",
+    "total_time_taken": 1.1
+  },
+  "search_parameters": { "engine": "google_flights", "type": "1", "departure_id": "BGY,LIN,MXP", "arrival_id": "FNC" },
+  "error": "Google hasn't returned any results for this query."
+}

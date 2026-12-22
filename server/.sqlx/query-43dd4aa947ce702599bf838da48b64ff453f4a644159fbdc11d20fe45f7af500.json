@@ -1,0 +1,45 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source AS \"source!: Source\", tried_at AS \"tried_at?: i64\",\n            CASE WHEN position IS NOT NULL THEN skipped END AS \"skipped?: SkipReason\"\n        FROM trip_sources WHERE trip_id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "source!: Source",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "tried_at?: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "tried_at"
+          }
+        }
+      },
+      {
+        "name": "skipped?: SkipReason",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "43dd4aa947ce702599bf838da48b64ff453f4a644159fbdc11d20fe45f7af500"
+}

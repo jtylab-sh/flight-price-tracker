@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT source AS \"source!: Source\", until AS \"until!: i64\",\n            reason AS \"reason!: CheckFailure\"\n        FROM source_holds WHERE until > ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "source!: Source",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "source_holds",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "name": "until!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "source_holds",
+            "name": "until"
+          }
+        }
+      },
+      {
+        "name": "reason!: CheckFailure",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "source_holds",
+            "name": "reason"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fcf3fe40ca1582427e63758a18ea9eaee4dd9791919f0257f317088019586ce3"
+}

@@ -42,12 +42,16 @@ The Vite dev server proxies `/api` to `localhost:8080`. To have the Rust
 server serve the web app instead, run `pnpm build` and open
 `http://localhost:8080`. All settings: [configuration.md](configuration.md).
 
-Prices need a Travelpayouts token in `TRAVELPAYOUTS_TOKEN`. To try the checker
-without one, point `TRAVELPAYOUTS_BASE_URL` at a fake source that answers
+Prices need a price source: a Travelpayouts token in `TRAVELPAYOUTS_TOKEN`,
+a SerpApi key in `SERPAPI_KEY` (each search costs one of your plan's), or
+`RYANAIR_ENABLED=true`. To try the checker without any, point
+`TRAVELPAYOUTS_BASE_URL` at a fake source that answers
 `GET /aviasales/v3/grouped_prices` like
 `server/tests/fixtures/travelpayouts/grouped_prices.json` (a real answer)
-and set any token. Server tests never call a real price source: they run the
-provider against wiremock with that file.
+and set any token. Server tests never call a real price source: they run
+each provider against wiremock with the files in `server/tests/fixtures/`
+(Travelpayouts: a real answer; Ryanair: real answers, trimmed; SerpApi:
+written from its documentation, never called).
 
 ## Checks
 

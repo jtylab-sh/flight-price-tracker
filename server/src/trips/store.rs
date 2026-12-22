@@ -1,16 +1,18 @@
 //! Trip queries. Every one is scoped to the user who owns the trip.
 
-use std::time::Duration;
-
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 use time::Date;
 
 use super::{
-    IMMEDIATE_CHECKS_PER_HOUR, MAX_TRIPS,
+    MAX_TRIPS,
     model::{PriceOption, Trip, TripStatus, TripType},
     validate::ValidTrip,
 };
-use crate::{dates, money::Currency, providers::CheckFailure};
+use crate::{
+    dates,
+    money::Currency,
+    providers::{CheckFailure, Source},
+};
 
 /// A trip's row.
 pub struct StoredTrip {
@@ -25,6 +27,8 @@ pub struct StoredTrip {
     pub max_stay_days: u16,
     pub currency: Currency,
     pub check_interval_minutes: Option<u32>,
+    /// Source names joined by commas; None for the server's default.
+    pub sources: Option<String>,
     pub paused: bool,
     pub next_check_at: i64,
     pub last_checked_at: Option<i64>,
@@ -62,6 +66,11 @@ impl StoredTrip {
             max_stay_days: self.max_stay_days,
             currency: self.currency,
             check_interval_minutes: self.check_interval_minutes,
+            sources: self
+                .sources
+                .as_deref()
+                .map(Source::parse_list)
+                .filter(|sources| !sources.is_empty()),
             paused: self.paused,
             status,
             last_checked_at: self.last_checked_at.map(dates::instant),
@@ -86,7 +95,8 @@ pub async fn trips(
             destinations AS "destinations!", earliest_departure AS "earliest_departure!: Date",
             latest_return AS "latest_return!: Date", min_stay_days AS "min_stay_days!: u16",
             max_stay_days AS "max_stay_days!: u16", currency AS "currency!: Currency",
-            check_interval_minutes AS "check_interval_minutes?: u32", paused AS "paused!: bool",
+            check_interval_minutes AS "check_interval_minutes?: u32", sources AS "sources?",
+            paused AS "paused!: bool",
             next_check_at AS "next_check_at!", last_checked_at AS "last_checked_at?",
             last_error AS "last_error?: CheckFailure", created_at AS "created_at!"
         FROM trips WHERE user_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY id"#,
@@ -108,12 +118,13 @@ pub async fn insert(
 ) -> Result<Option<i64>, sqlx::Error> {
     let search = &trip.search;
     let (origins, destinations) = (search.origins.join(","), search.destinations.join(","));
+    let sources = trip.sources.as_deref().map(Source::join);
     let interval_secs = i64::from(interval_minutes) * 60;
     let inserted = sqlx::query!(
         "INSERT INTO trips (user_id, name, trip_type, origins, destinations, earliest_departure,
             latest_return, min_stay_days, max_stay_days, currency, check_interval_minutes, paused,
-            next_check_at)
-        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, unixepoch() + ?13
+            next_check_at, sources)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, unixepoch() + ?13, ?15
         WHERE (SELECT COUNT(*) FROM trips WHERE user_id = ?1) < ?14",
         user_id,
         trip.name,
@@ -129,6 +140,7 @@ pub async fn insert(
         trip.paused,
         interval_secs,
         MAX_TRIPS,
+        sources,
     )
     .execute(db)
     .await?;
@@ -136,8 +148,8 @@ pub async fn insert(
 }
 
 /// Saves a changed trip; false if the user has no such trip. A new search
-/// starts over: its prices and lowest price are deleted. A shorter interval
-/// brings the next check closer; nothing else moves it.
+/// starts over (`start_over`) and its lowest price is forgotten. A shorter interval brings the next check closer; nothing else
+/// moves it.
 pub async fn update(
     db: &SqlitePool,
     user_id: i64,
@@ -148,12 +160,13 @@ pub async fn update(
     let new_search = trip.new_search;
     let search = &trip.search;
     let (origins, destinations) = (search.origins.join(","), search.destinations.join(","));
+    let sources = trip.sources.as_deref().map(Source::join);
     let interval_secs = i64::from(interval_minutes) * 60;
     let mut transaction = db.begin().await?;
     let updated = sqlx::query!(
         "UPDATE trips SET name = ?3, origins = ?4, destinations = ?5, earliest_departure = ?6,
             latest_return = ?7, min_stay_days = ?8, max_stay_days = ?9, currency = ?10,
-            check_interval_minutes = ?11, paused = ?12,
+            check_interval_minutes = ?11, paused = ?12, sources = ?15,
             search_revision = search_revision + ?13,
             next_check_at = MIN(next_check_at, unixepoch() + ?14),
             last_checked_at = CASE WHEN ?13 THEN NULL ELSE last_checked_at END,
@@ -175,6 +188,7 @@ pub async fn update(
         trip.paused,
         new_search,
         interval_secs,
+        sources,
     )
     .execute(&mut *transaction)
     .await?;
@@ -183,15 +197,30 @@ pub async fn update(
         return Ok(false);
     }
     if new_search {
-        sqlx::query!("DELETE FROM trip_options WHERE trip_id = ?1", id)
-            .execute(&mut *transaction)
-            .await?;
-        sqlx::query!("DELETE FROM price_history WHERE trip_id = ?1", id)
-            .execute(&mut *transaction)
-            .await?;
+        start_over(&mut transaction, id).await?;
     }
     transaction.commit().await?;
     Ok(true)
+}
+
+/// A new search: its prices are deleted and what its sources did no longer
+/// shows. When each source was last asked stays, so an edit does not
+/// restart the interval of a source with a quota: it answers for the new
+/// search when its interval allows.
+async fn start_over(connection: &mut SqliteConnection, id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query!("DELETE FROM trip_options WHERE trip_id = ?1", id)
+        .execute(&mut *connection)
+        .await?;
+    sqlx::query!("DELETE FROM price_history WHERE trip_id = ?1", id)
+        .execute(&mut *connection)
+        .await?;
+    sqlx::query!(
+        "UPDATE trip_sources SET position = NULL WHERE trip_id = ?1",
+        id
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
 }
 
 /// False if the user has no such trip. Its prices go with it.
@@ -204,47 +233,4 @@ pub async fn delete(db: &SqlitePool, user_id: i64, id: i64) -> Result<bool, sqlx
     .execute(db)
     .await?;
     Ok(deleted.rows_affected() == 1)
-}
-
-/// Moves the trip's next check to now, unless it is already due.
-pub async fn check_soon(db: &SqlitePool, user_id: i64, id: i64) -> Result<(), sqlx::Error> {
-    sqlx::query!(
-        "UPDATE trips SET next_check_at = MIN(next_check_at, unixepoch())
-        WHERE user_id = ?1 AND id = ?2",
-        user_id,
-        id,
-    )
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
-/// Takes one of the user's immediate checks of the last hour, or says how
-/// long until one is free again.
-pub async fn take_immediate_check(
-    db: &SqlitePool,
-    user_id: i64,
-) -> Result<Result<(), Duration>, sqlx::Error> {
-    sqlx::query!("DELETE FROM immediate_checks WHERE requested_at <= unixepoch() - 3600")
-        .execute(db)
-        .await?;
-    let taken = sqlx::query!(
-        "INSERT INTO immediate_checks (user_id, requested_at) SELECT ?1, unixepoch()
-        WHERE (SELECT COUNT(*) FROM immediate_checks WHERE user_id = ?1) < ?2",
-        user_id,
-        IMMEDIATE_CHECKS_PER_HOUR,
-    )
-    .execute(db)
-    .await?;
-    if taken.rows_affected() == 1 {
-        return Ok(Ok(()));
-    }
-    let oldest = sqlx::query_scalar!(
-        r#"SELECT MIN(requested_at) AS "oldest?: i64" FROM immediate_checks WHERE user_id = ?1"#,
-        user_id,
-    )
-    .fetch_one(db)
-    .await?;
-    let wait = oldest.map_or(1, |oldest| oldest + 3600 - dates::now());
-    Ok(Err(Duration::from_secs(wait.max(1).unsigned_abs())))
 }

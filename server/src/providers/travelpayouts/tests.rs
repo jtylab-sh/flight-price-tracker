@@ -7,7 +7,11 @@ use wiremock::{
 };
 
 use super::*;
-use crate::{airports, money::Currency, providers::testing::madeira};
+use crate::{
+    airports,
+    money::Currency,
+    providers::{Cause, CheckFailure, http::MAX_BODY_BYTES, testing::madeira},
+};
 
 pub const SAMPLE: &str = include_str!("../../../tests/fixtures/travelpayouts/grouped_prices.json");
 
@@ -17,7 +21,7 @@ fn provider(base_url: &str) -> Travelpayouts {
 
 #[test]
 fn the_example_trip_needs_nine_requests() {
-    let requests = provider("https://api.travelpayouts.com/").plan(&madeira());
+    let requests = provider("https://api.travelpayouts.com/").plan(&madeira(), &[]);
 
     assert_eq!(requests.len(), 9);
     let keys: HashSet<_> = requests.iter().map(|request| &request.cache_key).collect();
@@ -66,10 +70,8 @@ fn the_real_sample_answer_parses() {
     assert_eq!((quote.stops_out, quote.stops_back), (Some(1), Some(1)));
     assert_eq!(quote.duration_out_minutes, Some(360));
     assert_eq!(quote.duration_back_minutes, Some(270));
-    assert_eq!(
-        (quote.observed_at, quote.source.as_str()),
-        (42, "travelpayouts")
-    );
+    assert_eq!(quote.source.as_str(), "travelpayouts");
+    assert_eq!((quote.observed_at, quote.expires_at), (42, 42 + 48 * 3600));
     let link = quote.booking_url.as_deref().unwrap();
     assert!(
         link.starts_with("https://www.aviasales.com/search/MXP2302FNC02031?"),
@@ -83,12 +85,25 @@ fn the_real_sample_answer_parses() {
 fn an_answer_in_another_currency_or_unreadable_is_refused() {
     let usd = answer::quotes(SAMPLE.as_bytes(), Currency::Usd, 0).unwrap_err();
     assert_eq!(usd.failure, CheckFailure::BadAnswer);
+    // A page in place of JSON: blocked or moved, held like a rate limit.
     let html = answer::quotes(b"<html>", Currency::Eur, 0).unwrap_err();
-    assert_eq!(html.failure, CheckFailure::BadAnswer);
+    assert_eq!(
+        (html.failure, html.cause),
+        (CheckFailure::RateLimited, Cause::Blocked)
+    );
     // A changed format: entries, but none readable.
     let changed = br#"{"success":true,"data":{"2027-02-13":{"cost":410}}}"#;
     let changed = answer::quotes(changed, Currency::Eur, 0).unwrap_err();
     assert_eq!(changed.failure, CheckFailure::BadAnswer);
+    assert_eq!(changed.cause, Cause::Unreadable);
+    let shape = answer::quotes(br#"{"success":"yes"}"#, Currency::Eur, 0).unwrap_err();
+    assert_eq!(shape.cause, Cause::Unreadable);
+    // An empty body (a 204, say) fails this call only: no hold.
+    let empty = answer::quotes(b"", Currency::Eur, 0).unwrap_err();
+    assert_eq!(
+        (empty.failure, empty.cause),
+        (CheckFailure::BadAnswer, Cause::Plain)
+    );
     let empty = answer::quotes(br#"{"success":true,"data":[]}"#, Currency::Eur, 0).unwrap();
     assert!(empty.is_empty());
 }
@@ -106,10 +121,10 @@ async fn fetch_sends_the_token_as_a_header_and_reads_the_answer() {
         .mount(&server)
         .await;
     let provider = provider(&server.uri());
-    let requests = provider.plan(&madeira());
+    let requests = provider.plan(&madeira(), &[]);
 
-    let quotes = provider.fetch(&requests[0]).await.unwrap();
-    assert_eq!(quotes.len(), 4);
+    let answer = provider.fetch(&requests[0]).await.unwrap();
+    assert_eq!(answer.quotes.len(), 4);
     // Linate: no mock answers it, so wiremock's 404.
     let refused = provider.fetch(&requests[3]).await.unwrap_err();
     assert_eq!(refused.failure, CheckFailure::BadAnswer);
@@ -131,7 +146,7 @@ async fn statuses_map_to_failures() {
             .mount(&server)
             .await;
         let error = provider
-            .fetch(&provider.plan(&madeira())[0])
+            .fetch(&provider.plan(&madeira(), &[])[0])
             .await
             .unwrap_err();
         assert_eq!(error.failure, failure, "{status}");
@@ -158,19 +173,24 @@ async fn redirects_are_not_followed_and_huge_answers_are_refused() {
     let padded = format!("{SAMPLE}{}", " ".repeat(MAX_BODY_BYTES));
     let huge = ResponseTemplate::new(200).set_body_string(padded);
     let provider = provider(&server.uri());
-    let request = &provider.plan(&madeira())[0];
+    let request = &provider.plan(&madeira(), &[])[0];
     Mock::given(path("/elsewhere"))
         .respond_with(ResponseTemplate::new(200).set_body_string(SAMPLE))
         .mount(&server)
         .await;
 
-    for answer in [redirect, huge] {
+    // A redirect: the source moved or blocks us, held like a rate limit.
+    let cases = [
+        (redirect, CheckFailure::RateLimited),
+        (huge, CheckFailure::BadAnswer),
+    ];
+    for (answer, failure) in cases {
         Mock::given(path("/aviasales/v3/grouped_prices"))
             .respond_with(answer)
             .up_to_n_times(1)
             .mount(&server)
             .await;
         let error = provider.fetch(request).await.unwrap_err();
-        assert_eq!(error.failure, CheckFailure::BadAnswer);
+        assert_eq!(error.failure, failure);
     }
 }

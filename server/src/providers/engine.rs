@@ -1,216 +1,150 @@
-use std::{collections::BTreeMap, time::Duration};
+//! The engine: asks a trip's sources in order and gathers their options.
+//! Each source keeps its own: the trip shows the cheapest of them all, the
+//! newer observation first at the same price (see `trips::prices`). A source
+//! that is capped, held, rate limited or down is passed over; the check
+//! works when any source answers. Sources without a quota are asked first,
+//! so the ones with a quota spend it on what they found.
+
+use std::collections::HashMap;
 
 use sqlx::SqlitePool;
-use time::Date;
-use tokio::time::{Instant, sleep, sleep_until};
-use tracing::{debug, warn};
 
-use super::{Capabilities, CheckFailure, FetchError, Provider, Query, Quote, Request, cache};
+use super::{
+    CheckFailure, DatePair, Provider, Query, Quote, SkipReason, Source, SourceCheck, SourceOutcome,
+    pacing::Paced, run,
+};
 
-/// Calls per request at most, the first one included.
-const MAX_ATTEMPTS: u32 = 3;
-/// The wait before the first retry; it triples with each retry.
-const FIRST_RETRY_WAIT: Duration = Duration::from_secs(5);
-const MAX_RETRY_WAIT: Duration = Duration::from_secs(60);
-/// The longest a source's `Retry-After` holds every call back.
-const MAX_HOLD: Duration = Duration::from_secs(3600);
-
-/// Answers queries from one provider. Owns the request cache, the pacing
-/// of calls (one at a time, a gap between them), retries and call counts.
+/// Answers checks from the configured sources. Owns the request cache, the
+/// pacing of calls (one at a time per source, a gap between them), retries,
+/// caps and call counts.
 pub struct Engine {
-    provider: Box<dyn Provider>,
+    /// Freshest first.
+    sources: Vec<Paced>,
     db: SqlitePool,
-    last_call: Option<Instant>,
-    /// No call before this: the source asked to wait. It holds for every
-    /// trip, so the next trips wait instead of failing too.
-    not_before: Option<Instant>,
 }
 
-/// The quotes for a query and what they cost.
+/// What a check asks.
+pub struct Ask<'a> {
+    pub query: &'a Query,
+    /// The trip's sources in its order; None for the server's default.
+    pub chosen: Option<&'a [Source]>,
+    /// Round trips the trip already knows: price and dates.
+    pub known: &'a [(i64, DatePair)],
+    /// When each source was last asked for the trip, in Unix seconds.
+    pub last_tried: &'a HashMap<Source, i64>,
+    /// Why each source was skipped in the trip's last check, if it was.
+    pub last_skipped: &'a HashMap<Source, SkipReason>,
+}
+
+/// The options a check found and what each source did.
 #[derive(Debug, Default)]
-pub struct Fetched {
-    /// The cheapest quote per itinerary, inside the query.
+pub struct Checked {
+    /// Each source's cheapest option per route and departure day.
     pub quotes: Vec<Quote>,
-    /// Calls sent to the source, retries included.
+    /// The sources in the order they were asked.
+    pub report: Vec<SourceCheck>,
+    /// Calls sent, retries included.
     pub calls: u32,
     /// Requests answered from the cache.
     pub cached: u32,
+    /// The sources asked, answered or not: their per-trip interval starts.
+    pub tried: Vec<Source>,
 }
 
-#[derive(Debug, thiserror::Error)]
-pub enum QuoteError {
-    #[error(transparent)]
-    Source(#[from] FetchError),
-    #[error("database error")]
-    Database(#[from] sqlx::Error),
-}
-
-impl QuoteError {
-    pub fn failure(&self) -> CheckFailure {
-        match self {
-            Self::Source(error) => error.failure,
-            Self::Database(_) => CheckFailure::Internal,
+impl Checked {
+    /// Why the check failed: no source answered and one failed (the first
+    /// failure in order). None when a source answered, and when every
+    /// source was skipped for its caps: that is no new data, not a failure.
+    pub fn failure(&self) -> Option<CheckFailure> {
+        let answered = self
+            .report
+            .iter()
+            .any(|check| check.outcome == SourceOutcome::Answered);
+        if answered {
+            return None;
         }
+        self.report.iter().find_map(|check| check.failure)
     }
 }
 
 impl Engine {
-    pub fn new(provider: Box<dyn Provider>, db: SqlitePool) -> Self {
-        Self {
-            provider,
-            db,
-            last_call: None,
-            not_before: None,
+    pub fn new(mut providers: Vec<Box<dyn Provider>>, db: SqlitePool) -> Self {
+        providers.sort_by_key(|provider| provider.source());
+        providers.dedup_by_key(|provider| provider.source());
+        let sources = providers.into_iter().map(Paced::new).collect();
+        Self { sources, db }
+    }
+
+    /// The configured sources, freshest first: the default order.
+    pub fn sources(&self) -> Vec<Source> {
+        self.sources.iter().map(Paced::source).collect()
+    }
+
+    /// Asks the trip's sources in order. Each one is told the cheapest round
+    /// trips known so far, the ones found by the sources before it included,
+    /// so a source with a quota can spend it where prices are low.
+    pub async fn check(&mut self, ask: &Ask<'_>) -> Result<Checked, sqlx::Error> {
+        let mut checked = Checked::default();
+        let mut found = ask.known.to_vec();
+        for source in self.order(ask.chosen) {
+            let Some(paced) = self
+                .sources
+                .iter_mut()
+                .find(|paced| paced.source() == source)
+            else {
+                continue;
+            };
+            let promising = promising(&found, ask.query);
+            let ran = run::run(paced, &self.db, ask, &promising).await?;
+            found.extend(ran.quotes.iter().map(|quote| (quote.price, quote.dates())));
+            if ran.tried() {
+                checked.tried.push(source);
+            }
+            checked.calls += ran.calls;
+            checked.cached += ran.cached;
+            checked.report.push(ran.report);
+            checked.quotes.extend(ran.quotes);
         }
+        Ok(checked)
     }
 
-    pub fn provider_name(&self) -> &'static str {
-        self.provider.name()
-    }
-
-    /// Every quote for the query. A request the source refuses or answers
-    /// badly gives no quotes, and the rest are used: the query fails only
-    /// when every request did, or on a failure that would hit them all (the
-    /// source down or rate limiting, the token refused). Answers already
-    /// fetched stay cached either way.
-    pub async fn quotes(&mut self, query: &Query) -> Result<Fetched, QuoteError> {
-        let requests = self.provider.plan(query);
-        let mut fetched = Fetched::default();
-        let mut quotes = Vec::new();
-        let mut refused = Vec::new();
-        for request in &requests {
-            match self.answer(request, &mut fetched).await {
-                Ok(answer) => {
-                    quotes.extend(answer.into_iter().filter(|quote| query.accepts(quote)));
-                }
-                Err(QuoteError::Source(error)) if error.failure == CheckFailure::BadAnswer => {
-                    refused.push(error);
-                }
-                Err(error) => return Err(error),
+    /// The trip's sources that are configured, in its order, those without
+    /// a quota first. When it chose none of the configured ones, the
+    /// configured sources without a quota: a source that costs is asked
+    /// only for trips that chose it, or that take the default.
+    fn order(&self, chosen: Option<&[Source]>) -> Vec<Source> {
+        let mut order: Vec<&Paced> = Vec::new();
+        for source in chosen.unwrap_or_default() {
+            let paced = self.sources.iter().find(|paced| paced.source() == *source);
+            if let Some(paced) = paced
+                && !order.iter().any(|kept| kept.source() == *source)
+            {
+                order.push(paced);
             }
         }
-        if refused.len() == requests.len()
-            && let Some(error) = refused.pop()
-        {
-            return Err(error.into());
+        if order.is_empty() {
+            let free = |paced: &&Paced| chosen.is_none() || !paced.capped();
+            order = self.sources.iter().filter(free).collect();
         }
-        if let Some(error) = refused.first() {
-            warn!(
-                provider = self.provider.name(),
-                failed = refused.len(),
-                requests = requests.len(),
-                error = %error,
-                "price requests without a usable answer, the others used"
-            );
-        }
-        fetched.quotes = cheapest_per_itinerary(quotes);
-        Ok(fetched)
-    }
-
-    /// One request's quotes, from the cache or else from the source.
-    async fn answer(
-        &mut self,
-        request: &Request,
-        fetched: &mut Fetched,
-    ) -> Result<Vec<Quote>, QuoteError> {
-        let capabilities = self.provider.capabilities();
-        let cached = cache::fresh(&self.db, &request.cache_key, capabilities.fresh_for).await?;
-        if let Some(answer) = cached {
-            fetched.cached += 1;
-            return Ok(answer);
-        }
-        let answer = self.call(request, capabilities, &mut fetched.calls).await?;
-        cache::store(&self.db, &request.cache_key, &answer).await?;
-        Ok(answer)
-    }
-
-    /// One request, retried while the failure is temporary.
-    async fn call(
-        &mut self,
-        request: &Request,
-        capabilities: Capabilities,
-        calls: &mut u32,
-    ) -> Result<Vec<Quote>, FetchError> {
-        let mut attempt = 1;
-        loop {
-            self.pace(capabilities.min_call_gap).await;
-            *calls += 1;
-            debug!(cache_key = %request.cache_key, attempt, "price request");
-            let result = self.provider.fetch(request).await;
-            if let Some(wait) = result.as_ref().err().and_then(|error| error.retry_after) {
-                self.hold(wait);
-            }
-            match result {
-                Err(error) if error.is_temporary() && attempt < MAX_ATTEMPTS => {
-                    let wait = retry_wait(attempt, error.retry_after);
-                    warn!(
-                        provider = self.provider.name(),
-                        error = %error,
-                        wait_secs = wait.as_secs(),
-                        "price request failed, retrying"
-                    );
-                    sleep(wait).await;
-                    attempt += 1;
-                }
-                result => return result,
-            }
-        }
-    }
-
-    /// Waits until the gap since the last call has passed, and until the
-    /// source's last `Retry-After`.
-    async fn pace(&mut self, gap: Duration) {
-        let ready = self.last_call.map(|last| last + gap).max(self.not_before);
-        if let Some(ready) = ready {
-            sleep_until(ready).await;
-        }
-        self.last_call = Some(Instant::now());
-    }
-
-    fn hold(&mut self, wait: Duration) {
-        let until = Instant::now() + wait.min(MAX_HOLD);
-        self.not_before = self.not_before.max(Some(until));
+        order.sort_by_key(|paced| paced.capped());
+        order.into_iter().map(Paced::source).collect()
     }
 }
 
-fn retry_wait(attempt: u32, retry_after: Option<Duration>) -> Duration {
-    let backoff = FIRST_RETRY_WAIT.saturating_mul(3_u32.saturating_pow(attempt - 1));
-    retry_after.unwrap_or(backoff).min(MAX_RETRY_WAIT)
-}
-
-/// A city's airports answer for each other, so the same itinerary can come
-/// twice; the cheaper one stays.
-fn cheapest_per_itinerary(quotes: Vec<Quote>) -> Vec<Quote> {
-    let mut cheapest: BTreeMap<(String, String, Date, Date), Quote> = BTreeMap::new();
-    for quote in quotes {
-        let key = (
-            quote.origin.clone(),
-            quote.destination.clone(),
-            quote.departure_date,
-            quote.return_date,
-        );
-        if cheapest
-            .get(&key)
-            .is_none_or(|kept| quote.price < kept.price)
-        {
-            cheapest.insert(key, quote);
+/// The dates of known round trips inside the query, cheapest first, each
+/// once.
+fn promising(found: &[(i64, DatePair)], query: &Query) -> Vec<DatePair> {
+    let mut found: Vec<(i64, DatePair)> = found
+        .iter()
+        .copied()
+        .filter(|(_, dates)| query.accepts_dates(*dates))
+        .collect();
+    found.sort_unstable();
+    let mut pairs: Vec<DatePair> = Vec::new();
+    for (_, dates) in found {
+        if !pairs.contains(&dates) {
+            pairs.push(dates);
         }
     }
-    cheapest.into_values().collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn retries_wait_longer_each_time_and_respect_the_source() {
-        assert_eq!(retry_wait(1, None), Duration::from_secs(5));
-        assert_eq!(retry_wait(2, None), Duration::from_secs(15));
-        assert_eq!(retry_wait(1, Some(Duration::ZERO)), Duration::ZERO);
-        assert_eq!(
-            retry_wait(1, Some(Duration::from_secs(600))),
-            MAX_RETRY_WAIT
-        );
-    }
+    pairs
 }

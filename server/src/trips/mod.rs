@@ -2,6 +2,7 @@
 
 mod actions;
 mod handlers;
+mod immediate;
 mod input;
 mod model;
 mod prices;
@@ -17,7 +18,7 @@ use axum::extract::DefaultBodyLimit;
 use time::Date;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{config::Config, dates, money::Currency, providers::Capabilities, state::AppState};
+use crate::{config::Config, dates, money::Currency, providers::SourceSetup, state::AppState};
 
 pub const DEFAULT_INTERVAL_MINUTES: u32 = 360;
 /// What `CHECK_INTERVAL_MINUTES` may be: an hour to a week.
@@ -42,20 +43,27 @@ pub struct TripSettings {
     /// Whether a price source is configured; without one nothing is checked.
     pub price_source: bool,
     /// The shortest time between a trip's last check and Check now: as long
-    /// as the source's answers stay fresh, so Check now always asks anew.
+    /// as the sources' answers stay fresh, so Check now always asks anew.
     pub check_now_gap: Duration,
+    /// Every price source, configured or not.
+    pub sources: Vec<SourceSetup>,
 }
 
 impl TripSettings {
-    /// `source`: the capabilities of the configured price source, if any.
-    pub fn new(config: &Config, source: Option<Capabilities>) -> Self {
+    pub fn new(config: &Config, sources: Vec<SourceSetup>) -> Self {
         let defaults = Self::default();
+        let fresh_for = sources
+            .iter()
+            .filter(|setup| setup.off.is_none())
+            .map(|setup| setup.capabilities.fresh_for)
+            .min();
         Self {
             default_interval_minutes: config.check_interval_minutes,
             cheapest_options: config.cheapest_options,
             default_currency: config.default_currency,
-            price_source: source.is_some(),
-            check_now_gap: source.map_or(defaults.check_now_gap, |source| source.fresh_for),
+            price_source: fresh_for.is_some(),
+            check_now_gap: fresh_for.unwrap_or(defaults.check_now_gap),
+            sources,
         }
     }
 }
@@ -68,6 +76,7 @@ impl Default for TripSettings {
             default_currency: Currency::Eur,
             price_source: false,
             check_now_gap: Duration::from_secs(3600),
+            sources: Vec::new(),
         }
     }
 }

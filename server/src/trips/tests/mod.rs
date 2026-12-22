@@ -1,4 +1,5 @@
 mod limits;
+mod sources;
 
 use std::path::Path;
 
@@ -190,8 +191,8 @@ async fn a_new_search_starts_the_prices_over() {
     let trip = create(&app, &ada, madeira()).await;
     sqlx::query(
         "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, price_minor, currency, source, observed_at)
-        VALUES (1, 1, 'MXP', 'FNC', ?1, ?2, 14200, 'EUR', 'test', 0)",
+            return_date, price_minor, currency, source, observed_at, expires_at)
+        VALUES (1, 1, 'MXP', 'FNC', ?1, ?2, 14200, 'EUR', 'travelpayouts', 0, 0)",
     )
     .bind(day(31))
     .bind(day(36))

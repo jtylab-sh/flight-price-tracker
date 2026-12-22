@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO trips (user_id, name, trip_type, origins, destinations, earliest_departure,\n            latest_return, min_stay_days, max_stay_days, currency, check_interval_minutes, paused,\n            next_check_at, sources)\n        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, unixepoch() + ?13, ?15\n        WHERE (SELECT COUNT(*) FROM trips WHERE user_id = ?1) < ?14",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 15
+    },
+    "nullable": []
+  },
+  "hash": "019f90bb8b0edd5d02f91ed4f1d563ef500fbdf47d252b2031c3543eb374bed6"
+}

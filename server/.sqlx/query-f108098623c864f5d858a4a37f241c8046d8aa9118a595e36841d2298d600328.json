@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO source_usage (source, day, calls)\n        SELECT ?1, ?2, 1\n        WHERE (SELECT COALESCE(SUM(calls), 0) FROM source_usage\n                WHERE source = ?1 AND day >= ?3 AND day <= ?2) < ?4\n            AND (SELECT COALESCE(SUM(calls), 0) FROM source_usage\n                WHERE source = ?1 AND day = ?2)\n            < (?4 - (SELECT COALESCE(SUM(calls), 0) FROM source_usage\n                WHERE source = ?1 AND day >= ?3 AND day < ?2) + ?5 - 1) / ?5\n        ON CONFLICT (source, day) DO UPDATE SET calls = calls + 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "f108098623c864f5d858a4a37f241c8046d8aa9118a595e36841d2298d600328"
+}

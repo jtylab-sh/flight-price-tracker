@@ -8,6 +8,7 @@ use sqlx::SqlitePool;
 use tracing::info;
 
 use super::{
+    immediate,
     input::{NewTrip, TripChanges},
     model::{Trip, TripDetail},
     prices,
@@ -112,8 +113,8 @@ pub async fn create(
 }
 
 /// Changes a trip, pauses or resumes it. A new search (airports, dates,
-/// stay or currency) drops the trip's prices and is checked like a new trip.
-/// A trip that is over cannot be resumed.
+/// stay or currency) drops the trip's prices and is checked like a new trip;
+/// other sources are not a new search. A trip that is over cannot be resumed.
 #[utoipa::path(
     patch,
     path = "/api/trips/{id}",
@@ -197,7 +198,7 @@ async fn check_new_search(
     trip: &ValidTrip,
 ) -> Result<(), AppError> {
     if trip.new_search && may_check_now(state, user_id).await? {
-        store::check_soon(&state.db, user_id, id).await?;
+        immediate::check_soon(&state.db, user_id, id).await?;
     }
     state.checker.notify_one();
     Ok(())
@@ -209,7 +210,7 @@ async fn may_check_now(state: &AppState, user_id: i64) -> Result<bool, AppError>
     if !state.trips.price_source {
         return Ok(true);
     }
-    Ok(store::take_immediate_check(&state.db, user_id)
+    Ok(immediate::take_immediate_check(&state.db, user_id)
         .await?
         .is_ok())
 }
@@ -227,9 +228,11 @@ pub async fn detail(state: &AppState, user_id: i64, id: i64) -> Result<TripDetai
     let options = prices::options(&state.db, user_id, Some(id), dates::today()).await?;
     let cheapest: Vec<_> = options.into_iter().map(|(_, option)| option).collect();
     let history = prices::history(&state.db, user_id, id).await?;
+    let sources = prices::sources(&state.db, user_id, id).await?;
     Ok(TripDetail {
         trip: trip.into_trip(cheapest.first().cloned(), state.trips.price_source),
         cheapest,
         history,
+        sources,
     })
 }

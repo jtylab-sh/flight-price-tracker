@@ -14,8 +14,12 @@ same name, for example `--log-level debug`.
 | `LOG_FORMAT` | `pretty` (`json` in the image) | `pretty` for people, `json` for log collectors. |
 | `PUBLIC_URL` | none | The address people open, for example `https://flights.example.com`. Only needed when a reverse proxy rewrites the `Host` header: requests from this origin then still pass the cross-origin check. Alerts end with a link to the trip page when it is set (it has the Book button), else with the booking link. |
 | `APPRISE_URL` | none (`http://apprise:8000` in `compose.yaml`) | Where the [Apprise API](https://github.com/caronc/apprise-api) is, the service that sends alerts. Unset or empty: no alerts are sent, a warning is logged and Settings says so. Same URL rules as `TRAVELPAYOUTS_BASE_URL`. |
-| `TRAVELPAYOUTS_TOKEN` | none | API token of [Travelpayouts](https://www.travelpayouts.com/), the price source (free; in your account under Profile, API token). Without it the server runs and trips can be added, but no prices are checked and a warning is logged. Never logged. |
+| `TRAVELPAYOUTS_TOKEN` | none | API token of [Travelpayouts](https://www.travelpayouts.com/), a price source (free; in your account under Profile, API token). Never logged. Without any price source the server runs and trips can be added, but no prices are checked and a warning is logged. |
 | `TRAVELPAYOUTS_BASE_URL` | `https://api.travelpayouts.com` | Where the Travelpayouts API is. Meant for tests (a fake price source) and proxies; a path is kept, so `https://proxy.example/tp` works. The token is sent to this host, so point it only at a host you trust. Must be an `http` or `https` URL without a query or credentials (`user:password@` is refused). Redirects are not followed. |
+| `SERPAPI_KEY` | none | API key of [SerpApi](https://serpapi.com/), for Google Flights prices (in your account under Api Key; see [not confirmed yet](#serpapi-not-confirmed-yet)). Never logged and never part of a cache key; it is sent to `serpapi.com` only. |
+| `SERPAPI_MONTHLY_SEARCHES` | `250` | SerpApi searches the server may spend in a calendar month (UTC), 1 to 1000000. Set it to your plan's searches or fewer: the free plan has 250. |
+| `SERPAPI_TRIP_INTERVAL_HOURS` | `24` | Hours before SerpApi checks the same trip again, 1 to 720, whatever the trip's interval. The other sources follow the trip's interval. |
+| `RYANAIR_ENABLED` | `false` | `true` asks [Ryanair](https://www.ryanair.com/)'s public fare finder too. Its terms allow personal, non-commercial use only, so it is off unless you turn it on. No key. |
 | `CHECK_INTERVAL_MINUTES` | `360` | Minutes between price checks of a trip that does not choose its own interval, 60 to 10080. A trip can choose 1, 3, 6, 12 or 24 hours. |
 | `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps and shows, 1 to 20. |
 | `DEFAULT_CURRENCY` | `EUR` | Currency of new trips that do not choose one. One of AUD, BRL, CAD, CHF, CNY, CZK, DKK, EUR, GBP, HKD, HUF, ILS, INR, JPY, KRW, MXN, NOK, NZD, PLN, RON, SEK, SGD, THB, TRY, USD, ZAR. |
@@ -28,7 +32,7 @@ Logs go to stderr.
 
 ## Price checks
 
-With `TRAVELPAYOUTS_TOKEN` set, the server checks each trip every
+With a price source set, the server checks each trip every
 `CHECK_INTERVAL_MINUTES` (or the trip's own interval), one trip at a time,
 plus up to 5% so trips added together spread out. A trip whose window has
 passed (no stay of the shortest length can still leave) is over: it is not
@@ -41,19 +45,129 @@ immediate checks an hour; beyond them a new or changed trip waits for its
 normal schedule. An account has at most 50 trips, and a new search must start
 within 365 days. `GET /api/server` gives these limits to the web app.
 
-A failed check keeps the known prices and is retried after 15 minutes, then
-30, 60 and so on, never later than the trip's interval; "Check now" waits for
-that retry. A rate-limited or failing call to the source is retried twice
-within the check first, and when the source asks to wait (`Retry-After`), no
-trip calls it before then. A request the source refuses (one route or month)
-gives no prices and the rest of the check goes on. Answers are reused for an
-hour, so trips that ask the same thing (same route, month and stay range)
-share one call.
+A check fails only when no source answered and one of them failed; it then
+keeps the known prices and is retried after 15 minutes, then 30, 60 and so
+on, never later than the trip's interval; "Check now" waits for that retry.
+A rate-limited or failing call to a source is retried twice within the check
+first, unless it may have been billed (SerpApi), and when the source asks to
+wait (`Retry-After`), no trip calls it before then. A request the source refuses (one route or month) gives no
+prices and the rest of the check goes on. Answers are reused for an hour (a
+week for a Ryanair route without fares, a day for an empty month of a route
+with fares), so trips that ask the same thing share one call. An empty
+answer fails that call only.
 
-Travelpayouts reports prices that Aviasales users found in the last 48 hours,
-so they are a guide, not a quote: days nobody searched have no price, and the
-fare may have changed when you book. A price missing from one answer is kept
-until 48 hours after it was last seen.
+## Price sources
+
+| Source | Setting | Prices | Kept for | Limits |
+|---|---|---|---|---|
+| SerpApi (Google Flights) | `SERPAPI_KEY` | Google Flights at the time of the search | the trip interval of SerpApi plus 12 hours (36 by default), longer when the interval stretches | `SERPAPI_MONTHLY_SEARCHES` a month, one check per trip every `SERPAPI_TRIP_INTERVAL_HOURS` or more |
+| Ryanair | `RYANAIR_ENABLED` | a few hours old, Ryanair flights only | 24 hours | none |
+| Travelpayouts | `TRAVELPAYOUTS_TOKEN` | found by Aviasales users in the last 48 hours | 48 hours | none |
+
+A trip chooses which sources it asks (in the API, `sources`); by default
+every configured source. The sources without a quota (Ryanair,
+Travelpayouts) are asked first and SerpApi last, so its searches go to the
+dates the others found cheapest. A chosen source the server does not have is
+passed over; when the server has none of the trip's sources, the trip asks
+the server's sources without a quota, never SerpApi. Each source keeps its
+own prices, and the trip shows the cheapest per route and day; at the same
+price, the one seen last. A price missing from a source's answer is kept for
+that source's time above after it was last seen. The trip page tells which
+sources answered, which were skipped or held and why. Changing the sources
+is not a new search: prices, history and alerts stay. `GET /api/server`
+reports each source: configured or not, its caps, whether it is held and
+why, and when the month resets; the calls this month and today only to the
+admin.
+
+A source that asks to wait longer than a minute (`Retry-After`) is held for
+every trip until then, a day at most. A source whose answers cannot be read
+twice in a row is held for a day and logged as an error: its format may have
+changed. A redirect, or a page in place of data, holds a source for an hour:
+it blocks this server or moved.
+
+**Travelpayouts** prices are a guide, not a quote: days nobody searched have
+no price, and the fare may have changed when you book.
+
+**Ryanair** answers one route, one way, a month at a time, with the cheapest
+fare per day. Round trips are our combination of two one-way fares (the
+cheapest return within the stay range), not a fare Ryanair sells as one, and
+the booking link opens Ryanair's search for those dates. A route Ryanair does
+not fly gives no prices, and is not asked again for a week when no month
+asked had fares; an empty month of a route with fares (not on sale yet, or
+sold out) is asked again after a day. A trip in a currency Ryanair does not quote (it answers USD, for
+example, in euros) gets no Ryanair prices: the trip page says so, and
+Ryanair is not asked for that trip again until its search changes. A 401 or
+403 also holds Ryanair for an hour: it needs no key, so a refusal means it
+blocks this server. Its terms allow personal, non-commercial use only, which
+is why it is off until you turn it on.
+
+**SerpApi** searches cost money, so the server spends them deliberately:
+
+- Every search the server sends is counted, in the database, per UTC day.
+  SerpApi's documentation says failed searches are not billed, so a search
+  SerpApi reports as failed (an HTTP error, or `"status": "Error"`) is given
+  back; this is not confirmed (see below).
+- The month never goes over `SERPAPI_MONTHLY_SEARCHES`, and a day never over
+  its share: what the days before left of the month, divided by the days
+  left, rounded up (250 a month is 9 on 1 January). A quiet day leaves more
+  for the days after it, and the budget lasts until the month ends. Checks,
+  "Check now", new and changed trips spend from the same count.
+- SerpApi checks a trip at most once every `SERPAPI_TRIP_INTERVAL_HOURS`
+  (24 by default), counted from when it was last asked for the trip,
+  answered or not. This holds for "Check now" and after an edit too: a trip
+  whose search changes gets SerpApi prices when its interval allows; the
+  other sources answer meanwhile.
+- When the daily share cannot give every trip that uses SerpApi its turn,
+  the interval stretches until it can: trips times 3 searches, divided by
+  the daily share, in days. Its prices are kept as much longer, so they do
+  not vanish between turns. `GET /api/server` shows the interval in use.
+  The trips counted are those of every account, so one account with many
+  trips makes every trip wait longer for SerpApi. Accounts beyond the admin
+  arrive in a later version; a share per account is planned with them.
+- A check spends at most 3 searches. The first check of a trip, with no
+  prices known yet, reads Google's price calendar (one search covers 60
+  departure days, for the first origin and destination and the middle stay
+  length). Later checks search the 3 most promising date pairs the other
+  sources and earlier checks found, each covering every origin and
+  destination of the trip at once.
+- A failed search that was counted ends SerpApi's part of that check. A 429
+  holds it for a day: SerpApi answers it when the plan's searches are used
+  up, and also over its hourly limit, so a 429 of the hourly kind also
+  waits a day.
+- A capped source is skipped, and the trip's other sources answer.
+
+Example, Milan (MXP, LIN, BGY) to Madeira (FNC), 1 January to 28 March,
+5 to 7 days: the first check spends 2 searches (the calendar from MXP, for
+1 January to 1 March and 2 to 22 March), every later check 3, once a day,
+so about 93 searches a month for this trip. With the free plan's 250, two
+such trips fit. Three need 9 searches a day while the share is 8 on most
+days, so each trip's SerpApi interval stretches to about 27 hours; with six
+trips, to about 54. Every trip still gets its turn, and the searches last
+the month.
+
+When every source of a trip is capped or skipped, the check succeeds without
+new prices and the known prices stay.
+
+### SerpApi: not confirmed yet
+
+The SerpApi source is written from SerpApi's public documentation for the
+Google Flights and Google Flights Calendar engines, and its tests use
+answers built from that documentation. It has not been run against the real
+service. Not confirmed yet:
+
+- whether the price of a round trip search's first answer covers the whole
+  round trip, without the follow-up request with `departure_token`;
+- what `total_duration` measures (read as the outbound travel time);
+- whether `departure_id` and `arrival_id` take several airports separated by
+  commas;
+- what the calendar search answers for days without flights, and how many
+  days one search covers;
+- whether searches without results, and searches that fail, are billed;
+- what an invalid key and a used up quota answer;
+- which country Google prices for: no `gl` is sent, so it may price as for a
+  customer in the United States;
+- whether a round trip with several departure airports can come back to a
+  different airport than it left from.
 
 ## Alerts
 

@@ -8,12 +8,11 @@
 use serde::Deserialize;
 use serde_json::Value;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
-use tracing::warn;
 
-use super::NAME;
+use super::{CAPABILITIES, SOURCE};
 use crate::{
     money::Currency,
-    providers::{CheckFailure, FetchError, Quote},
+    providers::{CheckFailure, FetchError, Quote, answer::readable, http},
 };
 
 const BOOKING_SITE: &str = "https://www.aviasales.com";
@@ -48,7 +47,8 @@ struct Entry {
 }
 
 pub fn quotes(body: &[u8], currency: Currency, observed_at: i64) -> Result<Vec<Quote>, FetchError> {
-    let answer: Answer = serde_json::from_slice(body).map_err(|error| bad_answer(&error))?;
+    let answer: Answer =
+        serde_json::from_slice(body).map_err(|error| http::unreadable(SOURCE, &error))?;
     if !answer.success {
         let detail = "travelpayouts answered success: false";
         return Err(FetchError::new(CheckFailure::BadAnswer, detail));
@@ -64,21 +64,9 @@ pub fn quotes(body: &[u8], currency: Currency, observed_at: i64) -> Result<Vec<Q
         Value::Array(entries) => entries,
         _ => Vec::new(),
     };
-    let total = entries.len();
-    let quotes: Vec<Quote> = entries
-        .into_iter()
-        .filter_map(|entry| serde_json::from_value(entry).ok())
-        .filter_map(|entry| quote(entry, currency, observed_at))
-        .collect();
-    if total > 0 && quotes.is_empty() {
-        let detail = format!("none of the {total} travelpayouts entries is readable");
-        return Err(FetchError::new(CheckFailure::BadAnswer, detail));
-    }
-    let skipped = total - quotes.len();
-    if skipped > 0 {
-        warn!(skipped, total, "travelpayouts entries skipped");
-    }
-    Ok(quotes)
+    readable(SOURCE, entries, |entry: Value| {
+        quote(serde_json::from_value(entry).ok()?, currency, observed_at)
+    })
 }
 
 fn quote(entry: Entry, currency: Currency, observed_at: i64) -> Option<Quote> {
@@ -102,7 +90,8 @@ fn quote(entry: Entry, currency: Currency, observed_at: i64) -> Option<Quote> {
         duration_out_minutes: entry.duration_to,
         duration_back_minutes: entry.duration_back,
         observed_at,
-        source: NAME.to_owned(),
+        expires_at: observed_at.saturating_add(stale_after_secs()),
+        source: SOURCE,
         booking_url: entry
             .link
             .filter(|link| link.starts_with('/'))
@@ -125,7 +114,6 @@ fn designator(airline: Option<&str>, number: Value) -> Option<String> {
     }
 }
 
-fn bad_answer(error: &serde_json::Error) -> FetchError {
-    let detail = format!("unreadable travelpayouts answer: {error}");
-    FetchError::new(CheckFailure::BadAnswer, detail)
+fn stale_after_secs() -> i64 {
+    i64::try_from(CAPABILITIES.stale_after.as_secs()).unwrap_or(i64::MAX)
 }
