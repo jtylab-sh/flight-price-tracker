@@ -25,11 +25,12 @@ destinations, more accounts with passkeys, and access for AI agents.
   wait.
 - **Filters**: the most stops, the longest travel time each way, the
   weekdays to leave and come back on, and how many people travel (prices
-  per person, with about what the party pays). Settings keeps a list of
-  airlines you never want, for every trip, and can leave out every airline
-  on an official safety list (the EU Air Safety List). The lists are on for
-  the account made at setup on a new install; an upgraded install keeps them
-  off until they are turned on in Settings.
+  per person, with about what the party pays).
+- **Airlines you never want**: a list in Settings that applies to every
+  trip, plus a switch that leaves out every airline banned in the EU (the EU
+  Air Safety List, which the server refreshes every week). The switch
+  is on for the account made at setup on a new install; an upgraded install
+  keeps it off until it is turned on in Settings.
 - **Trips you control**: edit, pause, resume or delete a trip at any time.
 - **Best price and history**: each trip shows the cheapest options with
   their dates, flights, stops and travel time, a booking link, and a chart of
@@ -44,8 +45,9 @@ destinations, more accounts with passkeys, and access for AI agents.
 - **A weekly summary**: once a week, one message with each active trip's best
   price, how it moved since last week and its lowest so far. Settings can
   send it now to see it.
-- **Notifications per trip**: each trip has its own switches for new low
-  alerts and the weekly summary; Settings holds what a new trip starts with.
+- **Notifications per trip**: each trip chooses whether it sends new low
+  alerts and whether it is in the weekly summary; Settings holds what a new
+  trip starts with.
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
   SQLite file. The server talks only to the price sources you turn on, with
@@ -106,11 +108,31 @@ Say you live near Milan and want a week in Madeira this winter.
    booking link instead. Messages are in the language of your account,
    English or Italian.
 
+   Once a week (Mondays at 8:00 by default) you also get one summary of all
+   your trips: each best price, how it moved since last week and its lowest
+   so far. Each trip chooses which of the two it sends; Settings sets what a
+   new trip starts with and has "Send it now" to see the summary straight
+   away.
+
 On a phone it is the same app:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-phone-dark.png">
   <img alt="The trip page on a phone" src="docs/images/trip-phone-light.png" width="260">
+</picture>
+
+### Airlines you never want
+
+Block airlines by name in Settings and their prices are never shown or
+alerted on, in any trip. "Airlines banned in the EU" leaves out every
+airline on the EU Air Safety List as well. The server reads the list from
+the European Commission's site every week (by default) and uses a new copy
+only when it passes its checks (see
+[Safety lists](docs/configuration.md#safety-lists)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-airlines-dark.png">
+  <img alt="Settings, Airlines you never want: easyJet and Wizz Air blocked, a search for wizz offering Wizz Air Malta and Wizz Air UK, and Airlines banned in the EU ticked, covering 53 airlines, with the list's date and when it was last read" src="docs/images/settings-airlines-light.png" width="500">
 </picture>
 
 ### Where the prices come from
@@ -149,7 +171,7 @@ environment variables only (see [Configuration](#configuration)).
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-new-sources-dark.png">
-    <img alt="The Add trip form on a phone with Price sources set to Only the ones I pick: Ryanair and Travelpayouts ticked, Google Flights via SerpApi left out" src="docs/images/trip-new-sources-light.png" width="260">
+    <img alt="The Add trip form on a phone with Price sources set to Only the ones I pick: Ryanair and Travelpayouts ticked, Google Flights via SerpApi left out; below, the trip's notifications, New lowest price and Weekly summary, both ticked" src="docs/images/trip-new-sources-light.png" width="260">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-sources-dark.png">
