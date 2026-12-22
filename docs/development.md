@@ -244,7 +244,7 @@ at the root; the repository has none, and none is created. The first release
 is `0.1.0`.
 
 Merging the release pull request tags `vX.Y.Z`, creates the GitHub release
-with `compose.yaml` and `.env.example` attached, and builds the image from the
+with `compose.yaml` and the env file (as `env.example`) attached, and builds the image from the
 tag as `X.Y.Z`, `X.Y`, `X` (from 1.0 on) and `latest`.
 
 The release pull request is opened with the default `GITHUB_TOKEN`, and pull

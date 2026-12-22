@@ -57,8 +57,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Attach compose.yaml and .env.example
-        run: gh release upload "$TAG" compose.yaml .env.example
+      - name: Attach compose.yaml and env.example
+        # GitHub renames an asset that starts with a dot, so the env file is
+        # attached as `env.example`.
+        run: |
+          cp .env.example env.example
+          gh release upload "$TAG" compose.yaml env.example
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag }}
