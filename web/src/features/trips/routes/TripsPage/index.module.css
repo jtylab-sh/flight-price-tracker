@@ -1,15 +1,32 @@
+/* Phones: the globe between the title and the list, in this order on
+   screen and for the keyboard. */
 .page {
   display: grid;
+  grid-template-areas: "header" "globe" "content";
   gap: var(--space-5);
-  max-width: 48rem;
+  max-width: 80rem;
 }
 
 .header {
   display: flex;
+  grid-area: header;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.content {
+  display: grid;
+  grid-area: content;
+  gap: var(--space-5);
+}
+
+.globe {
+  display: grid;
+  grid-area: globe;
+  /* svh, not dvh: the globe keeps its size while the address bar slides. */
+  height: min(45svh, 20rem);
 }
 
 .list {
@@ -18,4 +35,22 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Wide screens: the list on the left, the globe beside it, kept in view. */
+@media (min-width: 900px) {
+  .page {
+    grid-template-areas: "header globe" "content globe";
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 40rem) minmax(18rem, 1fr);
+    align-items: start;
+  }
+
+  .globe {
+    position: sticky;
+    top: var(--space-4);
+    height: auto;
+    aspect-ratio: 1;
+    max-height: calc(100dvh - 8rem);
+  }
 }

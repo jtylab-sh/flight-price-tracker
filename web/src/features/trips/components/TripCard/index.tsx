@@ -13,10 +13,12 @@ interface Props {
   now: number;
   /** The user shows intent to open it: start loading the trip. */
   onIntent: () => void;
+  /** The pointer or the focus left it. */
+  onLeave: () => void;
 }
 
 /** One trip in the list; the whole card opens it. */
-export function TripCard({ trip, status, now, onIntent }: Props) {
+export function TripCard({ trip, status, now, onIntent, onLeave }: Props) {
   const t = useTranslations("trips");
   const text = useTripText();
   const format = useFormat();
@@ -30,6 +32,8 @@ export function TripCard({ trip, status, now, onIntent }: Props) {
             className={styles.link}
             onPointerEnter={onIntent}
             onFocus={onIntent}
+            onPointerLeave={onLeave}
+            onBlur={onLeave}
             onTouchStart={onIntent}
           >
             {trip.name ?? route}

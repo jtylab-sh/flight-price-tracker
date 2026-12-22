@@ -9,7 +9,13 @@ import type { IncomingHttpHeaders } from "node:http";
 import { cheapDay } from "./fake-ryanair.ts";
 import type { Reply } from "./fake-sources.ts";
 
-type Hop = [from: string, leaves: string, to: string, lands: string, flight: string];
+type Hop = [
+  from: string,
+  leaves: string,
+  to: string,
+  lands: string,
+  flight: string,
+];
 
 interface Itinerary {
   hops: Hop[];

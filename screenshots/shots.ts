@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import type { Language } from "../web/src/app/i18n/language.ts";
 import { searchAirline } from "./account.ts";
+import { clickArc, hoverTrip, MAP_HOST } from "./globe.ts";
 import { CATALOGS, fillTrip, pickSources, setFilters } from "./trip.ts";
 
 /**
@@ -24,6 +25,8 @@ export interface Shot {
    * picture, for a lower part of a page.
    */
   scrollTo?: (language: Language) => string;
+  /** Hosts the page cannot reach, as URL patterns, for this shot only. */
+  block?: string[];
 }
 
 /**
@@ -75,5 +78,23 @@ export const shots: Shot[] = [
     path: "/settings",
     stage: "with-trip",
     scrollTo: (language) => CATALOGS[language].sources.title,
+  },
+  {
+    name: "trips-hover",
+    path: "/trips",
+    stage: "with-trip",
+    prepare: hoverTrip,
+  },
+  {
+    name: "trips-arc-click",
+    path: "/trips",
+    stage: "with-trip",
+    prepare: clickArc,
+  },
+  {
+    name: "trips-offline",
+    path: "/trips",
+    stage: "with-trip",
+    block: [MAP_HOST],
   },
 ];

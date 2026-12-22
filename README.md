@@ -47,10 +47,13 @@ destinations, more accounts with passkeys, and access for AI agents.
 - **Notifications per trip**: each trip chooses whether it sends new low
   alerts and whether it is in the weekly summary; Settings holds what a new
   trip starts with.
+- **Your trips on a globe**: the Trips screen draws every trip as an arc
+  from its airports to its destinations; choose one to open the trip.
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
   SQLite file. The server talks only to the price sources you turn on, with
-  your own keys, and to Apprise.
+  your own keys, and to Apprise. The globe's map comes from OpenFreeMap,
+  loaded by your browser (see [The map](#the-map)).
 - **An open API**, described in [OpenAPI](docs/api.md).
 
 ## How it works
@@ -71,12 +74,12 @@ Say you live near Milan and want a week in Madeira this winter.
 2. **It checks the prices** every 6 hours and keeps the cheapest options. The
    first picture shows the best one now (LIN to FNC with TAP, 7 days, €98,
    from Google Flights), the runners-up from Ryanair and Travelpayouts and
-   the price history; the trip list shows the best price of every trip at a
-   glance.
+   the price history; the Trips screen shows the best price of every trip at
+   a glance, and each trip's route on a globe.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/images/trips-dark.png">
-     <img alt="The trip list with the Madeira trip and its best price per person" src="docs/images/trips-light.png" width="600">
+     <img alt="The Trips screen: the Madeira trip with its best price per person, and beside it a globe with arcs from Milan's three airports to Madeira" src="docs/images/trips-light.png" width="600">
    </picture>
 
 3. **It tells you when the price drops.** Add a notification address in
@@ -275,6 +278,17 @@ ones:
 All of them, with how checks and alerts behave:
 [docs/configuration.md](docs/configuration.md).
 
+### The map
+
+The globe on the Trips screen is drawn by your browser with map data from
+[OpenFreeMap](https://openfreemap.org) (`tiles.openfreemap.org`): the
+browser, not the server, downloads the map's style, tiles and fonts from
+there, so OpenFreeMap sees your IP address and which part of the world the
+globe shows. It gets nothing else: no trips, no account, no key, not even
+the app's address (the app sends no referrer). When it
+cannot be reached (offline, blocked by a firewall or an ad blocker) the
+Trips screen shows a plain disc instead of the map and works as before.
+
 ## Docs
 
 - [Configuration](docs/configuration.md): settings, price checks, alerts,
@@ -303,7 +317,12 @@ Safety List comes from the
 [European Commission](https://transport.ec.europa.eu/transport-themes/eu-air-safety-list_en),
 read by the server from the Commission's site (see
 [Safety lists](docs/configuration.md#safety-lists)); the version in the
-Official Journal of the European Union is the only authentic one.
+Official Journal of the European Union is the only authentic one. The globe
+is drawn with [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause) on
+[OpenFreeMap](https://openfreemap.org) tiles, &copy;
+[OpenMapTiles](https://www.openmaptiles.org), map data &copy;
+[OpenStreetMap](https://www.openstreetmap.org/copyright) contributors; the
+globe shows this credit too.
 
 ## License
 

@@ -511,7 +511,32 @@ come from one clock that ticks every half minute.
 
 The trip form, the chart and the airport list load only with the pages
 that use them, and the date range calendar only when its popover is about
-to open. Prices are in minor units as the server
+to open.
+
+The Trips page shows every trip as great-circle arcs on a globe
+(`ui/Globe`, MapLibre GL in globe projection) beside the list, or above it
+on a phone (above it in the tab order too). The globe takes arcs and
+labelled markers, each with a string id, highlights an id and reports
+which arc or marker was chosen; it knows nothing about trips. The list
+paints first next to a CSS disc. Once the browser is idle, MapLibre and its
+CSS (`ui/Globe/map.ts`) load as one chunk, MapLibre's worker as a file of
+its own, and the airport list, only when there are trips to place; the map
+fades in once it has drawn its content. Its style, tiles and fonts come
+from OpenFreeMap (`positron` in light mode, `dark` in dark mode), straight
+from the browser. `ui/Globe/style.ts` rewrites every style MapLibre loads
+(`transformStyle`): place names in the app's language, else in Latin
+letters, on one line; our arcs and markers in the colours of the design
+tokens. A theme or language switch loads the other style through the same
+transform, so the globe keeps drawing until the new one is in. Without
+WebGL 2, or when the style cannot be loaded, the disc stays and nothing
+else changes; a missing tile or font only leaves a gap. Hovering or
+focusing a trip in the list lights up its arcs, and clicking an arc opens
+the trip; the list stays the way to reach a trip from the keyboard. The
+canvas is a labelled stop in the tab order, where the arrow keys turn the
+globe. The camera is set, without animation, until the globe shows its
+content; after that, and once someone has moved it, it never moves by
+itself. A mouse drags it; the wheel zooms it with Ctrl (Cmd on a Mac), and
+on a touch screen it takes two fingers, so one finger scrolls the page. Prices are in minor units as the server
 stores them: 1 per yen or won, 100 per unit of any other currency. The form
 checks the server's rules with the limits `GET /api/server` publishes, and words problems by the server's own
 codes, so a refusal (`422` with `errors`, or a `409`/`429` with a `code`) is

@@ -1,0 +1,69 @@
+.globe {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-1);
+}
+
+.area {
+  position: relative;
+  min-height: 10rem;
+}
+
+/* The globe before (or without) the map: a shaded disc as big as the map's. */
+.area::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  height: 90%;
+  max-width: 90%;
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--md-sys-color-surface-container-high),
+    var(--md-sys-color-surface-container-highest) 70%
+  );
+  transition: opacity var(--md-sys-motion-duration-long);
+}
+
+/* Two classes: MapLibre's own CSS makes its container `position: relative`. */
+.area .map {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-duration-long);
+}
+
+.globe[data-globe="ready"] .area::before {
+  opacity: 0;
+}
+
+.globe[data-globe="ready"] .map {
+  opacity: 1;
+}
+
+/* The canvas takes the keyboard (arrow keys turn the globe); MapLibre clips
+   anything drawn outside it, so its focus ring is drawn inside. */
+.map :global(.maplibregl-canvas):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+/* The map data's credit, below the globe; only with the map. */
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-2);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-small);
+}
+
+.credit a {
+  color: inherit;
+}
+
+.globe:not([data-globe="ready"]) .credit {
+  visibility: hidden;
+}

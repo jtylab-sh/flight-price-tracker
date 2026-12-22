@@ -4,7 +4,7 @@
 // imports, the landing route (/ redirects to /trips) and the active catalog
 // (the larger one is counted). Every other lazy module is measured on its own,
 // as what it adds on top of the first load.
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 
 const manifest = JSON.parse(readFileSync("dist/.vite/manifest.json", "utf8"));
 const keys = Object.keys(manifest);
@@ -37,6 +37,19 @@ const formRoutes = [
   "src/features/trips/routes/EditTripPage/index.tsx",
 ];
 
+// The globe's map code (MapLibre and its CSS) loads after the first paint,
+// and its worker is a file of its own, copied by the build as it is.
+const globe = "src/ui/Globe/map.ts";
+const mapCss = manifest[globe]
+  ? [...withImports(globe)].flatMap((key) =>
+      (manifest[key].css ?? []).map((file) => `dist/${file}`),
+    )
+  : [];
+const otherCss = readdirSync("dist/assets")
+  .filter((file) => file.endsWith(".css"))
+  .map((file) => `dist/assets/${file}`)
+  .filter((file) => !mapCss.includes(file));
+
 const firstLoad = new Set();
 for (const key of [entry, landing, largestCatalog]) withImports(key, firstLoad);
 
@@ -47,7 +60,7 @@ export default [
     limit: "170 KB",
     gzip: true,
   },
-  { name: "All CSS", path: "dist/assets/*.css", limit: "25 KB", gzip: true },
+  { name: "CSS but the map's", path: otherCss, limit: "25 KB", gzip: true },
   ...keys
     .filter(
       (key) =>
@@ -55,10 +68,24 @@ export default [
     )
     .map((key) => ({
       name: `Lazy: ${key}`,
-      path: toFiles([...withImports(key)].filter((dep) => !firstLoad.has(dep))),
-      limit: formRoutes.includes(key) ? "106 KB" : "60 KB",
+      path: [
+        ...toFiles([...withImports(key)].filter((dep) => !firstLoad.has(dep))),
+        ...(key === globe ? mapCss : []),
+      ],
+      limit:
+        key === globe
+          ? "280 KB"
+          : formRoutes.includes(key)
+            ? "106 KB"
+            : "60 KB",
       gzip: true,
     })),
+  {
+    name: "Lazy: map worker",
+    path: "dist/assets/maplibre-gl-worker-*.mjs",
+    limit: "150 KB",
+    gzip: true,
+  },
   {
     name: "Lazy: airport data",
     path: manifest[airports] ? toFiles([airports]) : airports,

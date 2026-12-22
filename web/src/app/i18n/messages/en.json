@@ -47,7 +47,8 @@
     "noSourceBody": "Trips are saved, but their prices are not checked until the server has a price source. The admin sets one up in the server configuration.",
     "loadFailed": "Your trips could not be loaded.",
     "retry": "Try again",
-    "firstCheck": "First check {time}"
+    "firstCheck": "First check {time}",
+    "globe": "{count, plural, =0 {Globe} one {Globe with your trip} other {Globe with your # trips}}"
   },
   "tripForm": {
     "addTitle": "Add trip",
@@ -382,5 +383,10 @@
     "setupCode": "Setup code",
     "setupCodeHint": "The server writes it to its log when it starts, for example in docker compose logs.",
     "goToSignIn": "Go to sign-in"
+  },
+  "globe": {
+    "ctrlScroll": "Use Ctrl + scroll to zoom the globe",
+    "cmdScroll": "Use ⌘ + scroll to zoom the globe",
+    "twoFingers": "Use two fingers to move the globe"
   }
 }

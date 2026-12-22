@@ -75,6 +75,9 @@ async function settle(page: Page) {
 }
 
 async function take(page: Page, shot: Shot, variant: Variant) {
+  for (const url of shot.block ?? []) {
+    await page.route(url, (route) => route.abort());
+  }
   await page.goto(shot.path);
   await page.getByRole("heading", { level: 1 }).waitFor();
   await shot.prepare?.(page, variant.language);
@@ -92,6 +95,15 @@ async function take(page: Page, shot: Shot, variant: Variant) {
       });
   }
   await settle(page);
+  // The globe draws after the rest (WebGL in software here, tiles from
+  // OpenFreeMap): wait until it has drawn, or given up and left its
+  // placeholder.
+  await page.locator('[data-globe="loading"]').waitFor({ state: "detached" });
+  if ((await page.locator('[data-globe="failed"]').count()) > 0) {
+    console.warn(
+      `${shot.name}.${variantName(variant)}: the globe did not draw`,
+    );
+  }
   const landed = new URL(page.url()).pathname;
   if (landed !== shot.path) {
     throw new Error(`${shot.name}: ${shot.path} redirected to ${landed}`);
@@ -109,6 +121,7 @@ async function take(page: Page, shot: Shot, variant: Variant) {
   if (variantName(variant) === variantName(MAIN_VARIANT)) {
     files.push(await shoot(fileName(shot, variant, true), true));
   }
+  await page.unrouteAll();
   return files;
 }
 
@@ -141,7 +154,10 @@ async function main() {
   if (!setupCode) throw new Error("SETUP_CODE is not set");
   await mkdir(OUT_DIR, { recursive: true });
   await mkdir(TRACES_DIR, { recursive: true });
-  const browser = await chromium.launch();
+  // WebGL in software, for the globe: the runner has no GPU.
+  const browser = await chromium.launch({
+    args: ["--enable-unsafe-swiftshader"],
+  });
   try {
     const files = await captureStage(browser, "first-run");
     await inContext(browser, MAIN_VARIANT, "create-admin", (page) =>

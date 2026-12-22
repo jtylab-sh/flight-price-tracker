@@ -47,7 +47,8 @@
     "noSourceBody": "I viaggi vengono salvati, ma i prezzi non vengono controllati finché il server non ha una fonte di prezzi. La configura l'amministratore nelle impostazioni del server.",
     "loadFailed": "Non è stato possibile caricare i tuoi viaggi.",
     "retry": "Riprova",
-    "firstCheck": "Primo controllo {time}"
+    "firstCheck": "Primo controllo {time}",
+    "globe": "{count, plural, =0 {Globo} one {Globo con il tuo viaggio} other {Globo con i tuoi # viaggi}}"
   },
   "tripForm": {
     "addTitle": "Aggiungi viaggio",
@@ -382,5 +383,10 @@
     "setupCode": "Codice di configurazione",
     "setupCodeHint": "Il server lo scrive nel suo log all'avvio, per esempio in docker compose logs.",
     "goToSignIn": "Vai all'accesso"
+  },
+  "globe": {
+    "ctrlScroll": "Usa Ctrl + rotellina per ingrandire il globo",
+    "cmdScroll": "Usa ⌘ + rotellina per ingrandire il globo",
+    "twoFingers": "Usa due dita per spostare il globo"
   }
 }

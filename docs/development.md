@@ -326,7 +326,9 @@ Every screen is taken in light and dark, English and Italian, on a desktop
 `trips-empty.dark.it.phone.png`. Light, English, desktop also gets a
 full-page picture, `<screen>.light.en.desktop.full.png`. Pictures are
 taken at a fixed size and time zone, with reduced motion, from the top of
-the page, once requests and the web font have finished loading. The page's
+the page, once requests and the web font have finished loading and the globe has
+drawn (Chromium draws WebGL in software there, with the real OpenFreeMap
+tiles) or given up; the log names any picture where it gave up. The page's
 clock stands still at the start of the run, and the trip's dates are a fixed
 number of days after it, so only the dates shown change from run to run.
 
@@ -353,7 +355,12 @@ before the picture, in the language of each variant, as `trip-new` does to
 fill in the form, and `scrollTo` names a heading (in the variant's
 language) to bring to the top of the picture, for a lower part of a page,
 as `trip-sources` does; a form section's legend works too
-(`trip-new-sources`). The page must have an `h1`, and the capture fails if
+(`trip-new-sources`). `block` lists URL patterns the page cannot reach,
+for that shot only: `trips-offline` blocks the map host to show the Trips
+page without its map. `screenshots/globe.ts` holds what the globe shots do
+(`trips-hover` points at a trip to light up its arcs; `trips-arc-click`
+clicks the arc at the globe's centre and fails the run unless the trip
+opens). The page must have an `h1`, and the capture fails if
 the app redirects away from `path`. The `web` workflow typechecks the
 script on pull requests; run the screenshot workflow on the branch to see
 the pictures.

@@ -59,9 +59,7 @@ export async function pickSources(page: Page, language: Language) {
   await page
     .getByRole("option", { name: text.tripForm.sourcesChosen, exact: true })
     .click();
-  await page
-    .locator("label", { hasText: text.sources.names.serpapi })
-    .click();
+  await page.locator("label", { hasText: text.sources.names.serpapi }).click();
   await page.getByRole("heading", { level: 1 }).click();
 }
 
