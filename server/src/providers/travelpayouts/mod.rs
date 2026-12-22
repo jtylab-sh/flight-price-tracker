@@ -2,6 +2,8 @@
 //! in the last days, cached on their side, so dates nobody searched are
 //! missing. One `grouped_prices` call per origin, destination and departure
 //! month gives the cheapest round trip of each departure day in a stay range.
+//! Explore asks `prices_for_dates` without a destination: every round trip
+//! leaving one airport in a month, any destination and stay.
 
 mod answer;
 
@@ -14,7 +16,7 @@ use url::Url;
 use super::{
     Answer, BoxFuture, Capabilities, DatePair, FetchError, Provider, Query, Request, Source, http,
 };
-use crate::{config, dates, error::BoxError};
+use crate::{config, dates, error::BoxError, money::Currency};
 
 const SOURCE: Source = Source::Travelpayouts;
 /// Their limit is 600 calls a minute; one a second stays far below it. Their
@@ -27,6 +29,9 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     stale_after: Duration::from_secs(48 * 3600),
     limits: None,
 };
+/// The most fares an Explore answer holds (their documented maximum);
+/// beyond it the dearest are cut.
+pub const ANYWHERE_LIMIT: usize = 1000;
 /// A 429 blocks the token for the rest of the minute.
 const RATE_LIMIT_WAIT: Duration = Duration::from_secs(60);
 
@@ -34,6 +39,7 @@ pub struct Travelpayouts {
     client: Client,
     token: HeaderValue,
     endpoint: Url,
+    anywhere: Url,
 }
 
 impl Travelpayouts {
@@ -41,12 +47,48 @@ impl Travelpayouts {
         let mut token = HeaderValue::from_str(token)?;
         token.set_sensitive(true);
         let client = http::client()?;
-        let endpoint = config::base_url(base_url).join("aviasales/v3/grouped_prices")?;
+        let base_url = config::base_url(base_url);
+        let endpoint = base_url.join("aviasales/v3/grouped_prices")?;
+        let anywhere = base_url.join("aviasales/v3/prices_for_dates")?;
         Ok(Self {
             client,
             token,
             endpoint,
+            anywhere,
         })
+    }
+
+    /// Every round trip from `origin` leaving in `month`, cheapest first, to
+    /// any destination with any return date, `ANYWHERE_LIMIT` at most;
+    /// Malpensa had 465 for February 2027.
+    pub(super) fn anywhere(
+        &self,
+        origin: &str,
+        month: Date,
+        currency: Currency,
+        direct: bool,
+    ) -> Request {
+        let month = format!("{}-{:02}", month.year(), u8::from(month.month()));
+        let code = currency.code().to_lowercase();
+        let mut url = self.anywhere.clone();
+        url.query_pairs_mut()
+            .append_pair("origin", origin)
+            .append_pair("departure_at", &month)
+            .append_pair("one_way", "false")
+            .append_pair("sorting", "price")
+            .append_pair("limit", &ANYWHERE_LIMIT.to_string())
+            .append_pair("currency", &code);
+        let mut cache_key = format!("travelpayouts:prices_for_dates:{origin}:{month}:{code}");
+        if direct {
+            url.query_pairs_mut().append_pair("direct", "true");
+            cache_key.push_str(":direct");
+        }
+        Request {
+            cache_key,
+            url,
+            currency,
+            dates_only: false,
+        }
     }
 
     fn request(&self, origin: &str, destination: &str, month: Date, query: &Query) -> Request {
@@ -79,7 +121,7 @@ impl Travelpayouts {
         }
     }
 
-    async fn get(&self, request: &Request) -> Result<Answer, FetchError> {
+    pub(super) async fn get(&self, request: &Request) -> Result<Answer, FetchError> {
         let response = self
             .client
             .get(request.url.clone())

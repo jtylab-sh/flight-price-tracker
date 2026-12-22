@@ -8,6 +8,7 @@ use url::Url;
 use crate::{
     alerts::{Notifier, Schedule},
     auth::Auth,
+    providers::Explorer,
     trips::TripSettings,
 };
 
@@ -23,6 +24,8 @@ pub struct AppState {
     pub notifier: Option<Arc<Notifier>>,
     /// When the weekly summary goes out.
     pub digest: Arc<Schedule>,
+    /// Explore's prices; none without Travelpayouts.
+    pub explorer: Option<Arc<Explorer>>,
 }
 
 impl AppState {
@@ -34,6 +37,7 @@ impl AppState {
             checker: Arc::default(),
             notifier: None,
             digest: Arc::default(),
+            explorer: None,
         }
     }
 
@@ -47,6 +51,13 @@ impl AppState {
     pub fn with_digest(self, digest: Schedule) -> Self {
         Self {
             digest: Arc::new(digest),
+            ..self
+        }
+    }
+
+    pub fn with_explorer(self, explorer: Option<Explorer>) -> Self {
+        Self {
+            explorer: explorer.map(Arc::new),
             ..self
         }
     }

@@ -9,7 +9,7 @@ use time::{Date, OffsetDateTime, Time};
 use utoipa::ToSchema;
 
 use super::{
-    Capabilities, Hold, Provider, Source, holds,
+    Capabilities, Explorer, Hold, Provider, Source, holds,
     ryanair::{self, Ryanair},
     serpapi::{self, Serpapi},
     travelpayouts::{self, Travelpayouts},
@@ -26,6 +26,8 @@ pub struct Setup {
     pub providers: Vec<Box<dyn Provider>>,
     /// Every source, freshest first.
     pub sources: Vec<SourceSetup>,
+    /// Explore's prices; None without Travelpayouts.
+    pub explorer: Option<Explorer>,
 }
 
 /// One source as configured.
@@ -106,6 +108,7 @@ pub fn configured(config: &Config) -> Result<Setup, BoxError> {
     let serpapi_key = secret(config.serpapi_key.as_ref());
     let travelpayouts_token = secret(config.travelpayouts_token.as_ref());
     let mut providers: Vec<Box<dyn Provider>> = Vec::new();
+    let mut explorer = None;
     if let Some(key) = serpapi_key {
         let base_url = &config.serpapi_base_url;
         providers.push(Box::new(Serpapi::new(key, base_url, searches)?));
@@ -116,6 +119,7 @@ pub fn configured(config: &Config) -> Result<Setup, BoxError> {
     if let Some(token) = travelpayouts_token {
         let base_url = &config.travelpayouts_base_url;
         providers.push(Box::new(Travelpayouts::new(token, base_url)?));
+        explorer = Some(Explorer::new(token, base_url)?);
     }
     let off = |on: bool, why: SourceOff| (!on).then_some(why);
     let sources = vec![
@@ -138,7 +142,11 @@ pub fn configured(config: &Config) -> Result<Setup, BoxError> {
             capabilities: travelpayouts::CAPABILITIES,
         },
     ];
-    Ok(Setup { providers, sources })
+    Ok(Setup {
+        providers,
+        sources,
+        explorer,
+    })
 }
 
 /// A secret that is set and not blank.

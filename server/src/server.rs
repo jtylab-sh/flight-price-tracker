@@ -35,7 +35,8 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
     let settings = TripSettings::new(config, setup.sources);
     let mut state = AppState::new(db.clone(), config.public_url.as_ref())
         .with_trips(settings)
-        .with_digest(schedule);
+        .with_digest(schedule)
+        .with_explorer(setup.explorer);
     match &config.apprise_url.0 {
         Some(apprise_url) => {
             let notifier = Notifier::new(apprise_url, config.public_url.as_ref())?;

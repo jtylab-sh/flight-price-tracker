@@ -10,10 +10,15 @@ use super::*;
 use crate::{
     airports,
     money::Currency,
-    providers::{Cause, CheckFailure, http::MAX_BODY_BYTES, testing::madeira},
+    providers::{Cause, CheckFailure, Quote, http::MAX_BODY_BYTES, testing::madeira},
 };
 
 pub const SAMPLE: &str = include_str!("../../../tests/fixtures/travelpayouts/grouped_prices.json");
+
+/// The quotes of a Travelpayouts answer, read as `fetch` reads it.
+pub fn quotes(body: &str, currency: Currency) -> Vec<Quote> {
+    answer::quotes(body.as_bytes(), currency, 0).unwrap()
+}
 
 fn provider(base_url: &str) -> Travelpayouts {
     Travelpayouts::new("test-token", &Url::parse(base_url).unwrap()).unwrap()
@@ -47,6 +52,31 @@ fn the_example_trip_needs_nine_requests() {
         .collect();
     assert_eq!(query, expected);
     assert_eq!(first.url.path(), "/aviasales/v3/grouped_prices");
+}
+
+#[test]
+fn explore_asks_every_destination_of_a_month() {
+    let provider = provider("https://api.travelpayouts.com/");
+    let request = provider.anywhere("MXP", date!(2027 - 02 - 01), Currency::Gbp, true);
+
+    let query: Vec<(String, String)> = request.url.query_pairs().into_owned().collect();
+    let pairs: Vec<(&str, &str)> = query
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
+    let expected = [
+        ("origin", "MXP"),
+        ("departure_at", "2027-02"),
+        ("one_way", "false"),
+        ("sorting", "price"),
+        ("limit", "1000"),
+        ("currency", "gbp"),
+        ("direct", "true"),
+    ];
+    assert_eq!(pairs, expected);
+    assert_eq!(request.url.path(), "/aviasales/v3/prices_for_dates");
+    let key = "travelpayouts:prices_for_dates:MXP:2027-02:gbp:direct";
+    assert_eq!(request.cache_key, key);
 }
 
 #[test]

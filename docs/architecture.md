@@ -42,6 +42,7 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   bound the calls one account can cause. `GET /api/server` returns them with
   the validation limits, so the web app never hard-codes them.
 - **Price checker** (`checker/`): see below.
+- **Explore** (`explore/`): see below.
 - **Alerts** (`alerts/`): see below.
 
 ### Price sources
@@ -136,6 +137,60 @@ the source's format shows as failed checks, and then as a hold.
   Written from SerpApi's public documentation, not yet run against the real
   service: what is not confirmed is listed in
   [configuration](configuration.md#serpapi-not-confirmed-yet).
+
+### Explore
+
+`GET /api/explore` answers "where can I go cheaply": the cheapest round trip
+to every destination from a few airports, leaving in one month, for a stay
+range, in the server's currency. Only Travelpayouts answers that in one call
+(`providers/explore.rs`): `prices_for_dates` without a destination or return
+date gives every round trip from one airport in the month, any destination,
+any stay, cheapest first. It returns 1000 fares at most and cuts the dearest
+beyond that, which is logged as a warning (Malpensa had 465 in a month). One
+call per origin airport: a city code (`MIL`) gives fewer fares per airport
+than its airports one by one. The source has no stay filter, so
+`explore/search.rs` keeps the fares that leave in the month (today or later)
+with a stay in range, from the asked airports, under the highest price,
+direct when asked, that pass the account's blocked airlines and safety lists
+(`trips::left_out`, applied by `Filters::passes` as for trips), and then the
+cheapest per destination airport: at the same price the earlier departure,
+then the code. Each answer is checked before it is cached (`providers/explore.rs`):
+both airports of a fare upper case and in `data/airports.json` (or the fare
+is dropped), and an airline code, flight number or booking link of the
+wrong shape dropped (an airline dropped is unknown: left out once any
+airline is blocked); an answer with fares but none kept is refused as a
+changed format, like any unreadable answer.
+
+- **What the prices are**: Travelpayouts' cached fares, found by Aviasales
+  users over the last days (in a check on 2026-12-22, up to 7 days old), not
+  a live search. A destination or date nobody searched is missing.
+  `observedAt` is when this server asked.
+- **Cache**: answers go into the request cache (`price_cache`) under their
+  own key (airport, month, currency, direct), reused for an hour
+  (Travelpayouts' `fresh_for`), whoever asks. The stay, price and blocked
+  airlines are applied after the cache, so changing them never calls the
+  source. Identical searches at the same time make one call: each key has
+  a lock, and whoever waited for it reads the cache, or gets the failure
+  when that call failed (kept only while searches wait, never a hold). The
+  answer carries an ETag.
+- **Apart from the checker**: Explore calls from the request, with its own
+  client and no pacing or retries, so it never waits for a check or delays
+  one. At most two Explore calls run at once for the whole server, so a
+  script cannot spend the shared token's 600 calls a minute. Its calls are
+  counted in `source_usage` with the checker's (Travelpayouts has no cap).
+- **Holds and failures**: a held source is not asked; a call whose answer
+  says to wait (`Retry-After`, short or long) or finds us blocked holds the
+  source for that long (a long wait or a block as a check would,
+  `pacing::hold_for`), for the checker too. A search waits 20 seconds for
+  the source at most. The answer is then a
+  `503` without a `code` (new codes would need words in the web app first),
+  its `detail` saying whether Travelpayouts is missing, held or did not
+  answer, with `Retry-After` when known. Every airport of the search is
+  asked to the end, so the answers that came are cached and a retry asks
+  only the airport that failed. Two unreadable answers in a row do not hold
+  the source from Explore (the checker counts those).
+- **Not in it**: Ryanair (its round trip fare finder is another endpoint and
+  answer shape, not small on top of the existing client), SerpApi (it costs).
 
 ### Filters and passengers
 

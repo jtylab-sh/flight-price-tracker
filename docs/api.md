@@ -21,7 +21,8 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 - Every response carries an `x-request-id` header. The same id is on the
   server's log lines for that request.
 - API responses are `Cache-Control: private`. Reads that can be large or
-  are polled (`GET /api/trips`, `GET /api/trips/{id}`, `GET /api/server`)
+  are polled (`GET /api/trips`, `GET /api/trips/{id}`, `GET /api/server`,
+  `GET /api/explore`)
   send a weak `ETag` and answer `304 Not Modified` to a matching
   `If-None-Match`.
 - JSON fields are camelCase. Dates are `YYYY-MM-DD` calendar dates; times are
@@ -56,6 +57,7 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 | `PUT /api/me/notifications` | Changes the notification settings and answers like the `GET`; a field left out stays as it is. `urls` replaces the account's notification URLs (a URL given twice kept once; an empty list removes them) and clears `lastFailure`; `newLowAlerts` and `weeklyDigest` set what a new trip starts with, and change no existing trip. |
 | `POST /api/me/notifications/test` | Sends a test message to each of the account's URLs on its own: `200 {"delivered": true, "error": null}`, or `delivered: false` with the last `error`: `unreachable` (no connection to Apprise), `refused` (Apprise cannot use a URL) or `failed` (a service did not take it or did not answer within 30 s). Delivered to every URL, it clears `lastFailure`, as saving the URLs does. `409` with `alerts_off` or `no_notification_urls`; `429 test_sent_recently` within 30 seconds of the last test or summary sent now. |
 | `POST /api/me/notifications/digest` | Sends the account's weekly summary now, as it would be at this moment; it does not count as the week's. Answers like the test, with the same limit (one test or summary every 30 seconds, `429 test_sent_recently`); `409` with `alerts_off`, `no_notification_urls` or `no_active_trips` (no trip that is active, not paused or over, has the weekly summary on, or there is no trip). |
+| `GET /api/explore` | Where to go cheaply: the cheapest round trip to each destination airport from `origins` (IATA codes joined by commas, at most 12), leaving in `month` (`YYYY-MM`), with a stay of `minStayDays` to `maxStayDays`, optionally at most `maxPrice` (minor units) and `direct=true`. Cheapest first, one option per destination, in the trip options' shape (`origin`, `destination`, dates, `price`, `airline`, `airlineName`, stops, travel times, `source`, `bookingUrl`, `observedAt`), in the server's currency. The account's blocked airlines and safety lists apply. Prices are Travelpayouts' cached fares (found by Aviasales users over the last days, not a live search), reused for an hour. `503` without a `code` when the server has no Travelpayouts (see `sources` in `GET /api/server`), when it is held (it asked to wait or refused us; Explore holds it too, for checks as well) or when it did not answer (or not within 20 seconds), `detail` saying which, with `Retry-After` when known; the source returns 1000 fares per airport at most, the dearest cut beyond; `400` for a missing or malformed parameter; `422` for broken rules (see below). |
 | `GET /api/airlines` | Every airline in service as `{code, name}`, sorted by code, for choosing blocked ones. Sent with an ETag and cached a day: it changes only with a new server version. |
 | `GET /api/me/blocked-airlines` | The account's blocked airlines and the official safety lists, `{"airlines": [{"code": "FR", "name": "Ryanair"}], "safetyLists": [{"id": "eu", "date": "2026-12-11", "airlines": 53, "link": "https://...", "checkedAt": "2026-12-22T09:00:00Z", "failingSince": null, "on": true}]}`, with an ETag. `name` is null for an airline no longer in `GET /api/airlines`. Each list the server keeps a copy of: the date of the official file it was made from, how many of its airlines have an IATA code (the ones left out), the official page, the last read of the official file that was used (null before the first or with the refresh off), since when reads could not be used (null when the last one was; the stored copy still applies), and whether the account leaves its airlines out (on for an account made since the lists came, off for older ones). |
 | `PUT /api/me/blocked-airlines` | Changes them and answers like the `GET`; a field left out stays as it is. `airlines` replaces the block list (codes in any case, each kept once, an empty list for none); `safetyLists` the lists turned on (`["eu"]`, an empty list for none). What the account leaves out is the block list plus every airline on the lists turned on. When that changes, every trip of the account that is not over starts again, like a new search: the unpaused ones are due at once, without using the account's immediate checks, and a trip that had a price sends no "tracking started" alert. `422` with `field` `airlines` and `unknown_airline` for a code neither in `GET /api/airlines` nor already blocked; an unknown list is refused like any malformed body. |
@@ -137,6 +139,19 @@ rule as `field` and `code`:
 | No control characters in names | `name` | `control_characters` |
 | A new search still has a trip that leaves today or later | `latestReturn` | `in_the_past` |
 | A new search starts within 365 days | `earliestDeparture` | `too_far_ahead` |
+
+### Explore rules
+
+| Rule | `field` | `code` |
+|---|---|---|
+| At least one origin | `origins` | `required` |
+| Known airports (IATA codes, any case) | `origins` | `unknown_airport` |
+| At most 12 origins | `origins` | `too_many` |
+| Stays of 1 to 30 days | `minStayDays`, `maxStayDays` | `out_of_range` |
+| The longest stay not shorter than the shortest | `maxStayDays` | `shorter_than_min` |
+| A month that is not over | `month` | `in_the_past` |
+| A month that starts within 365 days | `month` | `too_far_ahead` |
+| A highest price above 0 | `maxPrice` | `out_of_range` |
 
 ### Notification URL rules
 

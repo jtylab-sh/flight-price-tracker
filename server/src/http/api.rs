@@ -17,6 +17,7 @@ use super::{csrf, health};
 use crate::{
     alerts, auth,
     error::{AppError, BoxError},
+    explore,
     state::AppState,
     trips,
 };
@@ -48,6 +49,7 @@ fn documented() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .routes(routes!(health::health))
         .merge(auth::routes())
         .merge(trips::routes())
+        .merge(explore::routes())
         .merge(alerts::routes())
         .split_for_parts()
 }

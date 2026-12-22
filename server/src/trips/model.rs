@@ -5,8 +5,9 @@ use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
 
 use crate::{
+    airlines, dates,
     money::{Currency, Money},
-    providers::{CheckFailure, Filters, Query, Source, SourceCheck, Weekday, Weekdays},
+    providers::{CheckFailure, Filters, Query, Quote, Source, SourceCheck, Weekday, Weekdays},
 };
 
 /// Only round trips for now.
@@ -155,6 +156,32 @@ pub struct PriceOption {
     /// When this server last fetched this price from the source.
     #[serde(with = "time::serde::rfc3339")]
     pub observed_at: OffsetDateTime,
+}
+
+impl From<Quote> for PriceOption {
+    fn from(quote: Quote) -> Self {
+        let airline_name = quote.airline.as_deref().and_then(airlines::name);
+        Self {
+            origin: quote.origin,
+            destination: quote.destination,
+            departure_date: quote.departure_date,
+            return_date: quote.return_date,
+            price: Money {
+                amount: quote.price,
+                currency: quote.currency,
+            },
+            airline: quote.airline,
+            airline_name: airline_name.map(str::to_owned),
+            flight_number: quote.flight_number,
+            stops_out: quote.stops_out,
+            stops_back: quote.stops_back,
+            duration_out_minutes: quote.duration_out_minutes,
+            duration_back_minutes: quote.duration_back_minutes,
+            source: quote.source,
+            booking_url: quote.booking_url,
+            observed_at: dates::instant(quote.observed_at),
+        }
+    }
 }
 
 #[derive(Debug, Serialize, ToSchema)]

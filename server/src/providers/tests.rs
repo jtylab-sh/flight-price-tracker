@@ -174,3 +174,22 @@ async fn a_pair_the_source_refuses_does_not_fail_the_others() {
     let checked = check(&mut engine, &linate).await;
     assert_eq!(checked.failure(), Some(CheckFailure::BadAnswer));
 }
+
+#[test]
+fn long_waits_and_blocks_hold_the_source() {
+    use std::time::Duration;
+
+    use super::{Cause, FetchError, pacing::hold_for};
+    let limited = |secs| FetchError {
+        retry_after: Some(Duration::from_secs(secs)),
+        ..FetchError::new(CheckFailure::RateLimited, "429")
+    };
+    let hours = |hours: u64| Some(Duration::from_secs(hours * 3600));
+    assert_eq!(hold_for(&limited(60)), None, "waited for");
+    assert_eq!(hold_for(&limited(3600)), hours(1));
+    assert_eq!(hold_for(&limited(7 * 86_400)), hours(24), "a day at most");
+    let blocked = FetchError::new(CheckFailure::RateLimited, "302").caused(Cause::Blocked);
+    assert_eq!(hold_for(&blocked), hours(1));
+    let failed = FetchError::new(CheckFailure::SourceError, "500");
+    assert_eq!(hold_for(&failed), None);
+}

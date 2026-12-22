@@ -76,6 +76,10 @@ pub enum Field {
     Urls,
     /// The blocked airlines.
     Airlines,
+    /// Explore's month.
+    Month,
+    /// Explore's highest price.
+    MaxPrice,
 }
 
 /// The rules of `/api/server`'s limits and of the trip rules in `docs/api.md`.
@@ -126,6 +130,10 @@ impl Violation {
                 "the longest travel time must be 60 to 2880 minutes"
             }
             (Field::Passengers, Rule::OutOfRange) => "a trip is for 1 to 9 passengers",
+            (Field::Origins, Rule::TooMany) => "explore takes at most 12 origins",
+            (Field::Month, Rule::InThePast) => "the month is over",
+            (Field::Month, Rule::TooFarAhead) => "the month must start within 365 days",
+            (Field::MaxPrice, Rule::OutOfRange) => "the highest price must be above 0",
             _ => self.code.message(),
         }
     }

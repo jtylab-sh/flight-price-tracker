@@ -7,6 +7,7 @@ mod config;
 mod dates;
 mod db;
 mod error;
+mod explore;
 mod healthcheck;
 mod http;
 mod money;

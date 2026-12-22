@@ -457,6 +457,185 @@
         ]
       }
     },
+    "/api/explore": {
+      "get": {
+        "tags": [
+          "explore"
+        ],
+        "summary": "The cheapest round trip to each destination from these airports,\nleaving in the month, cheapest first. The prices are Travelpayouts':\nfares Aviasales users found in the last days, not a live search, so a\ndestination or a date nobody searched is missing. The account's blocked\nairlines and safety lists apply as they do to trips. Answers are reused\nfor an hour, whoever asked.",
+        "operationId": "explore",
+        "parameters": [
+          {
+            "name": "origins",
+            "in": "query",
+            "description": "IATA codes of the airports to leave from, any case, joined by\ncommas: `MXP,LIN,BGY`. At most 12.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "MXP,LIN,BGY"
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "description": "The month to leave in, `YYYY-MM`: not over, and starting within 365\ndays. The way back may be in the next month.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}$"
+            },
+            "example": "2027-02"
+          },
+          {
+            "name": "minStayDays",
+            "in": "query",
+            "description": "Days from departure to return, 1 to 30.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 30,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "maxStayDays",
+            "in": "query",
+            "description": "The longest stay, 1 to 30 days, not shorter than `minStayDays`.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 30,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "maxPrice",
+            "in": "query",
+            "description": "The most a round trip may cost per person, in minor units of the\nserver's currency (cents: 15000 is 150.00 EUR).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "direct",
+            "in": "query",
+            "description": "Direct flights only, both ways.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "The ETag of an earlier answer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One option per destination airport, cheapest first",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Changes when the answer does"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceOption"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Same as the answer with the ETag in `If-None-Match`"
+          },
+          "400": {
+            "description": "A parameter is missing or malformed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Values break rules (`errors` says which)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server has no Travelpayouts (`sources` in `GET /api/server`), it is held (it asked to wait or refused us) or it did not answer: `detail` says which, `Retry-After` when known",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Seconds until the hold ends, or the wait the source asked for; sent when known"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -1911,7 +2090,9 @@
           "maxTravelMinutes",
           "passengers",
           "urls",
-          "airlines"
+          "airlines",
+          "month",
+          "maxPrice"
         ]
       },
       "Health": {

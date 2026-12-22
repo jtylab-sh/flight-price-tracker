@@ -9,11 +9,13 @@ mod model;
 mod prices;
 mod row;
 mod store;
-mod validate;
+pub mod validate;
 
 #[cfg(test)]
 mod tests;
 
+pub use blocked::left_out;
+pub use model::PriceOption;
 pub use prices::best as best_prices;
 pub use store::forget_airlines;
 

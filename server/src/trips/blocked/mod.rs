@@ -158,6 +158,13 @@ pub async fn list_airlines(_user: CurrentUser, headers: HeaderMap) -> Result<Res
     Ok(response)
 }
 
+/// What an account leaves out: its blocked airlines and those of the
+/// safety lists it turned on.
+pub async fn left_out(db: &SqlitePool, user_id: i64) -> Result<Vec<String>, sqlx::Error> {
+    let lists = safety_lists::load(db).await?;
+    Ok(choice::load(db, user_id).await?.left_out(&lists))
+}
+
 /// The signed-in account's blocked airlines and safety lists.
 #[utoipa::path(
     get,

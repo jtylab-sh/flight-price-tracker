@@ -15,7 +15,11 @@ use super::{
     Answer, BoxFuture, Capabilities, CheckFailure, DatePair, FetchError, Limits, Provider, Query,
     Quote, Request, Source,
 };
-pub use super::{query::tests::madeira, travelpayouts::tests::SAMPLE};
+pub use super::{
+    explore::checked_quote,
+    query::tests::madeira,
+    travelpayouts::tests::{SAMPLE, quotes as travelpayouts_quotes},
+};
 
 /// Travelpayouts at a mock server's address.
 pub fn travelpayouts(base_url: &str) -> Box<dyn Provider> {

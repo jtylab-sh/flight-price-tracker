@@ -4,6 +4,7 @@ mod csrf;
 pub mod etag;
 mod health;
 mod path;
+mod query;
 mod static_files;
 
 use std::path::Path;
@@ -24,6 +25,7 @@ use tracing::{Span, field::Empty};
 pub use api::write_spec;
 pub use body::JsonBody;
 pub use path::Id;
+pub use query::QueryParams;
 
 use crate::state::AppState;
 

@@ -7,6 +7,7 @@
 mod answer;
 mod cache;
 mod engine;
+mod explore;
 mod filters;
 mod finish;
 mod fit;
@@ -37,6 +38,7 @@ use utoipa::ToSchema;
 
 pub use answer::{Answer, DatePair, Leg};
 pub use engine::{Ask, Checked, Engine};
+pub use explore::Explorer;
 pub use filters::{Filters, Weekday, Weekdays};
 pub use holds::Hold;
 pub use query::{Query, Quote};

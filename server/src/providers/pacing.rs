@@ -135,7 +135,7 @@ impl Paced {
         match error.cause {
             Cause::Currency => return Ok(Stop::Skipped(SkipReason::Currency)),
             Cause::Blocked => {
-                self.hold(db, BLOCKED_HOLD, error.failure).await?;
+                hold(db, self.source(), BLOCKED_HOLD, error.failure).await?;
                 return Ok(Stop::Failed(error));
             }
             Cause::Unreadable => {
@@ -143,7 +143,7 @@ impl Paced {
                 if self.unreadable >= UNREADABLE_IN_A_ROW {
                     let provider = self.source().as_str();
                     error!(provider, error = %error, "price source unreadable, held for a day");
-                    self.hold(db, UNREADABLE_HOLD, error.failure).await?;
+                    hold(db, self.source(), UNREADABLE_HOLD, error.failure).await?;
                     return Ok(Stop::Failed(error));
                 }
             }
@@ -180,18 +180,28 @@ impl Paced {
             self.not_before = self.not_before.max(Some(until));
             return Ok(());
         }
-        self.hold(db, wait.min(MAX_HOLD), reason).await
+        hold(db, self.source(), wait.min(MAX_HOLD), reason).await
     }
+}
 
-    async fn hold(
-        &self,
-        db: &SqlitePool,
-        wait: Duration,
-        reason: CheckFailure,
-    ) -> Result<(), sqlx::Error> {
-        let secs = i64::try_from(wait.as_secs()).unwrap_or(i64::MAX);
-        holds::set(db, self.source(), dates::now().saturating_add(secs), reason).await
-    }
+/// The hold for the whole server a failure asks for, as a check sets it: a
+/// `Retry-After` too long to wait for, or a source that blocks us. Explore,
+/// which calls without waiting, sets the same holds.
+pub fn hold_for(error: &FetchError) -> Option<Duration> {
+    let long = error.retry_after.filter(|wait| *wait > MAX_RETRY_WAIT);
+    let blocked = (error.cause == Cause::Blocked).then_some(BLOCKED_HOLD);
+    long.map(|wait| wait.min(MAX_HOLD)).max(blocked)
+}
+
+/// Holds `source` for `wait` from now.
+pub async fn hold(
+    db: &SqlitePool,
+    source: Source,
+    wait: Duration,
+    reason: CheckFailure,
+) -> Result<(), sqlx::Error> {
+    let secs = i64::try_from(wait.as_secs()).unwrap_or(i64::MAX);
+    holds::set(db, source, dates::now().saturating_add(secs), reason).await
 }
 
 /// A temporary failure of its own (not a block, not a currency the source

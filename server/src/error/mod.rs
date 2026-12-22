@@ -37,6 +37,13 @@ pub enum AppError {
     Busy,
     #[error("{}", .0.message())]
     Conflict(Refusal),
+    /// A price source this request needs is missing, failed or is held;
+    /// `retry_after` when it is known when to try again.
+    #[error("{detail}")]
+    Unavailable {
+        detail: &'static str,
+        retry_after: Option<Duration>,
+    },
     #[error("{}", .reason.message())]
     TooSoon {
         reason: Refusal,
@@ -121,7 +128,7 @@ impl AppError {
             Self::Throttled { .. } | Self::TooSoon { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::Invalid(_) | Self::Rules(_) => StatusCode::UNPROCESSABLE_ENTITY,
             Self::BadBody { status, .. } => *status,
-            Self::Busy => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Busy | Self::Unavailable { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::Database(_) | Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -130,7 +137,8 @@ impl AppError {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let status = self.status();
-        if status.is_server_error() {
+        // A source that failed is logged where it failed, as a warning.
+        if status.is_server_error() && !matches!(self, Self::Unavailable { .. }) {
             tracing::error!(error = ?self, "request failed");
         }
         let retry_after = match &self {
@@ -138,6 +146,9 @@ impl IntoResponse for AppError {
                 Some(retry_after.as_millis().div_ceil(1000))
             }
             Self::Busy => Some(5),
+            Self::Unavailable { retry_after, .. } => {
+                retry_after.map(|wait| wait.as_millis().div_ceil(1000))
+            }
             _ => None,
         };
         let detail = self.to_string();

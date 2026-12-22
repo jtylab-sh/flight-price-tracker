@@ -118,7 +118,7 @@ fn once_each(sources: Vec<Source>) -> Vec<Source> {
     kept
 }
 
-fn add(broken: &mut Vec<Violation>, field: Field, code: Rule) {
+pub fn add(broken: &mut Vec<Violation>, field: Field, code: Rule) {
     let violation = Violation { field, code };
     if !broken.contains(&violation) {
         broken.push(violation);
@@ -126,7 +126,7 @@ fn add(broken: &mut Vec<Violation>, field: Field, code: Rule) {
 }
 
 /// Upper case, without repeats; every code must be a known airport.
-fn known_airports(field: Field, codes: &[String], broken: &mut Vec<Violation>) -> Vec<String> {
+pub fn known_airports(field: Field, codes: &[String], broken: &mut Vec<Violation>) -> Vec<String> {
     if codes.is_empty() {
         add(broken, field, Rule::Required);
     }
