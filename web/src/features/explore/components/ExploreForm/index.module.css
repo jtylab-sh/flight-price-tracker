@@ -1,0 +1,13 @@
+/* Two columns where they fit, one on a phone. */
+.form {
+  /* The whole width of the page's header, under the title. */
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: var(--space-5) var(--space-3);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}

@@ -10,6 +10,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { Language } from "../../app/i18n/language";
 import type { Theme } from "../../app/theme/theme";
+import { logger } from "../../lib/logger";
 import {
   arcFeatures,
   contentPoints,
@@ -60,6 +61,8 @@ export interface GlobeOptions {
   onFail: (error: unknown) => void;
   onSelectArc: (id: string) => void;
   onSelectMarker: (id: string) => void;
+  /** The pointer is on a marker (its id), or left the last one (null). */
+  onHoverMarker: (id: string | null) => void;
 }
 
 export interface Globe {
@@ -76,10 +79,11 @@ export function createGlobe(
   let view = initial;
   let styleLoaded = false;
   let removed = false;
-  // The camera is set only until the globe shows its content or someone
-  // moves it: it never moves by itself after that.
+  // The camera frames the content each time it changes, and on a resize,
+  // until someone moves the globe: then it never moves by itself again.
   let touched = false;
-  let framed = false;
+  let framed = contentKey(view);
+  let hovered: string | null = null;
 
   // Centred on the content, else on the browser's time zone; the whole
   // globe in view.
@@ -126,9 +130,14 @@ export function createGlobe(
   });
   map.once("load", options.onReady);
   // Only a style that cannot load is fatal; a missing tile or glyph is not,
-  // and a later style that fails leaves the current one in place.
+  // and a later style that fails leaves the current one in place (a dark
+  // app over a light map), which is worth a line in the log.
   map.on("error", ({ error }) => {
-    if (styleLoaded) return;
+    if (styleLoaded) {
+      if (isStyleRequest(error))
+        logger.warn("map style switch failed", { theme: view.theme, error });
+      return;
+    }
     remove();
     options.onFail(error);
   });
@@ -160,6 +169,18 @@ export function createGlobe(
     });
   };
   onChoose(MARKER_HITS, options.onSelectMarker, () => view.selectable.markers);
+  const hover = (id: string | null) => {
+    if (id === hovered) return;
+    hovered = id;
+    options.onHoverMarker(id);
+  };
+  map.on("mousemove", MARKER_HITS, ({ features }) => {
+    const id: unknown = features?.[0]?.properties.id;
+    hover(typeof id === "string" ? id : null);
+  });
+  map.on("mouseleave", MARKER_HITS, () => {
+    hover(null);
+  });
   // A marker at the end of an arc wins over the arc.
   onChoose(
     ARC_HITS,
@@ -182,9 +203,10 @@ export function createGlobe(
         void source(ARCS)?.setData(arcFeatures(next.arcs));
       if (previous.markers !== next.markers)
         void source(MARKERS)?.setData(markerFeatures(next.markers));
-      if (!touched && !framed) {
+      const content = contentKey(next);
+      if (!touched && content !== framed) {
+        framed = content;
         map.jumpTo(camera());
-        framed = contentPoints(next.arcs, next.markers).length > 0;
       }
       // The same transform runs on the new style: our layers stay.
       if (previous.theme !== next.theme || previous.language !== next.language)
@@ -197,6 +219,14 @@ export function createGlobe(
     remove,
   };
 }
+
+/** What the camera frames: every place of the content, in order. */
+const contentKey = ({ arcs, markers }: GlobeView) =>
+  JSON.stringify(contentPoints(arcs, markers));
+
+/** Whether a failure is the download of one of our styles. */
+const isStyleRequest = (error: object) =>
+  "url" in error && Object.values(STYLES).some((url) => url === error.url);
 
 /** The design tokens' colours in the current theme, as MapLibre takes them. */
 function tokenColors(container: HTMLElement): Colors {

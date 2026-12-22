@@ -99,6 +99,21 @@ export const newTripForm = (defaults?: NotifyChoices): TripFormValues => ({
     : null,
 });
 
+/**
+ * Navigation state that opens Add trip with some fields filled in, as
+ * Explore does, and where its Cancel goes back to.
+ */
+export interface TripStart {
+  trip: Partial<TripFormValues>;
+  cancelTo: string;
+}
+
+/** The start a navigation asked for, or null. */
+export const tripStart = (state: unknown): TripStart | null =>
+  typeof state === "object" && state !== null && "trip" in state
+    ? (state as TripStart)
+    : null;
+
 function checkDestinations(
   { origins, destinations }: TripFormValues,
   limits: TripLimits,

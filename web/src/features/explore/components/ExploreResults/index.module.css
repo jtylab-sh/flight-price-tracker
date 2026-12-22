@@ -1,0 +1,10 @@
+/* The first answer on its way: rows as tall as the ranking's. */
+.skeleton {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.row {
+  height: 3.5rem;
+  border-radius: var(--md-sys-shape-corner-large);
+}

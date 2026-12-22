@@ -14,12 +14,15 @@ export function OptionRow({
   option,
   passengers,
   now,
+  seen = true,
 }: {
   option: PriceOption;
   /** The trip's party: above 1, what it pays shows under the price. */
   passengers: number;
   /** From `useNow`, for when the option was seen. */
   now: number;
+  /** Say where and when it was seen; off where the page says it once. */
+  seen?: boolean;
 }) {
   const t = useTranslations("trip");
   const text = useTripText();
@@ -41,7 +44,7 @@ export function OptionRow({
             option.stopsOut === null ? null : text.stops(option.stopsOut),
             // A paired round trip names Ryanair in its source already.
             isPair(option) ? null : (option.airlineName ?? option.airline),
-            sourceText.seen(option, now),
+            seen ? sourceText.seen(option, now) : null,
           ])}
         </span>
       </div>

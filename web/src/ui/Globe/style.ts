@@ -127,6 +127,8 @@ function overlayLayers({
       source: MARKERS,
       layout: {
         "text-field": ["get", "label"],
+        // Labels that would collide are left out: the lowest rank is placed first.
+        "symbol-sort-key": ["get", "rank"],
         // A font both OpenFreeMap styles use, so its glyphs exist.
         "text-font": ["Noto Sans Regular"],
         "text-size": 12,

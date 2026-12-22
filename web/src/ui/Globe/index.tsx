@@ -21,6 +21,8 @@ interface Props {
   onArcSelect?: (id: string) => void;
   /** Makes markers choosable. */
   onMarkerSelect?: (id: string) => void;
+  /** The pointer is on a marker (its id), or left it (null). */
+  onMarkerHover?: (id: string | null) => void;
   /** The content is still coming: the placeholder stays, so nothing jumps. */
   pending?: boolean;
 }
@@ -45,6 +47,7 @@ export function Globe({
   highlighted = null,
   onArcSelect,
   onMarkerSelect,
+  onMarkerHover,
   pending = false,
 }: Props) {
   const t = useTranslations("globe");
@@ -69,6 +72,9 @@ export function Globe({
   const currentView = useEffectEvent(() => view);
   const selectArc = useEffectEvent((id: string) => onArcSelect?.(id));
   const selectMarker = useEffectEvent((id: string) => onMarkerSelect?.(id));
+  const hoverMarker = useEffectEvent((id: string | null) =>
+    onMarkerHover?.(id),
+  );
   const fail = useEffectEvent((error: unknown) => {
     logger.warn("globe unavailable", { error });
     setMapState("failed");
@@ -95,6 +101,7 @@ export function Globe({
           onFail: fail,
           onSelectArc: selectArc,
           onSelectMarker: selectMarker,
+          onHoverMarker: hoverMarker,
         });
         setGlobe(created);
       })

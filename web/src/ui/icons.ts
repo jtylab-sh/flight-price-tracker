@@ -28,4 +28,6 @@ export { default as refresh } from "@material-symbols/svg-400/rounded/refresh.sv
 export { default as schedule } from "@material-symbols/svg-400/rounded/schedule.svg?path";
 export { default as settings } from "@material-symbols/svg-400/rounded/settings.svg?path";
 export { default as settingsFill } from "@material-symbols/svg-400/rounded/settings-fill.svg?path";
+export { default as travelExplore } from "@material-symbols/svg-400/rounded/travel_explore.svg?path";
+export { default as travelExploreFill } from "@material-symbols/svg-400/rounded/travel_explore-fill.svg?path";
 export { default as sync } from "@material-symbols/svg-400/rounded/sync.svg?path";

@@ -6,6 +6,7 @@
   "nav": {
     "label": "Main",
     "trips": "Trips",
+    "explore": "Explore",
     "settings": "Settings"
   },
   "theme": {
@@ -49,6 +50,36 @@
     "retry": "Try again",
     "firstCheck": "First check {time}",
     "globe": "{count, plural, =0 {Globe} one {Globe with your trip} other {Globe with your # trips}}"
+  },
+  "explore": {
+    "title": "Explore",
+    "honest": "Fares that other travellers found over the last days, as Travelpayouts had them when we asked {when, select, now {a moment ago} other {{time}}}. Not a live search: track a destination to have its prices checked properly.",
+    "from": "Leave from",
+    "month": "Month",
+    "maxPrice": "Highest price",
+    "maxPriceHint": "Round trip, per person. Leave empty for any price.",
+    "ranking": "Cheapest destinations",
+    "globe": "{count, plural, =0 {Globe} one {Globe with one destination and its price} other {Globe with # destinations and their prices}}",
+    "track": "Track this trip",
+    "trackHint": "Opens Add trip filled in with these airports, the stay and a travel window from {start} to {end}, so trips leaving late in the month fit, and so do some leaving early the next month. Check it and save.",
+    "badAddress": "Part of this address could not be read, so those choices are back to their usual values.",
+    "noOriginsTitle": "Where do you leave from?",
+    "noOriginsBody": "Choose your airports, and the cheapest places to go in that month show up here.",
+    "nothingTitle": "Nothing found",
+    "nothingBody": "No fares match this search. Try another month, a longer stay, a higher price or flights with stops.",
+    "noSourceTitle": "Explore needs Travelpayouts",
+    "noSourceBody": "Its prices come only from Travelpayouts, which this server does not have. The admin sets it up with a free token in {setting}.",
+    "noSourceDocs": "How to set it up",
+    "unavailableTitle": "Travelpayouts is not answering",
+    "unavailableBody": "It is down, slow, or asked us to wait a little.",
+    "retryAt": "Try again {time}.",
+    "refusedTitle": "This search cannot be run",
+    "refusedBody": "The server refused it. Check the airports, the month and the stay.",
+    "refusedFields": "The server refused {fields}.",
+    "fieldName": "“{field}”",
+    "tooManyOrigins": "At most {max} airports: remove one to add another.",
+    "loadFailed": "The destinations could not be loaded.",
+    "retry": "Try again"
   },
   "tripForm": {
     "addTitle": "Add trip",

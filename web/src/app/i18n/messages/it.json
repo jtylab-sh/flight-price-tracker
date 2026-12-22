@@ -6,6 +6,7 @@
   "nav": {
     "label": "Principale",
     "trips": "Viaggi",
+    "explore": "Esplora",
     "settings": "Impostazioni"
   },
   "theme": {
@@ -49,6 +50,36 @@
     "retry": "Riprova",
     "firstCheck": "Primo controllo {time}",
     "globe": "{count, plural, =0 {Globo} one {Globo con il tuo viaggio} other {Globo con i tuoi # viaggi}}"
+  },
+  "explore": {
+    "title": "Esplora",
+    "honest": "Tariffe trovate da altri viaggiatori negli ultimi giorni, come le aveva Travelpayouts quando gliele abbiamo chieste {when, select, now {poco fa} other {{time}}}. Non è una ricerca dal vivo: segui una destinazione per farne controllare davvero i prezzi.",
+    "from": "Partenza da",
+    "month": "Mese",
+    "maxPrice": "Prezzo massimo",
+    "maxPriceHint": "Andata e ritorno, a persona. Lascia vuoto per qualsiasi prezzo.",
+    "ranking": "Le mete più economiche",
+    "globe": "{count, plural, =0 {Globo} one {Globo con una destinazione e il suo prezzo} other {Globo con # destinazioni e i loro prezzi}}",
+    "track": "Segui questo viaggio",
+    "trackHint": "Apre Aggiungi viaggio compilato con questi aeroporti, la durata e un periodo dal {start} al {end}, così ci stanno i viaggi che partono a fine mese e anche alcuni che partono all'inizio del mese dopo. Controllalo e salvalo.",
+    "badAddress": "Una parte di questo indirizzo non si legge, quindi quelle scelte tornano ai valori consueti.",
+    "noOriginsTitle": "Da dove parti?",
+    "noOriginsBody": "Scegli i tuoi aeroporti e qui compaiono le mete più economiche di quel mese.",
+    "nothingTitle": "Nessun risultato",
+    "nothingBody": "Nessuna tariffa per questa ricerca. Prova un altro mese, una durata più lunga, un prezzo più alto o voli con scali.",
+    "noSourceTitle": "Esplora ha bisogno di Travelpayouts",
+    "noSourceBody": "I suoi prezzi arrivano solo da Travelpayouts, che questo server non ha. Chi amministra il server lo configura con un token gratuito in {setting}.",
+    "noSourceDocs": "Come configurarlo",
+    "unavailableTitle": "Travelpayouts non risponde",
+    "unavailableBody": "Non è raggiungibile, è lento o ci ha chiesto di aspettare un po'.",
+    "retryAt": "Riprova {time}.",
+    "refusedTitle": "Questa ricerca non si può fare",
+    "refusedBody": "Il server l'ha rifiutata. Controlla gli aeroporti, il mese e la durata.",
+    "refusedFields": "Il server ha rifiutato {fields}.",
+    "fieldName": "«{field}»",
+    "tooManyOrigins": "Al massimo {max} aeroporti: togline uno per aggiungerne un altro.",
+    "loadFailed": "Non è stato possibile caricare le destinazioni.",
+    "retry": "Riprova"
   },
   "tripForm": {
     "addTitle": "Aggiungi viaggio",

@@ -328,7 +328,13 @@ full-page picture, `<screen>.light.en.desktop.full.png`. Pictures are
 taken at a fixed size and time zone, with reduced motion, from the top of
 the page, once requests and the web font have finished loading and the globe has
 drawn (Chromium draws WebGL in software there, with the real OpenFreeMap
-tiles) or given up; the log names any picture where it gave up. The page's
+tiles) or given up; the log names any picture where it gave up. The map
+host is asked once per URL for the whole run: the capture keeps its
+answers in memory and serves them to every picture (`mapFromMemory` in
+`screenshots/globe.ts`), so a slow host costs one wait, not one per
+picture, and an answer that failed is asked again next time. The run
+still needs OpenFreeMap for that first fetch of each style, tile and
+font: when it is down, the pictures show the globe's placeholder disc. The page's
 clock stands still at the start of the run, and the trip's dates are a fixed
 number of days after it, so only the dates shown change from run to run.
 
@@ -346,11 +352,16 @@ screen:
 { name: "trip-new", path: "/trips/new", stage: "signed-in" },
 ```
 
+`path` may carry a query, as `explore-nothing` does
+(`/explore?price=1`).
+
 `stage` says when it is taken: `first-run` (no account yet), `signed-out`,
-`signed-in` (no trips yet) or `with-trip` (after the capture adds the Madeira
+`signed-in` (no trips yet), `with-trip` (after the capture adds the Madeira
 trip, id 1, through the Add trip page, with filters: at most 1 stop, up to
 8 hours each way, leaving on a Tuesday, Thursday or Friday, for 2
-passengers). A shot can also `prepare` the page
+passengers) or `held` (last, after the Explore check below: the fake
+Travelpayouts has asked to wait an hour, so the server holds it for every
+later search and check). A shot can also `prepare` the page
 before the picture, in the language of each variant, as `trip-new` does to
 fill in the form, and `scrollTo` names a heading (in the variant's
 language) to bring to the top of the picture, for a lower part of a page,
@@ -360,7 +371,15 @@ for that shot only: `trips-offline` blocks the map host to show the Trips
 page without its map. `screenshots/globe.ts` holds what the globe shots do
 (`trips-hover` points at a trip to light up its arcs; `trips-arc-click`
 clicks the arc at the globe's centre and fails the run unless the trip
-opens). The page must have an `h1`, and the capture fails if
+opens), and `screenshots/explore.ts` what the Explore shots do
+(`explore-chosen` chooses the cheapest destination). After every picture,
+the capture checks that Explore turns a destination into a trip: it opens
+Explore with its defaults (the Madeira trip's airports, next month, 5 to 7
+days) and direct only, chooses the cheapest destination, follows "Track
+this trip", checks that Add trip has its airports and that destination,
+saves, and checks the new trip (id 2): airports, destination, window
+(next month's first day to its last plus 7 days), 5 to 7 days and at most
+0 stops. The run fails otherwise, and the log names the destination. The page must have an `h1`, and the capture fails if
 the app redirects away from `path`. The `web` workflow typechecks the
 script on pull requests; run the screenshot workflow on the branch to see
 the pictures.
@@ -371,8 +390,15 @@ price sources that the job starts on the runner and points the server at
 a fake token and key: no real source is ever called. The same days always
 get the same answers, in the shapes of the real ones:
 
-- Travelpayouts: the real sample in `screenshots/fixtures/` moved to the
-  asked route and days.
+- Travelpayouts: for trips, the real sample in `screenshots/fixtures/`
+  moved to the asked route and days. For Explore (`prices_for_dates`
+  without a destination), three fares to each of 65 destinations from
+  `fixtures/explore-destinations.json` (the cheapest per destination of a
+  real answer from Malpensa), on days, stays and prices that depend on the
+  asked airport and month, a few destinations missing from each airport;
+  from Fiumicino (FCO) it fails (500), for `explore-failing`, and from
+  Ciampino (CIA) it asks to wait an hour (429 with `Retry-After`), for
+  `explore-held`.
 - Ryanair: Malpensa and Madeira both ways on Tuesdays and Thursdays, as in
   the real captures, no other route of the trip. One outbound day, about
   four weeks after the run, is cheaper than anything Travelpayouts has.

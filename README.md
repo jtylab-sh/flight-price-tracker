@@ -12,8 +12,8 @@ when; it watches the prices and notifies you when a new lowest price shows up.
 price checks from three sources (each trip can pick its own, and shows what
 each source did), history, alerts and a weekly summary are all there. The
 SerpApi source is written from SerpApi's public documentation and has not
-been run against the real service yet. Planned next: a map to explore
-destinations, more accounts with passkeys, and access for AI agents.
+been run against the real service yet. Planned next: more accounts with
+passkeys, and access for AI agents.
 
 ## Features
 
@@ -49,6 +49,9 @@ destinations, more accounts with passkeys, and access for AI agents.
   trip starts with.
 - **Your trips on a globe**: the Trips screen draws every trip as an arc
   from its airports to its destinations; choose one to open the trip.
+- **Explore**: where you can go cheaply from your airports in a month, for
+  a trip length, ranked and priced on the globe; one destination becomes a
+  tracked trip in two clicks (see [Explore](#explore)).
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
   SQLite file. The server talks only to the price sources you turn on, with
@@ -121,6 +124,30 @@ On a phone it is the same app:
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-phone-dark.png">
   <img alt="The trip page on a phone" src="docs/images/trip-phone-light.png" width="260">
+</picture>
+
+### Explore
+
+"Where can I go cheaply?" Pick the airports you leave from (Explore starts
+with those of your latest trip), a month, a trip length, and if you like a
+top price and direct flights only. The cheapest round trip to each
+destination is listed, cheapest first, and shown on the globe with its
+price; the address keeps the search, so you can bookmark it. Choose a
+destination to see the fare (dates, the airport it leaves from, stops,
+airline), and "Track this trip" opens Add trip filled in for you to check
+and save.
+
+The numbers are Travelpayouts' cached fares: prices that Aviasales users
+found over the last days (up to about a week old), not a live search, so a
+destination or day nobody searched is missing and a fare may have changed.
+The note above the list says when the server asked Travelpayouts for
+them. They show where it is worth looking; a tracked trip is what gets checked
+properly, against every source it uses. Explore needs Travelpayouts on the
+server.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/explore-dark.png">
+  <img alt="Explore's cheapest destinations from Milan's three airports for 5 to 7 days next month, ranked, the first one chosen with its fare and the Track this trip button, and beside them a globe with each destination's price" src="docs/images/explore-light.png" width="600">
 </picture>
 
 ### Airlines you never want
@@ -280,14 +307,14 @@ All of them, with how checks and alerts behave:
 
 ### The map
 
-The globe on the Trips screen is drawn by your browser with map data from
+The globe on the Trips and Explore screens is drawn by your browser with map data from
 [OpenFreeMap](https://openfreemap.org) (`tiles.openfreemap.org`): the
 browser, not the server, downloads the map's style, tiles and fonts from
 there, so OpenFreeMap sees your IP address and which part of the world the
 globe shows. It gets nothing else: no trips, no account, no key, not even
 the app's address (the app sends no referrer). When it
 cannot be reached (offline, blocked by a firewall or an ad blocker) the
-Trips screen shows a plain disc instead of the map and works as before.
+screens show a plain disc instead of the map and work as before.
 
 ## Docs
 

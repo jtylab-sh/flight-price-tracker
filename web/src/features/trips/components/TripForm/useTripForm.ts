@@ -14,20 +14,28 @@ import { useTripProblemText } from "../../useTripProblemText";
 /**
  * The trip form's values and what to say about each field. Problems show
  * after the first submit; the server's messages stay until their field
- * changes.
+ * changes. With `isEdit`, `initial` is the saved trip, which may keep its
+ * old dates while only its name changes; a new trip's starting values,
+ * filled in by Explore, are checked like typed ones.
  */
 export function useTripForm(
   initial: TripFormValues,
   limits: TripLimits,
   serverErrors: Partial<Record<TripField, string>>,
   onSubmit: (values: TripFormValues) => void,
+  isEdit: boolean,
 ) {
   const problemText = useTripProblemText(limits);
   const today = utcDay(useNow());
   const form = useRef<HTMLFormElement | null>(null);
   const [values, setValues] = useState(initial);
   const [submitted, setSubmitted] = useState<TripFormValues | null>(null);
-  const problems = checkTripForm(values, today, limits, initial);
+  const problems = checkTripForm(
+    values,
+    today,
+    limits,
+    isEdit ? initial : undefined,
+  );
 
   const errorOf = (field: TripField): string | null => {
     const fromServer = serverErrors[field];

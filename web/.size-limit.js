@@ -31,11 +31,17 @@ const airports = "../data/airports.json";
 const entry = keys.find((key) => manifest[key].isEntry);
 // The trip form carries React Aria's date range picker, combo box and
 // number fields; the calendar of the date range is a chunk of its own,
-// loaded when its popover opens. Every other lazy module gets 60 KB.
+// loaded when its popover opens. Since Explore shares the picker, the stay
+// fields and the fare row, those come as chunks of their own, and gzip
+// over several files costs the form about 3 KB more than one file did
+// (104 KB). Every other lazy module gets 60 KB.
 const formRoutes = [
   "src/features/trips/routes/NewTripPage/index.tsx",
   "src/features/trips/routes/EditTripPage/index.tsx",
 ];
+// Explore carries the airport picker's combo box, number fields and a
+// select, but no date picker (73 KB in December 2026).
+const explore = "src/features/explore/routes/ExplorePage/index.tsx";
 
 // The globe's map code (MapLibre and its CSS) loads after the first paint,
 // and its worker is a file of its own, copied by the build as it is.
@@ -76,8 +82,10 @@ export default [
         key === globe
           ? "280 KB"
           : formRoutes.includes(key)
-            ? "106 KB"
-            : "60 KB",
+            ? "109 KB"
+            : key === explore
+              ? "76 KB"
+              : "60 KB",
       gzip: true,
     })),
   {

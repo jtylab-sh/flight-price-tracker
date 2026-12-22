@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useTranslations } from "use-intl";
 import type { Schemas } from "../../../../api";
 import { useFormat } from "../../../../app/i18n/useFormat";
@@ -33,6 +33,8 @@ interface Props {
   isPending: boolean;
   submitLabel: string;
   cancelTo: string;
+  /** Cancel steps back in history (to `cancelTo`) instead of opening it again. */
+  cancelBack?: boolean;
   onSubmit: (values: TripFormValues) => void;
   /** An existing trip: a change of its filters starts its search over. */
   isEdit?: boolean;
@@ -45,11 +47,13 @@ type TripFormState = ReturnType<typeof useTripForm>;
 /** Add and edit trip: route, window, stay, filters and how often to check. */
 export function TripForm(props: Props) {
   const t = useTranslations("tripForm");
+  const navigate = useNavigate();
   const form = useTripForm(
     props.initial,
     props.server,
     props.serverErrors,
     props.onSubmit,
+    props.isEdit ?? false,
   );
   return (
     <Form
@@ -73,7 +77,17 @@ export function TripForm(props: Props) {
         <p className={styles.note}>{t("restarts")}</p>
       )}
       <div className={styles.actions}>
-        <Link to={props.cancelTo} className={styles.cancel}>
+        <Link
+          to={props.cancelTo}
+          className={styles.cancel}
+          onClick={(event) => {
+            // A new tab or window still opens the address.
+            const plain = !event.metaKey && !event.ctrlKey && !event.shiftKey;
+            if (!props.cancelBack || !plain) return;
+            event.preventDefault();
+            void navigate(-1);
+          }}
+        >
           {t("cancel")}
         </Link>
         <Button type="submit" isPending={props.isPending}>

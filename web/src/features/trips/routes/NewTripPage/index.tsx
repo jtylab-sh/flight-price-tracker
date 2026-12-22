@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "react-router";
 import { useTranslations } from "use-intl";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { notificationsQuery } from "../../../settings/notifications";
-import { newTripForm } from "../../form";
+import { newTripForm, tripStart } from "../../form";
 import { useCreateTrip } from "../../mutations";
 import { serverInfoQuery } from "../../queries";
 import { toNewTrip } from "../../trips";
@@ -17,20 +18,23 @@ export function NewTripPage() {
   const defaults = useQuery(notificationsQuery);
   const create = useCreateTrip();
   const problems = useSubmitProblems(create.error, server.data);
+  // Opened from Explore: filled in, and Cancel steps back there.
+  const start = tripStart(useLocation().state);
   return (
     <section className={styles.page} aria-labelledby="new-trip-title">
       <h1 id="new-trip-title">{t("addTitle")}</h1>
       {/* The defaults are not waited for: without them, the server applies them. */}
       {server.data ? (
         <TripForm
-          initial={newTripForm(defaults.data)}
+          initial={{ ...newTripForm(defaults.data), ...start?.trip }}
           alertsAvailable={defaults.data?.alertsAvailable ?? false}
           server={server.data}
           serverErrors={problems.fieldErrors}
           formError={problems.formError}
           isPending={create.isPending}
           submitLabel={t("save")}
-          cancelTo="/trips"
+          cancelTo={start?.cancelTo ?? "/trips"}
+          cancelBack={start !== null}
           onSubmit={(values) => {
             create.mutate(toNewTrip(values));
           }}

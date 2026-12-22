@@ -6,6 +6,8 @@ export const loadNewTripPage = () =>
   import("../features/trips/routes/NewTripPage");
 export const loadEditTripPage = () =>
   import("../features/trips/routes/EditTripPage");
+export const loadExplorePage = () =>
+  import("../features/explore/routes/ExplorePage");
 export const loadSettingsPage = () =>
   import("../features/settings/routes/SettingsPage");
 export const loadSignInPage = () =>

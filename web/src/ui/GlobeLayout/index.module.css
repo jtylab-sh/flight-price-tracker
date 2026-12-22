@@ -1,0 +1,50 @@
+/* Phones: the globe between the title and the content. */
+.page {
+  display: grid;
+  grid-template-areas: "header" "globe" "content";
+  gap: var(--space-5);
+  max-width: 80rem;
+}
+
+.header {
+  display: flex;
+  grid-area: header;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.content {
+  display: grid;
+  grid-area: content;
+  align-content: start;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.globe {
+  display: grid;
+  grid-area: globe;
+  /* svh, not dvh: the globe keeps its size while the address bar slides. */
+  height: min(45svh, 20rem);
+}
+
+/* Wide screens (the width in index.tsx): the content on the left, the
+   globe beside it, kept in view. */
+@media (min-width: 900px) {
+  .page {
+    grid-template-areas: "header globe" "content globe";
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 40rem) minmax(18rem, 1fr);
+    align-items: start;
+  }
+
+  .globe {
+    position: sticky;
+    top: var(--space-4);
+    height: auto;
+    aspect-ratio: 1;
+    max-height: calc(100dvh - 8rem);
+  }
+}

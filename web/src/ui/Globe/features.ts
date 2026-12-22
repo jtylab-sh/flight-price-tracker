@@ -13,6 +13,11 @@ export interface GlobeMarker {
   id: string;
   point: Point;
   label: string;
+  /**
+   * Where two labels would overlap, the lower rank shows (0 when not
+   * given); the other marker stays, without its label until zoomed in.
+   */
+  rank?: number;
 }
 
 /**
@@ -39,9 +44,9 @@ export function markerFeatures(
 ): FeatureCollection {
   return {
     type: "FeatureCollection",
-    features: markers.map(({ id, point, label }) => ({
+    features: markers.map(({ id, point, label, rank = 0 }) => ({
       type: "Feature",
-      properties: { id, label },
+      properties: { id, label, rank },
       geometry: {
         type: "Point",
         coordinates: [point.longitude, point.latitude],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arcFeatures } from "./features";
+import { arcFeatures, markerFeatures } from "./features";
 
 const MILAN = { latitude: 45.63, longitude: 8.72 };
 const BERGAMO = { latitude: 45.67, longitude: 9.7 };
@@ -20,6 +20,19 @@ describe("arcFeatures", () => {
     ).toEqual([
       ["1", 2],
       ["2", 1],
+    ]);
+  });
+});
+
+describe("markerFeatures", () => {
+  it("carries each marker's rank for label collisions, 0 when not given", () => {
+    const { features } = markerFeatures([
+      { id: "FNC", point: FUNCHAL, label: "€98", rank: 2 },
+      { id: "MXP", point: MILAN, label: "MXP" },
+    ]);
+    expect(features.map(({ properties }) => properties)).toEqual([
+      { id: "FNC", label: "€98", rank: 2 },
+      { id: "MXP", label: "MXP", rank: 0 },
     ]);
   });
 });

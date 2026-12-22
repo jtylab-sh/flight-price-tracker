@@ -15,7 +15,7 @@ export function tripId(param: string | undefined): number | null {
 }
 
 /** Starts reads without waiting; a failed one shows in its page. */
-function start(...reads: Promise<unknown>[]): void {
+export function start(...reads: Promise<unknown>[]): void {
   for (const read of reads) read.catch(() => undefined);
 }
 

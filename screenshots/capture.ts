@@ -16,6 +16,8 @@ import {
 } from "./account.ts";
 import { shots, type Shot, type Stage } from "./shots.ts";
 import { NOW } from "../scripts/demo.ts";
+import { exploreToTrip } from "./explore.ts";
+import { mapFromMemory } from "./globe.ts";
 import { addTrip, backdateChecks, waitForPrices } from "./trip.ts";
 import {
   contextOptions,
@@ -47,6 +49,7 @@ async function inContext<T>(
     storageState,
   });
   context.setDefaultTimeout(15_000);
+  await mapFromMemory(context);
   await context.clock.setFixedTime(NOW);
   await context.addInitScript((entries) => {
     for (const [key, value] of Object.entries(entries)) {
@@ -104,7 +107,8 @@ async function take(page: Page, shot: Shot, variant: Variant) {
       `${shot.name}.${variantName(variant)}: the globe did not draw`,
     );
   }
-  const landed = new URL(page.url()).pathname;
+  const { pathname, search } = new URL(page.url());
+  const landed = pathname + search;
   if (landed !== shot.path) {
     throw new Error(`${shot.name}: ${shot.path} redirected to ${landed}`);
   }
@@ -188,6 +192,15 @@ async function main() {
     );
     backdateChecks(NOW);
     files.push(...(await captureStage(browser, "with-trip", signedIn)));
+    // After the trips' pictures: it adds a second trip, which none shows.
+    await inContext(
+      browser,
+      MAIN_VARIANT,
+      "explore-to-trip",
+      exploreToTrip,
+      signedIn,
+    );
+    files.push(...(await captureStage(browser, "held", signedIn)));
     console.log(`${files.length} pictures in ${OUT_DIR}`);
   } finally {
     await browser.close();

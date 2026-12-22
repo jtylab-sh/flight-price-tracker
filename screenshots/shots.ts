@@ -1,6 +1,7 @@
 import type { Page } from "playwright";
 import type { Language } from "../web/src/app/i18n/language.ts";
 import { searchAirline } from "./account.ts";
+import { chooseDestination } from "./explore.ts";
 import { clickArc, hoverTrip, MAP_HOST } from "./globe.ts";
 import { CATALOGS, fillTrip, pickSources, setFilters } from "./trip.ts";
 
@@ -8,14 +9,16 @@ import { CATALOGS, fillTrip, pickSources, setFilters } from "./trip.ts";
  * Where the server is when a shot is taken. The capture runs the stages in
  * this order on one fresh server: first run (no account yet), then the admin
  * is created and the browser is signed out, then it signs in, then it adds
- * the Madeira trip (id 1) through the Add trip page.
+ * the Madeira trip (id 1) through the Add trip page. Last, Travelpayouts
+ * is held: it asked to wait an hour, so no later search or check gets it.
  */
-export type Stage = "first-run" | "signed-out" | "signed-in" | "with-trip";
+export type Stage =
+  "first-run" | "signed-out" | "signed-in" | "with-trip" | "held";
 
 export interface Shot {
   /** The start of each file name, for example `trips-empty`. */
   name: string;
-  /** The page to open. The capture fails if the app redirects elsewhere. */
+  /** The page to open, with its query if any. The capture fails if the app redirects elsewhere. */
   path: string;
   stage: Stage;
   /** What to do on the page before the picture, in the variant's language. */
@@ -38,6 +41,7 @@ export const shots: Shot[] = [
   { name: "sign-in", path: "/sign-in", stage: "signed-out" },
   { name: "trips-empty", path: "/trips", stage: "signed-in" },
   { name: "settings", path: "/settings", stage: "signed-in" },
+  { name: "explore-start", path: "/explore", stage: "signed-in" },
   {
     name: "trip-new",
     path: "/trips/new",
@@ -91,6 +95,19 @@ export const shots: Shot[] = [
     stage: "with-trip",
     prepare: clickArc,
   },
+  { name: "explore", path: "/explore", stage: "with-trip" },
+  {
+    name: "explore-chosen",
+    path: "/explore",
+    stage: "with-trip",
+    prepare: chooseDestination,
+    scrollTo: (language) => CATALOGS[language].explore.ranking,
+  },
+  { name: "explore-nothing", path: "/explore?price=1", stage: "with-trip" },
+  // The fake Travelpayouts fails for Fiumicino.
+  { name: "explore-failing", path: "/explore?from=FCO", stage: "with-trip" },
+  // The fake Travelpayouts asks to wait an hour for Ciampino.
+  { name: "explore-held", path: "/explore?from=CIA", stage: "held" },
   {
     name: "trips-offline",
     path: "/trips",

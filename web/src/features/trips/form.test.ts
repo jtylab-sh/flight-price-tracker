@@ -4,6 +4,7 @@ import {
   checkTripForm,
   sameField,
   serverProblems,
+  tripStart,
   type TripFormValues,
   type TripLimits,
 } from "./form";
@@ -187,5 +188,14 @@ describe("serverProblems", () => {
       travel: "out_of_range",
       passengers: "out_of_range",
     });
+  });
+});
+
+describe("a trip's start from another page", () => {
+  it("is read from the navigation state, or is none", () => {
+    const start = { trip: { destinations: ["LIS"] }, cancelTo: "/explore" };
+    expect(tripStart(start)).toBe(start);
+    expect(tripStart(null)).toBeNull();
+    expect(tripStart({ focusPage: true })).toBeNull();
   });
 });

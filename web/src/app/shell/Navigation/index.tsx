@@ -6,9 +6,15 @@ import {
   luggageFill,
   settings,
   settingsFill,
+  travelExplore,
+  travelExploreFill,
 } from "../../../ui/icons";
 import { NavItem } from "../../../ui/NavItem";
-import { loadSettingsPage, loadTripsPage } from "../../routeModules";
+import {
+  loadExplorePage,
+  loadSettingsPage,
+  loadTripsPage,
+} from "../../routeModules";
 import styles from "./index.module.css";
 
 const DESTINATIONS = [
@@ -18,6 +24,13 @@ const DESTINATIONS = [
     icon: luggage,
     activeIcon: luggageFill,
     preload: loadTripsPage,
+  },
+  {
+    key: "explore",
+    to: "/explore",
+    icon: travelExplore,
+    activeIcon: travelExploreFill,
+    preload: loadExplorePage,
   },
   {
     key: "settings",

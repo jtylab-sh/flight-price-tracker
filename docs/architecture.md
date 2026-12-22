@@ -509,15 +509,21 @@ when the window gets the focus back. Reads send the ETag of the last answer
 and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
-The trip form, the chart and the airport list load only with the pages
+The trip form, the chart, Explore and the airport list load only with the pages
 that use them, and the date range calendar only when its popover is about
 to open.
 
 The Trips page shows every trip as great-circle arcs on a globe
 (`ui/Globe`, MapLibre GL in globe projection) beside the list, or above it
-on a phone (above it in the tab order too). The globe takes arcs and
+on a phone. `ui/GlobeLayout` places it for both pages that have one,
+Trips and Explore: the keyboard follows the screen, so on a phone the
+page's header (with Explore's search form), the globe and the content
+come in that order, and on a wide screen the header and the content
+come first and the canvas and its credits last (the globe's
+element moves in the page when the width crosses 900 px, without being
+drawn again). The globe takes arcs and
 labelled markers, each with a string id, highlights an id and reports
-which arc or marker was chosen; it knows nothing about trips. The list
+which arc or marker was chosen or pointed at; it knows nothing about trips. The list
 paints first next to a CSS disc. Once the browser is idle, MapLibre and its
 CSS (`ui/Globe/map.ts`) load as one chunk, MapLibre's worker as a file of
 its own, and the airport list, only when there are trips to place; the map
@@ -526,17 +532,57 @@ from OpenFreeMap (`positron` in light mode, `dark` in dark mode), straight
 from the browser. `ui/Globe/style.ts` rewrites every style MapLibre loads
 (`transformStyle`): place names in the app's language, else in Latin
 letters, on one line; our arcs and markers in the colours of the design
-tokens. A theme or language switch loads the other style through the same
-transform, so the globe keeps drawing until the new one is in. Without
-WebGL 2, or when the style cannot be loaded, the disc stays and nothing
+tokens. Marker labels that would overlap are left out, the marker's
+`rank` deciding which one shows (the lowest; Explore ranks the cheapest
+first); the dot stays, and zooming in brings the label back. A theme or language switch loads the other style through the same
+transform, so the globe keeps drawing until the new one is in; when that
+style cannot be downloaded, the old one stays and the switch is logged as
+a warning. Without
+WebGL 2, or when the first style cannot be loaded, the disc stays and nothing
 else changes; a missing tile or font only leaves a gap. Hovering or
 focusing a trip in the list lights up its arcs, and clicking an arc opens
 the trip; the list stays the way to reach a trip from the keyboard. The
 canvas is a labelled stop in the tab order, where the arrow keys turn the
-globe. The camera is set, without animation, until the globe shows its
-content; after that, and once someone has moved it, it never moves by
-itself. A mouse drags it; the wheel zooms it with Ctrl (Cmd on a Mac), and
-on a touch screen it takes two fingers, so one finger scrolls the page. Prices are in minor units as the server
+globe. Until someone moves the globe, the camera frames its content,
+without animation: when the globe is created, each time the content
+changes (another Explore search) and when its box is resized. Once
+someone has moved it, by mouse, touch or keyboard, it never moves by
+itself again. A mouse drags it; the wheel zooms it with Ctrl (Cmd on a Mac), and
+on a touch screen it takes two fingers, so one finger scrolls the page.
+
+Explore (`features/explore/`) asks `GET /api/explore` for the cheapest
+round trip per destination and shows the answer twice: as a ranked list,
+the way to every destination by keyboard and screen reader, and as
+markers on the globe labelled with their price. The address holds the
+search (`/explore?from=MXP,LIN&month=2027-02&stay=5-7&price=150&direct=1`,
+read and written with React Router's search params), so back and forward
+step through searches and a search can be bookmarked; a part that is
+missing takes its default (the most recent trip's airports, next month,
+5 to 7 days, any price) and a part that cannot be used (a month that is
+over, a stay out of range) also does, with a note saying so. Answers are
+cached by TanStack Query by their search for ten minutes (the server
+reuses Travelpayouts' for an hour); a new search keeps the last results
+on screen, dimmed, until its own arrive. The number fields search once
+they have settled (700 ms after the last arrow step, Enter or leaving
+the field), so a burst of steps is one search and one history entry;
+changes still settling belong to the address they were made at, so
+back or forward drops them, and "Track this trip" searches them first.
+Removing every airport is a search with no airports, not a bad address. A `503` (no answer, or the source held) is
+not retried, says when to try again from `Retry-After`, and its Try
+again button waits until then;
+without Travelpayouts on the server, Explore says so and links the
+configuration docs, asking nothing. Choosing a destination shows its
+fare (the trip page's option row) and a button that opens Add trip
+filled in: the search's airports, that destination, a window from the
+month's first day (or today) to the month's last day plus the longest
+stay, the stay, and direct only as no stops. The values travel in the
+navigation's state, so nothing is saved until the person saves the form,
+and Cancel steps back in history to the search. The note above the list
+says what the numbers are: fares other travellers found over the last
+days, as Travelpayouts had them when the server asked (the oldest of
+those times), said once for the whole list.
+
+Prices are in minor units as the server
 stores them: 1 per yen or won, 100 per unit of any other currency. The form
 checks the server's rules with the limits `GET /api/server` publishes, and words problems by the server's own
 codes, so a refusal (`422` with `errors`, or a `409`/`429` with a `code`) is
