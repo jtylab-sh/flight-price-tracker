@@ -31,7 +31,6 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     stale_after: Duration::from_secs(24 * 3600),
     limits: None,
 };
-pub const BASE_URL: &str = "https://services-api.ryanair.com/";
 /// Without a `Retry-After`, a 429 holds calls this long.
 const RATE_LIMIT_WAIT: Duration = Duration::from_secs(300);
 const BOOKING_PAGE: &str = "https://www.ryanair.com/gb/en/trip/flights/select";

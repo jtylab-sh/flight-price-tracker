@@ -6,7 +6,6 @@ use std::time::Duration;
 use serde::Serialize;
 use sqlx::SqlitePool;
 use time::{Date, OffsetDateTime, Time};
-use url::Url;
 use utoipa::ToSchema;
 
 use super::{
@@ -108,12 +107,11 @@ pub fn configured(config: &Config) -> Result<Setup, BoxError> {
     let travelpayouts_token = secret(config.travelpayouts_token.as_ref());
     let mut providers: Vec<Box<dyn Provider>> = Vec::new();
     if let Some(key) = serpapi_key {
-        let base_url = Url::parse(serpapi::BASE_URL)?;
-        providers.push(Box::new(Serpapi::new(key, &base_url, searches)?));
+        let base_url = &config.serpapi_base_url;
+        providers.push(Box::new(Serpapi::new(key, base_url, searches)?));
     }
     if config.ryanair_enabled {
-        let base_url = Url::parse(ryanair::BASE_URL)?;
-        providers.push(Box::new(Ryanair::new(&base_url)?));
+        providers.push(Box::new(Ryanair::new(&config.ryanair_base_url)?));
     }
     if let Some(token) = travelpayouts_token {
         let base_url = &config.travelpayouts_base_url;

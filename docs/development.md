@@ -48,7 +48,8 @@ a SerpApi key in `SERPAPI_KEY` (each search costs one of your plan's), or
 `TRAVELPAYOUTS_BASE_URL` at a fake source that answers
 `GET /aviasales/v3/grouped_prices` like
 `server/tests/fixtures/travelpayouts/grouped_prices.json` (a real answer)
-and set any token. Server tests never call a real price source: they run
+and set any token. `RYANAIR_BASE_URL` and `SERPAPI_BASE_URL` do the same
+for the other two sources, with the answers in their fixture folders. Server tests never call a real price source: they run
 each provider against wiremock with the files in `server/tests/fixtures/`
 (Travelpayouts: a real answer; Ryanair: real answers, trimmed; SerpApi:
 written from its documentation, never called).
@@ -257,9 +258,8 @@ real sample in `screenshots/fixtures/` moved to the asked route and days,
 the same for the same days. Once the first check has found prices, the
 capture runs `screenshots/history.sql` on the server's database: the page's
 clock stands still while the server's runs on, so it moves that check to the
-page's clock and adds four days of earlier checks for the chart. The server
-has no base URL setting for Ryanair or SerpApi, so the job cannot fake them
-the same way: the script also writes their part of that check (a Ryanair
+page's clock and adds four days of earlier checks for the chart. The job
+does not fake Ryanair or SerpApi yet: the script also writes their part of that check (a Ryanair
 option, and SerpApi skipped with its month used up), so the trip page shows
 two sources and a capped one (the job fails if it wrote none). Settings and the trip form still see a server
 with Travelpayouts only.

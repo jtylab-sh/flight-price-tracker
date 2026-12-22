@@ -20,7 +20,6 @@ use super::{
 use crate::{config, dates, error::BoxError};
 
 const SOURCE: Source = Source::Serpapi;
-pub const BASE_URL: &str = "https://serpapi.com/";
 /// Their cache answers an identical search for an hour, for free.
 const FRESH_FOR: Duration = Duration::from_secs(3600);
 /// The free plan allows 50 searches an hour; this is far below.

@@ -42,7 +42,7 @@ fn values(request: &Request, keys: &[&str]) -> Vec<String> {
 
 #[test]
 fn the_madeira_trip_spends_two_searches_first_then_three_per_check() {
-    let provider = provider(BASE_URL);
+    let provider = provider("http://localhost/");
 
     // Nothing known yet: a coarse calendar, Malpensa to Madeira for 6 days.
     let grid = provider.plan(&madeira(), &[]);

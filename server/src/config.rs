@@ -51,6 +51,10 @@ pub struct Config {
     #[arg(long, env, hide_env_values = true)]
     pub serpapi_key: Option<Secret>,
 
+    /// Where SerpApi is, for tests and proxies. The key is sent there.
+    #[arg(long, env, default_value = "https://serpapi.com", value_parser = http_url)]
+    pub serpapi_base_url: Url,
+
     /// SerpApi searches per calendar month (UTC) at most: your plan's (1 to 1000000).
     #[arg(
         long,
@@ -73,6 +77,10 @@ pub struct Config {
     /// non-commercial use only, so it is off unless you turn it on.
     #[arg(long, env, value_parser = clap::builder::BoolishValueParser::new())]
     pub ryanair_enabled: bool,
+
+    /// Where Ryanair's fare finder is, for tests and proxies.
+    #[arg(long, env, default_value = "https://services-api.ryanair.com", value_parser = http_url)]
+    pub ryanair_base_url: Url,
 
     /// Minutes between price checks of trips that do not set their own (60 to 10080).
     #[arg(

@@ -43,7 +43,7 @@ fn february() -> Query {
 
 #[test]
 fn each_route_is_asked_both_ways_for_every_month() {
-    let provider = Ryanair::new(&Url::parse(BASE_URL).unwrap()).unwrap();
+    let provider = Ryanair::new(&Url::parse("https://services-api.ryanair.com").unwrap()).unwrap();
     let requests = provider.plan(&madeira(), &[]);
 
     // Three airports, three months out and three back.
