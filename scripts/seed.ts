@@ -2,7 +2,9 @@
 // Seeds a development or demo server with the trips in demo.ts: creates the
 // first admin on a fresh server (or signs in), saves the notification
 // addresses and adds each demo trip the account does not have yet (by
-// name). Running it again changes nothing. Plain Node, no dependencies;
+// name). A trip of a type no source of the server prices (an open jaw with
+// only SerpApi) is skipped with a note. Running it again changes nothing.
+// Plain Node, no dependencies;
 // everything secret comes from the environment:
 //   FPT_USERNAME=me FPT_PASSWORD=... FPT_SETUP_CODE=... node scripts/seed.ts
 // FPT_URL: the server, http://localhost:8080 by default, without a path.
@@ -31,6 +33,23 @@ if (!URL.canParse(SERVER) || new URL(SERVER).pathname !== "/") {
 }
 let cookie = "";
 
+/** A refused call, with the server's problem body when it sent one. */
+class ApiError extends Error {
+  problem: Partial<Schemas["Problem"]>;
+  constructor(message: string, problem: Partial<Schemas["Problem"]>) {
+    super(message);
+    this.problem = problem;
+  }
+}
+
+function problemOf(text: string): Partial<Schemas["Problem"]> {
+  try {
+    return JSON.parse(text) as Schemas["Problem"];
+  } catch {
+    return {};
+  }
+}
+
 /** One API call with the session cookie; keeps the cookie a sign-in sets. */
 async function call<T>(method: string, path: string, body?: unknown) {
   const response = await fetch(new URL(path, SERVER), {
@@ -41,7 +60,9 @@ async function call<T>(method: string, path: string, body?: unknown) {
     throw new Error(`cannot reach FPT_URL=${SERVER}`, { cause: error });
   });
   const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${path}: ${text}`);
+  if (!response.ok) {
+    throw new ApiError(`${method} ${path}: ${text}`, problemOf(text));
+  }
   const session = response.headers.getSetCookie()[0]?.split(";")[0];
   if (session) cookie = session;
   return (text ? JSON.parse(text) : undefined) as T;
@@ -92,7 +113,21 @@ async function addTrips() {
   const trips = await call<Schemas["Trip"][]>("GET", "/api/trips");
   for (const trip of TRIPS) {
     if (trips.some((existing) => existing.name === trip.name)) continue;
-    await call("POST", "/api/trips", trip);
+    try {
+      await call("POST", "/api/trips", trip);
+    } catch (error) {
+      const unpriced =
+        error instanceof ApiError &&
+        error.problem.errors?.some(
+          (broken) => broken.code === "no_price_source",
+        );
+      if (!unpriced) throw error;
+      const type = trip.tripType ?? "round_trip";
+      console.log(
+        `skipped the trip ${trip.name ?? ""}: no price source of this server prices its type (${type})`,
+      );
+      continue;
+    }
     console.log(`added the trip ${trip.name ?? ""}`);
   }
 }

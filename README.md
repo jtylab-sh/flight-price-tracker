@@ -19,11 +19,11 @@ passkeys, and access for AI agents.
 
 - **Flexible trips**: several origin and destination airports, a window of
   dates and a range of trip lengths, for example any 5 to 7 days in six
-  weeks. "Use my location" suggests the airports near you. Besides round
-  trips, the server tracks one-way trips and open jaws (out to Lisbon, back
-  from Porto), through the API for now; the screens come next. An open jaw
-  is priced as two one-way tickets: it works best on short routes with
-  low-cost airlines, and a cached source may never have one of its legs.
+  weeks. "Use my location" suggests the airports near you. Round trips,
+  one-way trips and open jaws (out to Lisbon, back from Porto). An open jaw
+  is priced as two one-way tickets, each with its own booking link: it
+  works best on short routes with low-cost airlines, and a cached source
+  may never have one of its legs.
 - **Automatic checks**: every trip is checked on an interval (6 hours by
   default, 1 to 24 hours per trip), and "Check now" is there when you cannot
   wait.
@@ -71,22 +71,36 @@ Say you live near Milan and want a week in Madeira this winter.
    you choose, 5 to 7 days long. That one trip covers every combination of
    airports, departure days and lengths. Filters narrow it down when you
    want: here at most one stop, up to 8 hours each way, leaving on a
-   Tuesday, Thursday or Friday, for two people.
+   Tuesday, Thursday or Friday, for two people. The same form makes a
+   one-way trip (to Lisbon, leaving any day in two weeks) or an open jaw:
+   out to Lisbon and back from Porto, 4 to 7 days, priced as two one-way
+   tickets.
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-new-dark.png">
-     <img alt="The Add trip form filled in: from MXP, LIN and BGY to FNC, a travel window, 5 to 7 days, and a closed Filters section" src="docs/images/trip-new-light.png" width="600">
+     <img alt="The Add trip form with Out to one city, back from another chosen, under Round trip and One way, a sentence that the price is two separate one-way tickets, and the airports: from MXP, LIN and BGY to LIS, back from OPO" src="docs/images/trip-new-light.png" width="600">
    </picture>
 
 2. **It checks the prices** every 6 hours and keeps the cheapest options. The
    first picture shows the best one now (LIN to FNC with TAP, 7 days, €98,
    from Google Flights), the runners-up from Ryanair and Travelpayouts and
-   the price history; the Trips screen shows the best price of every trip at
-   a glance, and each trip's route on a globe.
+   the price history. The Trips screen shows the best price of every trip at
+   a glance, and each trip's route on a globe; a trip without a price yet
+   (Tokyo, back from Osaka) says so there, and its page says which half the
+   last check found ("Way out found, nothing back yet").
 
    <picture>
      <source media="(prefers-color-scheme: dark)" srcset="docs/images/trips-dark.png">
-     <img alt="The Trips screen: the Madeira trip with its best price per person, and beside it a globe with arcs from Milan's three airports to Madeira" src="docs/images/trips-light.png" width="600">
+     <img alt="The Trips screen with four trips: Madeira, a round trip at 98 euros per person; Lisbon, one way at 26 euros; Lisbon and Porto, back from OPO, at 53 euros; Tokyo and Osaka, back from KIX, with no prices yet; beside them a globe with each trip's arcs from Milan" src="docs/images/trips-light.png" width="600">
+   </picture>
+
+   The open jaw's best price is two separate tickets, Ryanair both ways:
+   Bergamo to Lisbon for €26 and back from Porto for €27, each with its own
+   booking link.
+
+   <picture>
+     <source media="(prefers-color-scheme: dark)" srcset="docs/images/trip-open-jaw-dark.png">
+     <img alt="The open jaw's best price now, 53 euros: outbound BGY to LIS and return OPO to BGY, both direct with Ryanair, two one-way fares combined by this app; a note that these are two separate tickets, 26 euros out and 27 back, and two buttons, Book the way out, 26 euros, and Book the way back, 27 euros" src="docs/images/trip-open-jaw-light.png" width="400">
    </picture>
 
 3. **It tells you when the price drops.** Add a notification address in

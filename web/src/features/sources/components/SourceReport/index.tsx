@@ -28,7 +28,8 @@ export function SourceReport({ trip, report = [], infos, now }: Props) {
   const t = useTranslations("sources");
   const text = useSourceText();
   const checkText = useCheckText();
-  const rows = reportRows(report, trip.sources, infos, now);
+  const oneWay = trip.tripType === "one_way";
+  const rows = reportRows(report, trip.sources, infos, now, oneWay);
   if (!showReport(rows, infos)) return null;
   const context = {
     checkedAt: trip.lastCheckedAt,

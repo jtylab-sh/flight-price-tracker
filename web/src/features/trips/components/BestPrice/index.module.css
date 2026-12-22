@@ -47,6 +47,17 @@
   margin: 0;
 }
 
+.tickets {
+  margin-top: var(--space-2);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
 .book {
   --icon-size: 1.125rem;
   display: inline-flex;

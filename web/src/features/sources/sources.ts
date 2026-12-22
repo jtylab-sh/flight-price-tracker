@@ -40,8 +40,20 @@ export const failureKey = (
 ): Schemas["CheckFailure"] | "other" => known(FAILURES, failure) ?? "other";
 
 /** What a source did in the trip's last check, as the trip page words it. */
+/**
+ * Which half of a trip made of one-way fares a check found when it found
+ * no price: the way out only, the way back only, or both ways but no pair
+ * that fits the stay.
+ */
+export type FoundHalf = "out" | "back" | "both";
+
 export type CheckState =
-  | { key: "answered"; prices: number; leftOut: number }
+  | {
+      key: "answered";
+      prices: number;
+      leftOut: number;
+      found: FoundHalf | null;
+    }
   | {
       key: "monthly_cap" | "daily_share" | "currency" | "no_dates" | "skipped";
     }
@@ -54,6 +66,38 @@ export type CheckState =
 const holding = (until: string, now: number) => Date.parse(until) > now;
 
 /**
+ * What fares a check found without a price, from its one-way fare counts;
+ * null when it has prices, found no fare, or the trip has no way back.
+ */
+export function foundHalf(
+  {
+    prices,
+    faresOut,
+    faresBack,
+  }: Pick<SourceCheck, "prices" | "faresOut" | "faresBack">,
+  oneWay: boolean,
+): FoundHalf | null {
+  if (prices > 0 || oneWay) return null;
+  if (faresOut > 0 && faresBack > 0) return "both";
+  if (faresOut > 0) return "out";
+  return faresBack > 0 ? "back" : null;
+}
+
+/**
+ * What a whole check without a price found, when its sources agree: each
+ * source pairs only its own fares, so a way out from one and a way back
+ * from another say nothing together (null).
+ */
+export function tripFound(
+  report: readonly SourceCheck[],
+  oneWay: boolean,
+): FoundHalf | null {
+  const found = new Set(report.map((check) => foundHalf(check, oneWay)));
+  found.delete(null);
+  return found.size === 1 ? ([...found][0] ?? null) : null;
+}
+
+/**
  * What one source did. A held source was not called: it says so, held
  * while the hold lasts. A skip for the trip interval needs the source's
  * interval from the server (`info`), else it is a plain skip.
@@ -62,6 +106,7 @@ export function checkState(
   check: SourceCheck,
   info: SourceInfo | undefined,
   now: number,
+  oneWay = false,
 ): CheckState {
   if (check.hold)
     return holding(check.hold.until, now)
@@ -73,6 +118,7 @@ export function checkState(
         key: "answered",
         prices: check.prices,
         leftOut: check.leftOut,
+        found: foundHalf(check, oneWay),
       };
     case "skipped":
       return skipState(check.skipped, info);
@@ -109,12 +155,13 @@ export function reportRows(
   chosen: readonly Source[] | null | undefined,
   infos: readonly SourceInfo[] | undefined,
   now: number,
+  oneWay = false,
 ): ReportRow[] {
   const infoOf = (source: Source) =>
     infos?.find((info) => info.source === source);
   const rows: ReportRow[] = report.map((check) => ({
     source: check.source,
-    state: checkState(check, infoOf(check.source), now),
+    state: checkState(check, infoOf(check.source), now, oneWay),
   }));
   for (const source of chosen ?? []) {
     const reported = report.some((check) => check.source === source);
@@ -127,6 +174,18 @@ export function reportRows(
 /** Sources this server asks. */
 export const configuredSources = (infos: readonly SourceInfo[]) =>
   infos.filter((info) => info.configured);
+
+/**
+ * Whether the server takes an open jaw, as it decides (`TripSettings::prices`
+ * on the server): a configured source other than SerpApi prices it, or the
+ * server has no source and takes any trip.
+ */
+export function pricesOpenJaws(infos: readonly SourceInfo[]) {
+  const sources = configuredSources(infos);
+  return (
+    sources.length === 0 || sources.some((info) => info.source !== "serpapi")
+  );
+}
 
 /**
  * Whether the trip page shows the sources block: not on a server with one
@@ -176,9 +235,18 @@ export function usageOf(info: SourceInfo) {
     : { month, cap, today, share, resetsAt: info.resetsAt };
 }
 
-/** A Ryanair round trip: two one-way fares this server paired. */
-export const isPair = (option: { source: string }) =>
-  option.source === "ryanair";
+/**
+ * Two one-way fares this server paired: a Ryanair round trip or open jaw,
+ * or an open jaw sold as two tickets. A one-way is one fare.
+ */
+export const isPair = (
+  option: Pick<
+    Schemas["PriceOption"],
+    "source" | "returnDate" | "returnTicket"
+  >,
+) =>
+  option.returnDate !== null &&
+  (option.source === "ryanair" || option.returnTicket !== null);
 
 /** The sources whose kind the trip page explains: the ones it asks, known to this build. */
 export const explainedSources = (rows: readonly ReportRow[]): Source[] =>

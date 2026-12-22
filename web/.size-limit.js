@@ -34,7 +34,9 @@ const entry = keys.find((key) => manifest[key].isEntry);
 // loaded when its popover opens. Since Explore shares the picker, the stay
 // fields and the fare row, those come as chunks of their own, and gzip
 // over several files costs the form about 3 KB more than one file did
-// (104 KB). Every other lazy module gets 60 KB.
+// (104 KB). The trip type choice is React Aria's radio group, 1.8 KB on its
+// own (110.4 KB with it, 108.6 KB with native radio buttons in December
+// 2026). Every other lazy module gets 60 KB.
 const formRoutes = [
   "src/features/trips/routes/NewTripPage/index.tsx",
   "src/features/trips/routes/EditTripPage/index.tsx",
@@ -82,7 +84,7 @@ export default [
         key === globe
           ? "280 KB"
           : formRoutes.includes(key)
-            ? "109 KB"
+            ? "111 KB"
             : key === explore
               ? "76 KB"
               : "60 KB",

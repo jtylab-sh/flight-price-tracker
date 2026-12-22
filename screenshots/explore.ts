@@ -40,7 +40,7 @@ function expectedTrip(code: string) {
  * Opens Explore with its defaults (the Madeira trip's airports, next
  * month, 5 to 7 days) and direct only, chooses the cheapest destination,
  * checks that its button opens Add trip filled in with it, saves, and
- * checks every value Explore fills in on the new trip (id 2).
+ * checks every value Explore fills in on the new trip.
  */
 export async function exploreToTrip(page: Page) {
   const text = CATALOGS.en;
@@ -60,8 +60,9 @@ export async function exploreToTrip(page: Page) {
     for (const each of codes) await chips.getByText(each).first().waitFor();
   }
   await page.getByRole("button", { name: text.tripForm.save }).click();
-  await page.waitForURL("**/trips/2");
-  const response = await page.request.get("/api/trips/2");
+  await page.waitForURL(/\/trips\/\d+$/);
+  const id = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+  const response = await page.request.get(`/api/trips/${id}`);
   const { trip } = (await response.json()) as {
     trip: Record<string, unknown>;
   };
@@ -73,5 +74,7 @@ export async function exploreToTrip(page: Page) {
     throw new Error(
       `Explore saved ${JSON.stringify(saved)}, expected ${JSON.stringify(expected)}`,
     );
-  console.log(`explore turned ${code} into trip 2: ${JSON.stringify(saved)}`);
+  console.log(
+    `explore turned ${code} into trip ${id}: ${JSON.stringify(saved)}`,
+  );
 }

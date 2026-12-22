@@ -689,6 +689,28 @@ accents aside, at most 8) are buttons, announced as they change, and Enter
 takes the only match. `GET /api/airlines` is read when the box is first
 used and kept for the session.
 
+Trip types (`features/trips/tripTypes.ts`, `legs.ts`) are a property of the
+one trip form: a React Aria radio group at the top chooses round trip, one
+way or "out to one city, back from another"; on a server where only SerpApi is
+configured, that last choice says up front, in the refusal's words, that
+no source prices it. The form keeps everything
+typed, so switching back brings it back, but shows, checks and sends only
+what the type takes (`forType`): a one-way has no stay fields and no
+"Come back on", may leave on a single day, and is sent with its stays
+`null` and no return days; an open jaw gets "Back from" and "Back to"
+pickers, "Back to" showing the origins until other airports are picked,
+and is sent without landing airports when they are the origins, so it
+follows them. Any other type sends empty return airports. Changing an
+edited trip's type says, as it happens, that saving starts its prices and
+history over. The trip page draws each way from the option itself
+(`optionLegs`: no way back for a one-way, an open jaw's from its own
+airports with its own airline); an option of two tickets shows what each
+costs and a link for each, named for the ticket it books. With no price,
+the page says which half of the trip the last check found, from the
+sources' `faresOut` and `faresBack`, when they agree; a trip no source
+prices says so, with what to do. On the globe an open jaw's way back is
+more arcs under the trip's id, so both ways light up and open together.
+
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,
 `Last-Modified`), so a new deploy shows up on the next page load.

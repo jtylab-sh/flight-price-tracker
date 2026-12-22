@@ -5,6 +5,8 @@
 // their offsets as the real API sends them:
 // - `grouped_prices` (trips): the real sample's flights
 //   (fixtures/grouped-prices.json) moved to the asked route and days.
+// - `prices_for_dates` with a destination and `one_way=true` (one-ways and
+//   open jaws): one-way fares of the routes in ONE_WAY, see there.
 // - `prices_for_dates` without a destination (Explore): a few fares to each
 //   destination of a real answer (fixtures/explore-destinations.json) from
 //   the asked airport, in the asked month. From Rome Fiumicino it fails,
@@ -22,6 +24,11 @@ const ZONES: Record<string, string> = {
   LIN: "Europe/Rome",
   MXP: "Europe/Rome",
   FNC: "Atlantic/Madeira",
+  LIS: "Europe/Lisbon",
+  OPO: "Europe/Lisbon",
+  NRT: "Asia/Tokyo",
+  HND: "Asia/Tokyo",
+  KIX: "Asia/Tokyo",
 };
 const FLIGHTS = Object.values(sample.data);
 
@@ -100,6 +107,89 @@ function answer(params: URLSearchParams) {
   return { success: true, currency: params.get("currency"), data };
 }
 
+type OneWayRoute = [
+  airline: string,
+  flight: string,
+  euros: number,
+  minutes: number,
+  stops: number,
+  leaves: string,
+];
+
+/**
+ * The one-way fares of the shots, as the real cache had them in December
+ * 2026: Bergamo to Lisbon from 26 EUR and Porto to Bergamo from 27 EUR,
+ * both Ryanair, the other Milan airports dearer; a few fares out to Tokyo
+ * and none back from Osaka, so that trip finds only its way out. Any other
+ * route has no fare.
+ */
+const ONE_WAY: Record<string, OneWayRoute> = {
+  "BGY/LIS": ["FR", "1527", 26, 175, 0, "06:30"],
+  "MXP/LIS": ["TP", "827", 41, 165, 0, "09:40"],
+  "LIN/LIS": ["TP", "829", 48, 170, 0, "11:05"],
+  "OPO/BGY": ["FR", "4683", 27, 150, 0, "18:20"],
+  "OPO/MXP": ["TP", "1874", 44, 155, 0, "12:55"],
+  "OPO/LIN": ["TP", "1872", 52, 160, 0, "07:10"],
+  "MXP/NRT": ["TK", "1876", 489, 960, 1, "19:45"],
+  "MXP/HND": ["TK", "1874", 532, 1005, 1, "18:50"],
+};
+const LONG_HAUL = 300;
+
+/** The cheapest day of a route, days after today: out on day 35, back from Porto 5 days later. */
+const CHEAPEST: Record<string, number> = { "BGY/LIS": 35, "OPO/BGY": 40 };
+
+/** The day `days` after today, as YYYY-MM-DD. */
+const inDays = (days: number) =>
+  day(new Date(Date.now() + days * 86_400_000));
+
+/** A one-way fare from `from` to `to` on `date`, or none: most days have one, a long flight few. */
+function oneWayFare(from: string, to: string, date: Date) {
+  const route = ONE_WAY[`${from}/${to}`];
+  if (!route) return null;
+  const [airline, flight, euros, minutes, stops, leaves] = route;
+  const seed = hash(`${from}${to}${day(date)}`);
+  const cheapest = CHEAPEST[`${from}/${to}`];
+  const cheap = cheapest !== undefined && inDays(cheapest) === day(date);
+  const long = euros > LONG_HAUL;
+  if (!cheap && seed % 10 >= (long ? 2 : 6)) return null;
+  const above = long ? (seed >>> 4) % 200 : 5 + ((seed >>> 4) % 25);
+  return {
+    origin: from,
+    destination: to,
+    origin_airport: from,
+    destination_airport: to,
+    departure_at: wallTime(from, date, leaves),
+    airline,
+    flight_number: flight,
+    price: cheap ? euros : euros + above,
+    transfers: stops,
+    return_transfers: 0,
+    duration: minutes,
+    duration_to: minutes,
+    duration_back: 0,
+    gate: "Tickets",
+    link: `/search/${from}${ddmm(date)}${to}1`,
+  };
+}
+
+/** Every one-way fare of `departure_at` (a month), cheapest first. */
+function oneWay(params: URLSearchParams) {
+  const [from, to] = ["origin", "destination"].map((name) =>
+    (params.get(name) ?? "").toUpperCase(),
+  );
+  const first = new Date(`${params.get("departure_at") ?? ""}-01T00:00:00Z`);
+  if (!from || !to || Number.isNaN(first.getTime())) return null;
+  const data = [];
+  const date = new Date(first);
+  while (date.getUTCMonth() === first.getUTCMonth()) {
+    const found = oneWayFare(from, to, date);
+    if (found) data.push(found);
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+  data.sort((a, b) => a.price - b.price);
+  return { success: true, currency: params.get("currency"), data };
+}
+
 type Destination = [
   code: string,
   price: number,
@@ -175,7 +265,8 @@ const WAIT = "CIA";
 
 const ANSWERS: Record<string, (params: URLSearchParams) => unknown> = {
   "/aviasales/v3/grouped_prices": answer,
-  "/aviasales/v3/prices_for_dates": anywhere,
+  "/aviasales/v3/prices_for_dates": (params) =>
+    params.get("one_way") === "true" ? oneWay(params) : anywhere(params),
 };
 
 /** The answer to `GET /aviasales/v3/grouped_prices` or `prices_for_dates`. */

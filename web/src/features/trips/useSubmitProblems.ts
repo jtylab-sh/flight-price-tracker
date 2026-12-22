@@ -12,8 +12,11 @@ interface SubmitProblems {
 
 const FIELDS_WITH_ERRORS: TripField[] = [
   "name",
+  "tripType",
   "origins",
   "destinations",
+  "returnOrigins",
+  "returnDestinations",
   "window",
   "minDays",
   "maxDays",

@@ -5,7 +5,10 @@ import type { Page } from "playwright";
 import en from "../web/src/app/i18n/messages/en.json" with { type: "json" };
 import it from "../web/src/app/i18n/messages/it.json" with { type: "json" };
 import type { Language } from "../web/src/app/i18n/language.ts";
+import type { components } from "../web/src/api/schema.d.ts";
 import { MADEIRA } from "../scripts/demo.ts";
+
+type NewTrip = components["schemas"]["NewTrip"];
 
 export const CATALOGS = { en, it } satisfies Record<Language, typeof en>;
 
@@ -20,14 +23,29 @@ async function pickAirport(page: Page, field: string, code: string) {
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
 }
 
-/** Fills the Add trip form with the Madeira trip, without saving it. */
-export async function fillTrip(page: Page, language: Language) {
+/**
+ * Fills the Add trip form with a demo trip, the Madeira trip unless told
+ * otherwise, without saving it: its type, airports, window, stay and name.
+ */
+export async function fillTrip(
+  page: Page,
+  language: Language,
+  trip: NewTrip = MADEIRA,
+) {
   const text = CATALOGS[language].tripForm;
-  for (const code of MADEIRA.origins) {
-    await pickAirport(page, text.origins, code);
+  const type = trip.tripType ?? "round_trip";
+  if (type !== "round_trip") {
+    await page.locator("label", { hasText: text.types[type] }).click();
+    const radio = page.getByRole("radio", { name: text.types[type] });
+    if (!(await radio.isChecked())) throw new Error(`${type} is not chosen`);
   }
-  for (const code of MADEIRA.destinations) {
-    await pickAirport(page, text.destinations, code);
+  const airports = [
+    [text.origins, trip.origins],
+    [text.destinations, trip.destinations],
+    [text.returnOrigins, trip.returnOrigins ?? []],
+  ] as const;
+  for (const [field, codes] of airports) {
+    for (const code of codes) await pickAirport(page, field, code);
   }
   await page
     .getByRole("group", { name: text.window, exact: true })
@@ -35,13 +53,15 @@ export async function fillTrip(page: Page, language: Language) {
     .first()
     .click();
   await page.keyboard.type(
-    typed(language, MADEIRA.earliestDeparture) +
-      typed(language, MADEIRA.latestReturn),
+    typed(language, trip.earliestDeparture) +
+      typed(language, trip.latestReturn),
   );
-  const { minStayDays, maxStayDays, name } = MADEIRA;
-  await page.getByLabel(text.minDays, { exact: true }).fill(`${minStayDays}`);
-  await page.getByLabel(text.maxDays, { exact: true }).fill(`${maxStayDays}`);
-  await page.getByLabel(text.name, { exact: true }).fill(name);
+  const { minStayDays, maxStayDays, name } = trip;
+  if (minStayDays != null && maxStayDays != null) {
+    await page.getByLabel(text.minDays, { exact: true }).fill(`${minStayDays}`);
+    await page.getByLabel(text.maxDays, { exact: true }).fill(`${maxStayDays}`);
+  }
+  await page.getByLabel(text.name, { exact: true }).fill(name ?? "");
   // Leave the last field, so its value is committed and nothing has focus.
   await page.getByRole("heading", { level: 1 }).click();
 }
@@ -112,44 +132,60 @@ export async function setFilters(page: Page, language: Language) {
 }
 
 /**
- * Adds the Madeira trip, with its filters, through the page; it gets id 1
- * on a fresh server.
+ * Adds a demo trip through the page, the Madeira trip with its filters
+ * unless told otherwise, and returns the id it got (1 for the first trip
+ * on a fresh server).
  */
-export async function addTrip(page: Page) {
+export async function addTrip(page: Page, trip?: NewTrip) {
   await page.goto("/trips/new");
-  await setFilters(page, "en");
+  if (trip) await fillTrip(page, "en", trip);
+  else await setFilters(page, "en");
   await page.getByRole("button", { name: en.tripForm.save }).click();
-  await page.waitForURL("**/trips/1");
+  await page.waitForURL(/\/trips\/\d+$/);
+  return Number(new URL(page.url()).pathname.split("/").at(-1));
 }
 
-/** Waits until the first check of the Madeira trip has found prices. */
-export async function waitForPrices(page: Page) {
+export type SavedTrip = components["schemas"]["Trip"];
+
+/**
+ * Waits until the first check of trip `id` is done and returns the trip;
+ * with `priced`, until it has found prices.
+ */
+export async function waitForCheck(page: Page, id: number, priced = true) {
   for (let second = 0; second < 90; second++) {
-    const response = await page.request.get("/api/trips/1");
-    const { trip } = (await response.json()) as {
-      trip: { best: unknown; lastError: unknown };
-    };
-    if (trip.best) return;
+    const response = await page.request.get(`/api/trips/${id}`);
+    const { trip } = (await response.json()) as { trip: SavedTrip };
     if (trip.lastError) {
-      throw new Error(`The first check failed: ${String(trip.lastError)}`);
+      throw new Error(`The first check of trip ${id} failed: ${trip.lastError}`);
     }
+    if (priced ? trip.best : trip.lastCheckedAt) return trip;
     await setTimeout(1000);
   }
-  throw new Error("No prices 90 seconds after adding the trip");
+  throw new Error(`Trip ${id}: no ${priced ? "prices" : "check"} in 90 seconds`);
 }
 
 /**
- * Moves the trip's first check to the page's clock `now` and adds earlier
- * checks (history.sql). The database is in DATABASE_FILE, owned by the
- * container's user, hence sudo.
+ * Moves the first check of trip `id` to the page's clock `now` and adds
+ * earlier checks (history.sql). The database is in DATABASE_FILE, owned by
+ * the container's user, hence sudo.
  */
-export function backdateChecks(now: Date) {
+export function backdateChecks(now: Date, id: number) {
   const database = process.env.DATABASE_FILE;
   if (!database) throw new Error("DATABASE_FILE is not set");
   const seconds = String(now.getTime() / 1000);
+  const set = (name: string, value: string) => [
+    "-cmd",
+    `.parameter set ${name} ${value}`,
+  ];
   execFileSync(
     "sudo",
-    ["sqlite3", "-bail", "-cmd", `.parameter set @now ${seconds}`, database],
+    [
+      "sqlite3",
+      "-bail",
+      ...set("@now", seconds),
+      ...set("@trip", String(id)),
+      database,
+    ],
     {
       input: readFileSync(new URL("history.sql", import.meta.url)),
       stdio: ["pipe", "inherit", "inherit"],

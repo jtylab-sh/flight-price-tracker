@@ -1,5 +1,6 @@
 import { ApiError, type Schemas } from "../../api";
 import type { TripFormValues } from "./form";
+import { forType } from "./tripTypes";
 
 export type Trip = Schemas["Trip"];
 export type TripDetail = Schemas["TripDetail"];
@@ -7,15 +8,17 @@ export type PriceOption = Schemas["PriceOption"];
 
 /** Where a trip stands, as the screens show it. */
 export type TripStatus =
-  "checking" | "paused" | "failed" | "noPrices" | "ok" | "over";
+  "checking" | "paused" | "noSource" | "failed" | "noPrices" | "ok" | "over";
 
 /**
  * A due check counts as running: the checker takes due trips one by one. A
- * trip that is over (no departure can still happen) is only that.
+ * trip that is over (no departure can still happen) is only that; one that
+ * no source on the server prices is not checked at all.
  */
 export function tripStatus(trip: Trip, now: number): TripStatus {
   if (trip.status === "over") return "over";
   if (trip.paused) return "paused";
+  if (trip.status === "no_source") return "noSource";
   if (trip.nextCheckAt !== null && Date.parse(trip.nextCheckAt) <= now)
     return "checking";
   if (trip.status === "failed") return "failed";
@@ -59,11 +62,24 @@ export function detailFromList(trip: Trip): TripDetail {
   return { trip, cheapest: trip.best ? [trip.best] : [], history: [] };
 }
 
+/** Whether two lists hold the same airports, in any order. */
+const sameAirports = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((code) => b.includes(code));
+
+/** An open jaw back to where it started has no airports of its own to land at. */
+const ownLanding = (
+  returnDestinations: readonly string[],
+  origins: readonly string[],
+) => (sameAirports(returnDestinations, origins) ? [] : [...returnDestinations]);
+
 export function toFormValues(trip: Trip): TripFormValues {
   return {
     name: trip.name ?? "",
+    tripType: trip.tripType,
     origins: trip.origins,
     destinations: trip.destinations,
+    returnOrigins: trip.returnOrigins,
+    returnDestinations: ownLanding(trip.returnDestinations, trip.origins),
     windowStart: trip.earliestDeparture,
     windowEnd: trip.latestReturn,
     minDays: trip.minStayDays,
@@ -84,17 +100,24 @@ export function toFormValues(trip: Trip): TripFormValues {
 
 /**
  * The request body for checked form values: a new trip, or all of an edited
- * one. A filter is cleared with null, or an empty list of days.
+ * one. A filter is cleared with null, or an empty list of days; so is what
+ * the trip's type does not take (a one-way's stay and return days, the
+ * return airports of any trip but an open jaw). An open jaw back to its
+ * origins sends no landing airports, so it follows them.
  */
-export function toNewTrip(values: TripFormValues): Schemas["NewTrip"] {
+export function toNewTrip(form: TripFormValues): Schemas["NewTrip"] {
+  const values = forType(form);
   return {
     name: values.name.trim() || null,
+    tripType: values.tripType,
     origins: values.origins,
     destinations: values.destinations,
+    returnOrigins: values.returnOrigins,
+    returnDestinations: ownLanding(values.returnDestinations, values.origins),
     earliestDeparture: values.windowStart ?? "",
     latestReturn: values.windowEnd ?? "",
-    minStayDays: values.minDays ?? 0,
-    maxStayDays: values.maxDays ?? 0,
+    minStayDays: values.minDays,
+    maxStayDays: values.maxDays,
     checkIntervalMinutes: values.intervalMinutes,
     sources: values.sources,
     maxStops: values.maxStops,

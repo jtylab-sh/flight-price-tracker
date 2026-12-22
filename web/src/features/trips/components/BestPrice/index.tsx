@@ -4,6 +4,7 @@ import { daysBetween } from "../../../../lib/dates";
 import { Icon } from "../../../../ui/Icon";
 import { flightLand, flightTakeoff, openInNew } from "../../../../ui/icons";
 import { useSourceText } from "../../../sources/useSourceText";
+import { optionLegs, tickets, type Leg } from "../../legs";
 import { useTripText } from "../../useTripText";
 import type { PriceOption } from "../../trips";
 import styles from "./index.module.css";
@@ -46,60 +47,84 @@ export function BestPrice({
       </p>
       <Legs option={option} />
       <p className={styles.seen}>{sourceText.seen(option, now)}</p>
-      {option.bookingUrl && (
-        <a
-          className={styles.book}
-          href={option.bookingUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Icon path={openInNew} />
-          {t("book")}
-        </a>
-      )}
+      <Booking option={option} />
     </section>
   );
 }
 
-/** Each way: airports, stops and travel time, then the airline. */
+/**
+ * Each way: airports, stops and travel time, and the airline: on each way
+ * when the way back names its own, else once for the ticket.
+ */
 function Legs({ option }: { option: PriceOption }) {
   const t = useTranslations("trip");
   const text = useTripText();
   const format = useFormat();
-  const leg = (
-    from: string,
-    to: string,
-    stops: number | null,
-    minutes: number | null,
-  ) =>
+  const { out, back } = optionLegs(option);
+  const perWay = back?.airline != null;
+  const line = (leg: Leg) =>
     text.details([
-      t("airports", { from, to }),
-      stops === null ? null : text.stops(stops),
-      minutes === null ? null : format.duration(minutes),
+      t("airports", { from: leg.from, to: leg.to }),
+      leg.stops === null ? null : text.stops(leg.stops),
+      leg.minutes === null ? null : format.duration(leg.minutes),
+      perWay ? leg.airline : null,
     ]);
-  const { origin, destination } = option;
   return (
     <dl className={styles.legs}>
       <dt>
         <Icon path={flightTakeoff} />
         {t("outbound")}
       </dt>
-      <dd>
-        {leg(origin, destination, option.stopsOut, option.durationOutMinutes)}
-      </dd>
-      <dt>
-        <Icon path={flightLand} />
-        {t("return")}
-      </dt>
-      <dd>
-        {leg(destination, origin, option.stopsBack, option.durationBackMinutes)}
-      </dd>
-      {option.airline && (
+      <dd>{line(out)}</dd>
+      {back && (
+        <>
+          <dt>
+            <Icon path={flightLand} />
+            {t("return")}
+          </dt>
+          <dd>{line(back)}</dd>
+        </>
+      )}
+      {!perWay && out.airline && (
         <>
           <dt>{t("airline")}</dt>
-          <dd>{option.airlineName ?? option.airline}</dd>
+          <dd>{out.airline}</dd>
         </>
       )}
     </dl>
+  );
+}
+
+/**
+ * Where to book: one link for one ticket; for two separate tickets, what
+ * each costs and a link for each, so nobody takes one for the whole trip.
+ */
+function Booking({ option }: { option: PriceOption }) {
+  const t = useTranslations("trip");
+  const format = useFormat();
+  const split = tickets(option);
+  const link = (url: string | null, label: string) =>
+    url === null ? null : (
+      <a
+        className={styles.book}
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <Icon path={openInNew} />
+        {label}
+      </a>
+    );
+  if (!split) return link(option.bookingUrl, t("book"));
+  const out = format.price(split.out.price.amount, split.out.price.currency);
+  const back = format.price(split.back.price.amount, split.back.price.currency);
+  return (
+    <>
+      <p className={styles.tickets}>{t("twoTickets", { out, back })}</p>
+      <div className={styles.links}>
+        {link(split.out.bookingUrl, t("bookOut", { price: out }))}
+        {link(split.back.bookingUrl, t("bookBack", { price: back }))}
+      </div>
+    </>
   );
 }

@@ -18,7 +18,8 @@ import { shots, type Shot, type Stage } from "./shots.ts";
 import { NOW } from "../scripts/demo.ts";
 import { exploreToTrip } from "./explore.ts";
 import { mapFromMemory } from "./globe.ts";
-import { addTrip, backdateChecks, waitForPrices } from "./trip.ts";
+import { addTrip, backdateChecks, waitForCheck } from "./trip.ts";
+import { addTripTypes } from "./types.ts";
 import {
   contextOptions,
   fileName,
@@ -185,13 +186,22 @@ async function main() {
       MAIN_VARIANT,
       "add-trip",
       async (page) => {
-        await addTrip(page);
-        await waitForPrices(page);
+        await waitForCheck(page, await addTrip(page));
       },
       signedIn,
     );
-    backdateChecks(NOW);
+    backdateChecks(NOW, 1);
     files.push(...(await captureStage(browser, "with-trip", signedIn)));
+    // After the Madeira trip's pictures, whose globe click finds its arc.
+    const types = await inContext(
+      browser,
+      MAIN_VARIANT,
+      "add-trip-types",
+      addTripTypes,
+      signedIn,
+    );
+    for (const id of types) backdateChecks(NOW, id);
+    files.push(...(await captureStage(browser, "all-types", signedIn)));
     // After the trips' pictures: it adds a second trip, which none shows.
     await inContext(
       browser,

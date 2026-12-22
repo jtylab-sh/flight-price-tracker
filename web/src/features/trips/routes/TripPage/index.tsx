@@ -20,6 +20,7 @@ import {
 } from "../../trips";
 import { useNow } from "../../../../lib/now";
 import { SourceReport } from "../../../sources/components/SourceReport";
+import { tripFound } from "../../../sources/sources";
 import { Skeleton } from "../../../../ui/Skeleton";
 import styles from "./index.module.css";
 
@@ -71,7 +72,7 @@ function TripView({ detail, partial }: ViewProps) {
         <CheckFailure failure={trip.lastError} />
       )}
       <div className={styles.columns}>
-        <Best trip={trip} now={now} />
+        <Best trip={trip} report={detail.sources} now={now} />
         <section className={styles.card} aria-labelledby="history-title">
           <h2 id="history-title">{t("historyTitle")}</h2>
           {partial ? (
@@ -108,15 +109,32 @@ function TripView({ detail, partial }: ViewProps) {
   );
 }
 
-/** The best price, or why there is none yet. */
-function Best({ trip, now }: { trip: TripDetail["trip"]; now: number }) {
-  const t = useTranslations("trip");
-  return trip.best ? (
-    <BestPrice option={trip.best} passengers={trip.passengers} now={now} />
-  ) : (
+/**
+ * The best price, or why there is none yet: no source prices the trip, or
+ * the last check found only one way of it (or both, but none that fit).
+ */
+function Best({
+  trip,
+  report = [],
+  now,
+}: {
+  trip: TripDetail["trip"];
+  report: TripDetail["sources"];
+  now: number;
+}) {
+  const t = useTranslations("trip.noPrices");
+  if (trip.best)
+    return (
+      <BestPrice option={trip.best} passengers={trip.passengers} now={now} />
+    );
+  const why =
+    trip.status === "no_source"
+      ? "noSource"
+      : (tripFound(report, trip.tripType === "one_way") ?? "none");
+  return (
     <section className={styles.noPrices}>
-      <h2>{t("noPricesTitle")}</h2>
-      <p>{t("noPricesBody")}</p>
+      <h2>{t(`${why}.title`)}</h2>
+      <p>{t(`${why}.body`)}</p>
     </section>
   );
 }
@@ -137,7 +155,13 @@ function Options({
       <ol className={styles.options}>
         {options.map((option) => (
           <OptionRow
-            key={`${option.origin}${option.destination}${option.departureDate}${option.returnDate ?? ""}`}
+            key={[
+              option.origin,
+              option.destination,
+              option.departureDate,
+              option.returnOrigin,
+              option.returnDate,
+            ].join()}
             option={option}
             passengers={passengers}
             now={now}

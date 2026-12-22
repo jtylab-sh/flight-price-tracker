@@ -10,7 +10,10 @@ import {
   type SourceStatus,
 } from "./sources";
 
-type PriceOption = Pick<Schemas["PriceOption"], "source" | "observedAt">;
+type PriceOption = Pick<
+  Schemas["PriceOption"],
+  "source" | "observedAt" | "returnDate" | "returnTicket"
+>;
 
 const RESET_DAY: Intl.DateTimeFormatOptions = {
   dateStyle: "medium",
@@ -36,14 +39,13 @@ export function useSourceText() {
     interval,
     /**
      * Where an option's price comes from and how old it is, "Seen on
-     * Travelpayouts 2 hours ago"; a Ryanair round trip says it is two
-     * one-way fares we paired.
+     * Travelpayouts 2 hours ago"; a trip made of two one-way fares says
+     * this app paired them.
      */
     seen: (option: PriceOption, now: number) => {
       const time = since(option.observedAt, now);
-      return isPair(option)
-        ? t("seenPair", { time })
-        : t("seen", { source: name(option.source), time });
+      const source = name(option.source);
+      return t(isPair(option) ? "seenPair" : "seen", { source, time });
     },
     /** The caps of a configured source with a quota; null for others. */
     limit: (info: SourceInfo) => {

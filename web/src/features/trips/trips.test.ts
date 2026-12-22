@@ -68,6 +68,16 @@ describe("tripStatus", () => {
     expect(tripStatus(trip({ status: "failed" }), now)).toBe("failed");
     expect(tripStatus(madeira, now)).toBe("ok");
   });
+
+  it("says when no source on the server prices the trip's type", () => {
+    const unpriced = trip({
+      status: "no_source",
+      nextCheckAt: null,
+      best: null,
+    });
+    expect(tripStatus(unpriced, now)).toBe("noSource");
+    expect(tripStatus({ ...unpriced, paused: true }, now)).toBe("paused");
+  });
 });
 
 describe("refreshDelay", () => {
@@ -103,8 +113,11 @@ describe("form and API", () => {
     const values = toFormValues(madeira);
     expect(toNewTrip(values)).toEqual({
       name: "Madeira",
+      tripType: "round_trip",
       origins: ["MXP", "LIN", "BGY"],
       destinations: ["FNC"],
+      returnOrigins: [],
+      returnDestinations: [],
       earliestDeparture: "2027-01-01",
       latestReturn: "2027-03-28",
       minStayDays: 5,
@@ -157,6 +170,73 @@ describe("form and API", () => {
 
   it("sends a blank name as no name", () => {
     expect(toNewTrip({ ...emptyTripForm, name: "  " }).name).toBe(null);
+  });
+});
+
+describe("trip types between form and API", () => {
+  const lisbon = trip({
+    tripType: "one_way",
+    destinations: ["LIS"],
+    minStayDays: null,
+    maxStayDays: null,
+  });
+  const porto = trip({
+    tripType: "open_jaw",
+    destinations: ["LIS"],
+    returnOrigins: ["OPO"],
+    returnDestinations: ["BGY", "MXP", "LIN"],
+  });
+
+  it("sends a one-way without a stay, return days or return airports", () => {
+    const values = toFormValues(lisbon);
+    expect(values).toMatchObject({ tripType: "one_way", minDays: null });
+    // What the form still holds from another type is not sent.
+    const kept = {
+      ...values,
+      minDays: 5,
+      maxDays: 7,
+      returnWeekdays: ["sunday" as const],
+      returnOrigins: ["OPO"],
+    };
+    expect(toNewTrip(kept)).toMatchObject({
+      tripType: "one_way",
+      destinations: ["LIS"],
+      minStayDays: null,
+      maxStayDays: null,
+      returnWeekdays: [],
+      returnOrigins: [],
+      returnDestinations: [],
+    });
+  });
+
+  it("sends an open jaw's way back, landing at the origins by sending none", () => {
+    const values = toFormValues(porto);
+    expect(values).toMatchObject({
+      tripType: "open_jaw",
+      returnOrigins: ["OPO"],
+      returnDestinations: [],
+    });
+    expect(toNewTrip(values)).toMatchObject({
+      tripType: "open_jaw",
+      returnOrigins: ["OPO"],
+      returnDestinations: [],
+      minStayDays: 5,
+      maxStayDays: 7,
+    });
+    const bergamo = toFormValues(
+      trip({ ...porto, returnDestinations: ["BGY"] }),
+    );
+    expect(bergamo.returnDestinations).toEqual(["BGY"]);
+    expect(toNewTrip(bergamo).returnDestinations).toEqual(["BGY"]);
+  });
+
+  it("clears an open jaw's way back when it becomes a round trip", () => {
+    const values = { ...toFormValues(porto), tripType: "round_trip" as const };
+    expect(toNewTrip(values)).toMatchObject({
+      tripType: "round_trip",
+      returnOrigins: [],
+      returnDestinations: [],
+    });
   });
 });
 

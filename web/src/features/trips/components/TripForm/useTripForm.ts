@@ -9,6 +9,7 @@ import {
   type TripLimits,
 } from "../../form";
 import { useNow } from "../../../../lib/now";
+import { forType } from "../../tripTypes";
 import { useTripProblemText } from "../../useTripProblemText";
 
 /**
@@ -28,7 +29,10 @@ export function useTripForm(
   const problemText = useTripProblemText(limits);
   const today = utcDay(useNow());
   const form = useRef<HTMLFormElement | null>(null);
-  const [values, setValues] = useState(initial);
+  // Everything typed is kept, so switching the type back brings it back;
+  // the form shows, checks and sends only what the type takes.
+  const [typed, setTyped] = useState(initial);
+  const values = forType(typed);
   const [submitted, setSubmitted] = useState<TripFormValues | null>(null);
   const problems = checkTripForm(
     values,
@@ -60,7 +64,7 @@ export function useTripForm(
     today,
     errorOf,
     change: (change: Partial<TripFormValues>) => {
-      setValues((current) => ({ ...current, ...change }));
+      setTyped((current) => ({ ...current, ...change }));
     },
     /** Sends the values if they pass, else focuses the first invalid field. */
     submit: (element: HTMLFormElement) => {
@@ -79,9 +83,15 @@ export function useTripForm(
   };
 }
 
-/** Focuses the first invalid field, opening the closed section it is in. */
+/**
+ * Focuses the first invalid field, opening the closed section it is in; a
+ * radio group by its chosen button.
+ */
 function focusFirstInvalid(form: HTMLFormElement | null) {
-  const field = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+  const invalid = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
+  const field = invalid?.matches('[role="radiogroup"]')
+    ? invalid.querySelector<HTMLElement>("input:checked")
+    : invalid;
   const section = field?.closest("details");
   if (section) section.open = true;
   field?.focus();

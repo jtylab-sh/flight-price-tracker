@@ -23,7 +23,7 @@ export function TripHeader({ trip, status, defaultInterval }: Props) {
   const text = useTripText();
   const format = useFormat();
   const filters = useFilterSummary()(trip);
-  const route = text.route(trip.origins, trip.destinations);
+  const route = text.tripRoute(trip);
   const length = text.length(trip.minStayDays, trip.maxStayDays);
   const interval = trip.checkIntervalMinutes ?? defaultInterval;
   const off = notifyOff(trip);
@@ -39,7 +39,7 @@ export function TripHeader({ trip, status, defaultInterval }: Props) {
       </div>
       <ul className={styles.facts}>
         {trip.name && <li>{route}</li>}
-        <li>{text.window(trip.earliestDeparture, trip.latestReturn)}</li>
+        <li>{text.window(trip)}</li>
         {length && <li>{length}</li>}
         {filters && <li>{filters}</li>}
         {interval !== undefined && (

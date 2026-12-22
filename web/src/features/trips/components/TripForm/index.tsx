@@ -9,7 +9,6 @@ import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
 import { Select } from "../../../../ui/Select";
 import { TextField } from "../../../../ui/TextField";
-import { AirportPicker } from "../../../airports/components/AirportPicker";
 import { SourcesField } from "../../../sources/components/SourcesField";
 import {
   changesFilters,
@@ -20,6 +19,7 @@ import { notifyChoices, notifyList, type NotifyChoices } from "../../notify";
 import { DateRangeField } from "../DateRangeField";
 import { TripFilters } from "../TripFilters";
 import { TripLengthFields } from "../TripLengthFields";
+import { TripRoute } from "../TripRoute";
 import { useTripForm } from "./useTripForm";
 import styles from "./index.module.css";
 
@@ -63,7 +63,13 @@ export function TripForm(props: Props) {
         form.submit(event.currentTarget);
       }}
     >
-      <RouteSection form={form} />
+      <Section title={t("route")}>
+        <TripRoute
+          form={form}
+          savedType={props.isEdit ? props.initial.tripType : undefined}
+          sources={props.server.sources}
+        />
+      </Section>
       <WhenSection form={form} maxStay={props.server.maxStayDays} />
       <TripFilters form={form} server={props.server} />
       <MoreSection
@@ -107,31 +113,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function RouteSection({ form }: { form: TripFormState }) {
-  const t = useTranslations("tripForm");
-  return (
-    <Section title={t("route")}>
-      <AirportPicker
-        label={t("origins")}
-        value={form.values.origins}
-        onChange={(origins) => {
-          form.change({ origins });
-        }}
-        withLocation
-        error={form.errorOf("origins")}
-      />
-      <AirportPicker
-        label={t("destinations")}
-        value={form.values.destinations}
-        onChange={(destinations) => {
-          form.change({ destinations });
-        }}
-        error={form.errorOf("destinations")}
-      />
-    </Section>
-  );
-}
-
 function WhenSection({
   form,
   maxStay,
@@ -141,11 +122,12 @@ function WhenSection({
 }) {
   const t = useTranslations("tripForm");
   const { values } = form;
+  const oneWay = values.tripType === "one_way";
   return (
     <Section title={t("when")}>
       <DateRangeField
         label={t("window")}
-        description={t("windowHint")}
+        description={oneWay ? t("windowHintOneWay") : t("windowHint")}
         start={values.windowStart}
         end={values.windowEnd}
         minDay={form.today}
@@ -154,16 +136,18 @@ function WhenSection({
         }}
         error={form.errorOf("window")}
       />
-      <TripLengthFields
-        minDays={values.minDays}
-        maxDays={values.maxDays}
-        onChange={(minDays, maxDays) => {
-          form.change({ minDays, maxDays });
-        }}
-        maxStay={maxStay}
-        minError={form.errorOf("minDays")}
-        maxError={form.errorOf("maxDays")}
-      />
+      {!oneWay && (
+        <TripLengthFields
+          minDays={values.minDays}
+          maxDays={values.maxDays}
+          onChange={(minDays, maxDays) => {
+            form.change({ minDays, maxDays });
+          }}
+          maxStay={maxStay}
+          minError={form.errorOf("minDays")}
+          maxError={form.errorOf("maxDays")}
+        />
+      )}
     </Section>
   );
 }

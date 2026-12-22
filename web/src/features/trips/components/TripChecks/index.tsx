@@ -42,7 +42,9 @@ export function TripChecks({ trip, priceSource, checkNowGap, now }: Props) {
       <div className={styles.actions}>
         {!over && (
           <Button
-            isDisabled={trip.paused || !priceSource}
+            isDisabled={
+              trip.paused || !priceSource || trip.status === "no_source"
+            }
             isPending={check.isPending}
             onPress={() => {
               check.mutate();
@@ -115,7 +117,10 @@ function Schedule({
   const next = () => {
     if (trip.status === "over") return t("overNote");
     if (trip.paused) return t("pausedNote");
-    if (!priceSource || trip.nextCheckAt === null) return t("noSourceNote");
+    if (!priceSource) return t("noSourceNote");
+    // A source the server has cannot price this kind of trip.
+    if (trip.status === "no_source") return t("noTypeSourceNote");
+    if (trip.nextCheckAt === null) return t("noSourceNote");
     const key = trip.lastCheckedAt ? "nextCheck" : "firstCheck";
     return t(key, { time: time(trip.nextCheckAt) });
   };

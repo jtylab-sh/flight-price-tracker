@@ -3,17 +3,25 @@ import type { Language } from "../web/src/app/i18n/language.ts";
 import { searchAirline } from "./account.ts";
 import { chooseDestination } from "./explore.ts";
 import { clickArc, hoverTrip, MAP_HOST } from "./globe.ts";
+import { LISBON, LISBON_PORTO } from "../scripts/demo.ts";
 import { CATALOGS, fillTrip, pickSources, setFilters } from "./trip.ts";
 
 /**
  * Where the server is when a shot is taken. The capture runs the stages in
  * this order on one fresh server: first run (no account yet), then the admin
  * is created and the browser is signed out, then it signs in, then it adds
- * the Madeira trip (id 1) through the Add trip page. Last, Travelpayouts
- * is held: it asked to wait an hour, so no later search or check gets it.
+ * the Madeira trip (id 1) through the Add trip page, then the one-way (2),
+ * the open jaw (3) and the open jaw that finds only its way out (4). Last,
+ * Travelpayouts is held: it asked to wait an hour, so no later search or
+ * check gets it.
  */
 export type Stage =
-  "first-run" | "signed-out" | "signed-in" | "with-trip" | "held";
+  | "first-run"
+  | "signed-out"
+  | "signed-in"
+  | "with-trip"
+  | "all-types"
+  | "held";
 
 export interface Shot {
   /** The start of each file name, for example `trips-empty`. */
@@ -47,6 +55,18 @@ export const shots: Shot[] = [
     path: "/trips/new",
     stage: "signed-in",
     prepare: fillTrip,
+  },
+  {
+    name: "trip-new-one-way",
+    path: "/trips/new",
+    stage: "signed-in",
+    prepare: (page, language) => fillTrip(page, language, LISBON),
+  },
+  {
+    name: "trip-new-open-jaw",
+    path: "/trips/new",
+    stage: "signed-in",
+    prepare: (page, language) => fillTrip(page, language, LISBON_PORTO),
   },
   {
     name: "trip-new-filters",
@@ -95,6 +115,10 @@ export const shots: Shot[] = [
     stage: "with-trip",
     prepare: clickArc,
   },
+  { name: "trips-types", path: "/trips", stage: "all-types" },
+  { name: "trip-one-way", path: "/trips/2", stage: "all-types" },
+  { name: "trip-open-jaw", path: "/trips/3", stage: "all-types" },
+  { name: "trip-one-legged", path: "/trips/4", stage: "all-types" },
   { name: "explore", path: "/explore", stage: "with-trip" },
   {
     name: "explore-chosen",

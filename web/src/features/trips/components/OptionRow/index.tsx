@@ -2,9 +2,9 @@ import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { daysBetween } from "../../../../lib/dates";
 import { Icon } from "../../../../ui/Icon";
-import { openInNew } from "../../../../ui/icons";
-import { isPair } from "../../../sources/sources";
+import { flightLand, flightTakeoff, openInNew } from "../../../../ui/icons";
 import { useSourceText } from "../../../sources/useSourceText";
+import { optionLegs, tickets, wayStops } from "../../legs";
 import { useTripText } from "../../useTripText";
 import type { PriceOption } from "../../trips";
 import styles from "./index.module.css";
@@ -35,6 +35,18 @@ export function OptionRow({
       ? null
       : daysBetween(option.departureDate, option.returnDate);
   const party = text.party(option.price, passengers, true);
+  const legs = optionLegs(option);
+  const { out, back } = legs;
+  // An open jaw's way back has airports of its own.
+  const ways =
+    back && (back.from !== out.to || back.to !== out.from)
+      ? [out, back]
+      : [out];
+  const airlines = [...new Set([out.airline, back?.airline])].filter(
+    (airline) => airline != null,
+  );
+  const split = tickets(option);
+  const money = (amount: number) => format.price(amount, option.price.currency);
 
   return (
     <li className={styles.row}>
@@ -43,10 +55,21 @@ export function OptionRow({
         <span>
           {text.details([
             text.length(days, days),
-            t("airports", { from: option.origin, to: option.destination }),
-            option.stopsOut === null ? null : text.stops(option.stopsOut),
-            // A paired round trip names Ryanair in its source already.
-            isPair(option) ? null : (option.airlineName ?? option.airline),
+            format.list(
+              ways.map(({ from, to }) => t("airports", { from, to })),
+            ),
+            ...wayStops(legs).map(({ way, stops }) =>
+              way === "both"
+                ? text.stops(stops)
+                : t(`stopsWay.${way}`, { stops: text.stops(stops) }),
+            ),
+            // Ryanair's fares name it in their source already.
+            option.source === "ryanair" ? null : format.list(airlines),
+            split &&
+              t("twoTicketsShort", {
+                out: money(split.out.price.amount),
+                back: money(split.back.price.amount),
+              }),
             seen ? sourceText.seen(option, now) : null,
           ])}
         </span>
@@ -55,17 +78,50 @@ export function OptionRow({
         {price}
         {party && <span className={styles.party}>{party}</span>}
       </span>
-      {option.bookingUrl && (
-        <a
-          className={styles.book}
-          href={option.bookingUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={t("bookOption", { dates, price })}
-        >
-          <Icon path={openInNew} />
-        </a>
-      )}
+      <span className={styles.links}>
+        {split ? (
+          <>
+            <BookLink
+              url={split.out.bookingUrl}
+              icon={flightTakeoff}
+              label={t("bookOutOption", {
+                dates,
+                price: money(split.out.price.amount),
+              })}
+            />
+            <BookLink
+              url={split.back.bookingUrl}
+              icon={flightLand}
+              label={t("bookBackOption", {
+                dates,
+                price: money(split.back.price.amount),
+              })}
+            />
+          </>
+        ) : (
+          <BookLink
+            url={option.bookingUrl}
+            icon={openInNew}
+            label={t("bookOption", { dates, price })}
+          />
+        )}
+      </span>
     </li>
+  );
+}
+
+function BookLink(props: { url: string | null; icon: string; label: string }) {
+  if (props.url === null) return null;
+  return (
+    <a
+      className={styles.book}
+      href={props.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={props.label}
+      title={props.label}
+    >
+      <Icon path={props.icon} />
+    </a>
   );
 }

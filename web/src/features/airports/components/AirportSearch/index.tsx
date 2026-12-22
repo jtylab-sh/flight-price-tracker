@@ -5,6 +5,7 @@ import {
   Input,
   Label,
   ListBox,
+  Text,
 } from "react-aria-components";
 import { useTranslations } from "use-intl";
 import { Popover } from "../../../../ui/Popover";
@@ -23,6 +24,8 @@ interface Props {
   exclude: readonly string[];
   onAdd: (code: string) => void;
   inputRef?: Ref<HTMLInputElement>;
+  /** A line under the field. */
+  description?: string | undefined;
   /** Why the picked airports are not accepted, shown under the field. */
   error?: string | null;
 }
@@ -34,6 +37,7 @@ export function AirportSearch({
   exclude,
   onAdd,
   inputRef,
+  description,
   error = null,
 }: Props) {
   const t = useTranslations("airports");
@@ -68,6 +72,11 @@ export function AirportSearch({
         className={styles.input}
         placeholder={t("placeholder")}
       />
+      {description && (
+        <Text slot="description" className={styles.description}>
+          {description}
+        </Text>
+      )}
       <FieldError className={styles.error}>{error}</FieldError>
       <Popover>
         <ListBox

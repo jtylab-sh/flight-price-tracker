@@ -28,6 +28,9 @@
     "emptyBody": "Trips you add show up here, with their best price and how it moves.",
     "add": "Add trip",
     "route": "{origins} to {destinations}",
+    "routeBack": "{route}, back from {from}",
+    "routeBackTo": "{route}, back from {from} to {to}",
+    "oneWay": "One way, leaving {window}",
     "days": "{count, plural, one {# day} other {# days}}",
     "daysRange": "{min} to {max} days",
     "stops": "{count, plural, =0 {Direct} one {# stop} other {# stops}}",
@@ -40,6 +43,7 @@
     "status": {
       "checking": "Checking prices",
       "paused": "Paused",
+      "noSource": "No source for this trip",
       "failed": "Last check failed",
       "noPrices": "No prices yet",
       "over": "Finished"
@@ -85,11 +89,22 @@
     "addTitle": "Add trip",
     "editTitle": "Edit trip",
     "route": "Route",
+    "tripType": "Kind of trip",
+    "types": {
+      "round_trip": "Round trip",
+      "one_way": "One way",
+      "open_jaw": "Out to one city, back from another"
+    },
+    "openJawHint": "The price is two separate one-way tickets added together. It works best on short routes with low-cost airlines; on long-haul ones, two one-way tickets often cost far more.",
     "origins": "From",
     "destinations": "To",
+    "returnOrigins": "Back from",
+    "returnDestinations": "Back to",
+    "returnDestinationsHint": "Where you leave from, unless you pick other airports.",
     "when": "When",
     "window": "Travel window",
     "windowHint": "The whole trip, out and back, falls between these days.",
+    "windowHintOneWay": "The flight leaves on one of these days. For a single day, pick it twice.",
     "openCalendar": "Open the calendar",
     "calendarFailed": "The calendar could not load. Type the days in the field instead.",
     "previousMonth": "Previous month",
@@ -109,13 +124,17 @@
     "save": "Save trip",
     "cancel": "Cancel",
     "restarts": "Saving starts this trip's search over with the new filters: the prices found so far are cleared.",
+    "restartsType": "Saving it as another kind of trip starts its search over: its prices and price history are cleared.",
     "problems": {
       "required": "Fill in this field.",
       "requiredAirport": "Pick at least one airport.",
       "requiredSource": "Pick at least one source.",
       "unknown_airport": "One of these airports is not known to the server.",
       "overlap": "An airport cannot be both where you leave from and where you go.",
+      "overlapBackFrom": "The way back cannot leave from an airport you leave from.",
+      "overlapBackTo": "The way back cannot land where it leaves from or where you go.",
       "too_many": "Too many airports: origins times destinations can be at most {max}.",
+      "tooManyBothWays": "Too many airports: the routes out and back together can be at most {max}.",
       "not_a_choice": "Pick one of the check intervals offered.",
       "too_long": "Use at most {max} characters.",
       "control_characters": "Remove the invisible control characters.",
@@ -126,6 +145,8 @@
       "stay_longer_than_window": "The shortest stay does not fit in the window.",
       "in_the_past": "No trip of the shortest stay can leave today or later in this window.",
       "too_far_ahead": "The window can start at most {max} days from today.",
+      "not_for_trip_type": "This kind of trip does not take this field.",
+      "no_price_source": "No price source on this server prices this kind of trip. Pick another kind, or ask the admin to set up Travelpayouts or Ryanair.",
       "travelOutOfRange": "Use {min, number} to {max, number} hours.",
       "passengersOutOfRange": "Use 1 to {max, number} passengers.",
       "stopsNotAChoice": "Pick one of the stop choices offered.",
@@ -169,6 +190,12 @@
     "airports": "{from} to {to}",
     "book": "Book",
     "bookOption": "Book {dates}, {price}",
+    "bookOut": "Book the way out, {price}",
+    "bookBack": "Book the way back, {price}",
+    "bookOutOption": "Book the way out of {dates}, {price}",
+    "bookBackOption": "Book the way back of {dates}, {price}",
+    "twoTickets": "Two separate tickets: {out} out, {back} back. Book both; a delay or cancellation on one does not protect the other.",
+    "twoTicketsShort": "two tickets, {out} + {back}",
     "options": "Cheapest options",
     "historyTitle": "Price history",
     "historyEmpty": "No prices yet. The chart starts with the first check that finds one.",
@@ -178,14 +205,35 @@
     "historyPrice": "Best price",
     "back": "Trips",
     "every": "Checked every {duration}",
-    "noPricesTitle": "No prices yet",
-    "noPricesBody": "The first check that finds a price shows it here.",
+    "noPrices": {
+      "none": {
+        "title": "No prices yet",
+        "body": "The first check that finds a price shows it here."
+      },
+      "out": {
+        "title": "Way out found, nothing back yet",
+        "body": "The last check found fares for the way out but none for the way back, so the trip has no price yet. Each check looks again. On long-haul routes the source may never have the way back: other airports to come back from can help."
+      },
+      "back": {
+        "title": "Way back found, nothing out yet",
+        "body": "The last check found fares for the way back but none for the way out, so the trip has no price yet. Each check looks again; other airports to leave from can help."
+      },
+      "both": {
+        "title": "Fares both ways, none that fit",
+        "body": "The last check found fares out and back, but no pair that fits your trip length within the window. A longer window or another trip length can help."
+      },
+      "noSource": {
+        "title": "No prices",
+        "body": "No price source on this server prices this kind of trip, so it is not checked. The admin can set up Travelpayouts or Ryanair, or you can edit it into another kind of trip."
+      }
+    },
     "checksTitle": "Checks",
     "lastCheck": "Last check {time}",
     "neverChecked": "Not checked yet",
     "nextCheck": "Next check {time}",
     "pausedNote": "Paused: no checks until you resume it.",
     "noSourceNote": "No checks: the server has no price source.",
+    "noTypeSourceNote": "No checks: no price source on this server prices this kind of trip.",
     "checkNow": "Check now",
     "checkQueued": "Check requested. The prices update when it is done.",
     "pause": "Pause",
@@ -219,7 +267,7 @@
       "delete": "The trip could not be deleted. Try again."
     },
     "refusals": {
-      "no_price_source": "The server has no price source, so nothing can be checked.",
+      "no_price_source": "No price source on this server prices this trip, so it cannot be checked.",
       "trip_paused": "Resume the trip to check it.",
       "trip_over": "This trip is over: no departure in the window can still happen.",
       "too_many_trips": "You have as many trips as this server allows.",
@@ -227,7 +275,11 @@
       "retry_scheduled": "The last check failed and a retry is planned {time}.",
       "hourly_checks_used": "No immediate checks left this hour. You can check again {time}."
     },
-    "notifyOff": "{what, select, newLow {No alert for a new lowest price} digest {Not in the weekly summary} other {No alerts, not in the weekly summary}}"
+    "notifyOff": "{what, select, newLow {No alert for a new lowest price} digest {Not in the weekly summary} other {No alerts, not in the weekly summary}}",
+    "stopsWay": {
+      "out": "{stops} out",
+      "back": "{stops} back"
+    }
   },
   "settings": {
     "title": "Settings"
@@ -312,7 +364,7 @@
       "other": "Another source"
     },
     "seen": "Seen on {source} {time}",
-    "seenPair": "Two Ryanair one-way fares combined by this app, seen {time}",
+    "seenPair": "Two one-way fares from {source} combined by this app, seen {time}",
     "kinds": {
       "travelpayouts": "Travelpayouts repeats prices other travellers found in the last 48 hours, so a fare may have changed since.",
       "ryanair": "Ryanair's fares are at most a few hours old.",
@@ -323,6 +375,11 @@
     "usage": "Searches used this month: {month, number} of {cap, number}; today: {today, number} of {share, number}. The count starts over on {date}.",
     "check": {
       "answered": "{prices, plural, =0 {Answered {time}, no prices for this trip} one {Answered {time}, # price} other {Answered {time}, # prices}}",
+      "found": {
+        "out": "Answered {time}: found the way out, nothing back yet",
+        "back": "Answered {time}: found the way back, nothing out yet",
+        "both": "Answered {time}: fares both ways, but none that fit your trip length together"
+      },
       "leftOut": "{count, plural, one {# left out by your filters or blocked airlines} other {# left out by your filters or blocked airlines}}",
       "monthly_cap": "Skipped: this month's searches are used up",
       "daily_share": "Skipped: today's share of searches is used up",

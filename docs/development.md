@@ -77,9 +77,12 @@ FPT_USERNAME=me FPT_PASSWORD='a long password' FPT_SETUP_CODE=... \
 `http://localhost:8080` by default, no path): it creates the admin on a
 fresh server (or signs in), saves the addresses in `FPT_NOTIFICATION_URLS`
 (Apprise URLs separated by spaces, optional) and adds the demo trips the
-account does not have by name, their dates counted from today. Running it
-again changes nothing. It is for development and demo servers. The trips
-are in `scripts/demo.ts`; the screenshots add the same Madeira trip. For
+account does not have by name, their dates counted from today. A trip of
+a type no source of the server prices (the open jaw, with only SerpApi
+configured) is skipped with a line saying so; any other refusal stops it.
+Running it again changes nothing. It is for development and demo servers.
+The trips are in `scripts/demo.ts`; the screenshots add the same Madeira,
+one-way and open jaw trips. For
 prices without a real source, run
 `node screenshots/fake-sources.ts` and point the server at it as the
 `screenshots` workflow does.
@@ -359,7 +362,11 @@ screen:
 `signed-in` (no trips yet), `with-trip` (after the capture adds the Madeira
 trip, id 1, through the Add trip page, with filters: at most 1 stop, up to
 8 hours each way, leaving on a Tuesday, Thursday or Friday, for 2
-passengers) or `held` (last, after the Explore check below: the fake
+passengers), `all-types` (after it also adds, through the same page, the
+one-way to Lisbon, id 2, the open jaw out to Lisbon and back from Porto,
+id 3, and the open jaw out to Tokyo and back from Osaka, id 4, which finds
+only its way out; all three are in `scripts/demo.ts`) or `held` (last,
+after the Explore check below: the fake
 Travelpayouts has asked to wait an hour, so the server holds it for every
 later search and check). A shot can also `prepare` the page
 before the picture, in the language of each variant, as `trip-new` does to
@@ -372,12 +379,18 @@ page without its map. `screenshots/globe.ts` holds what the globe shots do
 (`trips-hover` points at a trip to light up its arcs; `trips-arc-click`
 clicks the arc at the globe's centre and fails the run unless the trip
 opens), and `screenshots/explore.ts` what the Explore shots do
-(`explore-chosen` chooses the cheapest destination). After every picture,
+(`explore-chosen` chooses the cheapest destination). Before the `all-types`
+pictures, the capture checks that the trips made through the form show the
+right legs (`screenshots/types.ts`): the one-way is a one-way without a
+stay and its page shows no way back; the open jaw's best price comes back
+from Porto as two tickets, its page shows the way back from OPO and a link
+for each ticket; the Tokyo trip has no price and its page says it found
+the way out, nothing back yet. The run fails otherwise. After every picture,
 the capture checks that Explore turns a destination into a trip: it opens
 Explore with its defaults (the Madeira trip's airports, next month, 5 to 7
 days) and direct only, chooses the cheapest destination, follows "Track
 this trip", checks that Add trip has its airports and that destination,
-saves, and checks the new trip (id 2): airports, destination, window
+saves, and checks the new trip: airports, destination, window
 (next month's first day to its last plus 7 days), 5 to 7 days and at most
 0 stops. The run fails otherwise, and the log names the destination. The page must have an `h1`, and the capture fails if
 the app redirects away from `path`. The `web` workflow typechecks the
@@ -390,8 +403,13 @@ price sources that the job starts on the runner and points the server at
 a fake token and key: no real source is ever called. The same days always
 get the same answers, in the shapes of the real ones:
 
-- Travelpayouts: for trips, the real sample in `screenshots/fixtures/`
-  moved to the asked route and days. For Explore (`prices_for_dates`
+- Travelpayouts: for round trips, the real sample in `screenshots/fixtures/`
+  moved to the asked route and days. For one-way fares (`prices_for_dates`
+  with `one_way=true`), the routes of the one-way and open-jaw trips as the
+  real cache had them in December 2026: Bergamo to Lisbon from 26 EUR and
+  Porto to Bergamo from 27 EUR (Ryanair), five days apart, the other Milan
+  airports dearer, a few fares from Malpensa to Tokyo and none from Osaka.
+  For Explore (`prices_for_dates`
   without a destination), three fares to each of 65 destinations from
   `fixtures/explore-destinations.json` (the cheapest per destination of a
   real answer from Malpensa), on days, stays and prices that depend on the
@@ -417,9 +435,10 @@ Wizz Air before the trip is added; with the trip's weekdays, some of
 Travelpayouts' days are left out, which its line in Price sources counts
 (`settings-airlines` then types "wizz" to show the matches). The job fails when a source did
 not answer with prices. Once the first check is done, the capture runs
-`screenshots/history.sql` on the server's database: the page's clock
-stands still while the server's runs on, so it moves that check to the
-page's clock and adds four days of earlier checks for the chart.
+`screenshots/history.sql` on the server's database, for each trip it
+added: the page's clock stands still while the server's runs on, so it
+moves that check to the page's clock and adds four days of earlier checks
+for the chart, priced a little above the first.
 
 Pictures for the README are committed by hand, from a downloaded
 `screenshots` artifact, to `docs/images/`, resized to keep them small (the

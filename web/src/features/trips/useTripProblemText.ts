@@ -1,7 +1,12 @@
 import { useTranslations } from "use-intl";
 import type { TripField, TripLimits, TripProblem } from "./form";
 
-const AIRPORT_FIELDS: TripField[] = ["origins", "destinations"];
+const AIRPORT_FIELDS: TripField[] = [
+  "origins",
+  "destinations",
+  "returnOrigins",
+  "returnDestinations",
+];
 
 /** The words for a problem of a trip field, in the active language; null for none. */
 export function useTripProblemText(limits: TripLimits | undefined) {
@@ -28,7 +33,12 @@ export function useTripProblemText(limits: TripLimits | undefined) {
           ? t("requiredAirport")
           : t("required");
       case "too_many":
-        return t(problem, { max: limits?.maxAirportPairs ?? 0 });
+        return t(field === "returnOrigins" ? "tooManyBothWays" : problem, {
+          max: limits?.maxAirportPairs ?? 0,
+        });
+      case "overlap":
+        if (field === "returnOrigins") return t("overlapBackFrom");
+        return field === "returnDestinations" ? t("overlapBackTo") : t(problem);
       case "too_long":
         return t(problem, { max: limits?.maxNameLength ?? 0 });
       case "window_too_long":

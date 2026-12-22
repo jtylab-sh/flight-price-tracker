@@ -138,7 +138,10 @@ function WeekdayFields({ form }: { form: TripFormState }) {
   return (
     <div className={styles.weekdays}>
       <Checkboxes legend={t("leaveOn")} {...field("departureWeekdays")} />
-      <Checkboxes legend={t("backOn")} {...field("returnWeekdays")} />
+      {/* A one-way does not come back. */}
+      {form.values.tripType !== "one_way" && (
+        <Checkboxes legend={t("backOn")} {...field("returnWeekdays")} />
+      )}
       <p className={styles.hint}>{t("anyDay")}</p>
     </div>
   );

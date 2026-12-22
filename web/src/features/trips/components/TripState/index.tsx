@@ -1,12 +1,20 @@
 import { useTranslations } from "use-intl";
 import { Icon } from "../../../../ui/Icon";
-import { error, flightLand, pause, schedule, sync } from "../../../../ui/icons";
+import {
+  cloudOff,
+  error,
+  flightLand,
+  pause,
+  schedule,
+  sync,
+} from "../../../../ui/icons";
 import type { TripStatus } from "../../trips";
 import styles from "./index.module.css";
 
 const ICONS = {
   checking: sync,
   paused: pause,
+  noSource: cloudOff,
   failed: error,
   noPrices: schedule,
   over: flightLand,

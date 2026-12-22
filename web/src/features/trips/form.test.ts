@@ -24,8 +24,11 @@ const limits: TripLimits = {
 };
 const madeira: TripFormValues = {
   name: "Milan to Madeira",
+  tripType: "round_trip",
   origins: ["MXP", "LIN", "BGY"],
   destinations: ["FNC"],
+  returnOrigins: [],
+  returnDestinations: [],
   windowStart: "2027-01-01",
   windowEnd: "2027-03-28",
   minDays: 5,
@@ -180,8 +183,14 @@ describe("serverProblems", () => {
         { field: "checkIntervalMinutes", code: "not_a_choice" },
         { field: "maxTravelMinutes", code: "out_of_range" },
         { field: "passengers", code: "out_of_range" },
+        { field: "tripType", code: "no_price_source" },
+        { field: "returnOrigins", code: "required" },
+        { field: "returnDestinations", code: "overlap" },
       ]),
     ).toEqual({
+      tripType: "no_price_source",
+      returnOrigins: "required",
+      returnDestinations: "overlap",
       destinations: "overlap",
       window: "in_the_past",
       interval: "not_a_choice",

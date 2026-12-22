@@ -12,6 +12,8 @@ interface Props {
   /** IATA codes, in the order they were picked. */
   value: readonly string[];
   onChange: (codes: string[]) => void;
+  /** A line under the field. */
+  description?: string;
   /** Offer "Use my location", for origins. */
   withLocation?: boolean;
   /** Why the picked airports are not accepted. */
@@ -26,6 +28,7 @@ export function AirportPicker({
   label,
   value,
   onChange,
+  description,
   withLocation = false,
   error = null,
 }: Props) {
@@ -43,6 +46,7 @@ export function AirportPicker({
         data={data}
         exclude={value}
         inputRef={input}
+        description={description}
         error={error}
         onAdd={(code) => {
           add([code]);

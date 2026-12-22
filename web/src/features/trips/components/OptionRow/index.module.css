@@ -34,9 +34,14 @@
   font: var(--md-sys-typescale-body-small);
 }
 
+/* Stacked when the trip is two tickets: the way out's, then the way back's. */
+.links {
+  display: grid;
+  grid-column: 3;
+}
+
 .book {
   display: inline-grid;
-  grid-column: 3;
   place-items: center;
   width: 3rem;
   height: 3rem;

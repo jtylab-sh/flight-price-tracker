@@ -1,6 +1,6 @@
 // The demo trips: what `seed.ts` adds to a fresh server. The screenshots add
-// the Madeira trip through the web app. Edit freely; never put an address, a
-// token or a password here.
+// the Madeira trip, the one-way and the open jaw through the web app. Edit
+// freely; never put an address, a token or a password here.
 import type { components } from "../web/src/api/schema.d.ts";
 
 type NewTrip = components["schemas"]["NewTrip"];
@@ -31,9 +31,55 @@ export const MADEIRA = {
   passengers: 2,
 } satisfies NewTrip;
 
+/** A one-way in a month, over two weeks: 26 EUR from Bergamo in December 2026. */
+export const LISBON = {
+  name: "Lisbon, one way",
+  tripType: "one_way",
+  origins: ["MXP", "LIN", "BGY"],
+  destinations: ["LIS"],
+  earliestDeparture: ahead(28),
+  latestReturn: ahead(42),
+} satisfies NewTrip;
+
+/**
+ * Out to Lisbon, back from Porto to Milan, in a month for 4 to 7 days,
+ * checked against the real Travelpayouts in December 2026: 53 EUR as two
+ * tickets (Bergamo to Lisbon 26 EUR, Porto to Bergamo 27 EUR).
+ */
+export const LISBON_PORTO = {
+  name: "Lisbon and Porto",
+  tripType: "open_jaw",
+  origins: ["MXP", "LIN", "BGY"],
+  destinations: ["LIS"],
+  returnOrigins: ["OPO"],
+  earliestDeparture: ahead(28),
+  latestReturn: ahead(56),
+  minStayDays: 4,
+  maxStayDays: 7,
+} satisfies NewTrip;
+
+/**
+ * For the screenshots only, not seeded: out to Tokyo, back from Osaka.
+ * The real Travelpayouts had no fare back from Osaka in December 2026, so
+ * the trip finds only its way out.
+ */
+export const TOKYO_OSAKA = {
+  name: "Tokyo and Osaka",
+  tripType: "open_jaw",
+  origins: ["MXP", "LIN", "BGY"],
+  destinations: ["NRT", "HND"],
+  returnOrigins: ["KIX"],
+  earliestDeparture: ahead(28),
+  latestReturn: ahead(56),
+  minStayDays: 7,
+  maxStayDays: 14,
+} satisfies NewTrip;
+
 /** Trips the seed adds when the account has none of the same name. */
 export const TRIPS: NewTrip[] = [
   MADEIRA,
+  LISBON,
+  LISBON_PORTO,
   {
     name: "Copenhagen",
     origins: ["MXP", "BGY"],

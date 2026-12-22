@@ -65,12 +65,14 @@ describe("checkState answers", () => {
       key: "answered",
       prices: 0,
       leftOut: 0,
+      found: null,
     });
     const filtered = check({ prices: 4, leftOut: 2 });
     expect(checkState(filtered, undefined, now)).toEqual({
       key: "answered",
       prices: 4,
       leftOut: 2,
+      found: null,
     });
   });
 });

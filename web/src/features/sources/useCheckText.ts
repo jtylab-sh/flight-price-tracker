@@ -18,10 +18,11 @@ export function useCheckText() {
   return (state: CheckState, { checkedAt, currency, now }: CheckContext) => {
     switch (state.key) {
       case "answered": {
-        const answered = t("check.answered", {
-          prices: state.prices,
-          time: since(checkedAt, now),
-        });
+        const time = since(checkedAt, now);
+        // "Answered 2 hours ago: found the way out, nothing back yet"
+        const answered = state.found
+          ? t(`check.found.${state.found}`, { time })
+          : t("check.answered", { prices: state.prices, time });
         // "Answered 2 hours ago, 4 prices, 2 left out by your filters"
         return state.leftOut > 0
           ? `${answered}, ${t("check.leftOut", { count: state.leftOut })}`

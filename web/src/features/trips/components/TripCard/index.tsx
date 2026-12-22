@@ -22,7 +22,7 @@ export function TripCard({ trip, status, now, onIntent, onLeave }: Props) {
   const t = useTranslations("trips");
   const text = useTripText();
   const format = useFormat();
-  const route = text.route(trip.origins, trip.destinations);
+  const route = text.tripRoute(trip);
   return (
     <article className={styles.card}>
       <div className={styles.about}>
@@ -42,7 +42,7 @@ export function TripCard({ trip, status, now, onIntent, onLeave }: Props) {
         {trip.name && <p>{route}</p>}
         <p>
           {text.details([
-            text.window(trip.earliestDeparture, trip.latestReturn),
+            text.window(trip),
             text.length(trip.minStayDays, trip.maxStayDays),
           ])}
         </p>
