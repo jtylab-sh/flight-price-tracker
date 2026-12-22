@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.1.0 (2026-12-22)
+
+
+### Features
+
+* airport data, search and nearest airports ([#4](https://github.com/jtylab-sh/flight-price-tracker/issues/4)) ([174f960](https://github.com/jtylab-sh/flight-price-tracker/commit/174f960181d21a580228f368260affb35ae6dda7))
+* container image, compose file, releases and docs ([#3](https://github.com/jtylab-sh/flight-price-tracker/issues/3)) ([5183f6b](https://github.com/jtylab-sh/flight-price-tracker/commit/5183f6beb921b74e6ce49368261d2e795a4cdf4e))
+* new-low alerts through Apprise ([#12](https://github.com/jtylab-sh/flight-price-tracker/issues/12)) ([61a001f](https://github.com/jtylab-sh/flight-price-tracker/commit/61a001fe7b468c6accfccc1bf87b25c56d6408c6))
+* **server:** scaffold with config, logging, health and static serving ([#1](https://github.com/jtylab-sh/flight-price-tracker/issues/1)) ([0682eb6](https://github.com/jtylab-sh/flight-price-tracker/commit/0682eb67f5eb3f7dbfc184234fd548b45fd12138))
+* sign-in with first-run admin setup ([#5](https://github.com/jtylab-sh/flight-price-tracker/issues/5)) ([4a3716d](https://github.com/jtylab-sh/flight-price-tracker/commit/4a3716dd4ca8dbaf03a16788f7818b820489b2f2))
+* trips screens (list, add, detail) ([#11](https://github.com/jtylab-sh/flight-price-tracker/issues/11)) ([a53e2b7](https://github.com/jtylab-sh/flight-price-tracker/commit/a53e2b778d1b1bf7171face2f6f4fb8be6c794b1))
+* trips, Travelpayouts price source and the price checker ([#10](https://github.com/jtylab-sh/flight-price-tracker/issues/10)) ([d90bb00](https://github.com/jtylab-sh/flight-price-tracker/commit/d90bb00c53e267604f72694e1407bb6cfe377c1b))
+* **web:** scaffold with shell, theme, i18n and design tokens ([#2](https://github.com/jtylab-sh/flight-price-tracker/issues/2)) ([0f8bf44](https://github.com/jtylab-sh/flight-price-tracker/commit/0f8bf445bdd3f817ab422e96fbd3ed7b02495a37))
+
+
+### Bug Fixes
+
+* alerts link to the trip instead of a long booking link ([#13](https://github.com/jtylab-sh/flight-price-tracker/issues/13)) ([5fba9d3](https://github.com/jtylab-sh/flight-price-tracker/commit/5fba9d3d1d20db38ffd6547bbda4765edbd5ca88))
