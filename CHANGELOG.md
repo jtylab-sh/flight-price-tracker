@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* leave out airlines on official safety lists ([#30](https://github.com/jtylab-sh/flight-price-tracker/issues/30)) ([ceca1eb](https://github.com/jtylab-sh/flight-price-tracker/commit/ceca1eb83cd44a35e661bdcfaacacd77a347f891))
+* trip filters and an airline block list (server) ([#24](https://github.com/jtylab-sh/flight-price-tracker/issues/24)) ([9d3a234](https://github.com/jtylab-sh/flight-price-tracker/commit/9d3a234387a118992abb9eb68bd95453115dbe83))
+* trip filters and the airline block list in the app ([#26](https://github.com/jtylab-sh/flight-price-tracker/issues/26)) ([9eb331d](https://github.com/jtylab-sh/flight-price-tracker/commit/9eb331d06b6b921bf3068234bed930e14e0ae4bd))
+* weekly summary of your trips and notification choices per trip ([#28](https://github.com/jtylab-sh/flight-price-tracker/issues/28)) ([7a41442](https://github.com/jtylab-sh/flight-price-tracker/commit/7a4144299c2ddfff6699f89b3d2f6e070b403a65))
+
 ## [0.2.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
