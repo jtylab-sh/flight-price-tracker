@@ -78,6 +78,7 @@ pub fn legs(
             price: currency.minor_units(fare.price.value)?,
             currency,
             airline: Some("FR".to_owned()),
+            other_airlines: Vec::new(),
             flight_number: None,
             stops: Some(0),
             duration_minutes: None,
@@ -85,6 +86,7 @@ pub fn legs(
             observed_at,
             expires_at,
             source: SOURCE,
+            booking_url: None,
         })
     })
 }

@@ -41,8 +41,9 @@ Logs go to stderr.
 With a price source set, the server checks each trip every
 `CHECK_INTERVAL_MINUTES` (or the trip's own interval), one trip at a time,
 plus up to 5% so trips added together spread out. A trip whose window has
-passed (no stay of the shortest length can still leave) is over: it is not
-checked any more and keeps its price history.
+passed (no stay of the shortest length can still leave; for a one-way, its
+last day to leave) is over: it is not checked any more and keeps its price
+history.
 
 A new trip, or a trip whose airports, dates, stay, currency or filters
 change, is checked right away, and so is a trip checked on request ("Check now", once an
@@ -195,6 +196,8 @@ service. Not confirmed yet:
   its price is taken for one adult;
 - whether `max_duration` counts the layovers (taken as the whole travel
   time each way, first departure to last arrival).
+- what a one-way search (`type=2`, flights and calendar) answers: taken as
+  the same shape as a round trip's, its price the one-way fare.
 
 ## Alerts
 

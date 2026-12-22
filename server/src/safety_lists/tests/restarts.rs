@@ -16,8 +16,9 @@ type History = Vec<(i64, i64, Option<String>)>;
 type Options = Vec<(i64, String)>;
 
 /// Two accounts, one with the list on, and a trip a month from now each:
-/// 1 has an `airline` price in its history under others, 2 only `airline`
-/// prices (an option in lower case), 3 only easyJet, 4 (list off) `airline`.
+/// 1 has an `airline` price in its history under others (on the way back),
+/// 2 only `airline` prices (an option back with it, in lower case), 3 only
+/// easyJet, 4 (list off) `airline`.
 async fn trips(db: &SqlitePool, airline: &str) {
     sqlx::query(
         "INSERT INTO users (id, username, password_hash, locale, safety_lists)
@@ -44,33 +45,39 @@ async fn trips(db: &SqlitePool, airline: &str) {
         .unwrap();
     }
     let history = "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, \
-        currency, airline) VALUES (?1, ?2, 1, ?3, 'EUR', ?4)";
+        currency, airline, return_airline) VALUES (?1, ?2, 1, ?3, 'EUR', ?4, ?5)";
     let points = [
-        (1, 1, 8000, Some(airline)),
-        (1, 1, 9000, None),
-        (1, 1, 9500, Some("U2")),
-        (2, 1, 8500, Some(airline)),
-        (3, 1, 9000, Some("U2")),
-        (4, 2, 8000, Some(airline)),
+        (1, 1, 8000, Some("U2"), Some(airline)),
+        (1, 1, 9000, None, None),
+        (1, 1, 9500, Some("U2"), None),
+        (2, 1, 8500, Some(airline), None),
+        (3, 1, 9000, Some("U2"), None),
+        (4, 2, 8000, Some(airline), None),
     ];
-    for (trip, user, price, airline) in points {
+    for (trip, user, price, airline, back) in points {
         let query = sqlx::query(history).bind(trip).bind(user).bind(price);
-        query.bind(airline).execute(db).await.unwrap();
+        query.bind(airline).bind(back).execute(db).await.unwrap();
     }
     let option = "INSERT INTO trip_options (trip_id, user_id, origin, destination, \
-        departure_date, return_date, price_minor, currency, airline, source, observed_at, \
-        expires_at) VALUES (?1, ?2, 'MXP', 'FNC', ?3, ?4, 9900, 'EUR', ?5, 'travelpayouts', 1, 1)";
+        departure_date, return_date, return_origin, return_destination, price_minor, currency, \
+        airline, return_airline, source, observed_at, expires_at) \
+        VALUES (?1, ?2, 'MXP', 'FNC', ?3, ?4, 'FNC', 'MXP', 9900, 'EUR', ?5, ?6, 'travelpayouts', \
+            1, 1)";
     let lower = airline.to_lowercase();
     let options = [
-        (1, 1, 31, "U2"),
-        (2, 1, 31, lower.as_str()),
-        (2, 1, 32, "U2"),
-        (3, 1, 31, "U2"),
-        (4, 2, 31, airline),
+        (1, 1, 31, "U2", None),
+        (2, 1, 31, "U2", Some(lower.as_str())),
+        (2, 1, 32, "U2", None),
+        (3, 1, 31, "U2", None),
+        (4, 2, 31, airline, None),
     ];
-    for (trip, user, out, airline) in options {
+    for (trip, user, out, airline, back) in options {
         let query = sqlx::query(option).bind(trip).bind(user);
-        let query = query.bind(day(out)).bind(day(out + 6)).bind(airline);
+        let query = query
+            .bind(day(out))
+            .bind(day(out + 6))
+            .bind(airline)
+            .bind(back);
         query.execute(db).await.unwrap();
     }
 }

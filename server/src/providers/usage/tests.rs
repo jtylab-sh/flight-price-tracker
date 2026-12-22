@@ -103,7 +103,7 @@ async fn a_trip_interval_stretches_until_every_trip_gets_its_turn() {
         trip_interval: Duration::from_secs(24 * 3600),
         per_check: 3,
     };
-    let stretched = || stretch(&db, Source::Serpapi, limits, day);
+    let stretched = || stretch(&db, Source::Serpapi, (limits, false), day);
     assert_eq!(stretched().await.unwrap(), Duration::ZERO);
     sqlx::query("INSERT INTO users (username, password_hash, locale) VALUES ('ada', 'x', 'en')")
         .execute(&db)
@@ -130,5 +130,12 @@ async fn a_trip_interval_stretches_until_every_trip_gets_its_turn() {
     trip(None, false).await.unwrap();
     trip(Some("ryanair"), false).await.unwrap();
     trip(None, true).await.unwrap();
+    // Nor do open jaws, for a source that does not price them.
+    let open_jaw = "INSERT INTO trips (user_id, trip_type, origins, destinations,
+            return_origins, return_destinations, earliest_departure, latest_return,
+            min_stay_days, max_stay_days, currency)
+        VALUES (1, 'open_jaw', 'MXP', 'LIS', 'OPO', 'MXP', '2999-01-01', '2999-02-01', 3, 7,
+            'EUR')";
+    sqlx::query(open_jaw).execute(&db).await.unwrap();
     assert_eq!(stretched().await.unwrap(), Duration::from_secs(8 * 3600));
 }

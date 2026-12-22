@@ -11,7 +11,7 @@ use sqlx::SqlitePool;
 
 use super::{
     CheckFailure, DatePair, Provider, Query, Quote, SkipReason, Source, SourceCheck, SourceOutcome,
-    pacing::Paced, run,
+    TripType, pacing::Paced, run,
 };
 
 /// Answers checks from the configured sources. Owns the request cache, the
@@ -28,7 +28,7 @@ pub struct Ask<'a> {
     pub query: &'a Query,
     /// The trip's sources in its order; None for the server's default.
     pub chosen: Option<&'a [Source]>,
-    /// Round trips the trip already knows: price and dates.
+    /// Trips the trip already knows: price and dates.
     pub known: &'a [(i64, DatePair)],
     /// When each source was last asked for the trip, in Unix seconds.
     pub last_tried: &'a HashMap<Source, i64>,
@@ -80,13 +80,13 @@ impl Engine {
         self.sources.iter().map(Paced::source).collect()
     }
 
-    /// Asks the trip's sources in order. Each one is told the cheapest round
-    /// trips known so far, the ones found by the sources before it included,
+    /// Asks the trip's sources in order. Each one is told the cheapest trips
+    /// known so far, the ones found by the sources before it included,
     /// so a source with a quota can spend it where prices are low.
     pub async fn check(&mut self, ask: &Ask<'_>) -> Result<Checked, sqlx::Error> {
         let mut checked = Checked::default();
         let mut found = ask.known.to_vec();
-        for source in self.order(ask.chosen) {
+        for source in self.order(ask.chosen, ask.query.trip_type) {
             let Some(paced) = self
                 .sources
                 .iter_mut()
@@ -108,14 +108,21 @@ impl Engine {
         Ok(checked)
     }
 
-    /// The trip's sources that are configured, in its order, those without
-    /// a quota first. When it chose none of the configured ones, the
-    /// configured sources without a quota: a source that costs is asked
-    /// only for trips that chose it, or that take the default.
-    fn order(&self, chosen: Option<&[Source]>) -> Vec<Source> {
+    /// The trip's sources that are configured and price its type, in its
+    /// order, those without a quota first. When it chose none of them, the
+    /// others without a quota: a source that costs is asked only for trips
+    /// that chose it, or that take the default.
+    fn order(&self, chosen: Option<&[Source]>, trip_type: TripType) -> Vec<Source> {
+        let able: Vec<&Paced> = self
+            .sources
+            .iter()
+            .filter(|paced| {
+                trip_type != TripType::OpenJaw || paced.provider().capabilities().open_jaw
+            })
+            .collect();
         let mut order: Vec<&Paced> = Vec::new();
         for source in chosen.unwrap_or_default() {
-            let paced = self.sources.iter().find(|paced| paced.source() == *source);
+            let paced = able.iter().copied().find(|paced| paced.source() == *source);
             if let Some(paced) = paced
                 && !order.iter().any(|kept| kept.source() == *source)
             {
@@ -124,15 +131,14 @@ impl Engine {
         }
         if order.is_empty() {
             let free = |paced: &&Paced| chosen.is_none() || !paced.capped();
-            order = self.sources.iter().filter(free).collect();
+            order = able.into_iter().filter(free).collect();
         }
         order.sort_by_key(|paced| paced.capped());
         order.into_iter().map(Paced::source).collect()
     }
 }
 
-/// The dates of known round trips that fit the query, cheapest first, each
-/// once.
+/// The dates of known trips that fit the query, cheapest first, each once.
 pub(super) fn promising(found: &[(i64, DatePair)], query: &Query) -> Vec<DatePair> {
     let mut found: Vec<(i64, DatePair)> = found
         .iter()

@@ -13,11 +13,17 @@ use crate::{
     providers::{Cause, CheckFailure, Quote, http::MAX_BODY_BYTES, testing::madeira},
 };
 
+mod one_way;
+
 pub const SAMPLE: &str = include_str!("../../../tests/fixtures/travelpayouts/grouped_prices.json");
 
 /// The quotes of a Travelpayouts answer, read as `fetch` reads it.
 pub fn quotes(body: &str, currency: Currency) -> Vec<Quote> {
-    answer::quotes(body.as_bytes(), currency, 0).unwrap()
+    round_trips(body.as_bytes(), currency, 0).unwrap()
+}
+
+fn round_trips(body: &[u8], currency: Currency, at: i64) -> Result<Vec<Quote>, FetchError> {
+    answer::read(body, currency, at, false).map(|answer| answer.quotes)
 }
 
 fn provider(base_url: &str) -> Travelpayouts {
@@ -82,7 +88,7 @@ fn explore_asks_every_destination_of_a_month() {
 #[test]
 fn the_real_sample_answer_parses() {
     airports::init().unwrap();
-    let quotes = answer::quotes(SAMPLE.as_bytes(), Currency::Eur, 42).unwrap();
+    let quotes = round_trips(SAMPLE.as_bytes(), Currency::Eur, 42).unwrap();
 
     assert_eq!(quotes.len(), 4);
     let quote = quotes
@@ -93,7 +99,7 @@ fn the_real_sample_answer_parses() {
         (quote.origin.as_str(), quote.destination.as_str()),
         ("MXP", "FNC")
     );
-    assert_eq!(quote.return_date, date!(2027 - 03 - 02));
+    assert_eq!(quote.return_date, Some(date!(2027 - 03 - 02)));
     assert_eq!((quote.price, quote.currency), (14_200, Currency::Eur));
     assert_eq!(quote.airline.as_deref(), Some("W4"));
     // The link's first flight is easyJet's (`t=U2...`).
@@ -122,28 +128,28 @@ fn the_real_sample_answer_parses() {
 
 #[test]
 fn an_answer_in_another_currency_or_unreadable_is_refused() {
-    let usd = answer::quotes(SAMPLE.as_bytes(), Currency::Usd, 0).unwrap_err();
+    let usd = round_trips(SAMPLE.as_bytes(), Currency::Usd, 0).unwrap_err();
     assert_eq!(usd.failure, CheckFailure::BadAnswer);
     // A page in place of JSON: blocked or moved, held like a rate limit.
-    let html = answer::quotes(b"<html>", Currency::Eur, 0).unwrap_err();
+    let html = round_trips(b"<html>", Currency::Eur, 0).unwrap_err();
     assert_eq!(
         (html.failure, html.cause),
         (CheckFailure::RateLimited, Cause::Blocked)
     );
     // A changed format: entries, but none readable.
     let changed = br#"{"success":true,"data":{"2027-02-13":{"cost":410}}}"#;
-    let changed = answer::quotes(changed, Currency::Eur, 0).unwrap_err();
+    let changed = round_trips(changed, Currency::Eur, 0).unwrap_err();
     assert_eq!(changed.failure, CheckFailure::BadAnswer);
     assert_eq!(changed.cause, Cause::Unreadable);
-    let shape = answer::quotes(br#"{"success":"yes"}"#, Currency::Eur, 0).unwrap_err();
+    let shape = round_trips(br#"{"success":"yes"}"#, Currency::Eur, 0).unwrap_err();
     assert_eq!(shape.cause, Cause::Unreadable);
     // An empty body (a 204, say) fails this call only: no hold.
-    let empty = answer::quotes(b"", Currency::Eur, 0).unwrap_err();
+    let empty = round_trips(b"", Currency::Eur, 0).unwrap_err();
     assert_eq!(
         (empty.failure, empty.cause),
         (CheckFailure::BadAnswer, Cause::Plain)
     );
-    let empty = answer::quotes(br#"{"success":true,"data":[]}"#, Currency::Eur, 0).unwrap();
+    let empty = round_trips(br#"{"success":true,"data":[]}"#, Currency::Eur, 0).unwrap();
     assert!(empty.is_empty());
 }
 
@@ -198,10 +204,10 @@ fn dates_are_the_local_dates_as_written() {
         "origin_airport": "MXP", "destination_airport": "JFK", "price": 410,
         "departure_at": "2027-02-13T00:30:00+01:00", "return_at": "2027-02-19T23:30:00-05:00"
     }}}"#;
-    let quotes = answer::quotes(body, Currency::Eur, 0).unwrap();
+    let quotes = round_trips(body, Currency::Eur, 0).unwrap();
     // In UTC it leaves on the 12th and comes back on the 20th.
     let dates = (quotes[0].departure_date, quotes[0].return_date);
-    assert_eq!(dates, (date!(2027 - 02 - 13), date!(2027 - 02 - 19)));
+    assert_eq!(dates, (date!(2027 - 02 - 13), Some(date!(2027 - 02 - 19))));
 }
 
 #[tokio::test]

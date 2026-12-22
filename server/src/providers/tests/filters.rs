@@ -42,7 +42,7 @@ async fn ryanair_with(filters: Filters) -> (Vec<(i64, i64, i64)>, SourceCheck) {
         .map(|quote| {
             (
                 days(quote.departure_date),
-                days(quote.return_date),
+                quote.return_date.map_or(0, days),
                 quote.price,
             )
         })
@@ -50,10 +50,14 @@ async fn ryanair_with(filters: Filters) -> (Vec<(i64, i64, i64)>, SourceCheck) {
     (found, checked.report[0].clone())
 }
 
-fn report(prices: u32, left_out: u32) -> SourceCheck {
+/// With the fares that passed: out on the 2nd, 4th and 9th (the 11th is too
+/// late for the stay), back on the 9th and 11th (the others too early).
+fn report(prices: u32, left_out: u32, (fares_out, fares_back): (u32, u32)) -> SourceCheck {
     SourceCheck {
         prices,
         left_out,
+        fares_out,
+        fares_back,
         ..SourceCheck::answered(Source::Ryanair, 0)
     }
 }
@@ -69,14 +73,14 @@ async fn a_return_weekday_picks_the_cheapest_return_that_passes() {
     };
     let (found, checked) = ryanair_with(tuesdays).await;
     assert_eq!(found, [(2, 9, 11_699 + 9_999), (4, 9, 8_032 + 9_999)]);
-    assert_eq!(checked, report(2, 0));
+    assert_eq!(checked, report(2, 0, (3, 1)));
     let thursdays = Filters {
         departure_weekdays: Weekdays::of(&[Weekday::Thursday]),
         ..Filters::default()
     };
     let (found, checked) = ryanair_with(thursdays).await;
     assert_eq!(found, [(4, 11, 8_032 + 5_131)]);
-    assert_eq!(checked, report(1, 1));
+    assert_eq!(checked, report(1, 1, (1, 2)));
 }
 
 #[tokio::test]
@@ -86,20 +90,24 @@ async fn ryanair_times_are_estimated_and_blocked_airlines_leave_everything_out()
         max_stops: Some(0),
         ..Filters::default()
     };
-    assert_eq!(ryanair_with(direct).await.1, report(2, 0));
+    assert_eq!(ryanair_with(direct).await.1, report(2, 0, (3, 2)));
     // Out 19:05 to 22:15 and back 14:00 to 18:40, local times: 190 and 280
     // minutes on the clocks, so about 235 each way, 295 with the margin.
     let within = |minutes| Filters {
         max_travel_minutes: Some(minutes),
         ..Filters::default()
     };
-    assert_eq!(ryanair_with(within(295)).await.1, report(2, 0));
-    assert_eq!(ryanair_with(within(294)).await, (Vec::new(), report(0, 2)));
+    // A fare's travel time is estimated once paired: it passes on its own.
+    let all_fares = (3, 2);
+    assert_eq!(ryanair_with(within(295)).await.1, report(2, 0, all_fares));
+    let too_long = report(0, 2, all_fares);
+    assert_eq!(ryanair_with(within(294)).await, (Vec::new(), too_long));
     let no_ryanair = Filters {
         blocked_airlines: vec!["FR".into()],
         ..Filters::default()
     };
-    assert_eq!(ryanair_with(no_ryanair).await, (Vec::new(), report(0, 2)));
+    let nothing = report(0, 2, (0, 0));
+    assert_eq!(ryanair_with(no_ryanair).await, (Vec::new(), nothing));
 }
 
 #[test]

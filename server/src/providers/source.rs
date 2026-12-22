@@ -120,6 +120,14 @@ pub struct SourceCheck {
     /// which passed the trip's filters or its owner's blocked airlines: with
     /// `prices`, why a trip can have no price.
     pub left_out: u32,
+    /// For a trip made of one-way fares: the routes and days with a fare
+    /// that passed the trip's filters on the way out, within the window. With
+    /// no `prices`, it tells which half of the trip was found ("found the way
+    /// out, nothing back yet"). 0 when the source prices the whole trip as
+    /// one fare.
+    pub fares_out: u32,
+    /// The same on the way back; always 0 for a one-way trip.
+    pub fares_back: u32,
 }
 
 impl SourceCheck {
@@ -132,6 +140,8 @@ impl SourceCheck {
             hold: None,
             prices: u32::try_from(prices).unwrap_or(u32::MAX),
             left_out: 0,
+            fares_out: 0,
+            fares_back: 0,
         }
     }
 
@@ -144,6 +154,8 @@ impl SourceCheck {
             hold: None,
             prices: 0,
             left_out: 0,
+            fares_out: 0,
+            fares_back: 0,
         }
     }
 
@@ -156,6 +168,8 @@ impl SourceCheck {
             hold: None,
             prices: 0,
             left_out: 0,
+            fares_out: 0,
+            fares_back: 0,
         }
     }
 

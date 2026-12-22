@@ -32,7 +32,10 @@ pub(super) async fn ask(
 }
 
 fn pair(departure: time::Date, back: time::Date) -> DatePair {
-    DatePair { departure, back }
+    DatePair {
+        departure,
+        back: Some(back),
+    }
 }
 
 pub(super) fn capped(fake: Fake, monthly: u32) -> Fake {

@@ -20,12 +20,17 @@ fn new_low() -> Alert {
         origin: "MXP".to_owned(),
         destination: "FNC".to_owned(),
         departure_date: date!(2027 - 01 - 23),
-        return_date: date!(2027 - 01 - 30),
+        return_date: Some(date!(2027 - 01 - 30)),
+        return_origin: Some("FNC".to_owned()),
+        return_destination: Some("MXP".to_owned()),
         airline: Some("W4".to_owned()),
+        return_airline: None,
         stops_out: Some(0),
         stops_back: Some(1),
         trip_link: Some("https://flights.example.com/trips/7".to_owned()),
         booking_url: Some("https://www.aviasales.com/search/MXP2301FNC30011".to_owned()),
+        return_price: None,
+        return_booking_url: None,
         passengers: 1,
     }
 }
@@ -42,6 +47,20 @@ fn first_price() -> Alert {
         stops_back: None,
         trip_link: None,
         ..new_low()
+    }
+}
+
+/// Out to Porto, back from Lisbon on a second ticket, without `PUBLIC_URL`.
+fn open_jaw() -> Alert {
+    Alert {
+        destination: "OPO".to_owned(),
+        return_origin: Some("LIS".to_owned()),
+        return_price: Some(4_500),
+        return_booking_url: Some("https://book.example/back".to_owned()),
+        booking_url: Some("https://book.example/out".to_owned()),
+        airline: Some("FR".to_owned()),
+        return_airline: Some("U2".to_owned()),
+        ..first_price()
     }
 }
 
@@ -104,6 +123,46 @@ fn the_first_price_in_both_languages() {
         "Prenota: https://www.aviasales.com/search/MXP2301FNC30011",
     ]);
     assert_eq!(it.body, body);
+}
+
+#[test]
+fn a_one_way_has_no_way_back_and_an_open_jaw_two_tickets() {
+    let one_way = Alert {
+        return_date: None,
+        return_origin: None,
+        return_destination: None,
+        ..first_price()
+    };
+    let body = message::alert(Locale::It, &one_way).body;
+    assert_eq!(body.lines().nth(1), Some("Andata: sab 23 gen 2027"));
+    assert_eq!(
+        body.lines().nth(2),
+        Some("Miglior prezzo finora: 120\u{a0}€")
+    );
+
+    let en = message::alert(Locale::En, &open_jaw()).body;
+    let body = lines(&[
+        "MXP to OPO, back from LIS to MXP",
+        "Out: Sat, Jan 23, 2027",
+        "Back: Sat, Jan 30, 2027",
+        "Best price so far: €120",
+        "Two separate tickets: €75 out, €45 back",
+        "Ryanair out, easyJet back",
+        "Book the way out: https://book.example/out",
+        "Book the way back: https://book.example/back",
+    ]);
+    assert_eq!(en, body);
+    let it = message::alert(Locale::It, &open_jaw()).body;
+    assert!(
+        it.starts_with("Da MXP a OPO, ritorno da LIS a MXP\n"),
+        "{it}"
+    );
+    let tickets = "Due biglietti separati: 75\u{a0}€ l'andata, 45\u{a0}€ il ritorno";
+    assert!(it.contains(tickets), "{it}");
+    assert!(
+        it.contains("\nRyanair all'andata, easyJet al ritorno\n"),
+        "{it}"
+    );
 }
 
 #[test]
@@ -170,6 +229,7 @@ fn texts_we_write_have_no_dashes() {
         messages.push(message::test(locale));
         messages.push(message::alert(locale, &new_low()));
         messages.push(message::alert(locale, &first_price()));
+        messages.push(message::alert(locale, &open_jaw()));
     }
     for message in messages {
         let text = format!("{}\n{}", message.title, message.body);

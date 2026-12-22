@@ -7,8 +7,8 @@ use tracing::warn;
 use super::{Cause, CheckFailure, FetchError, Quote, Source};
 use crate::money::Currency;
 
-/// The prices of one call: round trips, or one-way fares the engine pairs
-/// into round trips.
+/// The prices of one call: round trips, or one-way fares the engine turns
+/// into the trip's type (`pairing`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Answer {
     pub quotes: Vec<Quote>,
@@ -33,6 +33,9 @@ pub struct Leg {
     pub price: i64,
     pub currency: Currency,
     pub airline: Option<String>,
+    /// Other airlines the source names for it (`Quote::other_airlines`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other_airlines: Vec<String>,
     pub flight_number: Option<String>,
     pub stops: Option<u8>,
     pub duration_minutes: Option<u32>,
@@ -46,13 +49,16 @@ pub struct Leg {
     /// Until when it is kept without being seen again, in Unix seconds.
     pub expires_at: i64,
     pub source: Source,
+    /// Where to book this flight alone.
+    #[serde(default)]
+    pub booking_url: Option<String>,
 }
 
-/// The dates of a round trip.
+/// The dates of a trip: out, and back unless it is a one-way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DatePair {
     pub departure: Date,
-    pub back: Date,
+    pub back: Option<Date>,
 }
 
 /// The entries `read` makes sense of. One it cannot read is skipped with a

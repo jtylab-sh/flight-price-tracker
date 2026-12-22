@@ -34,8 +34,23 @@ impl Texts for En {
         format!("{origin} to {destination}")
     }
 
-    fn dates(&self, departure: &str, back: &str) -> String {
-        format!("Out: {departure}\nBack: {back}")
+    fn way_back(&self, origin: &str, destination: &str) -> String {
+        format!("back from {origin} to {destination}")
+    }
+
+    fn dates(&self, departure: &str, back: Option<&str>) -> String {
+        match back {
+            Some(back) => format!("Out: {departure}\nBack: {back}"),
+            None => format!("Out: {departure}"),
+        }
+    }
+
+    fn separate_tickets(&self, out: &str, back: &str) -> String {
+        format!("Two separate tickets: {out} out, {back} back")
+    }
+
+    fn airlines(&self, out: &str, back: &str) -> String {
+        format!("{out} out, {back} back")
     }
 
     fn airline(&self, code: &str) -> String {
@@ -60,6 +75,10 @@ impl Texts for En {
         format!("Book: {link}")
     }
 
+    fn booking_links(&self, out: &str, back: &str) -> String {
+        format!("Book the way out: {out}\nBook the way back: {back}")
+    }
+
     fn party(&self, per_person: &str, total: &str, passengers: u8) -> String {
         format!("{per_person} per person, about {total} for {passengers} passengers")
     }
@@ -79,8 +98,15 @@ impl Texts for En {
         format!("{price} per person")
     }
 
-    fn best_now(&self, price: &str, departure: &str, back: &str) -> String {
-        format!("Best now: {price}, {departure} to {back}")
+    fn best_now(&self, price: &str, departure: &str, back: Option<&str>) -> String {
+        match back {
+            Some(back) => format!("Best now: {price}, {departure} to {back}"),
+            None => format!("Best now: {price}, {departure}"),
+        }
+    }
+
+    fn two_tickets(&self) -> String {
+        "two separate tickets".to_owned()
     }
 
     fn lower_than_week_ago(&self, difference: &str) -> String {

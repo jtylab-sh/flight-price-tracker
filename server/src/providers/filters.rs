@@ -78,31 +78,36 @@ struct Way {
 }
 
 impl Filters {
-    /// Whether a round trip passes. Every airline its source names for it
-    /// is checked; the ones it does not name are checked by the source when
-    /// it vouches.
+    /// Whether an option passes, each way on its own. Every airline its
+    /// source names for it is checked; the ones it does not name are checked
+    /// by the source when it vouches.
     pub fn passes(&self, quote: &Quote, vouched: bool) -> bool {
         let out = Way {
             date: quote.departure_date,
             stops: quote.stops_out,
             minutes: quote.duration_out_minutes,
         };
-        let back = Way {
-            date: quote.return_date,
+        let back = quote.return_date.map(|date| Way {
+            date,
             stops: quote.stops_back,
             minutes: quote.duration_back_minutes,
-        };
-        let mut airlines = quote.other_airlines.iter().map(String::as_str);
+        });
+        let back_airline = quote.return_airline.iter();
+        let mut airlines = quote
+            .other_airlines
+            .iter()
+            .chain(back_airline)
+            .map(String::as_str);
         self.way_passes(self.departure_weekdays, &out, vouched)
-            && self.way_passes(self.return_weekdays, &back, vouched)
+            && back.is_none_or(|back| self.way_passes(self.return_weekdays, &back, vouched))
             && self.airline_passes(quote.airline.as_deref(), vouched)
             && airlines.all(|code| self.airline_passes(Some(code), vouched))
     }
 
     /// Whether a one-way fare passes, before it is paired: `outbound` when it
-    /// leaves from one of the trip's origins. A fare with clock times only
-    /// is timed once paired (`pairing`).
-    pub fn leg_passes(&self, leg: &Leg, outbound: bool, vouched: bool) -> bool {
+    /// is on the trip's way out. With `timed_later`, a fare with clock times
+    /// only is timed once paired (`pairing`, round trips only).
+    pub fn leg_passes(&self, leg: &Leg, outbound: bool, timed_later: bool, vouched: bool) -> bool {
         let weekdays = if outbound {
             self.departure_weekdays
         } else {
@@ -113,9 +118,12 @@ impl Filters {
             stops: leg.stops,
             minutes: leg.duration_minutes,
         };
-        let timed_later = leg.duration_minutes.is_none() && leg.clock_minutes.is_some();
+        let timed_later =
+            timed_later && leg.duration_minutes.is_none() && leg.clock_minutes.is_some();
+        let mut airlines = leg.other_airlines.iter().map(String::as_str);
         self.way_passes(weekdays, &way, vouched || timed_later)
             && self.airline_passes(leg.airline.as_deref(), vouched)
+            && airlines.all(|code| self.airline_passes(Some(code), vouched))
     }
 
     fn way_passes(&self, weekdays: Weekdays, way: &Way, vouched: bool) -> bool {
@@ -147,102 +155,4 @@ fn within<T: PartialOrd>(max: Option<T>, value: Option<T>, vouched: bool) -> boo
 }
 
 #[cfg(test)]
-mod tests {
-    use time::macros::date;
-
-    use super::*;
-    use crate::{money::Currency, providers::Source};
-
-    /// Thursday 4 February to Thursday 11 February 2027.
-    fn quote() -> Quote {
-        Quote {
-            origin: "MXP".into(),
-            destination: "FNC".into(),
-            departure_date: date!(2027 - 02 - 04),
-            return_date: date!(2027 - 02 - 11),
-            price: 13_100,
-            currency: Currency::Eur,
-            airline: Some("TP".into()),
-            other_airlines: Vec::new(),
-            flight_number: None,
-            stops_out: Some(1),
-            stops_back: None,
-            duration_out_minutes: Some(330),
-            duration_back_minutes: None,
-            observed_at: 0,
-            expires_at: 0,
-            source: Source::Serpapi,
-            booking_url: None,
-        }
-    }
-
-    #[test]
-    fn no_filter_lets_everything_through() {
-        assert!(Filters::default().passes(&quote(), false));
-    }
-
-    #[test]
-    fn known_values_are_compared_and_unknown_ones_pass_only_when_vouched() {
-        let direct = Filters {
-            max_stops: Some(0),
-            ..Filters::default()
-        };
-        assert!(!direct.passes(&quote(), true), "one stop out");
-        let one_stop = Filters {
-            max_stops: Some(1),
-            ..Filters::default()
-        };
-        assert!(!one_stop.passes(&quote(), false), "stops back unknown");
-        assert!(one_stop.passes(&quote(), true));
-        let short = Filters {
-            max_travel_minutes: Some(300),
-            ..Filters::default()
-        };
-        assert!(!short.passes(&quote(), true), "330 minutes out");
-    }
-
-    #[test]
-    fn weekdays_are_the_local_dates_of_each_way() {
-        let thursdays = Weekdays::of(&[Weekday::Thursday]);
-        let filters = Filters {
-            departure_weekdays: thursdays,
-            return_weekdays: thursdays,
-            ..Filters::default()
-        };
-        assert!(filters.passes(&quote(), false));
-        let friday_back = Filters {
-            return_weekdays: Weekdays::of(&[Weekday::Friday, Weekday::Saturday]),
-            ..filters
-        };
-        assert!(!friday_back.passes(&quote(), false));
-        assert_eq!(
-            Weekdays::of(&[Weekday::Sunday, Weekday::Monday]).list(),
-            [Weekday::Monday, Weekday::Sunday]
-        );
-    }
-
-    #[test]
-    fn a_blocked_airline_or_an_unknown_one_is_left_out() {
-        let blocked = |codes: &[&str]| Filters {
-            blocked_airlines: codes.iter().map(|code| (*code).to_owned()).collect(),
-            ..Filters::default()
-        };
-        assert!(!blocked(&["TP"]).passes(&quote(), true));
-        assert!(blocked(&["FR"]).passes(&quote(), false));
-        let unknown = Quote {
-            airline: None,
-            ..quote()
-        };
-        assert!(!blocked(&["FR"]).passes(&unknown, false));
-        assert!(blocked(&["FR"]).passes(&unknown, true));
-        let mixed = Quote {
-            other_airlines: vec!["u2".into()],
-            ..quote()
-        };
-        assert!(
-            !blocked(&["U2"]).passes(&mixed, true),
-            "any airline, any case"
-        );
-        assert_eq!(Weekdays::of(&Weekday::ALL), Weekdays::default());
-    }
-}
+mod tests;

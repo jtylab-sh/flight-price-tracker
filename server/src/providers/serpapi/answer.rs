@@ -37,7 +37,7 @@ struct Metadata {
 }
 
 /// One result of the Google Flights engine: the outbound flights of a round
-/// trip, priced for the whole round trip.
+/// trip, priced for the whole round trip, or the flights of a one-way trip.
 #[derive(Deserialize)]
 struct Itinerary {
     flights: Vec<Flight>,
@@ -59,17 +59,20 @@ struct Place {
     time: String,
 }
 
-/// One day of the calendar engine.
+/// One day of the calendar engine; no return date for a one-way.
 #[derive(Deserialize)]
 struct Day {
     outbound_date: Date,
-    return_date: Date,
+    return_date: Option<Date>,
     price: f64,
 }
 
 /// What a quote needs from the request: what was asked.
 struct Asked {
     calendar: bool,
+    /// `type` 2: a day of the calendar then has no return date, and every
+    /// round trip day must have one.
+    one_way: bool,
     departure_id: String,
     arrival_id: String,
     return_date: Option<Date>,
@@ -128,6 +131,7 @@ fn asked(url: &Url, currency: Currency) -> Asked {
     };
     Asked {
         calendar: param("engine") == "google_flights_calendar",
+        one_way: param("type") == "2",
         departure_id: param("departure_id"),
         arrival_id: param("arrival_id"),
         return_date: local_date(&param("return_date")),
@@ -154,7 +158,11 @@ fn flight_quote(entry: Value, asked: &Asked) -> Option<Quote> {
         origin: first.departure_airport.id.clone(),
         destination: last.arrival_airport.id.clone(),
         departure_date: local_date(&first.departure_airport.time)?,
-        return_date: asked.return_date?,
+        return_date: asked.return_date,
+        return_route: None,
+        return_ticket: None,
+        return_airline: None,
+        return_flight_number: None,
         price: per_person(asked.currency.minor_units(itinerary.price)?, asked.adults)?,
         currency: asked.currency,
         airline,
@@ -174,11 +182,18 @@ fn flight_quote(entry: Value, asked: &Asked) -> Option<Quote> {
 
 fn day_quote(day: Value, asked: &Asked) -> Option<Quote> {
     let day: Day = serde_json::from_value(day).ok()?;
+    if day.return_date.is_some() == asked.one_way {
+        return None;
+    }
     let quote = Quote {
         origin: asked.departure_id.clone(),
         destination: asked.arrival_id.clone(),
         departure_date: day.outbound_date,
         return_date: day.return_date,
+        return_route: None,
+        return_ticket: None,
+        return_airline: None,
+        return_flight_number: None,
         price: asked.currency.minor_units(day.price)?,
         currency: asked.currency,
         airline: None,
@@ -221,12 +236,13 @@ fn local_date(text: &str) -> Option<Date> {
     Date::parse(text.get(..10)?, &format).ok()
 }
 
-/// Google Flights' search for the round trip, where it can be booked.
+/// Google Flights' search for the trip, where it can be booked.
 fn with_link(mut quote: Quote) -> Quote {
-    let search = format!(
-        "Flights to {} from {} on {} through {}",
-        quote.destination, quote.origin, quote.departure_date, quote.return_date
-    );
+    let (to, from, out) = (&quote.destination, &quote.origin, quote.departure_date);
+    let search = match quote.return_date {
+        Some(back) => format!("Flights to {to} from {from} on {out} through {back}"),
+        None => format!("One way flights to {to} from {from} on {out}"),
+    };
     quote.booking_url = Url::parse_with_params(BOOKING_PAGE, [("q", search)])
         .ok()
         .map(String::from);

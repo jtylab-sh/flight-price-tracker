@@ -137,7 +137,7 @@ function Options({
       <ol className={styles.options}>
         {options.map((option) => (
           <OptionRow
-            key={`${option.origin}${option.destination}${option.departureDate}${option.returnDate}`}
+            key={`${option.origin}${option.destination}${option.departureDate}${option.returnDate ?? ""}`}
             option={option}
             passengers={passengers}
             now={now}

@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"count!: u32\" FROM trips\n        WHERE NOT paused AND date(latest_return, -min_stay_days || ' days') >= date('now')\n            AND (sources IS NULL OR instr(',' || sources || ',', ',' || ?1 || ',') > 0)\n            AND (?2 OR trip_type != 'open_jaw')",
+  "describe": {
+    "columns": [
+      {
+        "name": "count!: u32",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4e27783876b48143094cb4dc9c6720d447fd8daf09494941afcd8f3bd13d7c75"
+}

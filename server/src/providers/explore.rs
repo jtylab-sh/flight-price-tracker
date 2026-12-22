@@ -161,8 +161,12 @@ fn checked(answer: Answer) -> Result<Answer, FetchError> {
             "explore answer at the source's limit, dearer fares cut"
         );
     }
+    // Round trips only were asked: one-way fares are not kept.
     let quotes = readable(SOURCE, answer.quotes, checked_quote)?;
-    Ok(Answer { quotes, ..answer })
+    Ok(Answer {
+        quotes,
+        legs: Vec::new(),
+    })
 }
 
 /// One fare as `checked` keeps it, or None.

@@ -126,7 +126,7 @@ pub async fn check_now(
 /// Why the trip cannot be checked now, if it cannot. A failing trip waits
 /// for its retry, so Check now keeps its backoff.
 fn refuse(state: &AppState, trip: &StoredTrip) -> Result<(), AppError> {
-    let conflict = if !state.trips.price_source {
+    let conflict = if !state.trips.prices(trip.trip_type) {
         Some(Refusal::NoPriceSource)
     } else if trip.is_over() {
         Some(Refusal::TripOver)

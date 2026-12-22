@@ -6,7 +6,7 @@ use crate::{
     airlines,
     error::{AppError, Field, Rule, Violation},
     safety_lists::{self, SafetyListId},
-    trips::{self, store},
+    trips::{self, restart},
 };
 
 /// The airlines an account never wants: its own block list and the safety
@@ -90,7 +90,7 @@ pub async fn save(
         .await?;
     }
     for id in &restarted {
-        store::start_over(&mut transaction, *id, true).await?;
+        restart::start_over(&mut transaction, *id, true).await?;
     }
     transaction.commit().await?;
     Ok(restarted.len())

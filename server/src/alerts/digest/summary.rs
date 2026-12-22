@@ -70,6 +70,9 @@ pub async fn digest(
                 trips::airport_codes(&trip.destinations),
             );
             let best = best.remove(&trip.id);
+            let two_tickets = best
+                .as_ref()
+                .is_some_and(|best| best.return_ticket.is_some());
             TripSummary {
                 title: message::trip_title(trip.name.as_deref(), &origins, &destinations),
                 best: best.map(|option| {
@@ -79,6 +82,7 @@ pub async fn digest(
                         option.return_date,
                     )
                 }),
+                two_tickets,
                 week_ago: trip.week_ago,
                 lowest: trip.lowest_price,
                 currency: trip.currency,

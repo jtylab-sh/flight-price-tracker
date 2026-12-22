@@ -1,14 +1,18 @@
 use time::macros::date;
 
-use super::super::message::{self, TripSummary, WeekChange, week_change};
+use super::super::message::{
+    self, TripSummary,
+    digest::{WeekChange, week_change},
+};
 use crate::{auth::Locale, money::Currency};
 
-/// Three trips: one lower than a week ago for two people, one new this
-/// week without a link, one without a price.
+/// Three trips: one lower than a week ago for two people on two tickets, a
+/// one-way new this week without a link, one without a price.
 fn trips() -> Vec<TripSummary> {
     let madeira = TripSummary {
         title: "Madeira".to_owned(),
-        best: Some((14_200, date!(2027 - 01 - 23), date!(2027 - 01 - 30))),
+        best: Some((14_200, date!(2027 - 01 - 23), Some(date!(2027 - 01 - 30)))),
+        two_tickets: true,
         week_ago: Some(15_400),
         lowest: Some(13_000),
         currency: Currency::Eur,
@@ -17,7 +21,8 @@ fn trips() -> Vec<TripSummary> {
     };
     let lisbon = TripSummary {
         title: message::trip_title(None, &["MXP".to_owned()], &["LIS".to_owned()]),
-        best: Some((9_900, date!(2027 - 02 - 05), date!(2027 - 02 - 09))),
+        best: Some((9_900, date!(2027 - 02 - 05), None)),
+        two_tickets: false,
         week_ago: None,
         passengers: 1,
         trip_link: None,
@@ -27,6 +32,7 @@ fn trips() -> Vec<TripSummary> {
     let oslo = TripSummary {
         title: "Oslo".to_owned(),
         best: None,
+        two_tickets: false,
         week_ago: None,
         lowest: None,
         passengers: 1,
@@ -41,13 +47,13 @@ fn the_digest_in_english() {
     let digest = message::digest(Locale::En, &trips());
     assert_eq!(digest.title, "Your trips this week");
     let expected = "Madeira
-Best now: €142 per person, Sat, Jan 23, 2027 to Sat, Jan 30, 2027
+Best now: €142 per person, Sat, Jan 23, 2027 to Sat, Jan 30, 2027, two separate tickets
 €12 lower than a week ago
 Lowest so far: €130
 Trip: https://flights.example.com/trips/7
 
 MXP → LIS
-Best now: €99, Fri, Feb 5, 2027 to Tue, Feb 9, 2027
+Best now: €99, Fri, Feb 5, 2027
 New this week
 Lowest so far: €99
 
@@ -62,13 +68,13 @@ fn the_digest_in_italian() {
     let digest = message::digest(Locale::It, &trips());
     assert_eq!(digest.title, "I tuoi viaggi questa settimana");
     let expected = "Madeira
-Miglior prezzo ora: 142\u{a0}€ a persona, dal sab 23 gen 2027 al sab 30 gen 2027
+Miglior prezzo ora: 142\u{a0}€ a persona, dal sab 23 gen 2027 al sab 30 gen 2027, due biglietti separati
 12\u{a0}€ in meno rispetto a una settimana fa
 Minimo finora: 130\u{a0}€
 Viaggio: https://flights.example.com/trips/7
 
 MXP → LIS
-Miglior prezzo ora: 99\u{a0}€, dal ven 5 feb 2027 al mar 9 feb 2027
+Miglior prezzo ora: 99\u{a0}€, il ven 5 feb 2027
 Nuovo questa settimana
 Minimo finora: 99\u{a0}€
 

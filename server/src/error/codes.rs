@@ -8,7 +8,8 @@ use utoipa::ToSchema;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Refusal {
-    /// No price source is configured, so nothing is checked.
+    /// No configured price source prices the trip's type (none at all, or
+    /// an open jaw with SerpApi only), so it is not checked.
     NoPriceSource,
     TripPaused,
     /// No departure of the trip can still happen.
@@ -35,7 +36,7 @@ pub enum Refusal {
 impl Refusal {
     pub fn message(self) -> &'static str {
         match self {
-            Self::NoPriceSource => "no price source is configured",
+            Self::NoPriceSource => "no price source on this server prices this trip",
             Self::TripPaused => "the trip is paused",
             Self::TripOver => "the trip is over: no departure can still happen",
             Self::TooManyTrips => "the account has as many trips as the server allows",
@@ -61,8 +62,12 @@ pub struct Violation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum Field {
+    TripType,
     Origins,
     Destinations,
+    /// An open jaw's way back.
+    ReturnOrigins,
+    ReturnDestinations,
     EarliestDeparture,
     LatestReturn,
     MinStayDays,
@@ -71,6 +76,7 @@ pub enum Field {
     CheckIntervalMinutes,
     MaxStops,
     MaxTravelMinutes,
+    ReturnWeekdays,
     Passengers,
     /// The notification URLs.
     Urls,
@@ -119,6 +125,11 @@ pub enum Rule {
     TooManyUrls,
     /// Not the IATA code of an airline in service.
     UnknownAirline,
+    /// The trip's type does not take it: a one-way's stay or return
+    /// weekdays, return airports of a trip that is not an open jaw.
+    NotForTripType,
+    /// No price source on this server prices this kind of trip.
+    NoPriceSource,
 }
 
 impl Violation {
@@ -131,6 +142,25 @@ impl Violation {
             }
             (Field::Passengers, Rule::OutOfRange) => "a trip is for 1 to 9 passengers",
             (Field::Origins, Rule::TooMany) => "explore takes at most 12 origins",
+            (Field::ReturnOrigins, Rule::Required) => {
+                "an open jaw needs the airports its way back leaves from"
+            }
+            (Field::ReturnOrigins, Rule::TooMany) => {
+                "an open jaw can have at most 12 airport pairs out and back together"
+            }
+            (Field::ReturnOrigins, Rule::Overlap) => {
+                "the way back cannot leave from one of the trip's origins"
+            }
+            (Field::ReturnDestinations, Rule::Overlap) => {
+                "the way back cannot land at a destination or where it leaves"
+            }
+            (Field::MinStayDays | Field::MaxStayDays, Rule::Required) => {
+                "a round trip or an open jaw needs a stay length"
+            }
+            (Field::MinStayDays | Field::MaxStayDays, Rule::NotForTripType) => {
+                "a one-way has no stay length"
+            }
+            (Field::ReturnWeekdays, Rule::NotForTripType) => "a one-way has no return days",
             (Field::Month, Rule::InThePast) => "the month is over",
             (Field::Month, Rule::TooFarAhead) => "the month must start within 365 days",
             (Field::MaxPrice, Rule::OutOfRange) => "the highest price must be above 0",
@@ -164,6 +194,8 @@ impl Rule {
             Self::SchemeNotAllowed => "generic webhook URLs (json, xml, form, apprise) are refused",
             Self::TooManyUrls => "at most 10 notification URLs",
             Self::UnknownAirline => "unknown airline code",
+            Self::NotForTripType => "only an open jaw has return airports",
+            Self::NoPriceSource => "no price source on this server prices this kind of trip",
         }
     }
 }

@@ -2,6 +2,7 @@ mod filters;
 mod limits;
 mod notify;
 mod sources;
+mod types;
 
 use std::path::Path;
 
@@ -29,6 +30,7 @@ async fn ada(price_source: bool) -> (Router, SqlitePool, String) {
     let db = db::connect("sqlite::memory:").await.unwrap();
     let settings = TripSettings {
         price_source,
+        open_jaw_source: price_source,
         ..TripSettings::default()
     };
     let state = AppState::new(db.clone(), None).with_trips(settings);
@@ -89,9 +91,9 @@ async fn another_users_trip_does_not_exist_for_them() {
 
     let trip = body_json(send(&app, "GET", &path, &ada, Value::Null).await).await;
     assert_eq!(trip["trip"]["origins"], json!(["MXP", "LIN", "BGY"]));
-    assert_eq!(trip["trip"]["status"], "pending");
+    assert_eq!(trip["trip"]["status"], "no_source", "no price source");
     assert_eq!(trip["trip"]["currency"], "EUR");
-    assert_eq!(trip["trip"]["nextCheckAt"], Value::Null, "no price source");
+    assert_eq!(trip["trip"]["nextCheckAt"], Value::Null);
 }
 
 #[tokio::test]
@@ -193,8 +195,10 @@ async fn a_new_search_starts_the_prices_over() {
     let trip = create(&app, &ada, madeira()).await;
     sqlx::query(
         "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, price_minor, currency, source, observed_at, expires_at)
-        VALUES (1, 1, 'MXP', 'FNC', ?1, ?2, 14200, 'EUR', 'travelpayouts', 0, 0)",
+            return_date, return_origin, return_destination, price_minor, currency, source,
+            observed_at, expires_at)
+        VALUES (1, 1, 'MXP', 'FNC', ?1, ?2, 'FNC', 'MXP', 14200, 'EUR', 'travelpayouts', 0,
+            0)",
     )
     .bind(day(31))
     .bind(day(36))

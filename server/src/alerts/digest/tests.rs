@@ -39,9 +39,10 @@ async fn ada_with_a_trip() -> SqlitePool {
         VALUES (1, 'Madeira', 'round_trip', 'MXP', 'FNC', '2027-02-01', '2027-03-01', 5, 7,
             'EUR', 13000)",
         "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, price_minor, currency, source, observed_at, expires_at)
-        VALUES (1, 1, 'MXP', 'FNC', '2027-02-05', '2027-02-10', 14200, 'EUR', 'travelpayouts',
-            0, 0)",
+            return_date, return_origin, return_destination, price_minor, currency, source,
+            observed_at, expires_at)
+        VALUES (1, 1, 'MXP', 'FNC', '2027-02-05', '2027-02-10', 'FNC', 'MXP', 14200, 'EUR',
+            'travelpayouts', 0, 0)",
     ] {
         sqlx::query(sql).execute(&db).await.unwrap();
     }

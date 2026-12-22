@@ -2,6 +2,7 @@
 //! its documentation (Google Flights and Google Flights Calendar engines).
 
 mod filters;
+mod trip_types;
 
 use time::{Date, macros::date};
 use wiremock::{
@@ -29,7 +30,10 @@ fn provider(base_url: &str) -> Serpapi {
 }
 
 fn pair(departure: Date, back: Date) -> DatePair {
-    DatePair { departure, back }
+    DatePair {
+        departure,
+        back: Some(back),
+    }
 }
 
 /// The values of these query parameters of a request.
@@ -130,7 +134,7 @@ async fn answers_are_read_and_the_key_is_sent_with_each_search() {
     assert_eq!(found, expected);
     let direct = &quotes[0];
     let dates = (direct.departure_date, direct.return_date);
-    assert_eq!(dates, (date!(2027 - 02 - 04), date!(2027 - 02 - 11)));
+    assert_eq!(dates, (date!(2027 - 02 - 04), Some(date!(2027 - 02 - 11))));
     let details = (
         direct.airline.as_deref(),
         direct.stops_out,

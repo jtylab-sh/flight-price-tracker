@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM trip_options WHERE trip_id = ?1\n            AND (upper(airline) IN (SELECT value FROM json_each(?2))\n                OR upper(return_airline) IN (SELECT value FROM json_each(?2)))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "f8035ec1c657071a4868a1a7b440099e7ab048e49d300c776d47e344a7d27da6"
+}

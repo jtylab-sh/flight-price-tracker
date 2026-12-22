@@ -45,6 +45,11 @@ pub fn capabilities(monthly: u32, trip_interval: Duration) -> Capabilities {
             trip_interval,
             per_check: plan::SEARCHES_PER_CHECK,
         }),
+        // Google Flights has multi-city searches, but what the price of the
+        // first answer covers is not documented (later legs take a paid
+        // `departure_token` search each), its calendar has none, and it
+        // could not be tried without a key: open jaws are left to the others.
+        open_jaw: false,
     }
 }
 

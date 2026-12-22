@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,\n            return_date, price_minor, currency, airline, flight_number, stops_out, stops_back,\n            duration_out_minutes, duration_back_minutes, source, booking_url, observed_at,\n            expires_at, return_origin, return_destination, return_price_minor,\n            return_booking_url, return_airline, return_flight_number)\n        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,\n            ?19, ?20, ?21, ?22, ?23, ?24)\n        ON CONFLICT (trip_id, origin, destination, departure_date, source) DO UPDATE SET\n            return_date = excluded.return_date, return_origin = excluded.return_origin,\n            return_destination = excluded.return_destination,\n            return_price_minor = excluded.return_price_minor,\n            return_booking_url = excluded.return_booking_url,\n            return_airline = excluded.return_airline,\n            return_flight_number = excluded.return_flight_number,\n            price_minor = excluded.price_minor, currency = excluded.currency,\n            airline = excluded.airline, flight_number = excluded.flight_number,\n            stops_out = excluded.stops_out, stops_back = excluded.stops_back,\n            duration_out_minutes = excluded.duration_out_minutes,\n            duration_back_minutes = excluded.duration_back_minutes,\n            booking_url = excluded.booking_url, observed_at = excluded.observed_at,\n            expires_at = excluded.expires_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 24
+    },
+    "nullable": []
+  },
+  "hash": "a847773f97d3fe76169b9b17482f52cdb5ebef175e13b22c5d27536933829f66"
+}

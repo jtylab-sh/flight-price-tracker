@@ -17,7 +17,7 @@ use super::{
 };
 pub use super::{
     explore::checked_quote,
-    query::tests::madeira,
+    query::tests::{madeira, tokyo},
     travelpayouts::tests::{SAMPLE, quotes as travelpayouts_quotes},
 };
 
@@ -97,6 +97,7 @@ impl Provider for Fake {
             no_data_for: Duration::ZERO,
             stale_after: Duration::from_secs(48 * 3600),
             limits: self.limits,
+            open_jaw: true,
         }
     }
 

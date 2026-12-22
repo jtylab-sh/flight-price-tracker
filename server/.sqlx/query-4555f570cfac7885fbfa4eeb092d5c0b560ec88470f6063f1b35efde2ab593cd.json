@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE trips SET name = ?3, origins = ?4, destinations = ?5, earliest_departure = ?6,\n            latest_return = ?7, min_stay_days = ?8, max_stay_days = ?9, currency = ?10,\n            check_interval_minutes = ?11, paused = ?12, sources = ?14, max_stops = ?15,\n            max_travel_minutes = ?16, departure_weekdays = ?17, return_weekdays = ?18,\n            passengers = ?19, new_low_alerts = COALESCE(?20, new_low_alerts),\n            weekly_digest = COALESCE(?21, weekly_digest), trip_type = ?22,\n            return_origins = ?23, return_destinations = ?24,\n            next_check_at = MIN(next_check_at, unixepoch() + ?13)\n        WHERE user_id = ?1 AND id = ?2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 24
+    },
+    "nullable": []
+  },
+  "hash": "4555f570cfac7885fbfa4eeb092d5c0b560ec88470f6063f1b35efde2ab593cd"
+}

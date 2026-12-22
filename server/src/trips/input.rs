@@ -6,10 +6,10 @@ use serde::{Deserialize, Deserializer};
 use time::Date;
 use utoipa::ToSchema;
 
-use super::model::{Trip, TripType};
+use super::model::Trip;
 use crate::{
     money::Currency,
-    providers::{Source, Weekday},
+    providers::{Source, TripType, Weekday},
 };
 
 /// A new trip. Airport codes are IATA codes of airports, any case.
@@ -17,14 +17,26 @@ use crate::{
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewTrip {
     pub name: Option<String>,
+    /// Missing: a round trip.
     #[serde(default)]
     pub trip_type: TripType,
     pub origins: Vec<String>,
     pub destinations: Vec<String>,
+    /// An open jaw's way back: the airports it leaves from. Required for an
+    /// open jaw, refused for the other types.
+    #[serde(default)]
+    pub return_origins: Vec<String>,
+    /// An open jaw's way back: the airports it lands at. Missing or empty:
+    /// the trip's origins. Refused for the other types.
+    #[serde(default)]
+    pub return_destinations: Vec<String>,
     pub earliest_departure: Date,
+    /// The last day the trip may come back; for a one-way, the last day it
+    /// may leave.
     pub latest_return: Date,
-    pub min_stay_days: u16,
-    pub max_stay_days: u16,
+    /// Required, except for a one-way, which refuses them.
+    pub min_stay_days: Option<u16>,
+    pub max_stay_days: Option<u16>,
     /// Missing: the server's default currency.
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = Currency)]
@@ -67,10 +79,11 @@ pub struct NewTrip {
     pub weekly_digest: Option<bool>,
 }
 
-/// Changes to a trip; what is missing stays as it is. A change to the
-/// airports, dates, stay, currency or filters (stops, travel time, weekdays)
-/// starts the trip's prices over; the order of the airports does not count,
-/// and neither do its sources, passengers or what it sends.
+/// Changes to a trip; what is missing stays as it is, and the result must
+/// meet the rules of its type. A change to the type, airports, dates, stay,
+/// currency or filters (stops, travel time, weekdays) starts the trip's
+/// prices over; the order of the airports does not count, and neither do its
+/// sources, passengers or what it sends.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TripChanges {
@@ -79,23 +92,35 @@ pub struct TripChanges {
     #[schema(value_type = Option<String>)]
     pub name: Option<Option<String>>,
     #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = TripType)]
+    pub trip_type: Option<TripType>,
+    #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = Vec<String>)]
     pub origins: Option<Vec<String>>,
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = Vec<String>)]
     pub destinations: Option<Vec<String>>,
+    /// Empty: none, for a trip that is not an open jaw.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Vec<String>)]
+    pub return_origins: Option<Vec<String>>,
+    /// Empty: none, or the origins for an open jaw.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Vec<String>)]
+    pub return_destinations: Option<Vec<String>>,
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = Date)]
     pub earliest_departure: Option<Date>,
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = Date)]
     pub latest_return: Option<Date>,
-    #[serde(default, deserialize_with = "not_null")]
-    #[schema(value_type = u16)]
-    pub min_stay_days: Option<u16>,
-    #[serde(default, deserialize_with = "not_null")]
-    #[schema(value_type = u16)]
-    pub max_stay_days: Option<u16>,
+    /// Null for a one-way.
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<u16>)]
+    pub min_stay_days: Option<Option<u16>>,
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<u16>)]
+    pub max_stay_days: Option<Option<u16>>,
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = Currency)]
     pub currency: Option<Currency>,
@@ -159,15 +184,34 @@ where
 }
 
 impl TripChanges {
-    /// The trip with these changes made, to validate as a whole.
+    /// The trip with these changes made, to validate as a whole. An open
+    /// jaw that comes back to its origins (the default) keeps doing so when
+    /// they change.
     pub fn apply(self, trip: &Trip) -> NewTrip {
+        let sorted = |codes: &[String]| {
+            let mut codes = codes.to_vec();
+            codes.sort();
+            codes
+        };
+        let home = sorted(&trip.return_destinations) == sorted(&trip.origins);
         NewTrip {
             name: self.name.unwrap_or_else(|| trip.name.clone()),
-            trip_type: trip.trip_type,
+            trip_type: self.trip_type.unwrap_or(trip.trip_type),
             origins: self.origins.unwrap_or_else(|| trip.origins.clone()),
             destinations: self
                 .destinations
                 .unwrap_or_else(|| trip.destinations.clone()),
+            return_origins: self
+                .return_origins
+                .unwrap_or_else(|| trip.return_origins.clone()),
+            return_destinations: self.return_destinations.unwrap_or_else(|| {
+                // Empty: the origins, once the change is made.
+                if home {
+                    Vec::new()
+                } else {
+                    trip.return_destinations.clone()
+                }
+            }),
             earliest_departure: self.earliest_departure.unwrap_or(trip.earliest_departure),
             latest_return: self.latest_return.unwrap_or(trip.latest_return),
             min_stay_days: self.min_stay_days.unwrap_or(trip.min_stay_days),
@@ -194,39 +238,4 @@ impl TripChanges {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::{Value, json};
-
-    use super::*;
-
-    fn parse<T: for<'de> Deserialize<'de>>(body: Value) -> Result<T, String> {
-        serde_json::from_value(body).map_err(|error| error.to_string())
-    }
-
-    #[test]
-    fn typos_and_nulls_are_refused() {
-        let typo = parse::<TripChanges>(json!({ "origin": ["MXP"] })).unwrap_err();
-        assert!(typo.contains("unknown field `origin`"), "{typo}");
-        assert!(parse::<TripChanges>(json!({ "origins": null })).is_err());
-        assert!(parse::<TripChanges>(json!({ "paused": null })).is_err());
-        let cleared = json!({ "name": null, "checkIntervalMinutes": null });
-        let cleared = parse::<TripChanges>(cleared).unwrap();
-        assert_eq!(
-            (cleared.name, cleared.check_interval_minutes),
-            (Some(None), Some(None))
-        );
-        assert_eq!(parse::<TripChanges>(json!({})).unwrap().origins, None);
-
-        let trip = json!({
-            "origins": ["MXP"], "destinations": ["FNC"],
-            "earliestDeparture": "2027-01-01", "latestReturn": "2027-01-10",
-            "minStayDays": 5, "maxStayDays": 7,
-        });
-        assert!(parse::<NewTrip>(trip.clone()).is_ok());
-        for (field, value) in [("currency", Value::Null), ("stay", json!(5))] {
-            let mut bad = trip.clone();
-            bad[field] = value;
-            assert!(parse::<NewTrip>(bad).is_err(), "{field}");
-        }
-    }
-}
+mod tests;

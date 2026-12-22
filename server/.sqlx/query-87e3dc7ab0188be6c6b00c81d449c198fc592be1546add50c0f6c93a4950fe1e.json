@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency, airline,\n            return_airline)\n        SELECT ?1, ?2, ?3, ?4, ?5, best.airline, best.return_airline\n        FROM (SELECT 1) LEFT JOIN (SELECT airline, return_airline FROM trip_options\n            WHERE trip_id = ?1 AND price_minor = ?4 ORDER BY airline IS NULL LIMIT 1) best",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "87e3dc7ab0188be6c6b00c81d449c198fc592be1546add50c0f6c93a4950fe1e"
+}

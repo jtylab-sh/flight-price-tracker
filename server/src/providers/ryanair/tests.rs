@@ -9,7 +9,7 @@ use wiremock::{
 
 use super::*;
 use crate::providers::{
-    Ask, Cause, CheckFailure, SkipReason, SourceCheck,
+    Ask, Cause, CheckFailure, SkipReason, SourceCheck, TripType,
     testing::{madeira, ryanair},
     tests::{check, engine},
 };
@@ -56,9 +56,10 @@ fn each_route_is_asked_both_ways_for_every_month() {
         first.cache_key,
         "ryanair:cheapest_per_day:MXP:FNC:2027-01-01:EUR"
     );
+    // Every way out first, then every way back.
     let back = "/farfnd/v4/oneWayFares/FNC/MXP/cheapestPerDay";
-    assert_eq!(requests[3].url.path(), back);
-    assert_eq!(super::route(&requests[3].url), Some(route("FNC", "MXP")));
+    assert_eq!(requests[9].url.path(), back);
+    assert_eq!(super::route(&requests[9].url), Some(route("FNC", "MXP")));
 }
 
 #[test]
@@ -97,7 +98,9 @@ async fn fares_pair_into_round_trips_and_a_route_not_flown_is_no_data() {
     let (mut engine, db) = engine(vec![ryanair(&server.uri())]).await;
 
     let checked = check(&mut engine, &february()).await;
-    assert_eq!(checked.report, [SourceCheck::answered(Source::Ryanair, 2)]);
+    let mut report = SourceCheck::answered(Source::Ryanair, 2);
+    (report.fares_out, report.fares_back) = (3, 2); // out 2, 4, 9; back 9, 11
+    assert_eq!(checked.report, [report]);
     assert_eq!(checked.calls, 4);
     // Two days on, the fares are asked again; the route without any is
     // not, for a week.
@@ -115,8 +118,16 @@ async fn fares_pair_into_round_trips_and_a_route_not_flown_is_no_data() {
         .collect();
     // Out on the 4th, back on the 11th at 51.31 rather than the 9th at 99.99.
     let expected = [
-        (date!(2027 - 02 - 02), date!(2027 - 02 - 09), 11_699 + 9_999),
-        (date!(2027 - 02 - 04), date!(2027 - 02 - 11), 8_032 + 5_131),
+        (
+            date!(2027 - 02 - 02),
+            Some(date!(2027 - 02 - 09)),
+            11_699 + 9_999,
+        ),
+        (
+            date!(2027 - 02 - 04),
+            Some(date!(2027 - 02 - 11)),
+            8_032 + 5_131,
+        ),
     ];
     assert_eq!(found, expected);
     let quote = &checked.quotes[1];
@@ -127,6 +138,31 @@ async fn fares_pair_into_round_trips_and_a_route_not_flown_is_no_data() {
     let link = quote.booking_url.as_deref().unwrap();
     let dates = link.contains("dateOut=2027-02-04") && link.contains("dateIn=2027-02-11");
     assert!(link.starts_with(BOOKING_PAGE) && dates, "{link}");
+}
+
+#[tokio::test]
+async fn a_one_way_fare_is_booked_one_way() {
+    let server = MockServer::start().await;
+    let route = path("/farfnd/v4/oneWayFares/MXP/FNC/cheapestPerDay");
+    let answer = ResponseTemplate::new(200).set_body_string(MXP_FNC);
+    Mock::given(route).respond_with(answer).mount(&server).await;
+    let not_flown = ResponseTemplate::new(200).set_body_string(NOT_FLOWN);
+    let other = Mock::given(method("GET")).respond_with(not_flown);
+    other.with_priority(10).mount(&server).await;
+    let (mut engine, _) = engine(vec![ryanair(&server.uri())]).await;
+    let one_way = Query {
+        trip_type: TripType::OneWay,
+        min_stay_days: 0,
+        max_stay_days: 0,
+        ..february()
+    };
+
+    // Out from Malpensa and from Bergamo, and no way back asked.
+    let checked = check(&mut engine, &one_way).await;
+    assert_eq!((checked.calls, checked.quotes.len()), (2, 4));
+    let link = checked.quotes[0].booking_url.as_deref().unwrap();
+    let one_way = link.contains("isReturn=false") && !link.contains("dateIn");
+    assert!(link.starts_with(BOOKING_PAGE) && one_way, "{link}");
 }
 
 #[tokio::test]

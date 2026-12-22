@@ -25,6 +25,8 @@ const check = (change: Partial<SourceCheck>): SourceCheck => ({
   hold: null,
   prices: 3,
   leftOut: 0,
+  faresOut: 0,
+  faresBack: 0,
   ...change,
 });
 

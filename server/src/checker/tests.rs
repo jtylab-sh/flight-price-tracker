@@ -18,6 +18,7 @@ mod blocked;
 mod new_lows;
 mod panics;
 mod sources;
+mod trip_types;
 
 /// A Travelpayouts answer around a month from now, whatever today is:
 /// two round trips that fit the trip, one from another airport and one

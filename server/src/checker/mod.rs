@@ -3,6 +3,7 @@
 //! sees one caller. Its schedule lives in the database (`next_check_at`), so it
 //! picks up where it left off after a restart.
 
+mod due;
 mod options;
 mod save;
 mod schedule;

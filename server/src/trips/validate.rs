@@ -5,15 +5,16 @@ use std::ops::RangeInclusive;
 
 use time::Date;
 
-use super::{INTERVAL_CHOICES, input::NewTrip, model::TripType};
+use super::{INTERVAL_CHOICES, input::NewTrip};
 use crate::{
     airports, dates,
     error::{AppError, Field, Rule, Violation},
     money::Currency,
-    providers::{Filters, Query, Source, Weekdays},
+    providers::{Filters, Query, Source, TripType, Weekdays},
 };
 
 /// Each pair is a call per month of the window: this keeps a check short.
+/// An open jaw's pairs out and back count together.
 pub const MAX_AIRPORT_PAIRS: usize = 12;
 /// About six months; sources do not see much further anyway.
 pub const MAX_WINDOW_DAYS: i64 = 186;
@@ -33,8 +34,7 @@ pub const PASSENGERS: RangeInclusive<u8> = 1..=9;
 #[derive(Debug)]
 pub struct ValidTrip {
     pub name: Option<String>,
-    pub trip_type: TripType,
-    /// What the trip searches.
+    /// What the trip searches, its type included.
     pub search: Query,
     pub check_interval_minutes: Option<u32>,
     /// The trip's sources in its order, each once; None for the default.
@@ -51,7 +51,7 @@ pub struct ValidTrip {
 /// Checks a new trip (`current` is None) or a changed one. Only a new
 /// search must be timely, so an old trip can still be renamed or paused.
 pub fn check(
-    trip: NewTrip,
+    mut trip: NewTrip,
     default_currency: Currency,
     current: Option<&Query>,
     today: Date,
@@ -62,8 +62,13 @@ pub fn check(
     if origins.iter().any(|code| destinations.contains(code)) {
         add(&mut broken, Field::Destinations, Rule::Overlap);
     }
-    if origins.len() * destinations.len() > MAX_AIRPORT_PAIRS {
+    let (return_origins, return_destinations) =
+        by_type::way_back(&trip, (&origins, &destinations), &mut broken);
+    let pairs = origins.len() * destinations.len();
+    if pairs > MAX_AIRPORT_PAIRS {
         add(&mut broken, Field::Destinations, Rule::TooMany);
+    } else if pairs + return_origins.len() * return_destinations.len() > MAX_AIRPORT_PAIRS {
+        add(&mut broken, Field::ReturnOrigins, Rule::TooMany);
     }
     if let Some(interval) = trip.check_interval_minutes
         && !INTERVAL_CHOICES.contains(&interval)
@@ -71,19 +76,23 @@ pub fn check(
         add(&mut broken, Field::CheckIntervalMinutes, Rule::NotAChoice);
     }
     let (filters, passengers) = check_filters(&trip, &mut broken);
-    let name = check_name(trip.name, &mut broken);
+    let name = check_name(trip.name.take(), &mut broken);
+    let window = dates::days_between(trip.earliest_departure, trip.latest_return);
+    let (min_stay_days, max_stay_days) = by_type::dates(&trip, window, &mut broken);
     let search = Query {
+        trip_type: trip.trip_type,
         origins,
         destinations,
+        return_origins,
+        return_destinations,
         earliest_departure: trip.earliest_departure,
         latest_return: trip.latest_return,
-        min_stay_days: trip.min_stay_days,
-        max_stay_days: trip.max_stay_days,
+        min_stay_days,
+        max_stay_days,
         currency: trip.currency.unwrap_or(default_currency),
         filters,
         passengers,
     };
-    check_dates(&search, &mut broken);
     let new_search = current.is_none_or(|current| !search.same_as(current));
     if new_search {
         check_timing(&search, today, &mut broken);
@@ -93,7 +102,6 @@ pub fn check(
     }
     Ok(ValidTrip {
         name,
-        trip_type: trip.trip_type,
         search,
         check_interval_minutes: trip.check_interval_minutes,
         sources: trip
@@ -142,27 +150,6 @@ pub fn known_airports(field: Field, codes: &[String], broken: &mut Vec<Violation
     found
 }
 
-fn check_dates(search: &Query, broken: &mut Vec<Violation>) {
-    let window = dates::days_between(search.earliest_departure, search.latest_return);
-    if window < 1 {
-        add(broken, Field::LatestReturn, Rule::ReturnBeforeDeparture);
-    } else if window > MAX_WINDOW_DAYS {
-        add(broken, Field::LatestReturn, Rule::WindowTooLong);
-    }
-    let stays = 1..=MAX_STAY_DAYS;
-    let (min, max) = (search.min_stay_days, search.max_stay_days);
-    if !stays.contains(&min) {
-        add(broken, Field::MinStayDays, Rule::OutOfRange);
-    } else if window >= 1 && i64::from(min) > window {
-        add(broken, Field::MinStayDays, Rule::StayLongerThanWindow);
-    }
-    if !stays.contains(&max) {
-        add(broken, Field::MaxStayDays, Rule::OutOfRange);
-    } else if stays.contains(&min) && max < min {
-        add(broken, Field::MaxStayDays, Rule::ShorterThanMin);
-    }
-}
-
 /// A new search must still have a trip that leaves today or later, and
 /// start within `MAX_DAYS_AHEAD`.
 fn check_timing(search: &Query, today: Date, broken: &mut Vec<Violation>) {
@@ -182,6 +169,9 @@ fn check_filters(trip: &NewTrip, broken: &mut Vec<Violation>) -> (Filters, u8) {
         .is_some_and(|stops| !STOP_CHOICES.contains(&stops))
     {
         add(broken, Field::MaxStops, Rule::NotAChoice);
+    }
+    if trip.trip_type == TripType::OneWay && !trip.return_weekdays.is_empty() {
+        add(broken, Field::ReturnWeekdays, Rule::NotForTripType);
     }
     let travel = trip.max_travel_minutes;
     if travel.is_some_and(|minutes| !TRAVEL_MINUTES.contains(&minutes)) {
@@ -213,5 +203,6 @@ fn check_name(name: Option<String>, broken: &mut Vec<Violation>) -> Option<Strin
     (!name.is_empty()).then_some(name)
 }
 
+mod by_type;
 #[cfg(test)]
 mod tests;

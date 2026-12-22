@@ -159,12 +159,12 @@ fn days_left(day: Date) -> i64 {
 pub async fn stretch(
     db: &SqlitePool,
     source: Source,
-    limits: Limits,
+    (limits, open_jaw): (Limits, bool),
     day: Date,
 ) -> Result<Duration, sqlx::Error> {
     let used = used(db, day).await?.remove(&source).unwrap_or_default();
     let share = u64::from(daily_share(limits.monthly, used, day));
-    let calls = u64::from(trips_using(db, source).await?) * u64::from(limits.per_check);
+    let calls = u64::from(trips_using(db, source, open_jaw).await?) * u64::from(limits.per_check);
     if share == 0 || calls == 0 {
         return Ok(Duration::ZERO);
     }
@@ -173,15 +173,17 @@ pub async fn stretch(
     Ok(needed.saturating_sub(limits.trip_interval))
 }
 
-/// Trips that may ask `source`: not paused, not over, and with the source
-/// in their list or no list (the default).
-async fn trips_using(db: &SqlitePool, source: Source) -> Result<u32, sqlx::Error> {
+/// Trips that may ask `source`: not paused, not over, of a type it prices
+/// (`open_jaw`), and with the source in their list or no list (the default).
+async fn trips_using(db: &SqlitePool, source: Source, open_jaw: bool) -> Result<u32, sqlx::Error> {
     let name = source.as_str();
     sqlx::query_scalar!(
         r#"SELECT COUNT(*) AS "count!: u32" FROM trips
         WHERE NOT paused AND date(latest_return, -min_stay_days || ' days') >= date('now')
-            AND (sources IS NULL OR instr(',' || sources || ',', ',' || ?1 || ',') > 0)"#,
+            AND (sources IS NULL OR instr(',' || sources || ',', ',' || ?1 || ',') > 0)
+            AND (?2 OR trip_type != 'open_jaw')"#,
         name,
+        open_jaw,
     )
     .fetch_one(db)
     .await

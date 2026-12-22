@@ -24,6 +24,7 @@ mod setup;
 mod source;
 mod travelpayouts;
 mod usage;
+mod ways;
 
 #[cfg(test)]
 pub mod testing;
@@ -41,9 +42,11 @@ pub use engine::{Ask, Checked, Engine};
 pub use explore::Explorer;
 pub use filters::{Filters, Weekday, Weekdays};
 pub use holds::Hold;
+pub use query::Ticket;
 pub use query::{Query, Quote};
 pub use setup::{SourceInfo, SourceSetup, configured, describe};
 pub use source::{SkipReason, Source, SourceCheck, SourceOutcome};
+pub use ways::TripType;
 
 use crate::money::Currency;
 
@@ -63,6 +66,10 @@ pub struct Capabilities {
     pub stale_after: Duration,
     /// The quota of a source that has one.
     pub limits: Option<Limits>,
+    /// Whether it prices open jaws; every source prices round trips and
+    /// one-way trips. One that does not is never asked for an open jaw, as
+    /// if it were not configured, and such trips do not count as using it.
+    pub open_jaw: bool,
 }
 
 /// The caps of a source with a quota. Counted in the database as calls are
@@ -180,15 +187,15 @@ pub trait Provider: Send + Sync {
     fn capabilities(&self) -> Capabilities;
 
     /// The calls that answer `query`, each with a stable cache key.
-    /// `promising` holds the round trips already known for the query,
+    /// `promising` holds the trips already known for the query,
     /// cheapest first, for sources that must choose their calls carefully.
     fn plan(&self, query: &Query, promising: &[DatePair]) -> Vec<Request>;
 
     /// Runs one call. The prices may go beyond the query; the engine filters them.
     fn fetch<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, Result<Answer, FetchError>>;
 
-    /// Where to book a round trip the engine paired from this source's
-    /// one-way fares.
+    /// Where to book, as one booking, a round trip the engine paired from
+    /// this source's one-way fares.
     fn round_trip_url(&self, _quote: &Quote) -> Option<String> {
         None
     }

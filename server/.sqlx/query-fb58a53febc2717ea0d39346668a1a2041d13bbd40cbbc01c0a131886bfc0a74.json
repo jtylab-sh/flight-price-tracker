@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT t.id AS \"id!\", t.user_id AS \"user_id!\", t.origins AS \"origins!\",\n            t.destinations AS \"destinations!\", t.earliest_departure AS \"earliest_departure!: Date\",\n            t.latest_return AS \"latest_return!: Date\", t.min_stay_days AS \"min_stay_days!: u16\",\n            t.max_stay_days AS \"max_stay_days!: u16\", t.currency AS \"currency!: Currency\",\n            t.check_interval_minutes AS \"check_interval_minutes?: u32\",\n            t.max_stops AS \"max_stops?: u8\", t.max_travel_minutes AS \"max_travel_minutes?: u32\",\n            t.departure_weekdays AS \"departure_weekdays!: u8\",\n            t.return_weekdays AS \"return_weekdays!: u8\", t.passengers AS \"passengers!: u8\",\n            u.blocked_airlines AS \"blocked_airlines?\",\n            (SELECT group_concat(json_extract(j.value, '$.code'))\n                FROM safety_lists s, json_each(s.airlines) j\n                WHERE instr(',' || u.safety_lists || ',', ',' || s.id || ',') > 0\n            ) AS \"listed_airlines?: String\",\n            t.search_revision AS \"search_revision!\", t.failures AS \"failures!: u32\",\n            t.next_check_at AS \"next_check_at!\"\n        FROM trips t JOIN users u ON u.id = t.user_id\n        WHERE NOT t.paused AND date(t.latest_return, -t.min_stay_days || ' days') >= date('now')\n        ORDER BY t.next_check_at, t.id LIMIT 1",
+  "query": "SELECT id AS \"id!\", name AS \"name?\", trip_type AS \"trip_type!: TripType\",\n            origins AS \"origins!\", destinations AS \"destinations!\",\n            return_origins AS \"return_origins!\", return_destinations AS \"return_destinations!\",\n            earliest_departure AS \"earliest_departure!: Date\",\n            latest_return AS \"latest_return!: Date\", min_stay_days AS \"min_stay_days!: u16\",\n            max_stay_days AS \"max_stay_days!: u16\", currency AS \"currency!: Currency\",\n            check_interval_minutes AS \"check_interval_minutes?: u32\", sources AS \"sources?\",\n            max_stops AS \"max_stops?: u8\", max_travel_minutes AS \"max_travel_minutes?: u32\",\n            departure_weekdays AS \"departure_weekdays!: u8\",\n            return_weekdays AS \"return_weekdays!: u8\", passengers AS \"passengers!: u8\",\n            paused AS \"paused!: bool\", new_low_alerts AS \"new_low_alerts!: bool\",\n            weekly_digest AS \"weekly_digest!: bool\", next_check_at AS \"next_check_at!\", last_checked_at AS \"last_checked_at?\",\n            last_error AS \"last_error?: CheckFailure\", created_at AS \"created_at!\"\n        FROM trips WHERE user_id = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -15,19 +15,30 @@
         }
       },
       {
-        "name": "user_id!",
+        "name": "name?",
         "ordinal": 1,
-        "type_info": "Integer",
+        "type_info": "Text",
         "origin": {
           "Table": {
             "table": "trips",
-            "name": "user_id"
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "trip_type!: TripType",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "trip_type"
           }
         }
       },
       {
         "name": "origins!",
-        "ordinal": 2,
+        "ordinal": 3,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +49,7 @@
       },
       {
         "name": "destinations!",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -48,8 +59,30 @@
         }
       },
       {
+        "name": "return_origins!",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "return_origins"
+          }
+        }
+      },
+      {
+        "name": "return_destinations!",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "return_destinations"
+          }
+        }
+      },
+      {
         "name": "earliest_departure!: Date",
-        "ordinal": 4,
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,7 +93,7 @@
       },
       {
         "name": "latest_return!: Date",
-        "ordinal": 5,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -71,7 +104,7 @@
       },
       {
         "name": "min_stay_days!: u16",
-        "ordinal": 6,
+        "ordinal": 9,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -82,7 +115,7 @@
       },
       {
         "name": "max_stay_days!: u16",
-        "ordinal": 7,
+        "ordinal": 10,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +126,7 @@
       },
       {
         "name": "currency!: Currency",
-        "ordinal": 8,
+        "ordinal": 11,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -104,7 +137,7 @@
       },
       {
         "name": "check_interval_minutes?: u32",
-        "ordinal": 9,
+        "ordinal": 12,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -114,8 +147,19 @@
         }
       },
       {
+        "name": "sources?",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "sources"
+          }
+        }
+      },
+      {
         "name": "max_stops?: u8",
-        "ordinal": 10,
+        "ordinal": 14,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -126,7 +170,7 @@
       },
       {
         "name": "max_travel_minutes?: u32",
-        "ordinal": 11,
+        "ordinal": 15,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -137,7 +181,7 @@
       },
       {
         "name": "departure_weekdays!: u8",
-        "ordinal": 12,
+        "ordinal": 16,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +192,7 @@
       },
       {
         "name": "return_weekdays!: u8",
-        "ordinal": 13,
+        "ordinal": 17,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -159,7 +203,7 @@
       },
       {
         "name": "passengers!: u8",
-        "ordinal": 14,
+        "ordinal": 18,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -169,47 +213,41 @@
         }
       },
       {
-        "name": "blocked_airlines?",
-        "ordinal": 15,
-        "type_info": "Text",
+        "name": "paused!: bool",
+        "ordinal": 19,
+        "type_info": "Bool",
         "origin": {
           "Table": {
-            "table": "users",
-            "name": "blocked_airlines"
+            "table": "trips",
+            "name": "paused"
           }
         }
       },
       {
-        "name": "listed_airlines?: String",
-        "ordinal": 16,
-        "type_info": "Text",
-        "origin": "Expression"
-      },
-      {
-        "name": "search_revision!",
-        "ordinal": 17,
-        "type_info": "Integer",
+        "name": "new_low_alerts!: bool",
+        "ordinal": 20,
+        "type_info": "Bool",
         "origin": {
           "Table": {
             "table": "trips",
-            "name": "search_revision"
+            "name": "new_low_alerts"
           }
         }
       },
       {
-        "name": "failures!: u32",
-        "ordinal": 18,
-        "type_info": "Integer",
+        "name": "weekly_digest!: bool",
+        "ordinal": 21,
+        "type_info": "Bool",
         "origin": {
           "Table": {
             "table": "trips",
-            "name": "failures"
+            "name": "weekly_digest"
           }
         }
       },
       {
         "name": "next_check_at!",
-        "ordinal": 19,
+        "ordinal": 22,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -217,13 +255,49 @@
             "name": "next_check_at"
           }
         }
+      },
+      {
+        "name": "last_checked_at?",
+        "ordinal": 23,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "last_checked_at"
+          }
+        }
+      },
+      {
+        "name": "last_error?: CheckFailure",
+        "ordinal": 24,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "name": "created_at!",
+        "ordinal": 25,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "created_at"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 2
     },
     "nullable": [
       false,
+      true,
+      false,
+      false,
       false,
       false,
       false,
@@ -235,15 +309,18 @@
       true,
       true,
       true,
+      true,
+      false,
+      false,
+      false,
+      false,
       false,
       false,
       false,
       true,
       true,
-      false,
-      false,
       false
     ]
   },
-  "hash": "ccb55d25e83b01bbdb6c5fca5c604e0d5168e27cbfd9f50869bb2e2bde642ca6"
+  "hash": "fb58a53febc2717ea0d39346668a1a2041d13bbd40cbbc01c0a131886bfc0a74"
 }

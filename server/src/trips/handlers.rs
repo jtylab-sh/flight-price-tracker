@@ -47,8 +47,8 @@ pub async fn list(
         .await?
         .into_iter()
         .map(|trip| {
-            let best = best.remove(&trip.id);
-            trip.into_trip(best, state.trips.price_source)
+            let (best, priced) = (best.remove(&trip.id), state.trips.prices(trip.trip_type));
+            trip.into_trip(best, priced)
         })
         .collect();
     etag::json(&headers, &trips)
@@ -101,6 +101,7 @@ pub async fn create(
     JsonBody(trip): JsonBody<NewTrip>,
 ) -> Result<(StatusCode, Json<TripDetail>), AppError> {
     let trip = validate::check(trip, state.trips.default_currency, None, dates::today())?;
+    state.trips.refuse_unpriced(trip.search.trip_type, None)?;
     let interval = interval(&state, &trip);
     let id = store::insert(&state.db, user.id, &trip, interval)
         .await?
@@ -149,6 +150,8 @@ pub async fn update(
         Some(&search),
         dates::today(),
     )?;
+    let was = Some(current.trip_type);
+    state.trips.refuse_unpriced(trip.search.trip_type, was)?;
     if over && current.paused && !trip.paused && !trip.new_search {
         return Err(AppError::Conflict(Refusal::TripOver));
     }
@@ -199,7 +202,8 @@ async fn check_new_search(
     id: i64,
     trip: &ValidTrip,
 ) -> Result<(), AppError> {
-    if trip.new_search && may_check_now(state, user_id).await? {
+    let priced = state.trips.prices(trip.search.trip_type);
+    if trip.new_search && may_check_now(state, user_id, priced).await? {
         immediate::check_soon(&state.db, user_id, id).await?;
     }
     state.checker.notify_one();
@@ -207,9 +211,9 @@ async fn check_new_search(
 }
 
 /// Takes one of the user's immediate checks, if one is left. Without a
-/// price source nothing is spent: the trip is due once one is configured.
-async fn may_check_now(state: &AppState, user_id: i64) -> Result<bool, AppError> {
-    if !state.trips.price_source {
+/// price source for the trip nothing is spent: it is due once one is.
+async fn may_check_now(state: &AppState, user_id: i64, priced: bool) -> Result<bool, AppError> {
+    if !priced {
         return Ok(true);
     }
     Ok(immediate::take_immediate_check(&state.db, user_id)
@@ -231,8 +235,9 @@ pub async fn detail(state: &AppState, user_id: i64, id: i64) -> Result<TripDetai
     let cheapest: Vec<_> = options.into_iter().map(|(_, option)| option).collect();
     let history = prices::history(&state.db, user_id, id).await?;
     let sources = prices::sources(&state.db, user_id, id).await?;
+    let priced = state.trips.prices(trip.trip_type);
     Ok(TripDetail {
-        trip: trip.into_trip(cheapest.first().cloned(), state.trips.price_source),
+        trip: trip.into_trip(cheapest.first().cloned(), priced),
         cheapest,
         history,
         sources,

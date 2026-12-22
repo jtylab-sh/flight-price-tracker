@@ -19,7 +19,11 @@ passkeys, and access for AI agents.
 
 - **Flexible trips**: several origin and destination airports, a window of
   dates and a range of trip lengths, for example any 5 to 7 days in six
-  weeks. "Use my location" suggests the airports near you.
+  weeks. "Use my location" suggests the airports near you. Besides round
+  trips, the server tracks one-way trips and open jaws (out to Lisbon, back
+  from Porto), through the API for now; the screens come next. An open jaw
+  is priced as two one-way tickets: it works best on short routes with
+  low-cost airlines, and a cached source may never have one of its legs.
 - **Automatic checks**: every trip is checked on an interval (6 hours by
   default, 1 to 24 hours per trip), and "Check now" is there when you cannot
   wait.
@@ -184,9 +188,13 @@ to the dates the others found cheapest.
   three Milan airports to Madeira uses about 93 a month. This source is
   written from SerpApi's public documentation and has not been run against
   the real service yet: [what is not confirmed](docs/configuration.md#serpapi-not-confirmed-yet).
+  It prices round trips and one-way trips, not open jaws: with SerpApi as
+  the only source, the server refuses open jaws.
 - Ryanair's fare finder (`RYANAIR_ENABLED=true`, no key): Ryanair fares a
   few hours old. Ryanair sells one-way fares, so a round trip is our
-  pairing of two, the cheapest way back within your trip length. Its terms
+  pairing of two, the cheapest way back within your trip length (an open
+  jaw too, as two separate tickets; both from the same source, never one
+  from each). Its terms
   allow personal, non-commercial use only.
 
 Every option on a trip says which source found it and how long ago. When

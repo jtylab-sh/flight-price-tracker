@@ -21,17 +21,21 @@ export function useTripText() {
         origins: format.list(origins),
         destinations: format.list(destinations),
       }),
-    /** "5 to 7 days", or "7 days" when both are the same. */
-    length: (minDays: number, maxDays: number) =>
-      minDays === maxDays
-        ? t("days", { count: minDays })
-        : t("daysRange", { min: minDays, max: maxDays }),
+    /** "5 to 7 days", or "7 days" when both are the same; null for a one-way. */
+    length: (minDays: number | null, maxDays: number | null) =>
+      minDays === null || maxDays === null
+        ? null
+        : minDays === maxDays
+          ? t("days", { count: minDays })
+          : t("daysRange", { min: minDays, max: maxDays }),
     /** The window, "Jan 1 – Mar 28, 2027" as the locale writes ranges. */
     window: (start: string, end: string) =>
       format.dateRange(dayToDate(start), dayToDate(end), WINDOW_DAY),
-    /** A flight's dates with weekdays, "Thu, Jan 28 – Thu, Feb 4". */
-    dates: (departure: string, back: string) =>
-      format.dateRange(dayToDate(departure), dayToDate(back), SHORT_DAY),
+    /** A flight's dates with weekdays, "Thu, Jan 28 – Thu, Feb 4"; one date for a one-way. */
+    dates: (departure: string, back: string | null) =>
+      back === null
+        ? format.date(dayToDate(departure), SHORT_DAY)
+        : format.dateRange(dayToDate(departure), dayToDate(back), SHORT_DAY),
     stops: (count: number) => t("stops", { count }),
     /**
      * What the party pays, "per person, about €184 for 2", or without

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT trip_id AS \"trip_id!\", origin AS \"origin!\", destination AS \"destination!\",\n            departure_date AS \"departure_date!: Date\", return_date AS \"return_date!: Date\",\n            price_minor AS \"price_minor!\", currency AS \"currency!: Currency\",\n            airline AS \"airline?\", flight_number AS \"flight_number?\",\n            stops_out AS \"stops_out?: u8\", stops_back AS \"stops_back?: u8\",\n            duration_out_minutes AS \"duration_out_minutes?: u32\",\n            duration_back_minutes AS \"duration_back_minutes?: u32\",\n            source AS \"source!: Source\", booking_url AS \"booking_url?\",\n            observed_at AS \"observed_at!\"\n        FROM trip_options\n        WHERE user_id = ?1 AND (?2 IS NULL OR trip_id = ?2) AND departure_date >= ?3\n        ORDER BY trip_id, price_minor, departure_date, return_date, origin, destination",
+  "query": "SELECT trip_id AS \"trip_id!\", origin AS \"origin!\", destination AS \"destination!\",\n            departure_date AS \"departure_date!: Date\", return_date AS \"return_date?: Date\",\n            return_origin AS \"return_origin?\", return_destination AS \"return_destination?\",\n            price_minor AS \"price_minor!\", currency AS \"currency!: Currency\",\n            airline AS \"airline?\", flight_number AS \"flight_number?\",\n            stops_out AS \"stops_out?: u8\", stops_back AS \"stops_back?: u8\",\n            duration_out_minutes AS \"duration_out_minutes?: u32\",\n            duration_back_minutes AS \"duration_back_minutes?: u32\",\n            source AS \"source!: Source\", booking_url AS \"booking_url?\",\n            return_price_minor AS \"return_price_minor?\", return_booking_url AS \"return_booking_url?\",\n            return_airline AS \"return_airline?\", return_flight_number AS \"return_flight_number?\",\n            observed_at AS \"observed_at!\"\n        FROM trip_options\n        WHERE user_id = ?1 AND (?2 IS NULL OR trip_id = ?2) AND departure_date >= ?3\n        ORDER BY trip_id, price_minor, departure_date, return_date, origin, destination",
   "describe": {
     "columns": [
       {
@@ -48,7 +48,7 @@
         }
       },
       {
-        "name": "return_date!: Date",
+        "name": "return_date?: Date",
         "ordinal": 4,
         "type_info": "Text",
         "origin": {
@@ -59,8 +59,30 @@
         }
       },
       {
-        "name": "price_minor!",
+        "name": "return_origin?",
         "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "return_origin"
+          }
+        }
+      },
+      {
+        "name": "return_destination?",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "return_destination"
+          }
+        }
+      },
+      {
+        "name": "price_minor!",
+        "ordinal": 7,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -71,7 +93,7 @@
       },
       {
         "name": "currency!: Currency",
-        "ordinal": 6,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +104,7 @@
       },
       {
         "name": "airline?",
-        "ordinal": 7,
+        "ordinal": 9,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -93,7 +115,7 @@
       },
       {
         "name": "flight_number?",
-        "ordinal": 8,
+        "ordinal": 10,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -104,7 +126,7 @@
       },
       {
         "name": "stops_out?: u8",
-        "ordinal": 9,
+        "ordinal": 11,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -115,7 +137,7 @@
       },
       {
         "name": "stops_back?: u8",
-        "ordinal": 10,
+        "ordinal": 12,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -126,7 +148,7 @@
       },
       {
         "name": "duration_out_minutes?: u32",
-        "ordinal": 11,
+        "ordinal": 13,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -137,7 +159,7 @@
       },
       {
         "name": "duration_back_minutes?: u32",
-        "ordinal": 12,
+        "ordinal": 14,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +170,7 @@
       },
       {
         "name": "source!: Source",
-        "ordinal": 13,
+        "ordinal": 15,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -159,7 +181,7 @@
       },
       {
         "name": "booking_url?",
-        "ordinal": 14,
+        "ordinal": 16,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -169,8 +191,52 @@
         }
       },
       {
+        "name": "return_price_minor?",
+        "ordinal": 17,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "return_price_minor"
+          }
+        }
+      },
+      {
+        "name": "return_booking_url?",
+        "ordinal": 18,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "return_booking_url"
+          }
+        }
+      },
+      {
+        "name": "return_airline?",
+        "ordinal": 19,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "return_airline"
+          }
+        }
+      },
+      {
+        "name": "return_flight_number?",
+        "ordinal": 20,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "trip_options",
+            "name": "return_flight_number"
+          }
+        }
+      },
+      {
         "name": "observed_at!",
-        "ordinal": 15,
+        "ordinal": 21,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -188,19 +254,25 @@
       false,
       false,
       false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
       false,
       false,
       true,
       true,
       true,
       true,
-      true,
-      true,
-      false,
-      false,
       true,
       false
     ]
   },
-  "hash": "711581be776b5f76192998ace4766c21a5945f8f714bf6c42636c57a12d53d42"
+  "hash": "58307e55348a8f168475dad53a93c2531e64d363930034ce85d393623ca99e78"
 }

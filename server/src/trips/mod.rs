@@ -6,7 +6,9 @@ mod handlers;
 mod immediate;
 mod input;
 mod model;
+mod option;
 mod prices;
+mod restart;
 mod row;
 mod store;
 pub mod validate;
@@ -17,7 +19,7 @@ mod tests;
 pub use blocked::left_out;
 pub use model::PriceOption;
 pub use prices::best as best_prices;
-pub use store::forget_airlines;
+pub use restart::forget_airlines;
 
 use std::{ops::RangeInclusive, time::Duration};
 
@@ -25,7 +27,14 @@ use axum::extract::DefaultBodyLimit;
 use time::Date;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use crate::{config::Config, dates, money::Currency, providers::SourceSetup, state::AppState};
+use crate::{
+    config::Config,
+    dates,
+    error::{AppError, Field, Rule, Violation},
+    money::Currency,
+    providers::{SourceSetup, TripType},
+    state::AppState,
+};
 
 pub const DEFAULT_INTERVAL_MINUTES: u32 = 360;
 /// What `CHECK_INTERVAL_MINUTES` may be: an hour to a week.
@@ -49,6 +58,8 @@ pub struct TripSettings {
     pub default_currency: Currency,
     /// Whether a price source is configured; without one nothing is checked.
     pub price_source: bool,
+    /// Whether a configured source prices open jaws (SerpApi does not).
+    pub open_jaw_source: bool,
     /// The shortest time between a trip's last check and Check now: as long
     /// as the sources' answers stay fresh, so Check now always asks anew.
     pub check_now_gap: Duration,
@@ -69,9 +80,38 @@ impl TripSettings {
             cheapest_options: config.cheapest_options,
             default_currency: config.default_currency,
             price_source: fresh_for.is_some(),
+            open_jaw_source: sources
+                .iter()
+                .any(|setup| setup.off.is_none() && setup.capabilities.open_jaw),
             check_now_gap: fresh_for.unwrap_or(defaults.check_now_gap),
             sources,
         }
+    }
+}
+
+impl TripSettings {
+    /// Whether a configured source prices trips of this type: the others
+    /// are not checked (`TripStatus::NoSource`).
+    pub fn prices(&self, trip_type: TripType) -> bool {
+        self.price_source && (trip_type != TripType::OpenJaw || self.open_jaw_source)
+    }
+
+    /// Refuses a trip of a type no configured source prices, when the
+    /// server has sources: made so, or changed into it. A trip that already
+    /// had the type is kept, its status saying why it is not checked.
+    pub fn refuse_unpriced(
+        &self,
+        trip_type: TripType,
+        was: Option<TripType>,
+    ) -> Result<(), AppError> {
+        if self.price_source && !self.prices(trip_type) && was != Some(trip_type) {
+            let broken = Violation {
+                field: Field::TripType,
+                code: Rule::NoPriceSource,
+            };
+            return Err(AppError::Rules(vec![broken]));
+        }
+        Ok(())
     }
 }
 
@@ -82,21 +122,28 @@ impl Default for TripSettings {
             cheapest_options: DEFAULT_CHEAPEST_OPTIONS,
             default_currency: Currency::Eur,
             price_source: false,
+            open_jaw_source: false,
             check_now_gap: Duration::from_secs(3600),
             sources: Vec::new(),
         }
     }
 }
 
-/// Whether no departure can still happen: no trip of the shortest stay
-/// leaves today or later. The checker's `next_due` has the same rule in SQL.
+/// Whether no departure can still happen: no trip of the shortest stay (0
+/// for a one-way) leaves today or later. The checker's `next_due` has the
+/// same rule in SQL.
 pub fn is_over(latest_return: Date, min_stay_days: u16, today: Date) -> bool {
     dates::last_departure(latest_return, min_stay_days).is_none_or(|last| last < today)
 }
 
-/// The airports of a trip as stored: IATA codes joined by commas.
+/// The airports of a trip as stored: IATA codes joined by commas; an empty
+/// list (an open jaw's way back on other trips) is stored as an empty string.
 pub fn airport_codes(joined: &str) -> Vec<String> {
-    joined.split(',').map(str::to_owned).collect()
+    joined
+        .split(',')
+        .filter(|code| !code.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Blocked airlines as stored: IATA codes joined by commas, or none.

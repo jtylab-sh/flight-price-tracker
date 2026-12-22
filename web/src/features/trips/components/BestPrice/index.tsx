@@ -24,7 +24,10 @@ export function BestPrice({
   const text = useTripText();
   const format = useFormat();
   const sourceText = useSourceText();
-  const days = daysBetween(option.departureDate, option.returnDate);
+  const days =
+    option.returnDate === null
+      ? null
+      : daysBetween(option.departureDate, option.returnDate);
   const party = text.party(option.price, passengers);
   return (
     <section className={styles.best} aria-labelledby="best-title">

@@ -62,9 +62,13 @@ pub async fn run(
     promising: &[DatePair],
 ) -> Result<Ran, sqlx::Error> {
     let source = paced.source();
-    let limits = paced.provider().capabilities().limits;
+    let capabilities = paced.provider().capabilities();
+    let limits = capabilities.limits;
     let stretch = match limits {
-        Some(limits) => usage::stretch(db, source, limits, dates::today()).await?,
+        Some(limits) => {
+            let caps = (limits, capabilities.open_jaw);
+            usage::stretch(db, source, caps, dates::today()).await?
+        }
         None => Duration::ZERO,
     };
     if let Some(reason) = not_asked(ask, source, limits, stretch) {

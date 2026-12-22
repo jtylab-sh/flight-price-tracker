@@ -41,17 +41,25 @@ CREATE TABLE sessions (
 
 CREATE INDEX sessions_user_id ON sessions (user_id);
 
--- Trips to watch; round trips only for now. Airports are IATA codes joined
--- by commas.
+-- Trips to watch: round trips, one-way trips and open jaws (out from A to B,
+-- back from C to D). Airports are IATA codes joined by commas.
 CREATE TABLE trips (
     id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     name TEXT,
-    trip_type TEXT NOT NULL CHECK (trip_type = 'round_trip'),
+    trip_type TEXT NOT NULL CHECK (trip_type IN ('round_trip', 'one_way', 'open_jaw')),
     origins TEXT NOT NULL,
     destinations TEXT NOT NULL,
+    -- An open jaw's way back: where it leaves from and lands; '' for the
+    -- other types.
+    return_origins TEXT NOT NULL DEFAULT '',
+    return_destinations TEXT NOT NULL DEFAULT '',
     earliest_departure TEXT NOT NULL,
+    -- The last day to come back; for a one-way, the last day to leave.
     latest_return TEXT NOT NULL,
+    -- Days from the departure to the return's departure; 0 for a one-way,
+    -- so the rule for a trip that is over (no stay of the shortest length
+    -- can still leave) holds for every type.
     min_stay_days INTEGER NOT NULL,
     max_stay_days INTEGER NOT NULL,
     currency TEXT NOT NULL,
@@ -94,13 +102,20 @@ CREATE TABLE trips (
     -- What the trip sends: an alert for a new lowest price (and the first
     -- price), and a place in the weekly digest.
     new_low_alerts BOOLEAN NOT NULL DEFAULT TRUE,
-    weekly_digest BOOLEAN NOT NULL DEFAULT TRUE
+    weekly_digest BOOLEAN NOT NULL DEFAULT TRUE,
+    -- Each type with its own columns: a one-way has no stay or return days,
+    -- and only an open jaw has a way back of its own.
+    CHECK (trip_type != 'one_way'
+        OR (min_stay_days = 0 AND max_stay_days = 0 AND return_weekdays = 0)),
+    CHECK (CASE trip_type
+        WHEN 'open_jaw' THEN return_origins != '' AND return_destinations != ''
+        ELSE return_origins = '' AND return_destinations = '' END)
 );
 
 CREATE INDEX trips_user_id ON trips (user_id);
 CREATE INDEX trips_due ON trips (next_check_at) WHERE NOT paused;
 
--- The cheapest options known, one per route, departure day and source
+-- The cheapest options known, one per route out, departure day and source
 -- (sources answer with the cheapest per day); the trip shows the cheapest
 -- (the fresher source at the same price). Each check replaces the days it
 -- saw and adds new ones; one past expires_at (the observation plus the
@@ -111,7 +126,10 @@ CREATE TABLE trip_options (
     origin TEXT NOT NULL,
     destination TEXT NOT NULL,
     departure_date TEXT NOT NULL,
-    return_date TEXT NOT NULL,
+    -- The way back, all three NULL for a one-way.
+    return_date TEXT,
+    return_origin TEXT,
+    return_destination TEXT,
     price_minor INTEGER NOT NULL,
     currency TEXT NOT NULL,
     airline TEXT,
@@ -121,10 +139,27 @@ CREATE TABLE trip_options (
     duration_out_minutes INTEGER,
     duration_back_minutes INTEGER,
     source TEXT NOT NULL,
+    -- For two separate tickets, the way out's.
     booking_url TEXT,
+    -- When the trip is two separate tickets (an open jaw of two one-way
+    -- fares): the way back's ticket, its part of price_minor and its
+    -- booking link. NULL when one ticket covers the trip.
+    return_price_minor INTEGER,
+    return_booking_url TEXT,
+    -- The way back's airline and flight, when its source names them.
+    return_airline TEXT,
+    return_flight_number TEXT,
     observed_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL,
-    PRIMARY KEY (trip_id, origin, destination, departure_date, source)
+    PRIMARY KEY (trip_id, origin, destination, departure_date, source),
+    -- The way back's date and airports come together; a second ticket and
+    -- the way back's flight only with a way back.
+    CHECK ((return_date IS NULL) = (return_origin IS NULL)
+        AND (return_date IS NULL) = (return_destination IS NULL)),
+    CHECK (return_date IS NOT NULL OR (return_price_minor IS NULL
+        AND return_booking_url IS NULL AND return_airline IS NULL
+        AND return_flight_number IS NULL)),
+    CHECK (return_booking_url IS NULL OR return_price_minor IS NOT NULL)
 ) WITHOUT ROWID;
 
 CREATE INDEX trip_options_user_id ON trip_options (user_id);
@@ -137,10 +172,12 @@ CREATE TABLE price_history (
     checked_at INTEGER NOT NULL,
     price_minor INTEGER NOT NULL,
     currency TEXT NOT NULL,
-    -- The airline of the option that set the price (one of them on a tie),
-    -- NULL when the source named none: a list that adds an airline makes
-    -- the trips whose prices it set forget them (never their history).
-    airline TEXT
+    -- The airlines of the option that set the price (one of them on a tie),
+    -- out and back, NULL when the source named none: a list that adds an
+    -- airline makes the trips whose prices it set forget them (never their
+    -- history).
+    airline TEXT,
+    return_airline TEXT
 );
 
 CREATE INDEX price_history_trip ON price_history (trip_id, checked_at);
@@ -186,11 +223,16 @@ CREATE TABLE alerts (
     origin TEXT NOT NULL,
     destination TEXT NOT NULL,
     departure_date TEXT NOT NULL,
-    return_date TEXT NOT NULL,
+    return_date TEXT,
+    return_origin TEXT,
+    return_destination TEXT,
     airline TEXT,
     stops_out INTEGER,
     stops_back INTEGER,
     booking_url TEXT,
+    return_price_minor INTEGER,
+    return_booking_url TEXT,
+    return_airline TEXT,
     created_at INTEGER NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     next_attempt_at INTEGER NOT NULL,
@@ -264,6 +306,10 @@ CREATE TABLE trip_sources (
     held_until INTEGER,
     tried_at INTEGER,
     left_out INTEGER NOT NULL DEFAULT 0,
+    -- Routes and days with a one-way fare that passed the filters, out and
+    -- back: with no price, which half of the trip was found.
+    fares_out INTEGER NOT NULL DEFAULT 0,
+    fares_back INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (trip_id, source)
 ) WITHOUT ROWID;
 

@@ -8,7 +8,10 @@ use std::{
 use sqlx::SqlitePool;
 use time::Date;
 
-use super::model::{HistoryPoint, PriceOption};
+use super::{
+    model::{HistoryPoint, PriceOption},
+    option::ReturnTicket,
+};
 use crate::{
     airlines, dates,
     money::{Currency, Money},
@@ -25,13 +28,16 @@ pub async fn options(
 ) -> Result<Vec<(i64, PriceOption)>, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT trip_id AS "trip_id!", origin AS "origin!", destination AS "destination!",
-            departure_date AS "departure_date!: Date", return_date AS "return_date!: Date",
+            departure_date AS "departure_date!: Date", return_date AS "return_date?: Date",
+            return_origin AS "return_origin?", return_destination AS "return_destination?",
             price_minor AS "price_minor!", currency AS "currency!: Currency",
             airline AS "airline?", flight_number AS "flight_number?",
             stops_out AS "stops_out?: u8", stops_back AS "stops_back?: u8",
             duration_out_minutes AS "duration_out_minutes?: u32",
             duration_back_minutes AS "duration_back_minutes?: u32",
             source AS "source!: Source", booking_url AS "booking_url?",
+            return_price_minor AS "return_price_minor?", return_booking_url AS "return_booking_url?",
+            return_airline AS "return_airline?", return_flight_number AS "return_flight_number?",
             observed_at AS "observed_at!"
         FROM trip_options
         WHERE user_id = ?1 AND (?2 IS NULL OR trip_id = ?2) AND departure_date >= ?3
@@ -45,25 +51,36 @@ pub async fn options(
     let options = rows
         .into_iter()
         .map(|row| {
-            let airline_name = row.airline.as_deref().and_then(airlines::name);
+            let name = |code: &Option<String>| code.as_deref().and_then(airlines::name);
+            let names = (name(&row.airline), name(&row.return_airline));
             let option = PriceOption {
                 origin: row.origin,
                 destination: row.destination,
                 departure_date: row.departure_date,
                 return_date: row.return_date,
+                return_origin: row.return_origin,
+                return_destination: row.return_destination,
                 price: Money {
                     amount: row.price_minor,
                     currency: row.currency,
                 },
                 airline: row.airline,
-                airline_name: airline_name.map(str::to_owned),
+                airline_name: names.0.map(str::to_owned),
                 flight_number: row.flight_number,
+                return_airline: row.return_airline,
+                return_airline_name: names.1.map(str::to_owned),
+                return_flight_number: row.return_flight_number,
                 stops_out: row.stops_out,
                 stops_back: row.stops_back,
                 duration_out_minutes: row.duration_out_minutes,
                 duration_back_minutes: row.duration_back_minutes,
                 source: row.source,
                 booking_url: row.booking_url,
+                return_ticket: ReturnTicket::new(
+                    row.return_price_minor,
+                    row.currency,
+                    row.return_booking_url,
+                ),
                 observed_at: dates::instant(row.observed_at),
             };
             (row.trip_id, option)
@@ -109,7 +126,8 @@ pub async fn sources(
         r#"SELECT source AS "source!: Source", outcome AS "outcome!: SourceOutcome",
             skipped AS "skipped?: SkipReason", failure AS "failure?: CheckFailure",
             prices AS "prices!: u32", held_until AS "held_until?: i64",
-            left_out AS "left_out!: u32"
+            left_out AS "left_out!: u32", fares_out AS "fares_out!: u32",
+            fares_back AS "fares_back!: u32"
         FROM trip_sources WHERE user_id = ?1 AND trip_id = ?2 AND position IS NOT NULL
         ORDER BY position"#,
         user_id,
@@ -130,6 +148,8 @@ pub async fn sources(
                 .map(|(until, reason)| Hold::new(until, reason)),
             prices: row.prices,
             left_out: row.left_out,
+            fares_out: row.fares_out,
+            fares_back: row.fares_back,
         })
         .collect())
 }

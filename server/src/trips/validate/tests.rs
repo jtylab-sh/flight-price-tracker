@@ -1,6 +1,7 @@
 use time::macros::date;
 
 use super::*;
+use crate::providers::Weekday;
 
 const TODAY: Date = date!(2026 - 12 - 22);
 
@@ -70,7 +71,7 @@ fn every_broken_rule_is_reported() {
         trip.origins.extend(["XXX", "FNC"].map(String::from));
         trip.destinations.extend(many.map(String::from));
         trip.latest_return = date!(2027 - 07 - 31);
-        trip.max_stay_days = 31;
+        trip.max_stay_days = Some(31);
         trip.check_interval_minutes = Some(5);
         trip.name = Some(format!("a\u{7}{}", "b".repeat(100)));
     });
@@ -91,7 +92,7 @@ fn every_broken_rule_is_reported() {
     let reversed = broken(|trip| trip.latest_return = date!(2027 - 01 - 01));
     assert_eq!(reversed, ["latestReturn:return_before_departure"]);
     assert_eq!(
-        broken(|trip| trip.min_stay_days = 8),
+        broken(|trip| trip.min_stay_days = Some(8)),
         ["maxStayDays:shorter_than_min"]
     );
     let tight = |trip: &mut NewTrip| trip.latest_return = date!(2027 - 01 - 04);
@@ -116,6 +117,87 @@ fn only_a_new_search_must_be_timely() {
     moved.earliest_departure = date!(2027 - 01 - 02);
     let refused = recheck(moved).unwrap_err();
     assert!(refused.to_string().contains("window is over"), "{refused}");
+}
+
+/// Madeira as another type, with these fields changed.
+fn as_type(trip_type: TripType, change: impl FnOnce(&mut NewTrip)) -> Vec<String> {
+    broken(|trip| {
+        trip.trip_type = trip_type;
+        change(trip);
+    })
+}
+
+#[test]
+fn each_type_takes_only_its_own_fields() {
+    airports::init().unwrap();
+    // A one-way may leave on the window's only day, and has no stay.
+    let mut one_way = madeira();
+    one_way.trip_type = TripType::OneWay;
+    (one_way.min_stay_days, one_way.max_stay_days) = (None, None);
+    one_way.latest_return = one_way.earliest_departure;
+    let valid = check(one_way, Currency::Eur, None, TODAY).unwrap();
+    assert_eq!(
+        (valid.search.min_stay_days, valid.search.max_stay_days),
+        (0, 0)
+    );
+    let refused = as_type(TripType::OneWay, |trip| {
+        trip.return_weekdays = vec![Weekday::Sunday];
+        trip.return_origins = vec!["FNC".to_owned()];
+    });
+    let expected = [
+        "returnOrigins:not_for_trip_type",
+        "returnWeekdays:not_for_trip_type",
+        "minStayDays:not_for_trip_type",
+        "maxStayDays:not_for_trip_type",
+    ];
+    assert_eq!(refused, expected);
+    let no_stay = broken(|trip| trip.max_stay_days = None);
+    assert_eq!(no_stay, ["maxStayDays:required"]);
+    let back = broken(|trip| trip.return_destinations = vec!["MXP".to_owned()]);
+    assert_eq!(back, ["returnDestinations:not_for_trip_type"]);
+}
+
+#[test]
+fn an_open_jaw_needs_its_way_back_and_comes_home_by_default() {
+    airports::init().unwrap();
+    assert_eq!(
+        as_type(TripType::OpenJaw, |_| ()),
+        ["returnOrigins:required"]
+    );
+    let mut lisbon = madeira();
+    lisbon.trip_type = TripType::OpenJaw;
+    lisbon.destinations = vec!["LIS".to_owned()];
+    lisbon.return_origins = vec![" opo".to_owned()];
+    let valid = check(lisbon, Currency::Eur, None, TODAY).unwrap().search;
+    assert_eq!(valid.return_origins, ["OPO"]);
+    assert_eq!(valid.return_destinations, valid.origins);
+    let refused = as_type(TripType::OpenJaw, |trip| {
+        trip.return_origins = vec!["LIS".to_owned(), "XXX".to_owned()];
+        trip.return_destinations = vec!["LIS".to_owned()];
+    });
+    let expected = [
+        "returnOrigins:unknown_airport",
+        "returnDestinations:overlap",
+    ];
+    assert_eq!(refused, expected);
+    // The way out again: from Malpensa to Madeira.
+    let again = as_type(TripType::OpenJaw, |trip| {
+        trip.return_origins = vec!["MXP".to_owned()];
+        trip.return_destinations = vec!["FNC".to_owned()];
+    });
+    assert_eq!(
+        again,
+        ["returnOrigins:overlap", "returnDestinations:overlap"]
+    );
+    // 3 pairs out and 10 back: one over the limit.
+    let many = [
+        "LIS", "OPO", "FAO", "PDL", "TER", "PXO", "SVQ", "AGP", "MAD", "BCN",
+    ];
+    let too_many = as_type(TripType::OpenJaw, |trip| {
+        trip.return_origins = many.map(String::from).to_vec();
+        trip.return_destinations = vec!["MXP".to_owned()];
+    });
+    assert_eq!(too_many, ["returnOrigins:too_many"]);
 }
 
 #[test]

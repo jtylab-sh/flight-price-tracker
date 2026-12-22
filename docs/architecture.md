@@ -72,9 +72,9 @@ the same for every source:
   (`pacing.rs`: one call at a time, and none before a short `Retry-After`
   the source sent, whichever trip it came from), retries of rate limits and
   server errors, and filtering quotes to the query's window and stay range.
-  One-way legs are paired into round trips (`pairing.rs`): for each
-  departure leg, the cheapest return leg in the same currency within the
-  stay range. A request the source refuses gives no quotes and the others go
+  One-way legs become the trip type's options (`pairing.rs`): each one as
+  it is for a one-way, else for each departure leg the cheapest return leg
+  in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
   on; the source stops on a failure that hits every request (source down,
   rate limited, token refused, blocked) and, for a source with a quota, on
   any failure that was counted, since it may have been billed. Each source's
@@ -121,11 +121,14 @@ answer with entries but none readable counts as a bad answer, so a change in
 the source's format shows as failed checks, and then as a hold.
 
 - **Travelpayouts**: one `grouped_prices` call per origin, destination and
-  departure month; prices kept 48 hours.
+  departure month for a round trip; for a one-way or an open jaw one
+  `prices_for_dates` call with `one_way=true` per route, direction and
+  month, the cheapest one-way fare per day. Prices kept 48 hours.
 - **Ryanair** (opt in): one `cheapestPerDay` call per route, direction and
   month, the cheapest one-way fare per day, paired by the engine; prices kept
   24 hours. A fare sold out or unavailable is not a price.
-- **SerpApi**: Google Flights round trips. Without known date pairs, Google's
+- **SerpApi**: Google Flights round trips, and one-way trips (`type=2`, in
+  flight searches and the calendar), never open jaws. Without known date pairs, Google's
   price calendar for the first origin and destination (60 departure days a
   search); with them, a search per date pair (3 at most) covering every
   origin and destination. The key is added to the sent URL only, never to
@@ -191,6 +194,73 @@ changed format, like any unreadable answer.
   the source from Explore (the checker counts those).
 - **Not in it**: Ryanair (its round trip fare finder is another endpoint and
   answer shape, not small on top of the existing client), SerpApi (it costs).
+
+### Trip types
+
+A trip is a `round_trip`, a `one_way` or an `open_jaw` (`TripType`, one
+model with a type, not three). An open jaw goes out from `origins` to
+`destinations` and back from `return_origins` to `return_destinations`
+(the origins unless the trip names others); a one-way has no way back, its
+stays are 0 in the database (so the SQL rule for a trip that is over holds
+for every type) and `null` in the API, and its `latest_return` is the last
+day it may leave. Everything after the sources is one path for the three:
+the checker, the options, history, lowest price, alerts and the weekly
+summary only see an option with or without a way back.
+
+- **Asking** (`ways.rs`): `Query::one_way_months` lists the one-way
+  calendars a type needs, every route out per departure month and every way
+  back per return month (none for a one-way). Ryanair asks them for every
+  type; Travelpayouts for the types it has no round trip fare for.
+  `Capabilities::open_jaw` says whether a source prices open jaws; the
+  engine leaves the others out of an open jaw's check as if they were not
+  configured, and their quota (`usage::stretch`) does not count open jaws
+  among the trips that share it.
+- **Pairing** (`pairing.rs`): a one-way leg is an option on its own; for an
+  open jaw, the cheapest way back from any of its airports within the stay
+  range. That option is two separate tickets (`Quote::return_ticket`: the
+  way back's price and booking link; `booking_url` books the way out; the
+  way back's airline and flight in `return_airline` and
+  `return_flight_number`), and the trip, alert and weekly summary say so. A
+  real open-jaw ticket on a full-service airline can be cheaper than the two
+  one-way fares; no source here prices one, so that cheaper ticket is not
+  found, and on long-haul routes the two one-ways often cost far more.
+  Pairing runs on one source's answer (`finish`), so a way out from one
+  source is never paired with a way back from another: each option, report
+  and cache entry belongs to one source. A source that makes the trip of
+  one-way fares counts the route and days with a fare that passed the
+  filters each way (`SourceCheck::fares_out` and `fares_back`), so with no
+  price a screen can say "found the way out, nothing back yet" (or the
+  reverse) rather than "no flights".
+- **No source for the type**: `TripSettings::prices` says whether a
+  configured source prices a type. A trip without one has the status
+  `no_source` and no next check, and the API refuses to make a trip of
+  that type, or change one into it, while the server has other sources.
+- **SerpApi** could ask for a multi-city search (`type=3`), but what the
+  first answer's price covers is not documented, the second leg needs a
+  `departure_token` from it (another paid search per date pair), its
+  calendar has no multi-city, and no one could try it without a key: it
+  prices round trips and one-way trips only. A one-way search's calendar
+  days without a return date are read only when a one-way was asked
+  (Travelpayouts' entries without `return_at` too), so a changed round trip
+  answer still shows as a bad answer.
+- **Filters** hold for each leg: stops, travel time and blocked airlines
+  (the account's list and its safety lists) out and back,
+  `returnWeekdays` on the way back's date. A list that adds an airline
+  forgets the options and lowest price it set on either ticket. Ryanair's travel
+  time estimate needs both ways on the same two airports, so it holds for
+  round trips only: a Ryanair one-way or open jaw has an unknown travel time
+  and is left out while `maxTravelMinutes` is set. Travelpayouts' one-way
+  `duration` counts the waits between flights (`duration_to` does not), so
+  it is a one-way fare's travel time.
+- **Stored**: `trip_options` and `alerts` keep the way back (`return_date`,
+  `return_origin`, `return_destination`, all NULL for a one-way) and, for
+  two tickets, `return_price_minor`, `return_booking_url` and
+  `return_airline` (`trip_options` also `return_flight_number`). The
+  option's key stays the route out, departure day and source. History rows
+  are a price per check, the same for every type, with the airline of each
+  ticket. CHECKs in the schema tie a type to its columns: a one-way's stays
+  and return weekdays are 0, only an open jaw has return airports, and an
+  option's way back is all there or all NULL.
 
 ### Filters and passengers
 
@@ -377,11 +447,12 @@ source sees one caller; requests never check prices themselves.
   records no alert, and a saved one cannot record it twice: the next check
   compares with the new low. Rows are only written when the server has an
   Apprise and the owner has notification URLs, so a backlog never builds up.
-  The row copies the option (route, dates, price, airline, stops, booking
-  link), so a later check changing the options does not change the message.
-  The message ends with one link: the trip page with `PUBLIC_URL`, else the
-  booking link (a few hundred characters, too long for a phone
-  notification when there is a better one).
+  The row copies the option (route, dates, way back, price, airline, stops,
+  booking links), so a later check changing the options does not change the
+  message. Two separate tickets get a line with each ticket's price. The
+  message ends with one link: the trip page with `PUBLIC_URL`, else the
+  booking link, one per ticket (a few hundred characters, too long for a
+  phone notification when there is a better one).
   A new alert deletes the trip's undelivered ones (they are out of date),
   and a trigger deletes them when the search changes.
 - **Delivery** (`alerts/deliver.rs`, the round itself in `alerts/round.rs`,

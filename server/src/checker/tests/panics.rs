@@ -25,6 +25,7 @@ impl Provider for Panicking {
             no_data_for: Duration::ZERO,
             stale_after: Duration::ZERO,
             limits: None,
+            open_jaw: true,
         }
     }
 

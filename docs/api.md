@@ -48,11 +48,11 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 | `POST /api/auth/logout` | Ends this browser's session. |
 | `PATCH /api/me` | Changes the signed-in account's language. |
 | `GET /api/trips` | The signed-in user's trips, each with its status, last and next check and best price. |
-| `POST /api/trips` | Adds a trip (origins, destinations, window, stay range, optional name, currency, interval, sources, filters, passengers and what it sends, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
+| `POST /api/trips` | Adds a trip (type, origins, destinations, an open jaw's way back, window, stay range, optional name, currency, interval, sources, filters, passengers and what it sends, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
 | `GET /api/trips/{id}` | One trip with its cheapest options that have not left yet (one per route and departure day, each with its `source`), its price history, and `sources`: what each source did in the last check, in the order asked. |
-| `PATCH /api/trips/{id}` | Changes a trip, pauses or resumes it. A new search (airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources`, `passengers`, `newLowAlerts` or `weeklyDigest` is not a new search. `409 trip_over` when resuming a trip that is over. |
+| `PATCH /api/trips/{id}` | Changes a trip, pauses or resumes it; the result must meet the rules of its type, so a round trip becomes a one-way with `minStayDays`, `maxStayDays` and `returnWeekdays` cleared (`null`, `null`, `[]`), and any type other than an open jaw with `returnOrigins` and `returnDestinations` cleared (`[]`). A new search (type, airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources`, `passengers`, `newLowAlerts` or `weeklyDigest` is not a new search. `409 trip_over` when resuming a trip that is over. |
 | `DELETE /api/trips/{id}` | Deletes a trip and its prices. |
-| `POST /api/trips/{id}/check` | Checks a trip as soon as the checker is free. `409` with `no_price_source`, `trip_over` or `trip_paused`; `429` with `checked_recently` (within an hour of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`. |
+| `POST /api/trips/{id}/check` | Checks a trip as soon as the checker is free. `409` with `no_price_source` (no source on this server prices the trip's type), `trip_over` or `trip_paused`; `429` with `checked_recently` (within an hour of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`. |
 | `GET /api/me/notifications` | Whether the server sends alerts (`alertsAvailable`, false without `APPRISE_URL`), whether the account has notification URLs, what a new trip starts with (`newLowAlerts`, `weeklyDigest`, both on at first), each URL masked as its scheme and a hash fingerprint (`ntfy://… #3f9a1c`), and `lastFailure` (`{at, error}`) when the latest finished alert or weekly summary could not be delivered. URLs are never answered in full. |
 | `PUT /api/me/notifications` | Changes the notification settings and answers like the `GET`; a field left out stays as it is. `urls` replaces the account's notification URLs (a URL given twice kept once; an empty list removes them) and clears `lastFailure`; `newLowAlerts` and `weeklyDigest` set what a new trip starts with, and change no existing trip. |
 | `POST /api/me/notifications/test` | Sends a test message to each of the account's URLs on its own: `200 {"delivered": true, "error": null}`, or `delivered: false` with the last `error`: `unreachable` (no connection to Apprise), `refused` (Apprise cannot use a URL) or `failed` (a service did not take it or did not answer within 30 s). Delivered to every URL, it clears `lastFailure`, as saving the URLs does. `409` with `alerts_off` or `no_notification_urls`; `429 test_sent_recently` within 30 seconds of the last test or summary sent now. |
@@ -93,19 +93,84 @@ Each entry of a trip's `sources` (`GET /api/trips/{id}`) has `source`,
 the trip's currency, or `no_dates` when no dates in the window fit the
 trip's stay and weekdays; else `null`), `failure` (the failure kind, as
 in the trip's `lastError`, else `null`), `hold` (as above, when the source
-was held), `prices` (how many prices it gave) and `leftOut` (how many route
+was held), `prices` (how many prices it gave), `leftOut` (how many route
 and departure days had prices, none of which passed the trip's filters or
-blocked airlines). The field is missing until the trip's first check, and
-after a new search.
+blocked airlines), and `faresOut` and `faresBack`: for a trip the source
+makes of one-way fares (Ryanair, and Travelpayouts for one-ways and open
+jaws), how many route and days had a fare that passed the trip's filters
+on its own, out and back, within the window (out early enough for the
+shortest stay, back after it). With `prices` 0 they say which half was
+found: `faresOut` without `faresBack` is "found the way out, nothing back
+yet", the reverse "found the way back, nothing out", both "fares both
+ways, but none that fit the stay together". Both are 0 when the source
+prices the whole trip as one fare, and `faresBack` is always 0 for a
+one-way. The field is missing until the trip's first check, and after a
+new search.
+
+### Trip types
+
+`tripType` is `round_trip` (missing means this), `one_way` or `open_jaw`;
+everything else (sources, filters, cheapest options, history, alerts, the
+weekly summary, blocked airlines, pause and check now) works the same for
+the three.
+
+- A **round trip** goes from an origin to a destination and back between
+  the same two airports, leaving on or after `earliestDeparture` and back by
+  `latestReturn`, after a stay of `minStayDays` to `maxStayDays` (days from
+  the departure to the return's departure).
+- A **one-way** has no way back: it leaves between `earliestDeparture` and
+  `latestReturn` (the same day for a single day), and has no stay range
+  (`null` in a trip; refused in a request) and no `returnWeekdays`.
+- An **open jaw** goes out from an origin to a destination and comes back
+  from one of `returnOrigins` to one of `returnDestinations`, for example
+  out from Milan (MXP, BGY, LIN) to Lisbon (LIS) and back from Porto (OPO).
+  `returnDestinations` missing or empty means the trip's origins (and
+  follows them when they change). The way back cannot leave from an origin
+  or land at a destination, and its two lists cannot share an airport. The
+  stay counts like a round trip's. Other types have both lists empty, and
+  refuse them.
+
+Each option has `returnDate`, `returnOrigin` and `returnDestination` (the way
+back; `null` for a one-way) and `returnTicket`. `returnTicket` is `null` when
+one ticket covers the trip. An open jaw made of two one-way fares (from
+Travelpayouts or Ryanair) is **two separate tickets**: `price` is both
+together, `bookingUrl` books the way out, and `returnTicket` is the way
+back's own `{price, bookingUrl}`. `airline` and `flightNumber` are the way
+out's; `returnAirline`, `returnAirlineName` and `returnFlightNumber` are
+the way back's whenever the source names its own flight back (any trip
+made of one-way fares: a Ryanair round trip has `"FR"` there too), and
+`null` when the source prices the whole trip as one fare. Both tickets always come
+from the same source: a fare out from one source and back from another are
+not combined. Two separate tickets are not one booking: a missed
+connection on one does not protect the other.
+
+Open jaws work best on short routes with low-cost airlines, where one-way
+fares cost about half a return (out from Milan to Lisbon and back from
+Porto in March 2027: about 32 EUR out and 20 EUR back, Travelpayouts,
+checked in December 2026). On long-haul routes two one-way fares often
+cost far more than one open-jaw ticket from a full-service airline, which
+no source here prices. And Travelpayouts is a cache of what others
+searched: it may never have one of the legs (in December 2026 it had no
+fare from Osaka to Milan in February, April or May 2027, so out to Tokyo
+and back from Osaka found nothing), and the trip then shows no price, its
+`faresOut` counting the days it found the way out for.
+
+SerpApi never prices an open jaw: Google Flights has multi-city searches,
+but what the price of the first answer covers is not documented (each
+later leg takes another paid search), its calendar has none, and no one
+could try it without a key. Open jaws do not count towards its daily share
+(see [architecture](architecture.md#trip-types)).
 
 ### Filters and passengers
 
 All optional, so a client that sends none gets a trip without limits for one
 passenger. `maxStops` (0, 1 or 2) and `maxTravelMinutes` (first departure to
-last arrival, stopovers included) hold for each way; `null` for any.
+last arrival, stopovers included) hold for each way, and so does the block
+list; `null` for any.
 `departureWeekdays` and `returnWeekdays` list the days (`monday` to
-`sunday`) the trip may leave and come back on, by the local departure date;
-empty, or all seven, for any. A price a source does not describe well enough to tell is
+`sunday`) the trip may leave and come back on, by the local departure date
+of each way (an open jaw's way back included); empty, or all seven, for
+any. A one-way has only `departureWeekdays`. A price a source does not describe well enough to tell is
 left out while the filter is set (see
 [architecture](architecture.md#filters-and-passengers)). `passengers` (1 to
 9, default 1) does not change the search: every price stays per person, and
@@ -123,11 +188,18 @@ rule as `field` and `code`:
 | Rule | `field` | `code` |
 |---|---|---|
 | At least one origin and one destination | `origins`, `destinations` | `required` |
-| Known airports (IATA codes, any case) | `origins`, `destinations` | `unknown_airport` |
+| Known airports (IATA codes, any case) | `origins`, `destinations`, `returnOrigins`, `returnDestinations` | `unknown_airport` |
 | No airport on both sides | `destinations` | `overlap` |
+| An open jaw's way back neither leaves from an origin nor lands at a destination or where it leaves | `returnOrigins`, `returnDestinations` | `overlap` |
+| A source on this server prices the type (checked when the server has sources, for a new trip or a new type) | `tripType` | `no_price_source` |
 | At most 12 origin and destination pairs | `destinations` | `too_many` |
-| The last return day after the first departure day | `latestReturn` | `return_before_departure` |
+| An open jaw: at most 12 pairs out and back together | `returnOrigins` | `too_many` |
+| An open jaw: where its way back leaves from | `returnOrigins` | `required` |
+| Return airports only for an open jaw | `returnOrigins`, `returnDestinations` | `not_for_trip_type` |
+| The last return day after the first departure day (a one-way: not before it) | `latestReturn` | `return_before_departure` |
 | A window of at most 186 days | `latestReturn` | `window_too_long` |
+| A stay range for a round trip or an open jaw | `minStayDays`, `maxStayDays` | `required` |
+| No stay range or return weekdays for a one-way | `minStayDays`, `maxStayDays`, `returnWeekdays` | `not_for_trip_type` |
 | Stays of 1 to 30 days | `minStayDays`, `maxStayDays` | `out_of_range` |
 | The longest stay not shorter than the shortest | `maxStayDays` | `shorter_than_min` |
 | The shortest stay fits the window | `minStayDays` | `stay_longer_than_window` |
@@ -164,6 +236,14 @@ A `422` on `PUT /api/me/notifications` names each broken rule with `field`
 | Each of the form `scheme://...`, at most 2048 characters, no spaces or control characters | `not_an_apprise_url` |
 | No generic webhooks (`json`, `xml`, `form`, `apprise` and their `s` forms) | `scheme_not_allowed` |
 
-A trip is `over` once no stay of the shortest length can still leave. It is
+A trip is `no_source` while no price source on this server prices its
+type: none is configured, or it is an open jaw and only SerpApi is (a
+trip made before the sources changed). It is not checked, its
+`nextCheckAt` is `null` and Check now answers `409 no_price_source`, until
+a source that prices it is configured; it can still be edited, paused or
+deleted.
+
+A trip is `over` once no stay of the shortest length can still leave (a
+one-way: once its last day to leave has passed). It is
 not checked any more, keeps its price history, and cannot be resumed or
 checked; it can still be renamed, deleted, or given a new search.

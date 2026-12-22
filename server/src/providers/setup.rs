@@ -174,7 +174,10 @@ pub async fn describe(
         let calls = used.remove(&source).unwrap_or_default();
         let limits = capabilities.limits;
         let stretch = match limits {
-            Some(limits) => usage::stretch(db, source, limits, today).await?,
+            Some(limits) => {
+                let caps = (limits, capabilities.open_jaw);
+                usage::stretch(db, source, caps, today).await?
+            }
             None => Duration::ZERO,
         };
         let share = |monthly| usage::daily_share(monthly, calls, today);

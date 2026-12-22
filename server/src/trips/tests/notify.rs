@@ -86,9 +86,10 @@ async fn a_trip_with_alerts_off_records_none() {
     let path = create(&app, &ada, trip).await;
     sqlx::query(
         "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, price_minor, currency, source, observed_at, expires_at)
-        VALUES (1, 1, 'MXP', 'FNC', '2027-02-05', '2027-02-10', 14200, 'EUR', 'travelpayouts',
-            0, 0)",
+            return_date, return_origin, return_destination, price_minor, currency, source,
+            observed_at, expires_at)
+        VALUES (1, 1, 'MXP', 'FNC', '2027-02-05', '2027-02-10', 'FNC', 'MXP', 14200, 'EUR',
+            'travelpayouts', 0, 0)",
     )
     .execute(&db)
     .await

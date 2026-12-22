@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT MIN(price_minor) AS \"price!: i64\", departure_date AS \"departure!: Date\",\n            return_date AS \"back!: Date\"\n        FROM trip_options WHERE trip_id = ?1 GROUP BY departure_date, return_date",
+  "query": "SELECT MIN(price_minor) AS \"price!: i64\", departure_date AS \"departure!: Date\",\n            return_date AS \"back?: Date\"\n        FROM trip_options WHERE trip_id = ?1 GROUP BY departure_date, return_date",
   "describe": {
     "columns": [
       {
@@ -21,7 +21,7 @@
         }
       },
       {
-        "name": "back!: Date",
+        "name": "back?: Date",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
@@ -41,5 +41,5 @@
       true
     ]
   },
-  "hash": "6f01c2a10b86df42b6f9993ae0ff6e48d6bbc9de5a69dba5c90b2a945239eb6c"
+  "hash": "390eb3215d727ec8ed2270e27462726f990a13ba8b8cc261bc93010ef1d261f4"
 }

@@ -1,7 +1,8 @@
 //! Ryanair's fare finder: unofficial, no key, Ryanair flights only. One call
 //! gives the cheapest fare of every day of a month on one route, one way,
-//! with prices a few hours old. Round trips are the engine's pairing of an
-//! outbound and a return calendar. Off unless the admin turns it on:
+//! with prices a few hours old: a one-way trip's fares as they are, round
+//! trips and open jaws the engine's pairing of an outbound and a return
+//! calendar. Off unless the admin turns it on:
 //! Ryanair's terms allow personal, non-commercial use only.
 
 mod answer;
@@ -30,6 +31,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     no_data_for: Duration::from_secs(7 * 24 * 3600),
     stale_after: Duration::from_secs(24 * 3600),
     limits: None,
+    open_jaw: true,
 };
 /// Without a `Retry-After`, a 429 holds calls this long.
 const RATE_LIMIT_WAIT: Duration = Duration::from_secs(300);
@@ -90,12 +92,32 @@ impl Ryanair {
             false,
         )?;
         let body = http::read_body(SOURCE, response).await?;
-        let legs = answer::legs(&body, route, request.currency, dates::now())?;
+        let mut legs = answer::legs(&body, route, request.currency, dates::now())?;
+        for leg in &mut legs {
+            leg.booking_url = booking_url(&leg.origin, &leg.destination, leg.date, None);
+        }
         Ok(Answer {
             quotes: Vec::new(),
             legs,
         })
     }
+}
+
+/// Ryanair's page for the flights of these dates: one way without `back`.
+fn booking_url(from: &str, to: &str, out: Date, back: Option<Date>) -> Option<String> {
+    let mut url = Url::parse(BOOKING_PAGE).ok()?;
+    url.query_pairs_mut()
+        .append_pair("adults", "1")
+        .append_pair("dateOut", &out.to_string());
+    if let Some(back) = back {
+        url.query_pairs_mut()
+            .append_pair("dateIn", &back.to_string());
+    }
+    url.query_pairs_mut()
+        .append_pair("isReturn", &back.is_some().to_string())
+        .append_pair("originIata", from)
+        .append_pair("destinationIata", to);
+    Some(url.into())
 }
 
 /// The airports of a request: the two path segments before the last.
@@ -115,22 +137,12 @@ impl Provider for Ryanair {
         CAPABILITIES
     }
 
-    /// Per origin and destination: the outbound calendar of every departure
-    /// month and the return calendar of every return month.
+    /// The calendar of every route out in each departure month and, unless
+    /// the trip is a one-way, of every route back in each return month.
     fn plan(&self, query: &Query, _promising: &[DatePair]) -> Vec<Request> {
-        let (out, back) = (query.departure_months(), query.return_months());
-        let mut requests = Vec::new();
-        for origin in &query.origins {
-            for destination in &query.destinations {
-                for month in &out {
-                    requests.push(self.request(origin, destination, *month, query.currency));
-                }
-                for month in &back {
-                    requests.push(self.request(destination, origin, *month, query.currency));
-                }
-            }
-        }
-        requests
+        let calendars = query.one_way_months().into_iter();
+        let request = |(from, to, month)| self.request(from, to, month, query.currency);
+        calendars.map(request).collect()
     }
 
     fn fetch<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, Result<Answer, FetchError>> {
@@ -145,15 +157,8 @@ impl Provider for Ryanair {
     }
 
     fn round_trip_url(&self, quote: &Quote) -> Option<String> {
-        let mut url = Url::parse(BOOKING_PAGE).ok()?;
-        url.query_pairs_mut()
-            .append_pair("adults", "1")
-            .append_pair("dateOut", &quote.departure_date.to_string())
-            .append_pair("dateIn", &quote.return_date.to_string())
-            .append_pair("isReturn", "true")
-            .append_pair("originIata", &quote.origin)
-            .append_pair("destinationIata", &quote.destination);
-        Some(url.into())
+        let (from, to) = (&quote.origin, &quote.destination);
+        booking_url(from, to, quote.departure_date, quote.return_date)
     }
 }
 

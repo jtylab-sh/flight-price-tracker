@@ -22,12 +22,14 @@ use url::Url;
 
 use crate::{
     dates,
-    providers::{DatePair, Query, Request},
+    providers::{DatePair, Query, Request, TripType},
 };
 
 /// Searches per check at most. With one SerpApi check per trip a day (the
 /// default trip interval), a trip spends at most this many a day.
 pub const SEARCHES_PER_CHECK: u32 = 3;
+/// In a cache key, in place of a return date or a stay.
+const ONE_WAY: &str = "one_way";
 /// Departure days per calendar slice. Their documentation gives no maximum;
 /// their default range (to the end of next month) is about this long.
 const CALENDAR_DAYS: i64 = 60;
@@ -43,20 +45,27 @@ pub fn plan(endpoint: &Url, query: &Query, promising: &[DatePair]) -> Vec<Reques
         .collect()
 }
 
-/// Live round trips on these dates, from every origin to every destination.
+/// Live round trips, or one-way trips (`type` 2), on these dates, from
+/// every origin to every destination.
 fn flights(endpoint: &Url, query: &Query, dates: DatePair) -> Request {
     let origins = sorted(&query.origins);
     let destinations = sorted(&query.destinations);
-    let (out, back) = (dates.departure.to_string(), dates.back.to_string());
+    let out = dates.departure.to_string();
+    let back = dates
+        .back
+        .map_or_else(|| ONE_WAY.to_owned(), |back| back.to_string());
     let code = query.currency.code();
     let mut url = endpoint.clone();
     url.query_pairs_mut()
         .append_pair("engine", "google_flights")
-        .append_pair("type", "1")
+        .append_pair("type", if dates.back.is_some() { "1" } else { "2" })
         .append_pair("departure_id", &origins)
         .append_pair("arrival_id", &destinations)
-        .append_pair("outbound_date", &out)
-        .append_pair("return_date", &back)
+        .append_pair("outbound_date", &out);
+    if dates.back.is_some() {
+        url.query_pairs_mut().append_pair("return_date", &back);
+    }
+    url.query_pairs_mut()
         .append_pair("currency", &code)
         .append_pair("hl", "en");
     let cache_key = format!("serpapi:flights:{origins}:{destinations}:{out}:{back}:{code}");
@@ -94,6 +103,7 @@ fn calendar(endpoint: &Url, query: &Query) -> Vec<Request> {
     slices
 }
 
+/// A calendar slice of round trips of `stay` days, or of one-way trips.
 fn calendar_slice(
     endpoint: &Url,
     query: &Query,
@@ -101,15 +111,24 @@ fn calendar_slice(
     stay: u16,
     (start, end): (Date, Date),
 ) -> Request {
-    let (start, end, stay) = (start.to_string(), end.to_string(), stay.to_string());
+    let one_way = query.trip_type == TripType::OneWay;
+    let (start, end) = (start.to_string(), end.to_string());
+    let stay = if one_way {
+        ONE_WAY.to_owned()
+    } else {
+        stay.to_string()
+    };
     let code = query.currency.code();
     let mut url = endpoint.clone();
     url.query_pairs_mut()
         .append_pair("engine", "google_flights_calendar")
-        .append_pair("type", "1")
+        .append_pair("type", if one_way { "2" } else { "1" })
         .append_pair("departure_id", origin)
-        .append_pair("arrival_id", destination)
-        .append_pair("round_trip_days", &stay)
+        .append_pair("arrival_id", destination);
+    if !one_way {
+        url.query_pairs_mut().append_pair("round_trip_days", &stay);
+    }
+    url.query_pairs_mut()
         .append_pair("date_range_start", &start)
         .append_pair("date_range_end", &end)
         .append_pair("currency", &code)

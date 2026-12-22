@@ -10,21 +10,31 @@ use crate::providers::{DatePair, Quote};
 
 /// Saves the quote as its source's option for its route and departure day.
 /// Sources answer with the cheapest itinerary per day, so an option the
-/// source gave for that day with another return date is gone: it is
-/// replaced.
+/// source gave for that day with another way back is gone: it is replaced.
 pub async fn upsert(
     connection: &mut SqliteConnection,
     trip: &DueTrip,
     quote: &Quote,
 ) -> Result<(), sqlx::Error> {
+    let (return_origin, return_destination) = quote.way_back().unzip();
+    let ticket = quote.return_ticket.as_ref();
+    let return_price = ticket.map(|ticket| ticket.price);
+    let return_booking_url = ticket.and_then(|ticket| ticket.booking_url.as_deref());
     sqlx::query!(
         "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
             return_date, price_minor, currency, airline, flight_number, stops_out, stops_back,
             duration_out_minutes, duration_back_minutes, source, booking_url, observed_at,
-            expires_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)
+            expires_at, return_origin, return_destination, return_price_minor,
+            return_booking_url, return_airline, return_flight_number)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+            ?19, ?20, ?21, ?22, ?23, ?24)
         ON CONFLICT (trip_id, origin, destination, departure_date, source) DO UPDATE SET
-            return_date = excluded.return_date,
+            return_date = excluded.return_date, return_origin = excluded.return_origin,
+            return_destination = excluded.return_destination,
+            return_price_minor = excluded.return_price_minor,
+            return_booking_url = excluded.return_booking_url,
+            return_airline = excluded.return_airline,
+            return_flight_number = excluded.return_flight_number,
             price_minor = excluded.price_minor, currency = excluded.currency,
             airline = excluded.airline, flight_number = excluded.flight_number,
             stops_out = excluded.stops_out, stops_back = excluded.stops_back,
@@ -50,6 +60,12 @@ pub async fn upsert(
         quote.booking_url,
         quote.observed_at,
         quote.expires_at,
+        return_origin,
+        return_destination,
+        return_price,
+        return_booking_url,
+        quote.return_airline,
+        quote.return_flight_number,
     )
     .execute(connection)
     .await?;
@@ -94,12 +110,12 @@ pub async fn prune(
     .await
 }
 
-/// The trip's round trips by dates, at their lowest price: what a source
-/// with a quota spends its calls on.
+/// The trip's options by dates, at their lowest price: what a source with a
+/// quota spends its calls on.
 pub async fn known(db: &SqlitePool, trip_id: i64) -> Result<Vec<(i64, DatePair)>, sqlx::Error> {
     let rows = sqlx::query!(
         r#"SELECT MIN(price_minor) AS "price!: i64", departure_date AS "departure!: Date",
-            return_date AS "back!: Date"
+            return_date AS "back?: Date"
         FROM trip_options WHERE trip_id = ?1 GROUP BY departure_date, return_date"#,
         trip_id,
     )

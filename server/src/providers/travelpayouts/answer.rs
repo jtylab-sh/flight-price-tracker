@@ -1,11 +1,16 @@
-//! Reads a `grouped_prices` answer. Prices are whole units of the asked
-//! currency; `origin` is a city code, so the airports come from
+//! Reads a `grouped_prices` or `prices_for_dates` answer: an entry with a
+//! `return_at` is a round trip, one without is a one-way fare (`duration_back`
+//! and `return_transfers` are then 0, not data). Prices are whole units of
+//! the asked currency; `origin` is a city code, so the airports come from
 //! `origin_airport` and `destination_airport`. Times are local wall times
 //! with their offset, so a flight's local date is the date as written. An
 //! entry missing what a quote needs is skipped, not the whole answer; an
 //! answer with entries but none readable is refused (a changed format).
 //! `airline` is one per ticket; the link names the first flight's carrier,
 //! which can differ (`airline` W4, first flight U2), so both are kept.
+//! `duration_to` leaves the waits between flights out; a one-way fare's
+//! `duration` keeps them (2 days in Porto: 3485 against 285), so it is the
+//! travel time of a one-way fare.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -15,7 +20,7 @@ use tracing::debug;
 use super::{CAPABILITIES, SOURCE};
 use crate::{
     money::Currency,
-    providers::{CheckFailure, FetchError, Quote, answer::readable, http},
+    providers::{self, CheckFailure, FetchError, Leg, Quote, answer::readable, http},
 };
 
 const BOOKING_SITE: &str = "https://www.aviasales.com";
@@ -43,13 +48,23 @@ struct Entry {
     flight_number: Option<Value>,
     transfers: Option<u8>,
     return_transfers: Option<u8>,
+    /// A one-way fare's whole journey, waits included.
+    duration: Option<u32>,
     duration_to: Option<u32>,
     duration_back: Option<u32>,
     /// A path on the Aviasales site.
     link: Option<String>,
 }
 
-pub fn quotes(body: &[u8], currency: Currency, observed_at: i64) -> Result<Vec<Quote>, FetchError> {
+/// The round trips of an answer, or its one-way fares when `one_way` was
+/// asked: an entry of the other kind is skipped, so a changed format shows
+/// as a bad answer.
+pub fn read(
+    body: &[u8],
+    currency: Currency,
+    observed_at: i64,
+    one_way: bool,
+) -> Result<providers::Answer, FetchError> {
     let answer: Answer =
         serde_json::from_slice(body).map_err(|error| http::unreadable(SOURCE, &error))?;
     if !answer.success {
@@ -67,44 +82,91 @@ pub fn quotes(body: &[u8], currency: Currency, observed_at: i64) -> Result<Vec<Q
         Value::Array(entries) => entries,
         _ => Vec::new(),
     };
-    readable(SOURCE, entries, |entry: Value| {
-        quote(serde_json::from_value(entry).ok()?, currency, observed_at)
-    })
+    // Ok for a round trip, Err for a one-way fare.
+    let read = readable(SOURCE, entries, |entry: Value| {
+        let entry: Entry = serde_json::from_value(entry).ok()?;
+        let out = leg(&entry, currency, observed_at)?;
+        match (&entry.return_at, one_way) {
+            (Some(back), false) => Some(Ok(round_trip(&entry, out, back)?)),
+            (None, true) => Some(Err(Leg {
+                duration_minutes: entry.duration.or(out.duration_minutes),
+                ..out
+            })),
+            _ => None,
+        }
+    })?;
+    let mut answer = providers::Answer::default();
+    for entry in read {
+        match entry {
+            Ok(quote) => answer.quotes.push(quote),
+            Err(leg) => answer.legs.push(leg),
+        }
+    }
+    Ok(answer)
 }
 
-fn quote(entry: Entry, currency: Currency, observed_at: i64) -> Option<Quote> {
-    // Parsed in their own offset: `date()` is the local date.
-    let departure = OffsetDateTime::parse(&entry.departure_at?, &Rfc3339).ok()?;
-    let back = OffsetDateTime::parse(&entry.return_at?, &Rfc3339).ok()?;
+/// The way out of an entry, as a one-way fare.
+fn leg(entry: &Entry, currency: Currency, observed_at: i64) -> Option<Leg> {
+    // Parsed in its own offset: `date()` is the local date.
+    let departure = OffsetDateTime::parse(entry.departure_at.as_deref()?, &Rfc3339).ok()?;
+    let airline = entry.airline.clone();
     let flight_number = entry
         .flight_number
-        .and_then(|number| designator(entry.airline.as_deref(), number));
+        .clone()
+        .and_then(|number| designator(airline.as_deref(), number));
     let first_carrier = entry.link.as_deref().and_then(first_carrier);
     let other_airlines = first_carrier
-        .filter(|code| entry.airline.as_deref() != Some(code.as_str()))
+        .filter(|code| airline.as_deref() != Some(code.as_str()))
         .into_iter()
         .collect();
-    Some(Quote {
-        origin: entry.origin_airport?,
-        destination: entry.destination_airport?,
-        departure_date: departure.date(),
-        return_date: back.date(),
+    Some(Leg {
+        origin: entry.origin_airport.clone()?,
+        destination: entry.destination_airport.clone()?,
+        date: departure.date(),
         price: currency.minor_units(entry.price?)?,
         currency,
-        airline: entry.airline,
+        airline,
         other_airlines,
         flight_number,
-        stops_out: entry.transfers,
-        stops_back: entry.return_transfers,
-        duration_out_minutes: entry.duration_to,
-        duration_back_minutes: entry.duration_back,
+        stops: entry.transfers,
+        duration_minutes: entry.duration_to,
+        clock_minutes: None,
         observed_at,
         expires_at: observed_at.saturating_add(stale_after_secs()),
         source: SOURCE,
         booking_url: entry
             .link
+            .as_ref()
             .filter(|link| link.starts_with('/'))
             .map(|link| format!("{BOOKING_SITE}{link}")),
+    })
+}
+
+/// A round trip: the way out and the return the ticket includes.
+fn round_trip(entry: &Entry, out: Leg, return_at: &str) -> Option<Quote> {
+    let back = OffsetDateTime::parse(return_at, &Rfc3339).ok()?;
+    Some(Quote {
+        origin: out.origin,
+        destination: out.destination,
+        departure_date: out.date,
+        return_date: Some(back.date()),
+        return_route: None,
+        return_ticket: None,
+        return_airline: None,
+        return_flight_number: None,
+        price: out.price,
+        currency: out.currency,
+        airline: out.airline,
+        other_airlines: out.other_airlines,
+        flight_number: out.flight_number,
+        stops_out: out.stops,
+        stops_back: entry.return_transfers,
+        duration_out_minutes: out.duration_minutes,
+        duration_back_minutes: entry.duration_back,
+        observed_at: out.observed_at,
+        expires_at: out.expires_at,
+        source: SOURCE,
+        booking_url: out.booking_url,
     })
 }
 

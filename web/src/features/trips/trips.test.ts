@@ -19,6 +19,8 @@ const madeira: Trip = {
   tripType: "round_trip",
   origins: ["MXP", "LIN", "BGY"],
   destinations: ["FNC"],
+  returnOrigins: [],
+  returnDestinations: [],
   earliestDeparture: "2027-01-01",
   latestReturn: "2027-03-28",
   minStayDays: 5,

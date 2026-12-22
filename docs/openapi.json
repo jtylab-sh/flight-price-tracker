@@ -2078,8 +2078,11 @@
         "type": "string",
         "description": "The request property a broken rule is about.",
         "enum": [
+          "tripType",
           "origins",
           "destinations",
+          "returnOrigins",
+          "returnDestinations",
           "earliestDeparture",
           "latestReturn",
           "minStayDays",
@@ -2088,6 +2091,7 @@
           "checkIntervalMinutes",
           "maxStops",
           "maxTravelMinutes",
+          "returnWeekdays",
           "passengers",
           "urls",
           "airlines",
@@ -2242,9 +2246,7 @@
           "origins",
           "destinations",
           "earliestDeparture",
-          "latestReturn",
-          "minStayDays",
-          "maxStayDays"
+          "latestReturn"
         ],
         "properties": {
           "checkIntervalMinutes": {
@@ -2279,10 +2281,14 @@
           },
           "latestReturn": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "The last day the trip may come back; for a one-way, the last day it\nmay leave."
           },
           "maxStayDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
             "minimum": 0
           },
@@ -2307,8 +2313,12 @@
             "minimum": 60
           },
           "minStayDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
+            "description": "Required, except for a one-way, which refuses them.",
             "minimum": 0
           },
           "name": {
@@ -2337,6 +2347,20 @@
           "paused": {
             "type": "boolean"
           },
+          "returnDestinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "An open jaw's way back: the airports it lands at. Missing or empty:\nthe trip's origins. Refused for the other types."
+          },
+          "returnOrigins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "An open jaw's way back: the airports it leaves from. Required for an\nopen jaw, refused for the other types."
+          },
           "returnWeekdays": {
             "type": "array",
             "items": {
@@ -2355,7 +2379,8 @@
             "description": "The price sources to ask, in order; sources without a quota go\nfirst. Missing, null or empty: the server's default. A source the\nserver does not have is passed over; with none of them, the server's\nsources without a quota are asked."
           },
           "tripType": {
-            "$ref": "#/components/schemas/TripType"
+            "$ref": "#/components/schemas/TripType",
+            "description": "Missing: a round trip."
           },
           "weeklyDigest": {
             "type": "boolean",
@@ -2445,22 +2470,28 @@
       },
       "PriceOption": {
         "type": "object",
-        "description": "A round trip a source offered.",
+        "description": "A trip a source offered: a round trip, a one-way or an open jaw.",
         "required": [
           "origin",
           "destination",
           "departureDate",
           "returnDate",
+          "returnOrigin",
+          "returnDestination",
           "price",
           "airline",
           "airlineName",
           "flightNumber",
+          "returnAirline",
+          "returnAirlineName",
+          "returnFlightNumber",
           "stopsOut",
           "stopsBack",
           "durationOutMinutes",
           "durationBackMinutes",
           "source",
           "bookingUrl",
+          "returnTicket",
           "observedAt"
         ],
         "properties": {
@@ -2483,7 +2514,7 @@
               "string",
               "null"
             ],
-            "description": "Where to book it."
+            "description": "Where to book it; when the trip is two tickets, the way out only."
           },
           "departureDate": {
             "type": "string",
@@ -2525,12 +2556,60 @@
             "type": "string"
           },
           "price": {
-            "$ref": "#/components/schemas/Money"
+            "$ref": "#/components/schemas/Money",
+            "description": "Every ticket together, per person."
+          },
+          "returnAirline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The way back's airline and flight, when its source names them (a\nway back paired from a one-way fare); null otherwise."
+          },
+          "returnAirlineName": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "returnDate": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date",
-            "description": "Local date of the return flight."
+            "description": "Local date of the return flight; null for a one-way."
+          },
+          "returnDestination": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The airport the return flight lands at; null for a one-way."
+          },
+          "returnFlightNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "returnOrigin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The airport the return flight leaves from: the destination for a\nround trip, one of an open jaw's own; null for a one-way."
+          },
+          "returnTicket": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReturnTicket",
+                "description": "Set when the trip is two separate tickets (an open jaw made of two\none-way fares): the way back's own ticket. Null when one ticket\ncovers the trip."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source": {
             "$ref": "#/components/schemas/Source",
@@ -2605,6 +2684,27 @@
           "no_active_trips"
         ]
       },
+      "ReturnTicket": {
+        "type": "object",
+        "description": "The way back's ticket of a trip bought as two.",
+        "required": [
+          "price",
+          "bookingUrl"
+        ],
+        "properties": {
+          "bookingUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where to book it."
+          },
+          "price": {
+            "$ref": "#/components/schemas/Money",
+            "description": "Its part of the option's `price`."
+          }
+        }
+      },
       "Rule": {
         "type": "string",
         "description": "The rules of `/api/server`'s limits and of the trip rules in `docs/api.md`.",
@@ -2626,7 +2726,9 @@
           "not_an_apprise_url",
           "scheme_not_allowed",
           "too_many_urls",
-          "unknown_airline"
+          "unknown_airline",
+          "not_for_trip_type",
+          "no_price_source"
         ]
       },
       "SafetyList": {
@@ -2884,7 +2986,9 @@
           "failure",
           "hold",
           "prices",
-          "leftOut"
+          "leftOut",
+          "faresOut",
+          "faresBack"
         ],
         "properties": {
           "failure": {
@@ -2896,6 +3000,18 @@
                 "type": "null"
               }
             ]
+          },
+          "faresBack": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The same on the way back; always 0 for a one-way trip.",
+            "minimum": 0
+          },
+          "faresOut": {
+            "type": "integer",
+            "format": "int32",
+            "description": "For a trip made of one-way fares: the routes and days with a fare\nthat passed the trip's filters on the way out, within the window. With\nno `prices`, it tells which half of the trip was found (\"found the way\nout, nothing back yet\"). 0 when the source prices the whole trip as\none fare.",
+            "minimum": 0
           },
           "hold": {
             "oneOf": [
@@ -3097,6 +3213,8 @@
           "tripType",
           "origins",
           "destinations",
+          "returnOrigins",
+          "returnDestinations",
           "earliestDeparture",
           "latestReturn",
           "minStayDays",
@@ -3188,10 +3306,13 @@
           "latestReturn": {
             "type": "string",
             "format": "date",
-            "description": "The last day the trip may come back."
+            "description": "The last day of the window: the last day the trip may come back; for\na one-way, the last day it may leave."
           },
           "maxStayDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
             "minimum": 0
           },
@@ -3216,9 +3337,12 @@
             "minimum": 60
           },
           "minStayDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
-            "description": "Days from departure to return.",
+            "description": "Days from the departure to the return's departure. Null for a one-way.",
             "minimum": 0
           },
           "name": {
@@ -3256,12 +3380,26 @@
           "paused": {
             "type": "boolean"
           },
+          "returnDestinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "An open jaw's way back: the airports it lands at. Empty for the\nother types."
+          },
+          "returnOrigins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "An open jaw's way back: the airports it leaves from (out to Lisbon,\nback from Porto: OPO). Empty for the other types."
+          },
           "returnWeekdays": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Weekday"
             },
-            "description": "The days the trip may come back on (the local date of the return\nflight); empty for any day."
+            "description": "The days the trip may come back on (the local date of the return\nflight); empty for any day. Always empty for a one-way."
           },
           "sources": {
             "type": [
@@ -3287,7 +3425,7 @@
       },
       "TripChanges": {
         "type": "object",
-        "description": "Changes to a trip; what is missing stays as it is. A change to the\nairports, dates, stay, currency or filters (stops, travel time, weekdays)\nstarts the trip's prices over; the order of the airports does not count,\nand neither do its sources, passengers or what it sends.",
+        "description": "Changes to a trip; what is missing stays as it is, and the result must\nmeet the rules of its type. A change to the type, airports, dates, stay,\ncurrency or filters (stops, travel time, weekdays) starts the trip's\nprices over; the order of the airports does not count, and neither do its\nsources, passengers or what it sends.",
         "properties": {
           "checkIntervalMinutes": {
             "type": [
@@ -3323,7 +3461,10 @@
             "format": "date"
           },
           "maxStayDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
             "minimum": 0
           },
@@ -3348,8 +3489,12 @@
             "minimum": 60
           },
           "minStayDays": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
+            "description": "Null for a one-way.",
             "minimum": 0
           },
           "name": {
@@ -3378,6 +3523,20 @@
           "paused": {
             "type": "boolean"
           },
+          "returnDestinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty: none, or the origins for an open jaw."
+          },
+          "returnOrigins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Empty: none, for a trip that is not an open jaw."
+          },
           "returnWeekdays": {
             "type": "array",
             "items": {
@@ -3394,6 +3553,9 @@
               "$ref": "#/components/schemas/Source"
             },
             "description": "Null goes back to the server's default sources. Not a new search:\nthe trip keeps its prices."
+          },
+          "tripType": {
+            "$ref": "#/components/schemas/TripType"
           },
           "weeklyDigest": {
             "type": "boolean"
@@ -3440,6 +3602,7 @@
         "type": "string",
         "enum": [
           "paused",
+          "no_source",
           "pending",
           "ok",
           "failed",
@@ -3448,9 +3611,11 @@
       },
       "TripType": {
         "type": "string",
-        "description": "Only round trips for now.",
+        "description": "What kind of trip it is.",
         "enum": [
-          "round_trip"
+          "round_trip",
+          "one_way",
+          "open_jaw"
         ]
       },
       "User": {

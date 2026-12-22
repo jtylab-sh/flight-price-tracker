@@ -1,30 +1,23 @@
 //! The trip types of the API.
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
 
+pub use super::option::PriceOption;
 use crate::{
-    airlines, dates,
     money::{Currency, Money},
-    providers::{CheckFailure, Filters, Query, Quote, Source, SourceCheck, Weekday, Weekdays},
+    providers::{CheckFailure, Filters, Query, Source, SourceCheck, TripType, Weekday, Weekdays},
 };
-
-/// Only round trips for now.
-#[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type,
-)]
-#[serde(rename_all = "snake_case")]
-#[sqlx(rename_all = "snake_case")]
-pub enum TripType {
-    #[default]
-    RoundTrip,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TripStatus {
     Paused,
+    /// No price source on this server prices this kind of trip (none at
+    /// all, or an open jaw with SerpApi only): it is not checked, and has
+    /// no next check, until one is configured.
+    NoSource,
     /// Not checked yet, or not since its search changed.
     Pending,
     Ok,
@@ -46,13 +39,22 @@ pub struct Trip {
     /// IATA airport codes.
     pub origins: Vec<String>,
     pub destinations: Vec<String>,
+    /// An open jaw's way back: the airports it leaves from (out to Lisbon,
+    /// back from Porto: OPO). Empty for the other types.
+    pub return_origins: Vec<String>,
+    /// An open jaw's way back: the airports it lands at. Empty for the
+    /// other types.
+    pub return_destinations: Vec<String>,
     /// The first day the trip may leave.
     pub earliest_departure: Date,
-    /// The last day the trip may come back.
+    /// The last day of the window: the last day the trip may come back; for
+    /// a one-way, the last day it may leave.
     pub latest_return: Date,
-    /// Days from departure to return.
-    pub min_stay_days: u16,
-    pub max_stay_days: u16,
+    /// Days from the departure to the return's departure. Null for a one-way.
+    #[schema(required = true)]
+    pub min_stay_days: Option<u16>,
+    #[schema(required = true)]
+    pub max_stay_days: Option<u16>,
     pub currency: Currency,
     /// Null: the server's default interval.
     #[schema(required = true)]
@@ -73,7 +75,7 @@ pub struct Trip {
     /// flight); empty for any day.
     pub departure_weekdays: Vec<Weekday>,
     /// The days the trip may come back on (the local date of the return
-    /// flight); empty for any day.
+    /// flight); empty for any day. Always empty for a one-way.
     pub return_weekdays: Vec<Weekday>,
     /// How many people travel. Prices stay per person; a total is the price
     /// times this, an estimate for sources that price one adult.
@@ -119,71 +121,6 @@ pub struct TripDetail {
     pub sources: Vec<SourceCheck>,
 }
 
-/// A round trip a source offered.
-#[derive(Debug, Clone, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct PriceOption {
-    pub origin: String,
-    pub destination: String,
-    /// Local date of the outbound flight.
-    pub departure_date: Date,
-    /// Local date of the return flight.
-    pub return_date: Date,
-    pub price: Money,
-    /// IATA code of the outbound airline.
-    #[schema(required = true)]
-    pub airline: Option<String>,
-    /// The airline's name; null when the code is missing or unknown.
-    #[schema(required = true)]
-    pub airline_name: Option<String>,
-    /// Outbound flight, for example `FR6672`.
-    #[schema(required = true)]
-    pub flight_number: Option<String>,
-    #[schema(required = true)]
-    pub stops_out: Option<u8>,
-    #[schema(required = true)]
-    pub stops_back: Option<u8>,
-    #[schema(required = true)]
-    pub duration_out_minutes: Option<u32>,
-    #[schema(required = true)]
-    pub duration_back_minutes: Option<u32>,
-    /// The price source that found it. A Ryanair round trip is two one-way
-    /// fares this server paired, not a fare Ryanair sells as a round trip.
-    pub source: Source,
-    /// Where to book it.
-    #[schema(required = true)]
-    pub booking_url: Option<String>,
-    /// When this server last fetched this price from the source.
-    #[serde(with = "time::serde::rfc3339")]
-    pub observed_at: OffsetDateTime,
-}
-
-impl From<Quote> for PriceOption {
-    fn from(quote: Quote) -> Self {
-        let airline_name = quote.airline.as_deref().and_then(airlines::name);
-        Self {
-            origin: quote.origin,
-            destination: quote.destination,
-            departure_date: quote.departure_date,
-            return_date: quote.return_date,
-            price: Money {
-                amount: quote.price,
-                currency: quote.currency,
-            },
-            airline: quote.airline,
-            airline_name: airline_name.map(str::to_owned),
-            flight_number: quote.flight_number,
-            stops_out: quote.stops_out,
-            stops_back: quote.stops_back,
-            duration_out_minutes: quote.duration_out_minutes,
-            duration_back_minutes: quote.duration_back_minutes,
-            source: quote.source,
-            booking_url: quote.booking_url,
-            observed_at: dates::instant(quote.observed_at),
-        }
-    }
-}
-
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryPoint {
@@ -197,12 +134,15 @@ impl Trip {
     /// it here (they are when the checker asks).
     pub fn search(&self) -> Query {
         Query {
+            trip_type: self.trip_type,
             origins: self.origins.clone(),
             destinations: self.destinations.clone(),
+            return_origins: self.return_origins.clone(),
+            return_destinations: self.return_destinations.clone(),
             earliest_departure: self.earliest_departure,
             latest_return: self.latest_return,
-            min_stay_days: self.min_stay_days,
-            max_stay_days: self.max_stay_days,
+            min_stay_days: self.min_stay_days.unwrap_or(0),
+            max_stay_days: self.max_stay_days.unwrap_or(0),
             currency: self.currency,
             filters: Filters {
                 max_stops: self.max_stops,

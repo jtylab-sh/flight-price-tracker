@@ -133,11 +133,13 @@ impl Search {
         let mut fitting: Vec<Quote> = quotes
             .into_iter()
             .filter(|quote| {
-                let stay = dates::days_between(quote.departure_date, quote.return_date);
+                let stay = quote
+                    .return_date
+                    .map(|back| dates::days_between(quote.departure_date, back));
                 self.origins.contains(&quote.origin)
                     && !self.origins.contains(&quote.destination)
                     && (self.first_departure..=self.last_departure).contains(&quote.departure_date)
-                    && stays.contains(&stay)
+                    && stay.is_some_and(|stay| stays.contains(&stay))
                     && self.max_price.is_none_or(|max| quote.price <= max)
                     && filters.passes(quote, false)
             })

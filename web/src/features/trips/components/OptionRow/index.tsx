@@ -30,7 +30,10 @@ export function OptionRow({
   const sourceText = useSourceText();
   const dates = text.dates(option.departureDate, option.returnDate);
   const price = format.price(option.price.amount, option.price.currency);
-  const days = daysBetween(option.departureDate, option.returnDate);
+  const days =
+    option.returnDate === null
+      ? null
+      : daysBetween(option.departureDate, option.returnDate);
   const party = text.party(option.price, passengers, true);
 
   return (

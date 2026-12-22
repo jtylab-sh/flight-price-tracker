@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT a.id AS \"id!\", a.trip_id AS \"trip_id!\",\n            a.kind AS \"kind!: AlertKind\", a.price_minor AS \"price_minor!\",\n            a.previous_minor AS \"previous_minor?\", a.currency AS \"currency!: Currency\",\n            a.origin AS \"origin!\", a.destination AS \"destination!\",\n            a.departure_date AS \"departure_date!: Date\", a.return_date AS \"return_date!: Date\",\n            a.airline AS \"airline?\", a.stops_out AS \"stops_out?: u8\",\n            a.stops_back AS \"stops_back?: u8\", a.booking_url AS \"booking_url?\",\n            a.passengers AS \"passengers!: u8\", a.created_at AS \"created_at!\", a.done_urls AS \"done_urls!\",\n            a.failed_urls AS \"failed_urls!\", a.refused_urls AS \"refused_urls!\",\n            u.locale AS \"locale!: Locale\",\n            u.apprise_urls AS \"apprise_urls?\", t.name AS \"trip_name?\",\n            t.origins AS \"origins!\", t.destinations AS \"destinations!\"\n        FROM alerts a JOIN users u ON u.id = a.user_id JOIN trips t ON t.id = a.trip_id\n        WHERE a.sent_at IS NULL AND a.failed_at IS NULL AND a.next_attempt_at <= ?1\n        ORDER BY a.next_attempt_at, a.id LIMIT ?2",
+  "query": "SELECT a.id AS \"id!\", a.trip_id AS \"trip_id!\",\n            a.kind AS \"kind!: AlertKind\", a.price_minor AS \"price_minor!\",\n            a.previous_minor AS \"previous_minor?\", a.currency AS \"currency!: Currency\",\n            a.origin AS \"origin!\", a.destination AS \"destination!\",\n            a.departure_date AS \"departure_date!: Date\", a.return_date AS \"return_date?: Date\",\n            a.return_origin AS \"return_origin?\", a.return_destination AS \"return_destination?\",\n            a.airline AS \"airline?\", a.stops_out AS \"stops_out?: u8\",\n            a.stops_back AS \"stops_back?: u8\", a.booking_url AS \"booking_url?\",\n            a.return_price_minor AS \"return_price_minor?\", a.return_airline AS \"return_airline?\",\n            a.return_booking_url AS \"return_booking_url?\",\n            a.passengers AS \"passengers!: u8\", a.created_at AS \"created_at!\", a.done_urls AS \"done_urls!\",\n            a.failed_urls AS \"failed_urls!\", a.refused_urls AS \"refused_urls!\",\n            u.locale AS \"locale!: Locale\",\n            u.apprise_urls AS \"apprise_urls?\", t.name AS \"trip_name?\",\n            t.origins AS \"origins!\", t.destinations AS \"destinations!\"\n        FROM alerts a JOIN users u ON u.id = a.user_id JOIN trips t ON t.id = a.trip_id\n        WHERE a.sent_at IS NULL AND a.failed_at IS NULL AND a.next_attempt_at <= ?1\n        ORDER BY a.next_attempt_at, a.id LIMIT ?2",
   "describe": {
     "columns": [
       {
@@ -103,7 +103,7 @@
         }
       },
       {
-        "name": "return_date!: Date",
+        "name": "return_date?: Date",
         "ordinal": 9,
         "type_info": "Text",
         "origin": {
@@ -114,8 +114,30 @@
         }
       },
       {
-        "name": "airline?",
+        "name": "return_origin?",
         "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "return_origin"
+          }
+        }
+      },
+      {
+        "name": "return_destination?",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "return_destination"
+          }
+        }
+      },
+      {
+        "name": "airline?",
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -126,7 +148,7 @@
       },
       {
         "name": "stops_out?: u8",
-        "ordinal": 11,
+        "ordinal": 13,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -137,7 +159,7 @@
       },
       {
         "name": "stops_back?: u8",
-        "ordinal": 12,
+        "ordinal": 14,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +170,7 @@
       },
       {
         "name": "booking_url?",
-        "ordinal": 13,
+        "ordinal": 15,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -158,8 +180,41 @@
         }
       },
       {
+        "name": "return_price_minor?",
+        "ordinal": 16,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "return_price_minor"
+          }
+        }
+      },
+      {
+        "name": "return_airline?",
+        "ordinal": 17,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "return_airline"
+          }
+        }
+      },
+      {
+        "name": "return_booking_url?",
+        "ordinal": 18,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alerts",
+            "name": "return_booking_url"
+          }
+        }
+      },
+      {
         "name": "passengers!: u8",
-        "ordinal": 14,
+        "ordinal": 19,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -170,7 +225,7 @@
       },
       {
         "name": "created_at!",
-        "ordinal": 15,
+        "ordinal": 20,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -181,7 +236,7 @@
       },
       {
         "name": "done_urls!",
-        "ordinal": 16,
+        "ordinal": 21,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -192,7 +247,7 @@
       },
       {
         "name": "failed_urls!",
-        "ordinal": 17,
+        "ordinal": 22,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -203,7 +258,7 @@
       },
       {
         "name": "refused_urls!",
-        "ordinal": 18,
+        "ordinal": 23,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -214,7 +269,7 @@
       },
       {
         "name": "locale!: Locale",
-        "ordinal": 19,
+        "ordinal": 24,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -225,7 +280,7 @@
       },
       {
         "name": "apprise_urls?",
-        "ordinal": 20,
+        "ordinal": 25,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -236,7 +291,7 @@
       },
       {
         "name": "trip_name?",
-        "ordinal": 21,
+        "ordinal": 26,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -247,7 +302,7 @@
       },
       {
         "name": "origins!",
-        "ordinal": 22,
+        "ordinal": 27,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -258,7 +313,7 @@
       },
       {
         "name": "destinations!",
-        "ordinal": 23,
+        "ordinal": 28,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -281,7 +336,12 @@
       false,
       false,
       false,
-      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
       true,
       true,
       true,
@@ -298,5 +358,5 @@
       false
     ]
   },
-  "hash": "94693242e50ac1e5700ed240f237a17fa208203ffec2d569f52bad7c548f3380"
+  "hash": "1abbe3664437e54d635d202ae5291a2758caa8e09e7f6f46f2d8386955d0294d"
 }

@@ -1,7 +1,7 @@
 //! The airlines an account never wants: its own block list, the list to
 //! choose them from, and the official safety lists it can turn on. When
 //! what it leaves out changes, every trip of the account that is not over
-//! restarts, as a new search does (`store::start_over`), but quietly: their
+//! restarts, as a new search does (`restart::start_over`), but quietly: their
 //! next first price sends no alert. The unpaused ones are due at once,
 //! through the checker's schedule: the account's immediate checks are not
 //! spent.

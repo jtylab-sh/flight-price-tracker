@@ -1,0 +1,57 @@
+{
+  "success": true,
+  "data": [
+    {
+      "flight_number": "8952",
+      "link": "/search/MXP1702FNC1?t=FR18028587001802893800000645MXPOPOFNC_064b06833c1b0f9c9272dd20105ec09f_4267",
+      "origin_airport": "MXP",
+      "destination_airport": "FNC",
+      "departure_at": "2027-02-17T10:05:00+01:00",
+      "airline": "FR",
+      "destination": "FNC",
+      "origin": "MIL",
+      "price": 48,
+      "gate": "Clickavia",
+      "return_transfers": 0,
+      "duration": 645,
+      "duration_to": 285,
+      "duration_back": 0,
+      "transfers": 1
+    },
+    {
+      "flight_number": "8952",
+      "link": "/search/MXP2502FNC1?t=FR18035538001803759300003485MXPOPOFNC_b424dde7103149b6176120dcef7541e2_4552",
+      "origin_airport": "MXP",
+      "destination_airport": "FNC",
+      "departure_at": "2027-02-25T11:10:00+01:00",
+      "airline": "FR",
+      "destination": "FNC",
+      "origin": "MIL",
+      "price": 51,
+      "gate": "Clickavia",
+      "return_transfers": 0,
+      "duration": 3485,
+      "duration_to": 285,
+      "duration_back": 0,
+      "transfers": 1
+    },
+    {
+      "flight_number": "2756",
+      "link": "/search/MXP1602FNC1?t=U218028140001802862000000860MXPSTNLGWFNC_7e36b6032acc4b69557dd83a877096e9_5238",
+      "origin_airport": "MXP",
+      "destination_airport": "FNC",
+      "departure_at": "2027-02-16T21:40:00+01:00",
+      "airline": "FR",
+      "destination": "FNC",
+      "origin": "MIL",
+      "price": 59,
+      "gate": "Aviakassa",
+      "return_transfers": 0,
+      "duration": 860,
+      "duration_to": 360,
+      "duration_back": 0,
+      "transfers": 1
+    }
+  ],
+  "currency": "eur"
+}

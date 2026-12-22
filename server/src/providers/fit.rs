@@ -1,21 +1,24 @@
 //! Which date pairs a trip can take once its weekdays are counted: what a
 //! source is asked for, and whether any is asked at all.
 
-use super::{DatePair, Query};
+use super::{DatePair, Query, TripType};
 use crate::dates;
 
 impl Query {
-    /// Whether a round trip on these dates fits the window, the stay range
-    /// and the trip's weekdays.
+    /// Whether a trip on these dates fits the window, the stay range and the
+    /// trip's weekdays.
     pub fn fits_dates(&self, dates: DatePair) -> bool {
         let filters = &self.filters;
         self.accepts_dates(dates)
             && filters.departure_weekdays.allows(dates.departure)
-            && filters.return_weekdays.allows(dates.back)
+            && dates
+                .back
+                .is_none_or(|back| filters.return_weekdays.allows(back))
     }
 
     /// A stay with dates that fit, the one nearest the middle of the stay
-    /// range (the shorter between two); None when no dates fit at all.
+    /// range (the shorter between two); None when no dates fit at all. A
+    /// one-way's is 0 when a day of its window fits.
     pub fn stay_that_fits(&self) -> Option<u16> {
         let middle = u32::from(self.min_stay_days) + u32::from(self.max_stay_days);
         let mut stays: Vec<u16> = (self.min_stay_days..=self.max_stay_days).collect();
@@ -29,8 +32,9 @@ impl Query {
         };
         let mut departure = self.earliest_departure;
         while departure <= last {
-            let Some(back) = dates::add_days(departure, i64::from(stay)) else {
-                return false;
+            let back = match self.trip_type {
+                TripType::OneWay => None,
+                _ => dates::add_days(departure, i64::from(stay)),
             };
             if self.fits_dates(DatePair { departure, back }) {
                 return true;

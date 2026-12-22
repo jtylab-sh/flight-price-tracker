@@ -2,6 +2,9 @@
 //! in the last days, cached on their side, so dates nobody searched are
 //! missing. One `grouped_prices` call per origin, destination and departure
 //! month gives the cheapest round trip of each departure day in a stay range.
+//! A one-way or open-jaw trip asks `prices_for_dates` with `one_way=true` per
+//! route and month, each way: the cheapest one-way fare of each departure day
+//! (checked live in December 2026), which the engine pairs into open jaws.
 //! Explore asks `prices_for_dates` without a destination: every round trip
 //! leaving one airport in a month, any destination and stay.
 
@@ -14,7 +17,8 @@ use time::Date;
 use url::Url;
 
 use super::{
-    Answer, BoxFuture, Capabilities, DatePair, FetchError, Provider, Query, Request, Source, http,
+    Answer, BoxFuture, Capabilities, DatePair, FetchError, Provider, Query, Request, Source,
+    TripType, http,
 };
 use crate::{config, dates, error::BoxError, money::Currency};
 
@@ -28,6 +32,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     no_data_for: Duration::from_secs(3600),
     stale_after: Duration::from_secs(48 * 3600),
     limits: None,
+    open_jaw: true,
 };
 /// The most fares an Explore answer holds (their documented maximum);
 /// beyond it the dearest are cut.
@@ -39,7 +44,7 @@ pub struct Travelpayouts {
     client: Client,
     token: HeaderValue,
     endpoint: Url,
-    anywhere: Url,
+    prices_for_dates: Url,
 }
 
 impl Travelpayouts {
@@ -49,12 +54,12 @@ impl Travelpayouts {
         let client = http::client()?;
         let base_url = config::base_url(base_url);
         let endpoint = base_url.join("aviasales/v3/grouped_prices")?;
-        let anywhere = base_url.join("aviasales/v3/prices_for_dates")?;
+        let prices_for_dates = base_url.join("aviasales/v3/prices_for_dates")?;
         Ok(Self {
             client,
             token,
             endpoint,
-            anywhere,
+            prices_for_dates,
         })
     }
 
@@ -68,9 +73,9 @@ impl Travelpayouts {
         currency: Currency,
         direct: bool,
     ) -> Request {
-        let month = format!("{}-{:02}", month.year(), u8::from(month.month()));
+        let month = month_param(month);
         let code = currency.code().to_lowercase();
-        let mut url = self.anywhere.clone();
+        let mut url = self.prices_for_dates.clone();
         url.query_pairs_mut()
             .append_pair("origin", origin)
             .append_pair("departure_at", &month)
@@ -91,8 +96,25 @@ impl Travelpayouts {
         }
     }
 
+    /// The cheapest one-way fare of each day of `month` from `from` to `to`.
+    fn one_way(&self, from: &str, to: &str, month: Date, query: &Query) -> Request {
+        let month = month_param(month);
+        let currency = query.currency.code().to_lowercase();
+        let mut url = self.prices_for_dates.clone();
+        url.query_pairs_mut()
+            .append_pair("origin", from)
+            .append_pair("destination", to)
+            .append_pair("departure_at", &month)
+            .append_pair("one_way", "true")
+            .append_pair("sorting", "price")
+            .append_pair("limit", &ANYWHERE_LIMIT.to_string())
+            .append_pair("currency", &currency);
+        let cache_key = format!("travelpayouts:one_way:{from}:{to}:{month}:{currency}");
+        direct_only(url, cache_key, query)
+    }
+
     fn request(&self, origin: &str, destination: &str, month: Date, query: &Query) -> Request {
-        let month = format!("{}-{:02}", month.year(), u8::from(month.month()));
+        let month = month_param(month);
         let (min, max) = (query.min_stay_days, query.max_stay_days);
         let currency = query.currency.code().to_lowercase();
         let mut url = self.endpoint.clone();
@@ -104,21 +126,10 @@ impl Travelpayouts {
             .append_pair("min_trip_duration", &min.to_string())
             .append_pair("max_trip_duration", &max.to_string())
             .append_pair("currency", &currency);
-        let mut cache_key = format!(
+        let cache_key = format!(
             "travelpayouts:grouped_prices:{origin}:{destination}:{month}:{min}-{max}:{currency}"
         );
-        // Direct flights only: asked on their side too, so a direct fare is
-        // not hidden behind a cheaper connection.
-        if query.filters.max_stops == Some(0) {
-            url.query_pairs_mut().append_pair("direct", "true");
-            cache_key.push_str(":direct");
-        }
-        Request {
-            cache_key,
-            url,
-            currency: query.currency,
-            dates_only: false,
-        }
+        direct_only(url, cache_key, query)
     }
 
     pub(super) async fn get(&self, request: &Request) -> Result<Answer, FetchError> {
@@ -137,11 +148,32 @@ impl Travelpayouts {
             true,
         )?;
         let body = http::read_body(SOURCE, response).await?;
-        let quotes = answer::quotes(&body, request.currency, dates::now())?;
-        Ok(Answer {
-            quotes,
-            legs: Vec::new(),
-        })
+        let one_way = request
+            .url
+            .query_pairs()
+            .any(|pair| pair == ("one_way".into(), "true".into()));
+        answer::read(&body, request.currency, dates::now(), one_way)
+    }
+}
+
+/// `2027-02` for February 2027.
+fn month_param(month: Date) -> String {
+    format!("{}-{:02}", month.year(), u8::from(month.month()))
+}
+
+/// The request, asking for direct flights only when the trip wants them: on
+/// their side too, so a direct fare is not hidden behind a cheaper
+/// connection.
+fn direct_only(mut url: Url, mut cache_key: String, query: &Query) -> Request {
+    if query.filters.max_stops == Some(0) {
+        url.query_pairs_mut().append_pair("direct", "true");
+        cache_key.push_str(":direct");
+    }
+    Request {
+        cache_key,
+        url,
+        currency: query.currency,
+        dates_only: false,
     }
 }
 
@@ -155,6 +187,11 @@ impl Provider for Travelpayouts {
     }
 
     fn plan(&self, query: &Query, _promising: &[DatePair]) -> Vec<Request> {
+        if query.trip_type != TripType::RoundTrip {
+            let calendars = query.one_way_months().into_iter();
+            let one_way = |(from, to, month)| self.one_way(from, to, month, query);
+            return calendars.map(one_way).collect();
+        }
         let months = query.departure_months();
         let mut requests = Vec::new();
         for origin in &query.origins {

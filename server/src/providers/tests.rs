@@ -42,7 +42,11 @@ fn quote(source: Source, out: Date, back: Date, price: i64) -> Quote {
         origin: "MXP".into(),
         destination: "FNC".into(),
         departure_date: out,
-        return_date: back,
+        return_date: Some(back),
+        return_route: None,
+        return_ticket: None,
+        return_airline: None,
+        return_flight_number: None,
         price,
         currency: Currency::Eur,
         airline: None,
@@ -106,7 +110,11 @@ async fn trips_on_the_same_route_share_one_call() {
         .map(|quote| quote.return_date)
         .collect();
     assert_eq!(returns.len(), 3);
-    assert!(returns.iter().all(|date| *date <= date!(2027 - 03 - 02)));
+    assert!(
+        returns
+            .iter()
+            .all(|date| *date <= Some(date!(2027 - 03 - 02)))
+    );
 }
 
 #[tokio::test]

@@ -23,8 +23,9 @@ use crate::{
 async fn option(db: &SqlitePool, source: &str, price: i64) {
     sqlx::query(
         "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, price_minor, currency, source, observed_at, expires_at)
-        VALUES (1, 1, 'MXP', 'FNC', ?1, ?2, ?3, 'EUR', ?4, 0, 0)",
+            return_date, return_origin, return_destination, price_minor, currency, source,
+            observed_at, expires_at)
+        VALUES (1, 1, 'MXP', 'FNC', ?1, ?2, 'FNC', 'MXP', ?3, 'EUR', ?4, 0, 0)",
     )
     .bind(day(31))
     .bind(day(36))
@@ -84,9 +85,11 @@ async fn a_trip_chooses_its_sources_and_sees_what_each_did() {
     let hold = json!({ "until": "2100-01-01T00:00:00Z", "reason": "bad_answer" });
     let report = json!([
         { "source": "ryanair", "outcome": "answered", "skipped": null, "failure": null,
-            "hold": null, "prices": 1, "leftOut": 0 },
+            "hold": null, "prices": 1, "leftOut": 0,
+            "faresOut": 0, "faresBack": 0 },
         { "source": "serpapi", "outcome": "failed", "skipped": null,
-            "failure": "bad_answer", "hold": hold, "prices": 0, "leftOut": 0 },
+            "failure": "bad_answer", "hold": hold, "prices": 0, "leftOut": 0,
+            "faresOut": 0, "faresBack": 0 },
     ]);
     assert_eq!(changed["sources"], report);
     // A new search: the outcomes go, when each source was last asked stays.
