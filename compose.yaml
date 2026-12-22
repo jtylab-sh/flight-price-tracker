@@ -3,7 +3,7 @@
 
 services:
   app:
-    # Until the first release, only `edge` (the latest commit on main) exists.
+    # `edge` is the latest commit on main; pin a version tag for a stable install.
     image: ghcr.io/jtylab-sh/flight-price-tracker:edge
     env_file:
       - path: .env

@@ -8,7 +8,7 @@ when; it watches the prices and notifies you when a new lowest price shows up.
   <img alt="A trip page: the best price now with its dates, flights and booking link, the price history as a chart, and the cheapest options, each with the source that found it" src="docs/images/trip-light.png">
 </picture>
 
-**Status: early (0.1).** It works for one person on a home server: trips,
+**Status: early (0.x).** It works for one person on a home server: trips,
 price checks from three sources (each trip can pick its own, and shows what
 each source did), history and alerts are all there. The
 SerpApi source is written from SerpApi's public documentation and has not
@@ -148,8 +148,8 @@ environment variables only (see [Configuration](#configuration)).
 
 You need Docker with Compose 2.24 or later. `compose.yaml` runs the image
 tag `edge`, the latest build of `main`; for a stable install, pin a version
-tag from the [releases](https://github.com/jtylab-sh/flight-price-tracker/releases)
-once there are any.
+tag (`X.Y` or `X.Y.Z`) from the
+[releases](https://github.com/jtylab-sh/flight-price-tracker/releases).
 
 1. Put [`compose.yaml`](compose.yaml) and [`.env.example`](.env.example) in a
    folder and rename `.env.example` to `.env`.
