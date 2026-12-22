@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE trips SET lowest_price = MIN(COALESCE(lowest_price, ?2), ?2),\n            quiet_restart = FALSE\n        WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "92fe606790fcb7c1513b5a8c315a04266de5802690b937f699623c4619db67db"
+}

@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 use time::Date;
 
-use super::{DatePair, Source};
+use super::{DatePair, Filters, Source};
 use crate::{dates, money::Currency};
 
 /// What a trip asks the sources: round trips between these airports, inside
-/// the window, with a stay in range.
+/// the window, with a stay in range, that pass its filters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Query {
     /// IATA airport codes.
@@ -19,6 +19,10 @@ pub struct Query {
     pub min_stay_days: u16,
     pub max_stay_days: u16,
     pub currency: Currency,
+    pub filters: Filters,
+    /// Prices stay per person; a source that prices a party is asked for
+    /// this many adults. Not part of the search: see `same_as`.
+    pub passengers: u8,
 }
 
 /// One price a source gave for a round trip.
@@ -35,6 +39,10 @@ pub struct Quote {
     pub currency: Currency,
     /// IATA code of the outbound airline.
     pub airline: Option<String>,
+    /// Other airlines the source names for it (a later flight, the ticket's
+    /// first carrier), checked against the blocked airlines too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other_airlines: Vec<String>,
     /// Outbound flight, for example `FR6672`.
     pub flight_number: Option<String>,
     pub stops_out: Option<u8>,
@@ -71,7 +79,8 @@ impl Query {
         }
     }
 
-    /// Whether both ask the same; the order of the airports does not matter.
+    /// Whether both ask the same; the order of the airports does not matter,
+    /// and neither does the number of passengers, since prices are per person.
     pub fn same_as(&self, other: &Self) -> bool {
         self.sorted() == other.sorted()
     }
@@ -80,6 +89,8 @@ impl Query {
         let mut query = self.clone();
         query.origins.sort();
         query.destinations.sort();
+        query.filters.blocked_airlines.sort();
+        query.passengers = 1;
         query
     }
 
@@ -142,6 +153,8 @@ pub mod tests {
             min_stay_days: 5,
             max_stay_days: 7,
             currency: Currency::Eur,
+            filters: Filters::default(),
+            passengers: 1,
         }
     }
 
@@ -154,6 +167,7 @@ pub mod tests {
             price: 14_500,
             currency: Currency::Eur,
             airline: None,
+            other_airlines: Vec::new(),
             flight_number: None,
             stops_out: None,
             stops_back: None,
@@ -216,6 +230,14 @@ pub mod tests {
         let mut reordered = madeira();
         reordered.origins.reverse();
         assert!(reordered.same_as(&madeira()));
+        reordered.passengers = 3;
+        assert!(
+            reordered.same_as(&madeira()),
+            "passengers are not the search"
+        );
+        reordered.filters.max_stops = Some(0);
+        assert!(!reordered.same_as(&madeira()), "filters are");
+        reordered.filters.max_stops = None;
         reordered.origins.pop();
         assert!(!reordered.same_as(&madeira()));
     }

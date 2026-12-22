@@ -36,21 +36,22 @@ export type TripField =
   | "interval"
   | "sources";
 
-/** Rules of the notification settings: a trip's answer never names them. */
-const NOTIFICATION_RULES = [
+/** Rules of the settings screens: a trip's answer never names them. */
+const SETTINGS_RULES = [
   "too_many_urls",
   "not_an_apprise_url",
   "scheme_not_allowed",
+  "unknown_airline",
 ] as const;
 
 /** The server's rule codes, so both sides say the same thing the same way. */
 export type TripProblem = Exclude<
   Schemas["Rule"],
-  (typeof NOTIFICATION_RULES)[number]
+  (typeof SETTINGS_RULES)[number]
 >;
 
 function isTripProblem(code: Schemas["Rule"]): code is TripProblem {
-  return !(NOTIFICATION_RULES as readonly string[]).includes(code);
+  return !(SETTINGS_RULES as readonly string[]).includes(code);
 }
 export type TripProblems = Partial<Record<TripField, TripProblem>>;
 
@@ -181,7 +182,8 @@ export function sameField(
   );
 }
 
-const FORM_FIELD: Record<Exclude<Schemas["Field"], "urls">, TripField> = {
+/** The fields of the server's rules that this form shows. */
+const FORM_FIELD: Partial<Record<Schemas["Field"], TripField>> = {
   origins: "origins",
   destinations: "destinations",
   earliestDeparture: "window",
@@ -197,8 +199,10 @@ export function serverProblems(
   violations: readonly Schemas["Violation"][],
 ): TripProblems {
   const problems: TripProblems = {};
-  for (const { field, code } of violations)
-    if (field !== "urls" && isTripProblem(code))
-      problems[FORM_FIELD[field]] ??= code;
+  for (const { field, code } of violations) {
+    const formField = FORM_FIELD[field];
+    if (formField !== undefined && isTripProblem(code))
+      problems[formField] ??= code;
+  }
   return problems;
 }

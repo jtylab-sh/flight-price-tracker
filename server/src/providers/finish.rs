@@ -1,52 +1,95 @@
 //! A source's options and report once its requests are done.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
 
 use time::Date;
 use tracing::{info, warn};
 
 use super::{
-    CheckFailure, FetchError, Provider, Query, Quote, SkipReason, Source, SourceCheck,
+    CheckFailure, FetchError, Leg, Provider, Query, Quote, SkipReason, Source, SourceCheck,
     pacing::Stop,
     pairing,
     run::{Gathered, Ran},
 };
 
-/// The source's cheapest option per route and day inside the query, its
-/// one-way fares paired. `stretch` is how much longer than its usual
-/// interval the source takes to come back to the trip: its prices are kept
-/// that much longer too.
+/// The source's cheapest option per route and day inside the query that
+/// passes the trip's filters, its one-way fares paired. `stretch` is how
+/// much longer than its usual interval the source takes to come back to the
+/// trip: its prices are kept that much longer too.
 pub fn finish(
     provider: &dyn Provider,
     query: &Query,
     gathered: Gathered,
     stretch: Duration,
 ) -> Ran {
-    let mut quotes = gathered.quotes;
-    for mut quote in pairing::round_trips(&gathered.legs, query) {
-        quote.booking_url = provider.round_trip_url(&quote);
-        quotes.push(quote);
-    }
+    let (passed, all) = round_trips(provider, query, &gathered);
     let extra = i64::try_from(stretch.as_secs()).unwrap_or(i64::MAX);
-    let accepted = quotes.into_iter().filter(|quote| query.accepts(quote));
-    let mut quotes = cheapest_per_day(accepted);
+    let mut quotes = cheapest_per_day(passed.into_iter());
     for quote in &mut quotes {
         quote.expires_at = quote.expires_at.saturating_add(extra);
     }
+    let kept: BTreeSet<Day> = quotes.iter().map(day).collect();
+    let left_out = all.iter().map(day).filter(|key| !kept.contains(key));
+    let left_out = left_out.collect::<BTreeSet<Day>>().len();
     let source = provider.source();
-    let report = report(
+    let mut report = report(
         source,
         gathered.answered,
         quotes.len(),
         &gathered.refused,
         gathered.stop,
     );
+    report.left_out = u32::try_from(left_out).unwrap_or(u32::MAX);
     Ran {
         quotes,
         report,
         calls: gathered.calls,
         cached: gathered.cached,
     }
+}
+
+/// The source's round trips inside the query: those that pass the trip's
+/// filters, and all of them. One-way fares are filtered before they are
+/// paired, and paired within the travel time, so an outbound fare gets the
+/// cheapest return that passes.
+fn round_trips(
+    provider: &dyn Provider,
+    query: &Query,
+    gathered: &Gathered,
+) -> (Vec<Quote>, Vec<Quote>) {
+    let (filters, vouched) = (&query.filters, provider.vouches());
+    let outbound = |leg: &Leg| query.origins.contains(&leg.origin);
+    let passing_legs: Vec<Leg> = gathered
+        .legs
+        .iter()
+        .filter(|&leg| filters.leg_passes(leg, outbound(leg), vouched))
+        .cloned()
+        .collect();
+    let mut passed: Vec<Quote> = gathered.quotes.clone();
+    passed.retain(|quote| filters.passes(quote, vouched));
+    let max_minutes = filters.max_travel_minutes;
+    for mut quote in pairing::round_trips(&passing_legs, query, max_minutes) {
+        quote.booking_url = provider.round_trip_url(&quote);
+        passed.push(quote);
+    }
+    passed.retain(|quote| query.accepts(quote));
+    let mut all = gathered.quotes.clone();
+    all.extend(pairing::round_trips(&gathered.legs, query, None));
+    all.retain(|quote| query.accepts(quote));
+    (passed, all)
+}
+
+type Day = (String, String, Date);
+
+fn day(quote: &Quote) -> Day {
+    (
+        quote.origin.clone(),
+        quote.destination.clone(),
+        quote.departure_date,
+    )
 }
 
 /// What the source did. Answers it gave count even when a later request
@@ -95,13 +138,9 @@ fn report(
 /// same price, the earlier return. Airports of a city answer for each
 /// other and requests overlap, so a day can come more than once.
 fn cheapest_per_day(quotes: impl Iterator<Item = Quote>) -> Vec<Quote> {
-    let mut cheapest: BTreeMap<(String, String, Date), Quote> = BTreeMap::new();
+    let mut cheapest: BTreeMap<Day, Quote> = BTreeMap::new();
     for quote in quotes {
-        let key = (
-            quote.origin.clone(),
-            quote.destination.clone(),
-            quote.departure_date,
-        );
+        let key = day(&quote);
         let better =
             |kept: &Quote| (quote.price, quote.return_date) < (kept.price, kept.return_date);
         if cheapest.get(&key).is_none_or(better) {

@@ -14,6 +14,7 @@ use super::{
 use crate::{airports, db, money::Currency};
 
 mod caps;
+mod filters;
 mod sources;
 
 pub(super) async fn engine(providers: Vec<Box<dyn Provider>>) -> (Engine, SqlitePool) {
@@ -45,6 +46,7 @@ fn quote(source: Source, out: Date, back: Date, price: i64) -> Quote {
         price,
         currency: Currency::Eur,
         airline: None,
+        other_airlines: Vec::new(),
         flight_number: None,
         stops_out: None,
         stops_back: None,

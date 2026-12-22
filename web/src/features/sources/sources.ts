@@ -16,6 +16,7 @@ const SKIPS: Record<Schemas["SkipReason"], true> = {
   daily_share: true,
   trip_interval: true,
   currency: true,
+  no_dates: true,
 };
 const FAILURES: Record<Schemas["CheckFailure"], true> = {
   unreachable: true,
@@ -41,7 +42,9 @@ export const failureKey = (
 /** What a source did in the trip's last check, as the trip page words it. */
 export type CheckState =
   | { key: "answered"; prices: number }
-  | { key: "monthly_cap" | "daily_share" | "currency" | "skipped" }
+  | {
+      key: "monthly_cap" | "daily_share" | "currency" | "no_dates" | "skipped";
+    }
   | { key: "trip_interval"; hours: number }
   | { key: "failed"; failure: Schemas["CheckFailure"] | "other" }
   | { key: "held"; until: string }

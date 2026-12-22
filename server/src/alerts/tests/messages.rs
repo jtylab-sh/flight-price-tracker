@@ -26,6 +26,7 @@ fn new_low() -> Alert {
         stops_back: Some(1),
         trip_link: Some("https://flights.example.com/trips/7".to_owned()),
         booking_url: Some("https://www.aviasales.com/search/MXP2301FNC30011".to_owned()),
+        passengers: 1,
     }
 }
 
@@ -142,6 +143,24 @@ fn an_unknown_airline_shows_its_code() {
     assert_eq!(detail(Locale::En), "Airline XX, out direct, back 1 stop");
     let italian = "Compagnia XX, andata diretta, ritorno con 1 scalo";
     assert_eq!(detail(Locale::It), italian);
+}
+
+#[test]
+fn a_party_sees_the_price_per_person_and_about_the_total() {
+    let party = Alert {
+        passengers: 3,
+        ..new_low()
+    };
+    let line = |locale| {
+        let body = message::alert(locale, &party).body;
+        body.lines().nth(4).unwrap_or_default().to_owned()
+    };
+    assert_eq!(
+        line(Locale::En),
+        "€120 per person, about €360 for 3 passengers"
+    );
+    let italian = "120\u{a0}€ a persona, circa 360\u{a0}€ per 3 passeggeri";
+    assert_eq!(line(Locale::It), italian);
 }
 
 #[test]

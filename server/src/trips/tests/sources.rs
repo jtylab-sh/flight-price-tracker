@@ -84,9 +84,9 @@ async fn a_trip_chooses_its_sources_and_sees_what_each_did() {
     let hold = json!({ "until": "2100-01-01T00:00:00Z", "reason": "bad_answer" });
     let report = json!([
         { "source": "ryanair", "outcome": "answered", "skipped": null, "failure": null,
-            "hold": null, "prices": 1 },
+            "hold": null, "prices": 1, "leftOut": 0 },
         { "source": "serpapi", "outcome": "failed", "skipped": null,
-            "failure": "bad_answer", "hold": hold, "prices": 0 },
+            "failure": "bad_answer", "hold": hold, "prices": 0, "leftOut": 0 },
     ]);
     assert_eq!(changed["sources"], report);
     // A new search: the outcomes go, when each source was last asked stays.

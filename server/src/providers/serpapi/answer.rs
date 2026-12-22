@@ -1,5 +1,7 @@
 //! Reads a SerpApi answer, from either engine. Prices are whole units of
-//! the asked currency, for the round trip. Times are local wall times
+//! the asked currency, for the round trip and, in a flight search, the party
+//! asked (`adults`): divided by it and rounded up, so prices stay per person
+//! and a total is never understated. Times are local wall times
 //! (`2027-02-04 19:05`), so a flight's date is the date as written. A
 //! search Google has no results for is a success with an `error` message:
 //! no data. A failed search (`status: Error`) is not billed by SerpApi.
@@ -72,6 +74,9 @@ struct Asked {
     arrival_id: String,
     return_date: Option<Date>,
     currency: Currency,
+    /// The party the prices are for: they are divided by it, prices are
+    /// per person.
+    adults: u64,
 }
 
 /// Every entry is stamped `observed_at` and kept until `expires_at`.
@@ -127,6 +132,7 @@ fn asked(url: &Url, currency: Currency) -> Asked {
         arrival_id: param("arrival_id"),
         return_date: local_date(&param("return_date")),
         currency,
+        adults: param("adults").parse::<u8>().map_or(1, u64::from).max(1),
     }
 }
 
@@ -135,14 +141,24 @@ fn flight_quote(entry: Value, asked: &Asked) -> Option<Quote> {
     let first = itinerary.flights.first()?;
     let last = itinerary.flights.last()?;
     let (airline, flight_number) = designator(first.flight_number.as_deref());
+    let mut other_airlines: Vec<String> = Vec::new();
+    for flight in &itinerary.flights {
+        let (code, _) = designator(flight.flight_number.as_deref());
+        if let Some(code) = code.filter(|code| Some(code) != airline.as_ref())
+            && !other_airlines.contains(&code)
+        {
+            other_airlines.push(code);
+        }
+    }
     let quote = Quote {
         origin: first.departure_airport.id.clone(),
         destination: last.arrival_airport.id.clone(),
         departure_date: local_date(&first.departure_airport.time)?,
         return_date: asked.return_date?,
-        price: asked.currency.minor_units(itinerary.price)?,
+        price: per_person(asked.currency.minor_units(itinerary.price)?, asked.adults)?,
         currency: asked.currency,
         airline,
+        other_airlines,
         flight_number,
         stops_out: u8::try_from(itinerary.flights.len() - 1).ok(),
         stops_back: None,
@@ -166,6 +182,7 @@ fn day_quote(day: Value, asked: &Asked) -> Option<Quote> {
         price: asked.currency.minor_units(day.price)?,
         currency: asked.currency,
         airline: None,
+        other_airlines: Vec::new(),
         flight_number: None,
         stops_out: None,
         stops_back: None,
@@ -177,6 +194,11 @@ fn day_quote(day: Value, asked: &Asked) -> Option<Quote> {
         booking_url: None,
     };
     Some(with_link(quote))
+}
+
+/// A party's total divided by its size, rounded up.
+fn per_person(total: i64, adults: u64) -> Option<i64> {
+    i64::try_from(u64::try_from(total).ok()?.div_ceil(adults)).ok()
 }
 
 /// `FR 6672` is airline `FR`, flight `FR6672`.

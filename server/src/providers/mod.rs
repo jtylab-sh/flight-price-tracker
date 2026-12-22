@@ -7,7 +7,9 @@
 mod answer;
 mod cache;
 mod engine;
+mod filters;
 mod finish;
+mod fit;
 mod holds;
 mod http;
 mod pacing;
@@ -34,6 +36,7 @@ use utoipa::ToSchema;
 
 pub use answer::{Answer, DatePair, Leg};
 pub use engine::{Ask, Checked, Engine};
+pub use filters::{Filters, Weekday, Weekdays};
 pub use holds::Hold;
 pub use query::{Query, Quote};
 pub use setup::{SourceInfo, SourceSetup, configured, describe};
@@ -83,6 +86,9 @@ pub struct Request {
     pub url: Url,
     /// The currency prices were asked in.
     pub currency: Currency,
+    /// Its prices only choose dates for the source's next requests in the
+    /// same check, and are not kept (they lack what a filter needs).
+    pub dates_only: bool,
 }
 
 /// Why the last check of a trip failed, for its owner (the web app words it).
@@ -188,5 +194,13 @@ pub trait Provider: Send + Sync {
     /// (see `Capabilities::no_data_for`); each request on its own by default.
     fn group(&self, request: &Request) -> String {
         request.cache_key.clone()
+    }
+
+    /// Whether the source applies the trip's filters on its side (they are
+    /// sent with each request), so a value its answers leave out passes
+    /// them: the return of a SerpApi round trip, a calendar day. Not by
+    /// default: an unknown value is left out while its filter is set.
+    fn vouches(&self) -> bool {
+        false
     }
 }

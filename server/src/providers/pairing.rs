@@ -1,7 +1,8 @@
 //! One-way fares into round trips. For each outbound fare on a trip's
 //! route, the cheapest fare back on the same route that fits the window and
-//! the stay range. A pair is our combination of two one-way tickets, not a
-//! round trip the source sells.
+//! the stay range and, for fares with clock times only, the longest travel
+//! time. A pair is our combination of two one-way tickets, not a round trip
+//! the source sells.
 
 use std::collections::HashMap;
 
@@ -10,8 +11,13 @@ use time::Date;
 use super::{DatePair, Leg, Query, Quote};
 use crate::dates;
 
-/// The best pair for each outbound fare that has one.
-pub fn round_trips(legs: &[Leg], query: &Query) -> Vec<Quote> {
+/// What an estimate of a way's travel time adds for winds and a clock change
+/// between the two dates: it errs toward leaving a pair out.
+const MARGIN_MINUTES: i64 = 60;
+
+/// The best pair for each outbound fare that has one; with `max_minutes`,
+/// only pairs whose estimated travel time each way is within it.
+pub fn round_trips(legs: &[Leg], query: &Query, max_minutes: Option<u32>) -> Vec<Quote> {
     let cheapest = cheapest_per_day(legs);
     let mut quotes: Vec<Quote> = cheapest
         .values()
@@ -19,7 +25,10 @@ pub fn round_trips(legs: &[Leg], query: &Query) -> Vec<Quote> {
         .filter(|out| {
             query.origins.contains(&out.origin) && query.destinations.contains(&out.destination)
         })
-        .filter_map(|out| best_return(&cheapest, out, query).map(|back| pair(out, back)))
+        .filter_map(|out| {
+            let back = best_return(&cheapest, out, query, max_minutes)?;
+            Some(pair(out, back))
+        })
         .collect();
     quotes.sort_by_key(|quote| {
         (
@@ -56,6 +65,7 @@ fn best_return<'a>(
     cheapest: &HashMap<Day<'a>, &'a Leg>,
     out: &'a Leg,
     query: &Query,
+    max_minutes: Option<u32>,
 ) -> Option<&'a Leg> {
     (query.min_stay_days..=query.max_stay_days)
         .filter_map(|stay| dates::add_days(out.date, i64::from(stay)))
@@ -69,7 +79,19 @@ fn best_return<'a>(
         .filter_map(|back| cheapest.get(&(out.destination.as_str(), out.origin.as_str(), back)))
         .copied()
         .filter(|back| back.currency == out.currency)
+        .filter(|back| max_minutes.is_none_or(|max| within(out, back, max)))
         .min_by_key(|back| (back.price, back.date))
+}
+
+/// Whether a pair's travel time each way is within `max`. With clock times
+/// only, the zones cancel out over the two ways (the same airports): each
+/// way is taken as half their sum plus a margin. Ways the source timed were
+/// checked before pairing.
+fn within(out: &Leg, back: &Leg, max: u32) -> bool {
+    match (out.clock_minutes, back.clock_minutes) {
+        (Some(out), Some(back)) => (out + back) / 2 + MARGIN_MINUTES <= i64::from(max),
+        _ => true,
+    }
 }
 
 /// The round trip of two fares: priced as both, as old as the older one.
@@ -82,6 +104,7 @@ fn pair(out: &Leg, back: &Leg) -> Quote {
         price: out.price.saturating_add(back.price),
         currency: out.currency,
         airline: out.airline.clone(),
+        other_airlines: Vec::new(),
         flight_number: out.flight_number.clone(),
         stops_out: out.stops,
         stops_back: back.stops,
@@ -112,6 +135,7 @@ mod tests {
             flight_number: None,
             stops: Some(0),
             duration_minutes: None,
+            clock_minutes: None,
             observed_at: 100,
             expires_at: 200,
             source: Source::Ryanair,
@@ -130,7 +154,7 @@ mod tests {
             // A dearer fare the same day is not the one used.
             leg("FNC", "MXP", date!(2027 - 02 - 11), 7_000),
         ];
-        let quotes = round_trips(&legs, &madeira());
+        let quotes = round_trips(&legs, &madeira(), None);
         assert_eq!(quotes.len(), 1);
         let quote = &quotes[0];
         assert_eq!(quote.dates().back, date!(2027 - 02 - 11));
@@ -152,6 +176,6 @@ mod tests {
             leg("TRN", "FNC", date!(2027 - 02 - 04), 5_000),
             leg("FNC", "TRN", date!(2027 - 02 - 10), 5_000),
         ];
-        assert!(round_trips(&legs, &madeira()).is_empty());
+        assert!(round_trips(&legs, &madeira(), None).is_empty());
     }
 }

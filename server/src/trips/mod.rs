@@ -1,11 +1,13 @@
 //! Trips: what to watch, and the prices the checker found for them.
 
 mod actions;
+mod blocked;
 mod handlers;
 mod immediate;
 mod input;
 mod model;
 mod prices;
+mod row;
 mod store;
 mod validate;
 
@@ -92,11 +94,22 @@ pub fn airport_codes(joined: &str) -> Vec<String> {
     joined.split(',').map(str::to_owned).collect()
 }
 
+/// Blocked airlines as stored: IATA codes joined by commas, or none.
+pub fn airline_codes(joined: Option<&str>) -> Vec<String> {
+    let codes = joined.into_iter().flat_map(|joined| joined.split(','));
+    codes
+        .filter(|code| !code.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(handlers::list, handlers::create))
         .routes(routes!(handlers::read, handlers::update, handlers::delete))
         .routes(routes!(actions::check_now))
         .routes(routes!(actions::server_info))
+        .routes(routes!(blocked::list_airlines))
+        .routes(routes!(blocked::read_blocked, blocked::replace_blocked))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
 }

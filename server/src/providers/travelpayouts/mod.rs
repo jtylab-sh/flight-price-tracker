@@ -62,12 +62,20 @@ impl Travelpayouts {
             .append_pair("min_trip_duration", &min.to_string())
             .append_pair("max_trip_duration", &max.to_string())
             .append_pair("currency", &currency);
+        let mut cache_key = format!(
+            "travelpayouts:grouped_prices:{origin}:{destination}:{month}:{min}-{max}:{currency}"
+        );
+        // Direct flights only: asked on their side too, so a direct fare is
+        // not hidden behind a cheaper connection.
+        if query.filters.max_stops == Some(0) {
+            url.query_pairs_mut().append_pair("direct", "true");
+            cache_key.push_str(":direct");
+        }
         Request {
-            cache_key: format!(
-                "travelpayouts:grouped_prices:{origin}:{destination}:{month}:{min}-{max}:{currency}"
-            ),
+            cache_key,
             url,
             currency: query.currency,
+            dates_only: false,
         }
     }
 

@@ -36,6 +36,11 @@ pub struct Leg {
     pub flight_number: Option<String>,
     pub stops: Option<u8>,
     pub duration_minutes: Option<u32>,
+    /// Local arrival time minus local departure time, when the source gives
+    /// no time zones (Ryanair): the travel time plus the difference between
+    /// the zones, which a way back on the same airports takes back.
+    #[serde(default)]
+    pub clock_minutes: Option<i64>,
     /// When this server fetched it, in Unix seconds.
     pub observed_at: i64,
     /// Until when it is kept without being seen again, in Unix seconds.

@@ -117,3 +117,11 @@ fn only_a_new_search_must_be_timely() {
     let refused = recheck(moved).unwrap_err();
     assert!(refused.to_string().contains("window is over"), "{refused}");
 }
+
+#[test]
+fn the_filter_limits_are_the_ones_the_messages_state() {
+    // `Violation::message` in `error/codes.rs` words them: change both.
+    assert_eq!(STOP_CHOICES, [0, 1, 2]);
+    assert_eq!(TRAVEL_MINUTES, 60..=2880);
+    assert_eq!(PASSENGERS, 1..=9);
+}

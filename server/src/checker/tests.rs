@@ -14,6 +14,7 @@ use crate::{
 };
 use sources::found;
 
+mod blocked;
 mod new_lows;
 mod panics;
 mod sources;

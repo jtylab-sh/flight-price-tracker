@@ -68,6 +68,7 @@ impl Ryanair {
             cache_key: format!("ryanair:cheapest_per_day:{from}:{to}:{month}:{code}"),
             url,
             currency,
+            dates_only: false,
         }
     }
 

@@ -8,7 +8,14 @@
 //!   the sources asked before SerpApi in this check), a live search of each
 //!   of the cheapest date pairs;
 //! - otherwise a coarse grid: the calendar of the first origin and
-//!   destination, for the middle stay length, over the window in slices.
+//!   destination, over the window in slices, for the stay nearest the
+//!   middle of the range that lands on the trip's weekdays. With a travel
+//!   time filter, which the calendar cannot apply, one slice only chooses
+//!   the dates (`dates_only`) and the rest of the check's searches price
+//!   them (`run::gather`).
+//!
+//! Both engines are sent the trip's filters (`narrowed`), so a search is not
+//! spent on itineraries the trip leaves out; flight searches its party too.
 
 use time::Date;
 use url::Url;
@@ -52,11 +59,8 @@ fn flights(endpoint: &Url, query: &Query, dates: DatePair) -> Request {
         .append_pair("return_date", &back)
         .append_pair("currency", &code)
         .append_pair("hl", "en");
-    Request {
-        cache_key: format!("serpapi:flights:{origins}:{destinations}:{out}:{back}:{code}"),
-        url,
-        currency: query.currency,
-    }
+    let cache_key = format!("serpapi:flights:{origins}:{destinations}:{out}:{back}:{code}");
+    narrowed(url, cache_key, query, false)
 }
 
 /// The coarse grid, when nothing is known yet.
@@ -65,14 +69,21 @@ fn calendar(endpoint: &Url, query: &Query) -> Vec<Request> {
     else {
         return Vec::new();
     };
-    let stay = (query.min_stay_days + query.max_stay_days) / 2;
+    let Some(stay) = query.stay_that_fits() else {
+        return Vec::new();
+    };
     let Some(last) = dates::last_departure(query.latest_return, stay) else {
         return Vec::new();
     };
     let route = (origin.as_str(), destination.as_str());
+    let most = if query.filters.max_travel_minutes.is_some() {
+        1
+    } else {
+        SEARCHES_PER_CHECK as usize
+    };
     let mut slices = Vec::new();
     let mut start = query.earliest_departure;
-    while start <= last && slices.len() < SEARCHES_PER_CHECK as usize {
+    while start <= last && slices.len() < most {
         let end = dates::add_days(start, CALENDAR_DAYS - 1).map_or(last, |end| end.min(last));
         slices.push(calendar_slice(endpoint, query, route, stay, (start, end)));
         let Some(next) = dates::add_days(end, 1) else {
@@ -103,10 +114,40 @@ fn calendar_slice(
         .append_pair("date_range_end", &end)
         .append_pair("currency", &code)
         .append_pair("hl", "en");
+    let cache_key = format!("serpapi:calendar:{origin}:{destination}:{start}:{end}:{stay}:{code}");
+    narrowed(url, cache_key, query, true)
+}
+
+/// The request with the trip's filters and party added to the URL and the
+/// cache key. Nothing is added without them, so the keys of a trip without
+/// filters stay as they were. The calendar engine takes no travel time, and
+/// is not sent the party: nothing says it prices one, so its price is taken
+/// for one adult, as the other sources'.
+fn narrowed(mut url: Url, mut cache_key: String, query: &Query, calendar: bool) -> Request {
+    let filters = &query.filters;
+    let mut params: Vec<(&str, String)> = Vec::new();
+    // 1 is direct only, 2 one stop at most, 3 two stops at most.
+    if let Some(stops) = filters.max_stops {
+        params.push(("stops", (stops + 1).to_string()));
+    }
+    if let Some(minutes) = filters.max_travel_minutes.filter(|_| !calendar) {
+        params.push(("max_duration", minutes.to_string()));
+    }
+    if !filters.blocked_airlines.is_empty() {
+        params.push(("exclude_airlines", filters.blocked_airlines.join(",")));
+    }
+    if query.passengers > 1 && !calendar {
+        params.push(("adults", query.passengers.to_string()));
+    }
+    for (name, value) in params {
+        url.query_pairs_mut().append_pair(name, &value);
+        cache_key.push_str(&format!(":{name}={value}"));
+    }
     Request {
-        cache_key: format!("serpapi:calendar:{origin}:{destination}:{start}:{end}:{stay}:{code}"),
+        cache_key,
         url,
         currency: query.currency,
+        dates_only: calendar && filters.max_travel_minutes.is_some(),
     }
 }
 

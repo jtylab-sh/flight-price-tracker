@@ -7,7 +7,10 @@ use time::Date;
 use utoipa::ToSchema;
 
 use super::model::{Trip, TripType};
-use crate::{money::Currency, providers::Source};
+use crate::{
+    money::Currency,
+    providers::{Source, Weekday},
+};
 
 /// A new trip. Airport codes are IATA codes of airports, any case.
 #[derive(Debug, Deserialize, ToSchema)]
@@ -33,13 +36,31 @@ pub struct NewTrip {
     /// server does not have is passed over; with none of them, the server's
     /// sources without a quota are asked.
     pub sources: Option<Vec<Source>>,
+    /// Most stops each way: 0 (direct only), 1 or 2. Missing or null: any.
+    #[schema(minimum = 0, maximum = 2)]
+    pub max_stops: Option<u8>,
+    /// Longest travel time each way in minutes, stopovers included, within
+    /// the server's range. Missing or null: any.
+    #[schema(minimum = 60, maximum = 2880)]
+    pub max_travel_minutes: Option<u32>,
+    /// Days the trip may leave on. Missing or empty: any day.
+    #[serde(default)]
+    pub departure_weekdays: Vec<Weekday>,
+    /// Days the trip may come back on. Missing or empty: any day.
+    #[serde(default)]
+    pub return_weekdays: Vec<Weekday>,
+    /// How many people travel, 1 to 9. Missing: 1.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = u8, minimum = 1, maximum = 9)]
+    pub passengers: Option<u8>,
     #[serde(default)]
     pub paused: bool,
 }
 
 /// Changes to a trip; what is missing stays as it is. A change to the
-/// airports, dates, stay or currency starts the trip's prices over; the
-/// order of the airports does not count.
+/// airports, dates, stay, currency or filters (stops, travel time, weekdays)
+/// starts the trip's prices over; the order of the airports does not count,
+/// and neither do its sources or passengers.
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TripChanges {
@@ -77,6 +98,27 @@ pub struct TripChanges {
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<Vec<Source>>)]
     pub sources: Option<Option<Vec<Source>>>,
+    /// Null: any number of stops.
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<u8>, minimum = 0, maximum = 2)]
+    pub max_stops: Option<Option<u8>>,
+    /// Null: any travel time.
+    #[serde(default, deserialize_with = "present")]
+    #[schema(value_type = Option<u32>, minimum = 60, maximum = 2880)]
+    pub max_travel_minutes: Option<Option<u32>>,
+    /// Empty: any day.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Vec<Weekday>)]
+    pub departure_weekdays: Option<Vec<Weekday>>,
+    /// Empty: any day.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = Vec<Weekday>)]
+    pub return_weekdays: Option<Vec<Weekday>>,
+    /// How many people travel, 1 to 9. Not a new search: prices stay per
+    /// person.
+    #[serde(default, deserialize_with = "not_null")]
+    #[schema(value_type = u8, minimum = 1, maximum = 9)]
+    pub passengers: Option<u8>,
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = bool)]
     pub paused: Option<bool>,
@@ -119,6 +161,15 @@ impl TripChanges {
                 .check_interval_minutes
                 .unwrap_or(trip.check_interval_minutes),
             sources: self.sources.unwrap_or_else(|| trip.sources.clone()),
+            max_stops: self.max_stops.unwrap_or(trip.max_stops),
+            max_travel_minutes: self.max_travel_minutes.unwrap_or(trip.max_travel_minutes),
+            departure_weekdays: self
+                .departure_weekdays
+                .unwrap_or_else(|| trip.departure_weekdays.clone()),
+            return_weekdays: self
+                .return_weekdays
+                .unwrap_or_else(|| trip.return_weekdays.clone()),
+            passengers: Some(self.passengers.unwrap_or(trip.passengers)),
             paused: self.paused.unwrap_or(trip.paused),
         }
     }

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!\", user_id AS \"user_id!\", origins AS \"origins!\",\n            destinations AS \"destinations!\", earliest_departure AS \"earliest_departure!: Date\",\n            latest_return AS \"latest_return!: Date\", min_stay_days AS \"min_stay_days!: u16\",\n            max_stay_days AS \"max_stay_days!: u16\", currency AS \"currency!: Currency\",\n            check_interval_minutes AS \"check_interval_minutes?: u32\",\n            search_revision AS \"search_revision!\", failures AS \"failures!: u32\",\n            next_check_at AS \"next_check_at!\"\n        FROM trips\n        WHERE NOT paused AND date(latest_return, -min_stay_days || ' days') >= date('now')\n        ORDER BY next_check_at, id LIMIT 1",
+  "query": "SELECT t.id AS \"id!\", t.user_id AS \"user_id!\", t.origins AS \"origins!\",\n            t.destinations AS \"destinations!\", t.earliest_departure AS \"earliest_departure!: Date\",\n            t.latest_return AS \"latest_return!: Date\", t.min_stay_days AS \"min_stay_days!: u16\",\n            t.max_stay_days AS \"max_stay_days!: u16\", t.currency AS \"currency!: Currency\",\n            t.check_interval_minutes AS \"check_interval_minutes?: u32\",\n            t.max_stops AS \"max_stops?: u8\", t.max_travel_minutes AS \"max_travel_minutes?: u32\",\n            t.departure_weekdays AS \"departure_weekdays!: u8\",\n            t.return_weekdays AS \"return_weekdays!: u8\", t.passengers AS \"passengers!: u8\",\n            u.blocked_airlines AS \"blocked_airlines?\",\n            t.search_revision AS \"search_revision!\", t.failures AS \"failures!: u32\",\n            t.next_check_at AS \"next_check_at!\"\n        FROM trips t JOIN users u ON u.id = t.user_id\n        WHERE NOT t.paused AND date(t.latest_return, -t.min_stay_days || ' days') >= date('now')\n        ORDER BY t.next_check_at, t.id LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -114,8 +114,74 @@
         }
       },
       {
-        "name": "search_revision!",
+        "name": "max_stops?: u8",
         "ordinal": 10,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "max_stops"
+          }
+        }
+      },
+      {
+        "name": "max_travel_minutes?: u32",
+        "ordinal": 11,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "max_travel_minutes"
+          }
+        }
+      },
+      {
+        "name": "departure_weekdays!: u8",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "departure_weekdays"
+          }
+        }
+      },
+      {
+        "name": "return_weekdays!: u8",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "return_weekdays"
+          }
+        }
+      },
+      {
+        "name": "passengers!: u8",
+        "ordinal": 14,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "passengers"
+          }
+        }
+      },
+      {
+        "name": "blocked_airlines?",
+        "ordinal": 15,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "blocked_airlines"
+          }
+        }
+      },
+      {
+        "name": "search_revision!",
+        "ordinal": 16,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -126,7 +192,7 @@
       },
       {
         "name": "failures!: u32",
-        "ordinal": 11,
+        "ordinal": 17,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -137,7 +203,7 @@
       },
       {
         "name": "next_check_at!",
-        "ordinal": 12,
+        "ordinal": 18,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -161,10 +227,16 @@
       false,
       false,
       true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
       false,
       false,
       false
     ]
   },
-  "hash": "2168318b29251f229986080a606de5d692114701eb107bff228351378c31e108"
+  "hash": "7a3bef8f4c68d019eae4f87be697b5c9d425124e8a048575be24e67e34b652ee"
 }

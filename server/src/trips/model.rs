@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 use crate::{
     money::{Currency, Money},
-    providers::{CheckFailure, Query, Source, SourceCheck},
+    providers::{CheckFailure, Filters, Query, Source, SourceCheck, Weekday, Weekdays},
 };
 
 /// Only round trips for now.
@@ -61,6 +61,23 @@ pub struct Trip {
     /// default (`defaultSources` in `GET /api/server`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sources: Option<Vec<Source>>,
+    /// Most stops each way: 0 (direct only), 1 or 2. Null: any.
+    #[schema(required = true, minimum = 0, maximum = 2)]
+    pub max_stops: Option<u8>,
+    /// Longest travel time each way in minutes, from the first departure to
+    /// the last arrival, stopovers included. Null: any.
+    #[schema(required = true, minimum = 60, maximum = 2880)]
+    pub max_travel_minutes: Option<u32>,
+    /// The days the trip may leave on (the local date of the outbound
+    /// flight); empty for any day.
+    pub departure_weekdays: Vec<Weekday>,
+    /// The days the trip may come back on (the local date of the return
+    /// flight); empty for any day.
+    pub return_weekdays: Vec<Weekday>,
+    /// How many people travel. Prices stay per person; a total is the price
+    /// times this, an estimate for sources that price one adult.
+    #[schema(minimum = 1, maximum = 9)]
+    pub passengers: u8,
     pub paused: bool,
     pub status: TripStatus,
     #[serde(with = "time::serde::rfc3339::option")]
@@ -145,7 +162,8 @@ pub struct HistoryPoint {
 }
 
 impl Trip {
-    /// What the trip searches.
+    /// What the trip searches; its owner's blocked airlines are not part of
+    /// it here (they are when the checker asks).
     pub fn search(&self) -> Query {
         Query {
             origins: self.origins.clone(),
@@ -155,6 +173,14 @@ impl Trip {
             min_stay_days: self.min_stay_days,
             max_stay_days: self.max_stay_days,
             currency: self.currency,
+            filters: Filters {
+                max_stops: self.max_stops,
+                max_travel_minutes: self.max_travel_minutes,
+                departure_weekdays: Weekdays::of(&self.departure_weekdays),
+                return_weekdays: Weekdays::of(&self.return_weekdays),
+                blocked_airlines: Vec::new(),
+            },
+            passengers: self.passengers,
         }
     }
 }

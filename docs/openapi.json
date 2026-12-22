@@ -10,6 +10,80 @@
     "version": "0.2.0"
   },
   "paths": {
+    "/api/airlines": {
+      "get": {
+        "tags": [
+          "airlines"
+        ],
+        "summary": "Every airline in service, by code, for choosing blocked ones. Cached a\nday; the list changes only with a new server version.",
+        "operationId": "list_airlines",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "The ETag of an earlier answer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The airlines, sorted by code",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Changes when the answer does"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Airline"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Same as the answer with the ETag in `If-None-Match`"
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -438,6 +512,181 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than the endpoint accepts.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/me/blocked-airlines": {
+      "get": {
+        "tags": [
+          "airlines"
+        ],
+        "summary": "The signed-in account's blocked airlines.",
+        "operationId": "read_blocked",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "The ETag of an earlier answer",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The blocked airlines",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Changes when the answer does"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedAirlines"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Same as the answer with the ETag in `If-None-Match`"
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "airlines"
+        ],
+        "summary": "Replaces the signed-in account's blocked airlines. A different list\nrestarts every trip that is not over, as a new search: its prices go, it\nis due at once unless paused (not counted as an immediate check), and\nits next first price sends no alert.",
+        "operationId": "replace_blocked",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewBlockedAirlines"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The blocked airlines as saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedAirlines"
                 }
               }
             }
@@ -1178,7 +1427,7 @@
         "tags": [
           "trips"
         ],
-        "summary": "Changes a trip, pauses or resumes it. A new search (airports, dates,\nstay or currency) drops the trip's prices and is checked like a new trip;\nother sources are not a new search. A trip that is over cannot be resumed.",
+        "summary": "Changes a trip, pauses or resumes it. A new search (airports, dates,\nstay, currency or filters) drops the trip's prices and is checked like a\nnew trip; other sources or passengers are not a new search. A trip that\nis over cannot be resumed.",
         "operationId": "update",
         "parameters": [
           {
@@ -1433,6 +1682,27 @@
           }
         }
       },
+      "Airline": {
+        "type": "object",
+        "description": "An airline.",
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Two character IATA code."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null only in a block list, for an airline no longer in service."
+          }
+        }
+      },
       "AuthStatus": {
         "type": "object",
         "required": [
@@ -1453,6 +1723,22 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "BlockedAirlines": {
+        "type": "object",
+        "description": "The airlines an account never wants. Options flown by them are never\nsaved, shown or alerted on.",
+        "required": [
+          "airlines"
+        ],
+        "properties": {
+          "airlines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Airline"
+            },
+            "description": "Sorted by code."
           }
         }
       },
@@ -1527,7 +1813,11 @@
           "maxStayDays",
           "name",
           "checkIntervalMinutes",
-          "urls"
+          "maxStops",
+          "maxTravelMinutes",
+          "passengers",
+          "urls",
+          "airlines"
         ]
       },
       "Health": {
@@ -1643,6 +1933,23 @@
           }
         }
       },
+      "NewBlockedAirlines": {
+        "type": "object",
+        "description": "A new list of blocked airlines.",
+        "required": [
+          "airlines"
+        ],
+        "properties": {
+          "airlines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IATA codes of airlines in `GET /api/airlines`, or already blocked,\nany case; kept upper case, each once. Empty for none."
+          }
+        },
+        "additionalProperties": false
+      },
       "NewTrip": {
         "type": "object",
         "description": "A new trip. Airport codes are IATA codes of airports, any case.",
@@ -1668,6 +1975,13 @@
             "$ref": "#/components/schemas/Currency",
             "description": "Missing: the server's default currency."
           },
+          "departureWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "description": "Days the trip may leave on. Missing or empty: any day."
+          },
           "destinations": {
             "type": "array",
             "items": {
@@ -1687,6 +2001,26 @@
             "format": "int32",
             "minimum": 0
           },
+          "maxStops": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Most stops each way: 0 (direct only), 1 or 2. Missing or null: any.",
+            "maximum": 2,
+            "minimum": 0
+          },
+          "maxTravelMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Longest travel time each way in minutes, stopovers included, within\nthe server's range. Missing or null: any.",
+            "maximum": 2880,
+            "minimum": 60
+          },
           "minStayDays": {
             "type": "integer",
             "format": "int32",
@@ -1704,8 +2038,22 @@
               "type": "string"
             }
           },
+          "passengers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many people travel, 1 to 9. Missing: 1.",
+            "maximum": 9,
+            "minimum": 1
+          },
           "paused": {
             "type": "boolean"
+          },
+          "returnWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "description": "Days the trip may come back on. Missing or empty: any day."
           },
           "sources": {
             "type": [
@@ -1959,7 +2307,8 @@
           "too_far_ahead",
           "not_an_apprise_url",
           "scheme_not_allowed",
-          "too_many_urls"
+          "too_many_urls",
+          "unknown_airline"
         ]
       },
       "SendError": {
@@ -1990,7 +2339,11 @@
           "maxNameLength",
           "maxDaysAhead",
           "checkNowGapMinutes",
-          "immediateChecksPerHour"
+          "immediateChecksPerHour",
+          "stopChoices",
+          "minTravelMinutes",
+          "maxTravelMinutes",
+          "maxPassengers"
         ],
         "properties": {
           "cheapestOptions": {
@@ -2056,7 +2409,17 @@
             "type": "integer",
             "minimum": 0
           },
+          "maxPassengers": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
           "maxStayDays": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "maxTravelMinutes": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -2072,6 +2435,12 @@
             "format": "int64",
             "description": "From the first departure day to the last return day, at most."
           },
+          "minTravelMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The shortest and longest `maxTravelMinutes` a trip may set.",
+            "minimum": 0
+          },
           "priceSource": {
             "type": "boolean",
             "description": "Whether a price source is configured. Without one, trips can be\nadded but no prices are checked."
@@ -2082,17 +2451,27 @@
               "$ref": "#/components/schemas/SourceInfo"
             },
             "description": "Every source this server knows, configured or not, with its caps and\nthe calls it made this month."
+          },
+          "stopChoices": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            },
+            "description": "What a trip's `maxStops` may be."
           }
         }
       },
       "SkipReason": {
         "type": "string",
-        "description": "Why a source was not asked: `monthly_cap` and `daily_share` (its calls\nare used up), `trip_interval` (it was asked for this trip less than its\nper-trip interval ago) or `currency` (it does not quote the trip's\ncurrency; asked again when the search changes).",
+        "description": "Why a source was not asked: `monthly_cap` and `daily_share` (its calls\nare used up), `trip_interval` (it was asked for this trip less than its\nper-trip interval ago), `currency` (it does not quote the trip's\ncurrency; asked again when the search changes) or `no_dates` (no dates\nfit the trip's stay range and weekdays).",
         "enum": [
           "monthly_cap",
           "daily_share",
           "trip_interval",
-          "currency"
+          "currency",
+          "no_dates"
         ]
       },
       "Source": {
@@ -2113,7 +2492,8 @@
           "skipped",
           "failure",
           "hold",
-          "prices"
+          "prices",
+          "leftOut"
         ],
         "properties": {
           "failure": {
@@ -2136,6 +2516,12 @@
                 "type": "null"
               }
             ]
+          },
+          "leftOut": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Routes and departure days it had prices for in the search, none of\nwhich passed the trip's filters or its owner's blocked airlines: with\n`prices`, why a trip can have no price.",
+            "minimum": 0
           },
           "outcome": {
             "$ref": "#/components/schemas/SourceOutcome"
@@ -2326,6 +2712,11 @@
           "maxStayDays",
           "currency",
           "checkIntervalMinutes",
+          "maxStops",
+          "maxTravelMinutes",
+          "departureWeekdays",
+          "returnWeekdays",
+          "passengers",
           "paused",
           "status",
           "lastCheckedAt",
@@ -2361,6 +2752,13 @@
           },
           "currency": {
             "$ref": "#/components/schemas/Currency"
+          },
+          "departureWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "description": "The days the trip may leave on (the local date of the outbound\nflight); empty for any day."
           },
           "destinations": {
             "type": "array",
@@ -2404,6 +2802,26 @@
             "format": "int32",
             "minimum": 0
           },
+          "maxStops": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Most stops each way: 0 (direct only), 1 or 2. Null: any.",
+            "maximum": 2,
+            "minimum": 0
+          },
+          "maxTravelMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Longest travel time each way in minutes, from the first departure to\nthe last arrival, stopovers included. Null: any.",
+            "maximum": 2880,
+            "minimum": 60
+          },
           "minStayDays": {
             "type": "integer",
             "format": "int32",
@@ -2431,8 +2849,22 @@
             },
             "description": "IATA airport codes."
           },
+          "passengers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many people travel. Prices stay per person; a total is the price\ntimes this, an estimate for sources that price one adult.",
+            "maximum": 9,
+            "minimum": 1
+          },
           "paused": {
             "type": "boolean"
+          },
+          "returnWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "description": "The days the trip may come back on (the local date of the return\nflight); empty for any day."
           },
           "sources": {
             "type": [
@@ -2454,7 +2886,7 @@
       },
       "TripChanges": {
         "type": "object",
-        "description": "Changes to a trip; what is missing stays as it is. A change to the\nairports, dates, stay or currency starts the trip's prices over; the\norder of the airports does not count.",
+        "description": "Changes to a trip; what is missing stays as it is. A change to the\nairports, dates, stay, currency or filters (stops, travel time, weekdays)\nstarts the trip's prices over; the order of the airports does not count,\nand neither do its sources or passengers.",
         "properties": {
           "checkIntervalMinutes": {
             "type": [
@@ -2467,6 +2899,13 @@
           },
           "currency": {
             "$ref": "#/components/schemas/Currency"
+          },
+          "departureWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "description": "Empty: any day."
           },
           "destinations": {
             "type": "array",
@@ -2487,6 +2926,26 @@
             "format": "int32",
             "minimum": 0
           },
+          "maxStops": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Null: any number of stops.",
+            "maximum": 2,
+            "minimum": 0
+          },
+          "maxTravelMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Null: any travel time.",
+            "maximum": 2880,
+            "minimum": 60
+          },
           "minStayDays": {
             "type": "integer",
             "format": "int32",
@@ -2505,8 +2964,22 @@
               "type": "string"
             }
           },
+          "passengers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many people travel, 1 to 9. Not a new search: prices stay per\nperson.",
+            "maximum": 9,
+            "minimum": 1
+          },
           "paused": {
             "type": "boolean"
+          },
+          "returnWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            },
+            "description": "Empty: any day."
           },
           "sources": {
             "type": [
@@ -2613,6 +3086,19 @@
             "$ref": "#/components/schemas/Field"
           }
         }
+      },
+      "Weekday": {
+        "type": "string",
+        "description": "A day of the week.",
+        "enum": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday"
+        ]
       }
     },
     "securitySchemes": {

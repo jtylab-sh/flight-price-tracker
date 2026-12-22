@@ -63,6 +63,10 @@ impl Texts for It {
         format!("Prenota: {link}")
     }
 
+    fn party(&self, per_person: &str, total: &str, passengers: u8) -> String {
+        format!("{per_person} a persona, circa {total} per {passengers} passeggeri")
+    }
+
     fn test(&self) -> Message {
         Message {
             title: "Notifica di prova".to_owned(),

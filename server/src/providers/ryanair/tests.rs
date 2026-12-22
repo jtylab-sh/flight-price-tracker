@@ -74,6 +74,8 @@ fn fares_are_read_in_the_asked_currency_only() {
     ];
     assert_eq!(days, expected);
     assert_eq!(legs[0].expires_at, 7 + 24 * 3600);
+    // 19:05 to 22:15 on the clocks of Milan and Madeira.
+    assert_eq!(legs[1].clock_minutes, Some(190));
     // Ryanair answers euros for a currency it does not sell in: no data.
     let dollars = answer::legs(body, route("MXP", "FNC"), Currency::Usd, 7);
     assert_eq!(dollars.unwrap_err().cause, Cause::Currency);

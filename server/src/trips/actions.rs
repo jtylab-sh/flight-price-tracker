@@ -15,9 +15,10 @@ use super::{
     handlers::{detail, stored},
     immediate,
     model::TripDetail,
-    store::StoredTrip,
+    row::StoredTrip,
     validate::{
         MAX_AIRPORT_PAIRS, MAX_DAYS_AHEAD, MAX_NAME_LENGTH, MAX_STAY_DAYS, MAX_WINDOW_DAYS,
+        PASSENGERS, STOP_CHOICES, TRAVEL_MINUTES,
     },
 };
 use crate::{
@@ -66,6 +67,12 @@ pub struct ServerInfo {
     /// Immediate checks (Check now, a new trip, a changed search) per
     /// account and hour.
     immediate_checks_per_hour: u32,
+    /// What a trip's `maxStops` may be.
+    stop_choices: Vec<u8>,
+    /// The shortest and longest `maxTravelMinutes` a trip may set.
+    min_travel_minutes: u32,
+    max_travel_minutes: u32,
+    max_passengers: u8,
 }
 
 /// Checks the trip as soon as the checker is free, instead of at its next
@@ -188,6 +195,10 @@ pub async fn server_info(
         max_days_ahead: MAX_DAYS_AHEAD,
         check_now_gap_minutes: settings.check_now_gap.as_secs() / 60,
         immediate_checks_per_hour: IMMEDIATE_CHECKS_PER_HOUR,
+        stop_choices: STOP_CHOICES.to_vec(),
+        min_travel_minutes: *TRAVEL_MINUTES.start(),
+        max_travel_minutes: *TRAVEL_MINUTES.end(),
+        max_passengers: *PASSENGERS.end(),
     };
     etag::json(&headers, &info)
 }

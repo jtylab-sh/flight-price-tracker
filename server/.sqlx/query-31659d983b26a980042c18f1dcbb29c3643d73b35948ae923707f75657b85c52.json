@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT blocked_airlines AS \"airlines?\" FROM users WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "airlines?",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "blocked_airlines"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "31659d983b26a980042c18f1dcbb29c3643d73b35948ae923707f75657b85c52"
+}

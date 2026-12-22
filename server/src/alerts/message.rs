@@ -33,6 +33,8 @@ pub struct Alert {
     pub stops_back: Option<u8>,
     pub trip_link: Option<String>,
     pub booking_url: Option<String>,
+    /// How many people travel: the price is per person.
+    pub passengers: u8,
 }
 
 /// Every text of a message in one language. Prices and dates arrive
@@ -50,6 +52,9 @@ pub trait Texts {
     fn stops(&self, out: Option<u8>, back: Option<u8>) -> Option<String>;
     fn trip_link(&self, link: &str) -> String;
     fn booking_link(&self, link: &str) -> String;
+    /// The price per person and about what the party pays, for more than
+    /// one passenger.
+    fn party(&self, per_person: &str, total: &str, passengers: u8) -> String;
     fn test(&self) -> Message;
 }
 
@@ -90,6 +95,10 @@ pub fn alert(locale: Locale, alert: &Alert) -> Message {
         texts.dates(&departure, &back),
         price_line,
     ];
+    if alert.passengers > 1 {
+        let total = money(alert.price.saturating_mul(i64::from(alert.passengers)));
+        lines.push(texts.party(&price, &total, alert.passengers));
+    }
     let airline = alert.airline.as_deref().map(|code| airline(texts, code));
     let details: Vec<String> = [airline, texts.stops(alert.stops_out, alert.stops_back)]
         .into_iter()

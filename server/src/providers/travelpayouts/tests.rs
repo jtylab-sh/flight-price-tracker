@@ -66,6 +66,8 @@ fn the_real_sample_answer_parses() {
     assert_eq!(quote.return_date, date!(2027 - 03 - 02));
     assert_eq!((quote.price, quote.currency), (14_200, Currency::Eur));
     assert_eq!(quote.airline.as_deref(), Some("W4"));
+    // The link's first flight is easyJet's (`t=U2...`).
+    assert_eq!(quote.other_airlines, ["U2"]);
     assert_eq!(quote.flight_number.as_deref(), Some("W46301"));
     assert_eq!((quote.stops_out, quote.stops_back), (Some(1), Some(1)));
     assert_eq!(quote.duration_out_minutes, Some(360));
@@ -76,6 +78,13 @@ fn the_real_sample_answer_parses() {
     assert!(
         link.starts_with("https://www.aviasales.com/search/MXP2302FNC02031?"),
         "{link}"
+    );
+    let direct = quotes
+        .iter()
+        .find(|quote| quote.airline.as_deref() == Some("FR"));
+    assert!(
+        direct.unwrap().other_airlines.is_empty(),
+        "the same carrier"
     );
     // Every stay in the sample is 5 to 7 days, as asked.
     assert!(quotes.iter().all(|quote| madeira().accepts(quote)));

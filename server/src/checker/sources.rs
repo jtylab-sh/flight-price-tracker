@@ -83,13 +83,13 @@ pub async fn record(
         let held_until = check.hold.map(|hold| hold.until.unix_timestamp());
         sqlx::query!(
             "INSERT INTO trip_sources (trip_id, user_id, source, position, outcome, skipped,
-                failure, prices, held_until)
-            SELECT id, user_id, ?3, ?4, ?5, ?6, ?7, ?8, ?9 FROM trips
+                failure, prices, held_until, left_out)
+            SELECT id, user_id, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM trips
             WHERE id = ?1 AND search_revision = ?2
             ON CONFLICT (trip_id, source) DO UPDATE SET position = excluded.position,
                 outcome = excluded.outcome, skipped = excluded.skipped,
                 failure = excluded.failure, prices = excluded.prices,
-                held_until = excluded.held_until",
+                held_until = excluded.held_until, left_out = excluded.left_out",
             trip.id,
             trip.search_revision,
             check.source,
@@ -99,6 +99,7 @@ pub async fn record(
             check.failure,
             check.prices,
             held_until,
+            check.left_out,
         )
         .execute(&mut *connection)
         .await?;

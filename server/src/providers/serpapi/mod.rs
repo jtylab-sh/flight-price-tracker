@@ -118,6 +118,13 @@ impl Provider for Serpapi {
     fn fetch<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, Result<Answer, FetchError>> {
         Box::pin(self.get(request))
     }
+
+    /// The filters go with each search (`plan::narrowed`), and an answer
+    /// describes the outbound flights only (a calendar day, nothing): the
+    /// return passes on SerpApi's word. Not confirmed against the service.
+    fn vouches(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]

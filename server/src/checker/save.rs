@@ -6,9 +6,9 @@ use time::Date;
 
 use super::{options, sources};
 use crate::{
-    alerts,
+    alerts::{self, AlertKind},
     money::Currency,
-    providers::{CheckFailure, Checked, Query},
+    providers::{CheckFailure, Checked, Filters, Query, Weekdays},
     trips,
 };
 
@@ -27,6 +27,13 @@ pub struct DueTrip {
     pub max_stay_days: u16,
     pub currency: Currency,
     pub check_interval_minutes: Option<u32>,
+    pub max_stops: Option<u8>,
+    pub max_travel_minutes: Option<u32>,
+    pub departure_weekdays: u8,
+    pub return_weekdays: u8,
+    pub passengers: u8,
+    /// The owner's blocked airlines, joined by commas.
+    pub blocked_airlines: Option<String>,
     pub search_revision: i64,
     pub failures: u32,
     pub next_check_at: i64,
@@ -43,6 +50,14 @@ impl DueTrip {
             min_stay_days: self.min_stay_days,
             max_stay_days: self.max_stay_days,
             currency: self.currency,
+            filters: Filters {
+                max_stops: self.max_stops,
+                max_travel_minutes: self.max_travel_minutes,
+                departure_weekdays: Weekdays(self.departure_weekdays),
+                return_weekdays: Weekdays(self.return_weekdays),
+                blocked_airlines: trips::airline_codes(self.blocked_airlines.as_deref()),
+            },
+            passengers: self.passengers,
         }
     }
 }
@@ -73,16 +88,20 @@ pub struct Saved {
 pub async fn next_due(db: &SqlitePool) -> Result<Option<DueTrip>, sqlx::Error> {
     sqlx::query_as!(
         DueTrip,
-        r#"SELECT id AS "id!", user_id AS "user_id!", origins AS "origins!",
-            destinations AS "destinations!", earliest_departure AS "earliest_departure!: Date",
-            latest_return AS "latest_return!: Date", min_stay_days AS "min_stay_days!: u16",
-            max_stay_days AS "max_stay_days!: u16", currency AS "currency!: Currency",
-            check_interval_minutes AS "check_interval_minutes?: u32",
-            search_revision AS "search_revision!", failures AS "failures!: u32",
-            next_check_at AS "next_check_at!"
-        FROM trips
-        WHERE NOT paused AND date(latest_return, -min_stay_days || ' days') >= date('now')
-        ORDER BY next_check_at, id LIMIT 1"#,
+        r#"SELECT t.id AS "id!", t.user_id AS "user_id!", t.origins AS "origins!",
+            t.destinations AS "destinations!", t.earliest_departure AS "earliest_departure!: Date",
+            t.latest_return AS "latest_return!: Date", t.min_stay_days AS "min_stay_days!: u16",
+            t.max_stay_days AS "max_stay_days!: u16", t.currency AS "currency!: Currency",
+            t.check_interval_minutes AS "check_interval_minutes?: u32",
+            t.max_stops AS "max_stops?: u8", t.max_travel_minutes AS "max_travel_minutes?: u32",
+            t.departure_weekdays AS "departure_weekdays!: u8",
+            t.return_weekdays AS "return_weekdays!: u8", t.passengers AS "passengers!: u8",
+            u.blocked_airlines AS "blocked_airlines?",
+            t.search_revision AS "search_revision!", t.failures AS "failures!: u32",
+            t.next_check_at AS "next_check_at!"
+        FROM trips t JOIN users u ON u.id = t.user_id
+        WHERE NOT t.paused AND date(t.latest_return, -t.min_stay_days || ' days') >= date('now')
+        ORDER BY t.next_check_at, t.id LIMIT 1"#,
     )
     .fetch_optional(db)
     .await
@@ -111,11 +130,11 @@ pub async fn quotes(
         alerts: record_alerts,
     } = check;
     let mut transaction = db.begin().await?;
-    let lowest_before = sqlx::query_scalar!(
+    let before = sqlx::query!(
         r#"UPDATE trips
         SET last_checked_at = ?3, last_error = NULL, failures = 0, next_check_at = ?4
         WHERE id = ?1 AND search_revision = ?2
-        RETURNING lowest_price AS "lowest?: i64""#,
+        RETURNING lowest_price AS "lowest?: i64", quiet_restart AS "quiet!: bool""#,
         trip.id,
         trip.search_revision,
         now,
@@ -123,7 +142,7 @@ pub async fn quotes(
     )
     .fetch_optional(&mut *transaction)
     .await?;
-    let Some(lowest_before) = lowest_before else {
+    let Some(before) = before else {
         // The prices are dropped, but the calls were spent.
         sources::tried(&mut transaction, trip, checked, now).await?;
         transaction.commit().await?;
@@ -137,7 +156,10 @@ pub async fn quotes(
     if let Some(best) = best {
         add_history(&mut transaction, trip, now, best).await?;
     }
-    let alert = alerts::kind(lowest_before, best).filter(|_| record_alerts);
+    let lowest_before = before.lowest;
+    // A restart for a new list of blocked airlines starts without a word.
+    let quiet = |kind: &AlertKind| before.quiet && *kind == AlertKind::FirstPrice;
+    let alert = alerts::kind(lowest_before, best).filter(|kind| record_alerts && !quiet(kind));
     if let Some(kind) = alert {
         alerts::record(&mut transaction, trip.id, kind, lowest_before, now).await?;
     }
@@ -175,7 +197,8 @@ pub async fn failure(
     transaction.commit().await
 }
 
-/// One point per check, only the newest kept; the lowest price follows.
+/// One point per check, only the newest kept; the lowest price follows, and
+/// a quiet restart is over.
 async fn add_history(
     connection: &mut SqliteConnection,
     trip: &DueTrip,
@@ -194,7 +217,9 @@ async fn add_history(
     .execute(&mut *connection)
     .await?;
     sqlx::query!(
-        "UPDATE trips SET lowest_price = MIN(COALESCE(lowest_price, ?2), ?2) WHERE id = ?1",
+        "UPDATE trips SET lowest_price = MIN(COALESCE(lowest_price, ?2), ?2),
+            quiet_restart = FALSE
+        WHERE id = ?1",
         trip.id,
         best,
     )

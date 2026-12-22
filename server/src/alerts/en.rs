@@ -60,6 +60,10 @@ impl Texts for En {
         format!("Book: {link}")
     }
 
+    fn party(&self, per_person: &str, total: &str, passengers: u8) -> String {
+        format!("{per_person} per person, about {total} for {passengers} passengers")
+    }
+
     fn test(&self) -> Message {
         Message {
             title: "Test notification".to_owned(),

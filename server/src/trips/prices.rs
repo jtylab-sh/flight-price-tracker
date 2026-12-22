@@ -108,7 +108,8 @@ pub async fn sources(
     let rows = sqlx::query!(
         r#"SELECT source AS "source!: Source", outcome AS "outcome!: SourceOutcome",
             skipped AS "skipped?: SkipReason", failure AS "failure?: CheckFailure",
-            prices AS "prices!: u32", held_until AS "held_until?: i64"
+            prices AS "prices!: u32", held_until AS "held_until?: i64",
+            left_out AS "left_out!: u32"
         FROM trip_sources WHERE user_id = ?1 AND trip_id = ?2 AND position IS NOT NULL
         ORDER BY position"#,
         user_id,
@@ -128,6 +129,7 @@ pub async fn sources(
                 .zip(row.failure)
                 .map(|(until, reason)| Hold::new(until, reason)),
             prices: row.prices,
+            left_out: row.left_out,
         })
         .collect())
 }

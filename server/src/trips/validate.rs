@@ -1,6 +1,8 @@
 //! The rules a trip must meet. Every broken rule is reported, not only the
 //! first, each with the field it is about.
 
+use std::ops::RangeInclusive;
+
 use time::Date;
 
 use super::{INTERVAL_CHOICES, input::NewTrip, model::TripType};
@@ -8,7 +10,7 @@ use crate::{
     airports, dates,
     error::{AppError, Field, Rule, Violation},
     money::Currency,
-    providers::{Query, Source},
+    providers::{Filters, Query, Source, Weekdays},
 };
 
 /// Each pair is a call per month of the window: this keeps a check short.
@@ -20,6 +22,12 @@ pub const MAX_NAME_LENGTH: usize = 100;
 /// How far ahead a new search may start. Further out sources have no
 /// prices, and every check would ask for empty months.
 pub const MAX_DAYS_AHEAD: i64 = 365;
+/// What `maxStops` may be: direct only, one stop, two stops.
+pub const STOP_CHOICES: [u8; 3] = [0, 1, 2];
+/// What `maxTravelMinutes` may be: an hour to two days.
+pub const TRAVEL_MINUTES: RangeInclusive<u32> = 60..=2880;
+/// What `passengers` may be, as most booking sites allow in one booking.
+pub const PASSENGERS: RangeInclusive<u8> = 1..=9;
 
 /// A trip that meets the rules.
 #[derive(Debug)]
@@ -59,6 +67,7 @@ pub fn check(
     {
         add(&mut broken, Field::CheckIntervalMinutes, Rule::NotAChoice);
     }
+    let (filters, passengers) = check_filters(&trip, &mut broken);
     let name = check_name(trip.name, &mut broken);
     let search = Query {
         origins,
@@ -68,6 +77,8 @@ pub fn check(
         min_stay_days: trip.min_stay_days,
         max_stay_days: trip.max_stay_days,
         currency: trip.currency.unwrap_or(default_currency),
+        filters,
+        passengers,
     };
     check_dates(&search, &mut broken);
     let new_search = current.is_none_or(|current| !search.same_as(current));
@@ -156,6 +167,33 @@ fn check_timing(search: &Query, today: Date, broken: &mut Vec<Violation>) {
     if dates::days_between(today, search.earliest_departure) > MAX_DAYS_AHEAD {
         add(broken, Field::EarliestDeparture, Rule::TooFarAhead);
     }
+}
+
+/// The trip's filters and passengers; blocked airlines are its owner's,
+/// not the trip's.
+fn check_filters(trip: &NewTrip, broken: &mut Vec<Violation>) -> (Filters, u8) {
+    if trip
+        .max_stops
+        .is_some_and(|stops| !STOP_CHOICES.contains(&stops))
+    {
+        add(broken, Field::MaxStops, Rule::NotAChoice);
+    }
+    let travel = trip.max_travel_minutes;
+    if travel.is_some_and(|minutes| !TRAVEL_MINUTES.contains(&minutes)) {
+        add(broken, Field::MaxTravelMinutes, Rule::OutOfRange);
+    }
+    let passengers = trip.passengers.unwrap_or(1);
+    if !PASSENGERS.contains(&passengers) {
+        add(broken, Field::Passengers, Rule::OutOfRange);
+    }
+    let filters = Filters {
+        max_stops: trip.max_stops,
+        max_travel_minutes: travel,
+        departure_weekdays: Weekdays::of(&trip.departure_weekdays),
+        return_weekdays: Weekdays::of(&trip.return_weekdays),
+        blocked_airlines: Vec::new(),
+    };
+    (filters, passengers)
 }
 
 /// Trimmed; an empty name is no name.

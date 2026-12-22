@@ -8,7 +8,7 @@
 
 use serde::Deserialize;
 use serde_json::Value;
-use time::Date;
+use time::{Date, PrimitiveDateTime, macros::format_description};
 
 use super::{CAPABILITIES, SOURCE};
 use crate::{
@@ -28,9 +28,13 @@ struct Calendar {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Fare {
     day: Date,
     price: Price,
+    /// Local wall times without a zone, `2027-02-04T19:05:00`.
+    departure_date: Option<String>,
+    arrival_date: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -77,11 +81,21 @@ pub fn legs(
             flight_number: None,
             stops: Some(0),
             duration_minutes: None,
+            clock_minutes: clock_minutes(&fare),
             observed_at,
             expires_at,
             source: SOURCE,
         })
     })
+}
+
+/// Arrival minus departure, both local: not the travel time when the two
+/// airports are in different zones (see `Leg::clock_minutes`).
+fn clock_minutes(fare: &Fare) -> Option<i64> {
+    let format = format_description!("[year]-[month]-[day]T[hour]:[minute]:[second]");
+    let local = |text: &Option<String>| PrimitiveDateTime::parse(text.as_deref()?, &format).ok();
+    let (departure, arrival) = (local(&fare.departure_date)?, local(&fare.arrival_date)?);
+    Some((arrival - departure).whole_minutes())
 }
 
 /// A day with a fare on sale.

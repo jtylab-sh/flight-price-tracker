@@ -3,84 +3,11 @@
 use sqlx::{SqliteConnection, SqlitePool};
 use time::Date;
 
-use super::{
-    MAX_TRIPS,
-    model::{PriceOption, Trip, TripStatus, TripType},
-    validate::ValidTrip,
-};
+use super::{MAX_TRIPS, model::TripType, row::StoredTrip, validate::ValidTrip};
 use crate::{
-    dates,
     money::Currency,
     providers::{CheckFailure, Source},
 };
-
-/// A trip's row.
-pub struct StoredTrip {
-    pub id: i64,
-    pub name: Option<String>,
-    pub trip_type: TripType,
-    pub origins: String,
-    pub destinations: String,
-    pub earliest_departure: Date,
-    pub latest_return: Date,
-    pub min_stay_days: u16,
-    pub max_stay_days: u16,
-    pub currency: Currency,
-    pub check_interval_minutes: Option<u32>,
-    /// Source names joined by commas; None for the server's default.
-    pub sources: Option<String>,
-    pub paused: bool,
-    pub next_check_at: i64,
-    pub last_checked_at: Option<i64>,
-    pub last_error: Option<CheckFailure>,
-    pub created_at: i64,
-}
-
-impl StoredTrip {
-    /// Whether no departure can still happen.
-    pub fn is_over(&self) -> bool {
-        super::is_over(self.latest_return, self.min_stay_days, dates::today())
-    }
-
-    /// The trip as the API shows it. Without a price source nothing is
-    /// checked, so there is no next check.
-    pub fn into_trip(self, best: Option<PriceOption>, price_source: bool) -> Trip {
-        let over = self.is_over();
-        let status = match (self.paused, self.last_checked_at, self.last_error) {
-            _ if over => TripStatus::Over,
-            (true, ..) => TripStatus::Paused,
-            (false, None, _) => TripStatus::Pending,
-            (false, Some(_), Some(_)) => TripStatus::Failed,
-            (false, Some(_), None) => TripStatus::Ok,
-        };
-        let scheduled = !over && !self.paused && price_source;
-        Trip {
-            id: self.id,
-            name: self.name,
-            trip_type: self.trip_type,
-            origins: super::airport_codes(&self.origins),
-            destinations: super::airport_codes(&self.destinations),
-            earliest_departure: self.earliest_departure,
-            latest_return: self.latest_return,
-            min_stay_days: self.min_stay_days,
-            max_stay_days: self.max_stay_days,
-            currency: self.currency,
-            check_interval_minutes: self.check_interval_minutes,
-            sources: self
-                .sources
-                .as_deref()
-                .map(Source::parse_list)
-                .filter(|sources| !sources.is_empty()),
-            paused: self.paused,
-            status,
-            last_checked_at: self.last_checked_at.map(dates::instant),
-            next_check_at: scheduled.then(|| dates::instant(self.next_check_at)),
-            last_error: self.last_error,
-            best,
-            created_at: dates::instant(self.created_at),
-        }
-    }
-}
 
 /// The user's trips, oldest first; with `id`, only that one.
 pub async fn trips(
@@ -96,6 +23,9 @@ pub async fn trips(
             latest_return AS "latest_return!: Date", min_stay_days AS "min_stay_days!: u16",
             max_stay_days AS "max_stay_days!: u16", currency AS "currency!: Currency",
             check_interval_minutes AS "check_interval_minutes?: u32", sources AS "sources?",
+            max_stops AS "max_stops?: u8", max_travel_minutes AS "max_travel_minutes?: u32",
+            departure_weekdays AS "departure_weekdays!: u8",
+            return_weekdays AS "return_weekdays!: u8", passengers AS "passengers!: u8",
             paused AS "paused!: bool",
             next_check_at AS "next_check_at!", last_checked_at AS "last_checked_at?",
             last_error AS "last_error?: CheckFailure", created_at AS "created_at!"
@@ -120,11 +50,15 @@ pub async fn insert(
     let (origins, destinations) = (search.origins.join(","), search.destinations.join(","));
     let sources = trip.sources.as_deref().map(Source::join);
     let interval_secs = i64::from(interval_minutes) * 60;
+    let filters = &search.filters;
+    let (out_days, back_days) = (filters.departure_weekdays.0, filters.return_weekdays.0);
     let inserted = sqlx::query!(
         "INSERT INTO trips (user_id, name, trip_type, origins, destinations, earliest_departure,
             latest_return, min_stay_days, max_stay_days, currency, check_interval_minutes, paused,
-            next_check_at, sources)
-        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, unixepoch() + ?13, ?15
+            next_check_at, sources, max_stops, max_travel_minutes, departure_weekdays,
+            return_weekdays, passengers)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, unixepoch() + ?13, ?15, ?16,
+            ?17, ?18, ?19, ?20
         WHERE (SELECT COUNT(*) FROM trips WHERE user_id = ?1) < ?14",
         user_id,
         trip.name,
@@ -141,6 +75,11 @@ pub async fn insert(
         interval_secs,
         MAX_TRIPS,
         sources,
+        filters.max_stops,
+        filters.max_travel_minutes,
+        out_days,
+        back_days,
+        search.passengers,
     )
     .execute(db)
     .await?;
@@ -148,8 +87,9 @@ pub async fn insert(
 }
 
 /// Saves a changed trip; false if the user has no such trip. A new search
-/// starts over (`start_over`) and its lowest price is forgotten. A shorter interval brings the next check closer; nothing else
-/// moves it.
+/// starts over (`start_over`) and its lowest price is forgotten, and its
+/// first price is announced again. A shorter interval brings the next check
+/// closer; nothing else moves it.
 pub async fn update(
     db: &SqlitePool,
     user_id: i64,
@@ -157,22 +97,19 @@ pub async fn update(
     trip: &ValidTrip,
     interval_minutes: u32,
 ) -> Result<bool, sqlx::Error> {
-    let new_search = trip.new_search;
-    let search = &trip.search;
+    let (new_search, search) = (trip.new_search, &trip.search);
     let (origins, destinations) = (search.origins.join(","), search.destinations.join(","));
     let sources = trip.sources.as_deref().map(Source::join);
     let interval_secs = i64::from(interval_minutes) * 60;
+    let filters = &search.filters;
+    let (out_days, back_days) = (filters.departure_weekdays.0, filters.return_weekdays.0);
     let mut transaction = db.begin().await?;
     let updated = sqlx::query!(
         "UPDATE trips SET name = ?3, origins = ?4, destinations = ?5, earliest_departure = ?6,
             latest_return = ?7, min_stay_days = ?8, max_stay_days = ?9, currency = ?10,
-            check_interval_minutes = ?11, paused = ?12, sources = ?15,
-            search_revision = search_revision + ?13,
-            next_check_at = MIN(next_check_at, unixepoch() + ?14),
-            last_checked_at = CASE WHEN ?13 THEN NULL ELSE last_checked_at END,
-            last_error = CASE WHEN ?13 THEN NULL ELSE last_error END,
-            failures = CASE WHEN ?13 THEN 0 ELSE failures END,
-            lowest_price = CASE WHEN ?13 THEN NULL ELSE lowest_price END
+            check_interval_minutes = ?11, paused = ?12, sources = ?14, max_stops = ?15,
+            max_travel_minutes = ?16, departure_weekdays = ?17, return_weekdays = ?18,
+            passengers = ?19, next_check_at = MIN(next_check_at, unixepoch() + ?13)
         WHERE user_id = ?1 AND id = ?2",
         user_id,
         id,
@@ -186,9 +123,13 @@ pub async fn update(
         search.currency,
         trip.check_interval_minutes,
         trip.paused,
-        new_search,
         interval_secs,
         sources,
+        filters.max_stops,
+        filters.max_travel_minutes,
+        out_days,
+        back_days,
+        search.passengers,
     )
     .execute(&mut *transaction)
     .await?;
@@ -197,17 +138,34 @@ pub async fn update(
         return Ok(false);
     }
     if new_search {
-        start_over(&mut transaction, id).await?;
+        start_over(&mut transaction, id, false).await?;
     }
     transaction.commit().await?;
     Ok(true)
 }
 
-/// A new search: its prices are deleted and what its sources did no longer
-/// shows. When each source was last asked stays, so an edit does not
-/// restart the interval of a source with a quota: it answers for the new
-/// search when its interval allows.
-async fn start_over(connection: &mut SqliteConnection, id: i64) -> Result<(), sqlx::Error> {
+/// A new search: the revision moves on (a check running meanwhile is not
+/// saved), the lowest price and the last check are forgotten, its prices
+/// are deleted and what its sources did no longer shows. When each source
+/// was last asked stays, so an edit does not restart the interval of a
+/// source with a quota: it answers for the new search when its interval
+/// allows. `quiet` for a restart its owner did not ask of this trip: a
+/// trip that had a price then records no alert for its next first price.
+pub async fn start_over(
+    connection: &mut SqliteConnection,
+    id: i64,
+    quiet: bool,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "UPDATE trips SET search_revision = search_revision + 1, last_checked_at = NULL,
+            last_error = NULL, failures = 0, lowest_price = NULL,
+            quiet_restart = ?2 AND (quiet_restart OR lowest_price IS NOT NULL)
+        WHERE id = ?1",
+        id,
+        quiet,
+    )
+    .execute(&mut *connection)
+    .await?;
     sqlx::query!("DELETE FROM trip_options WHERE trip_id = ?1", id)
         .execute(&mut *connection)
         .await?;

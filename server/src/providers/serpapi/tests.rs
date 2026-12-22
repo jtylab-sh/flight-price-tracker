@@ -1,6 +1,8 @@
 //! SerpApi was never called: the answers are written from the examples in
 //! its documentation (Google Flights and Google Flights Calendar engines).
 
+mod filters;
+
 use time::{Date, macros::date};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,

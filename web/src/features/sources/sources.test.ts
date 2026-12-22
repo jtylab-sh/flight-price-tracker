@@ -24,6 +24,7 @@ const check = (change: Partial<SourceCheck>): SourceCheck => ({
   failure: null,
   hold: null,
   prices: 3,
+  leftOut: 0,
   ...change,
 });
 

@@ -14,6 +14,11 @@ static AIRLINES: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
         .collect()
 });
 
+/// Every airline in service, `(code, name)`, sorted by code.
+pub fn all() -> &'static [(&'static str, &'static str)] {
+    &AIRLINES
+}
+
 /// The name of the airline with this two character IATA code (upper case),
 /// if it is in service.
 pub fn name(code: &str) -> Option<&'static str> {

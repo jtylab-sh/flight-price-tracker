@@ -73,6 +73,31 @@ pub async fn reserve(
     }))
 }
 
+/// Whether `calls` more calls are within the caps now: they are taken and
+/// given back. The checker runs one check at a time, so they are still
+/// there when the check makes them.
+pub async fn available(
+    db: &SqlitePool,
+    source: Source,
+    limits: Option<Limits>,
+    calls: u32,
+) -> Result<Result<(), SkipReason>, sqlx::Error> {
+    let day = dates::today();
+    let mut taken = 0;
+    let mut result = Ok(());
+    while taken < calls {
+        result = reserve(db, source, limits, day).await?;
+        if result.is_err() {
+            break;
+        }
+        taken += 1;
+    }
+    for _ in 0..taken {
+        refund(db, source, day).await?;
+    }
+    Ok(result)
+}
+
 /// Gives a call back: the source's answer says it was not billed.
 pub async fn refund(db: &SqlitePool, source: Source, day: Date) -> Result<(), sqlx::Error> {
     sqlx::query!(

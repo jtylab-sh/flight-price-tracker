@@ -45,7 +45,7 @@ pub(super) async fn ada(apprise: &MockServer) -> (Router, SqlitePool, String, No
 }
 
 /// Saves a check that found one option, at `price`.
-async fn check(db: &SqlitePool, price: i64) {
+pub(super) async fn check(db: &SqlitePool, price: i64) {
     let trip = save::next_due(db).await.unwrap().unwrap();
     let (today, now) = (dates::today(), dates::now());
     let quotes = [quote(31, 37, price, now)];

@@ -12,7 +12,8 @@ use super::{
     input::{NewTrip, TripChanges},
     model::{Trip, TripDetail},
     prices,
-    store::{self, StoredTrip},
+    row::StoredTrip,
+    store,
     validate::{self, ValidTrip},
 };
 use crate::{
@@ -113,8 +114,9 @@ pub async fn create(
 }
 
 /// Changes a trip, pauses or resumes it. A new search (airports, dates,
-/// stay or currency) drops the trip's prices and is checked like a new trip;
-/// other sources are not a new search. A trip that is over cannot be resumed.
+/// stay, currency or filters) drops the trip's prices and is checked like a
+/// new trip; other sources or passengers are not a new search. A trip that
+/// is over cannot be resumed.
 #[utoipa::path(
     patch,
     path = "/api/trips/{id}",

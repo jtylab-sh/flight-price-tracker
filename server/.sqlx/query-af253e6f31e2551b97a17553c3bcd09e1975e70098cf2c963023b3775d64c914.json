@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT source AS \"source!: Source\", outcome AS \"outcome!: SourceOutcome\",\n            skipped AS \"skipped?: SkipReason\", failure AS \"failure?: CheckFailure\",\n            prices AS \"prices!: u32\", held_until AS \"held_until?: i64\"\n        FROM trip_sources WHERE user_id = ?1 AND trip_id = ?2 AND position IS NOT NULL\n        ORDER BY position",
+  "query": "SELECT source AS \"source!: Source\", outcome AS \"outcome!: SourceOutcome\",\n            skipped AS \"skipped?: SkipReason\", failure AS \"failure?: CheckFailure\",\n            prices AS \"prices!: u32\", held_until AS \"held_until?: i64\",\n            left_out AS \"left_out!: u32\"\n        FROM trip_sources WHERE user_id = ?1 AND trip_id = ?2 AND position IS NOT NULL\n        ORDER BY position",
   "describe": {
     "columns": [
       {
@@ -68,6 +68,17 @@
             "name": "held_until"
           }
         }
+      },
+      {
+        "name": "left_out!: u32",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trip_sources",
+            "name": "left_out"
+          }
+        }
       }
     ],
     "parameters": {
@@ -79,8 +90,9 @@
       true,
       true,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "3e290a19d078611a0b8740c2924bb79f2f77419a5a5dc48aeda44e5fd66e216e"
+  "hash": "af253e6f31e2551b97a17553c3bcd09e1975e70098cf2c963023b3775d64c914"
 }

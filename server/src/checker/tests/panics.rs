@@ -33,6 +33,7 @@ impl Provider for Panicking {
             cache_key: "panicking".into(),
             url: Url::parse("http://localhost/").unwrap(),
             currency: query.currency,
+            dates_only: false,
         }]
     }
 

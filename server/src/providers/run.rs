@@ -6,8 +6,8 @@ use std::{collections::HashSet, time::Duration};
 use sqlx::SqlitePool;
 
 use super::{
-    Answer, Ask, Capabilities, DatePair, FetchError, Leg, Limits, Query, Quote, SkipReason, Source,
-    SourceCheck, SourceOutcome, cache, finish, holds,
+    Answer, Ask, Capabilities, DatePair, FetchError, Leg, Limits, Query, Quote, Request,
+    SkipReason, Source, SourceCheck, SourceOutcome, cache, engine, finish, holds,
     pacing::{Paced, Stop},
     usage,
 };
@@ -81,14 +81,18 @@ pub async fn run(
     Ok(ran)
 }
 
-/// Why the source is not asked for this trip now: it does not quote the
-/// trip's currency, or it was asked less than its per-trip interval ago.
+/// Why the source is not asked for this trip now: no dates fit the trip,
+/// the source does not quote its currency, or it was asked less than its
+/// per-trip interval ago.
 fn not_asked(
     ask: &Ask<'_>,
     source: Source,
     limits: Option<Limits>,
     stretch: Duration,
 ) -> Option<SkipReason> {
+    if ask.query.stay_that_fits().is_none() {
+        return Some(SkipReason::NoDates);
+    }
     if ask.last_skipped.get(&source) == Some(&SkipReason::Currency) {
         return Some(SkipReason::Currency);
     }
@@ -99,22 +103,66 @@ fn not_asked(
 }
 
 /// Every request's answer, until a failure that ends the source's check.
-/// A request the source refuses gives nothing and the others go on.
+/// When the first requests only choose dates (`Request::dates_only`), the
+/// source plans again on what they found, within its calls per check. That
+/// path is only started when the caps leave every call it needs, so a call
+/// is never spent on dates that cannot be priced.
 async fn gather(
     paced: &mut Paced,
     db: &SqlitePool,
     query: &Query,
     promising: &[DatePair],
 ) -> Result<Gathered, sqlx::Error> {
+    let mut gathered = Gathered::default();
+    let requests = paced.provider().plan(query, promising);
+    let limits = paced.provider().capabilities().limits;
+    let most = limits.map_or(usize::MAX, |limits| limits.per_check as usize);
+    if let Some(limits) = limits
+        && choosing_uncached(db, &requests).await?
+    {
+        let needed = usage::available(db, paced.source(), Some(limits), limits.per_check).await?;
+        if let Err(reason) = needed {
+            gathered.stop = Some(Stop::Skipped(reason));
+            return Ok(gathered);
+        }
+    }
+    let found = fetch_all(paced, db, &requests, &mut gathered).await?;
+    let dates = engine::promising(&found, query);
+    if dates.is_empty() || gathered.stop.is_some() {
+        return Ok(gathered);
+    }
+    let mut priced = paced.provider().plan(query, &dates);
+    priced.truncate(most.saturating_sub(requests.len()));
+    fetch_all(paced, db, &priced, &mut gathered).await?;
+    Ok(gathered)
+}
+
+/// Whether a request that only chooses dates has to be sent.
+async fn choosing_uncached(db: &SqlitePool, requests: &[Request]) -> Result<bool, sqlx::Error> {
+    for request in requests.iter().filter(|request| request.dates_only) {
+        if cache::fresh(db, &request.cache_key).await?.is_none() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Sends or reads from the cache each request, adding what it gave to
+/// `gathered`; the prices and dates of `dates_only` ones are returned
+/// instead.
+async fn fetch_all(
+    paced: &mut Paced,
+    db: &SqlitePool,
+    requests: &[Request],
+    gathered: &mut Gathered,
+) -> Result<Vec<(i64, DatePair)>, sqlx::Error> {
     let provider = paced.provider();
     let capabilities = provider.capabilities();
-    let requests = provider.plan(query, promising);
     let groups: Vec<String> = requests
         .iter()
         .map(|request| provider.group(request))
         .collect();
-    let mut gathered = Gathered::default();
-    let (mut priced, mut empty) = (HashSet::new(), Vec::new());
+    let (mut priced, mut empty, mut found) = (HashSet::new(), Vec::new(), Vec::new());
     for (request, group) in requests.iter().zip(&groups) {
         let key = &request.cache_key;
         let answer = match cache::fresh(db, key).await? {
@@ -128,7 +176,7 @@ async fn gather(
                     answer
                 }
                 Ok(answer) => {
-                    cache::store(db, key, &answer, capabilities.fresh_for).await?;
+                    cache::store(db, key, &answer, kept_for(request, capabilities)).await?;
                     answer
                 }
                 Err(Stop::Database(error)) => return Err(error),
@@ -145,15 +193,36 @@ async fn gather(
         if !answer.is_empty() {
             priced.insert(group);
         }
-        gathered.answered += 1;
-        gathered.quotes.extend(answer.quotes);
-        gathered.legs.extend(answer.legs);
+        if request.dates_only {
+            found.extend(
+                answer
+                    .quotes
+                    .iter()
+                    .map(|quote| (quote.price, quote.dates())),
+            );
+        } else {
+            // Dates alone are not an answer: the check is answered by the
+            // searches that price them.
+            gathered.answered += 1;
+            gathered.quotes.extend(answer.quotes);
+            gathered.legs.extend(answer.legs);
+        }
     }
     for (key, group) in empty {
         let reuse = empty_reuse(capabilities, priced.contains(group));
         cache::store(db, key, &Answer::default(), reuse).await?;
     }
-    Ok(gathered)
+    Ok(found)
+}
+
+/// How long an answer is reused: dates chosen as long as the source's
+/// prices last, so they are not asked again while valid.
+fn kept_for(request: &Request, capabilities: Capabilities) -> Duration {
+    if request.dates_only {
+        capabilities.stale_after
+    } else {
+        capabilities.fresh_for
+    }
 }
 
 /// How long an answer without prices is reused: `no_data_for` when its

@@ -21,9 +21,10 @@ pub async fn record(
     sqlx::query!(
         "INSERT INTO alerts (trip_id, user_id, kind, price_minor, previous_minor, currency,
             origin, destination, departure_date, return_date, airline, stops_out, stops_back,
-            booking_url, created_at, next_attempt_at)
+            booking_url, created_at, next_attempt_at, passengers)
         SELECT trip_id, user_id, ?2, price_minor, ?3, currency, origin, destination,
-            departure_date, return_date, airline, stops_out, stops_back, booking_url, ?4, ?4
+            departure_date, return_date, airline, stops_out, stops_back, booking_url, ?4, ?4,
+            (SELECT passengers FROM trips WHERE id = ?1)
         FROM trip_options
         WHERE trip_id = ?1 AND EXISTS (
             SELECT 1 FROM users WHERE id = trip_options.user_id AND apprise_urls IS NOT NULL)

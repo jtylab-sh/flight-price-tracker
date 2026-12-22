@@ -40,8 +40,8 @@ plus up to 5% so trips added together spread out. A trip whose window has
 passed (no stay of the shortest length can still leave) is over: it is not
 checked any more and keeps its price history.
 
-A new trip, or a trip whose airports, dates, stay or currency change, is
-checked right away, and so is a trip checked on request ("Check now", once an
+A new trip, or a trip whose airports, dates, stay, currency or filters
+change, is checked right away, and so is a trip checked on request ("Check now", once an
 hour has passed since its last check). Each account has 10 of these
 immediate checks an hour; beyond them a new or changed trip waits for its
 normal schedule. An account has at most 50 trips, and a new search must start
@@ -80,6 +80,17 @@ is not a new search: prices, history and alerts stay. `GET /api/server`
 reports each source: configured or not, its caps, whether it is held and
 why, and when the month resets; the calls this month and today only to the
 admin.
+
+A trip's filters (most stops, longest travel time, weekdays) and the
+account's blocked airlines leave prices out before they are saved; the trip
+page says how many each source left out. A price a source does not describe
+well enough is left out while the filter is set. Ryanair's travel time is an
+estimate from its local times, with an hour of margin, so a fare close to
+the limit may be left out. SerpApi is told the filters and trusted for what
+its answer leaves out (the way back); with a longest travel time, its price
+calendar only chooses the dates its flight searches then price. When no
+dates in the window fit the trip's days and stay, no source is asked.
+Details: [architecture](architecture.md#filters-and-passengers).
 
 A source that asks to wait longer than a minute (`Retry-After`) is held for
 every trip until then, a day at most. A source whose answers cannot be read
@@ -170,6 +181,16 @@ service. Not confirmed yet:
   customer in the United States;
 - whether a round trip with several departure airports can come back to a
   different airport than it left from.
+- whether `stops`, `max_duration` and `exclude_airlines` hold for the way
+  back too, and whether the calendar engine applies `stops` and
+  `exclude_airlines` to the days it prices: the way back and calendar days
+  are taken as passing the trip's filters on SerpApi's word;
+- whether a flight search's price for several `adults` is the total for
+  all of them (it is divided by their number, rounded up);
+- whether the calendar engine takes `adults` at all: it is not sent, and
+  its price is taken for one adult;
+- whether `max_duration` counts the layovers (taken as the whole travel
+  time each way, first departure to last arrival).
 
 ## Alerts
 
@@ -179,8 +200,18 @@ such as `ntfy://ntfy.sh/my-topic`, `mailto://...` or `tgram://...`. An
 alert goes out when a check finds a price lower than any price the trip has
 seen before; the first price a trip finds sends "tracking started" once. A
 price equal to or higher than the lowest sends nothing. Changing a trip's
-airports, dates, stay or currency starts it over, so its next price is a
-first price again.
+airports, dates, stay, currency or filters starts it over, so its next price
+is a first price again. Changing the blocked airlines starts every trip of
+the account that is not over again: the unpaused ones are checked as soon
+as the checker gets to them, without using the account's immediate checks,
+and quietly: a trip that already had a price sends no "tracking started",
+only the lows after it.
+
+Prices are per person. For a trip of several passengers the alert adds the
+total ("€120 per person, about €360 for 3 passengers"). It is an estimate
+for Travelpayouts, Ryanair and SerpApi's price calendar, which price one
+adult; SerpApi's flight searches are asked for the whole party, and the
+price per person is rounded up, so the total is never understated.
 
 The alert is saved together with the check's prices, then the checker sends
 it through Apprise, to each URL on its own. A URL that fails (the service

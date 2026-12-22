@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE trips SET search_revision = search_revision + 1, last_checked_at = NULL,\n            last_error = NULL, failures = 0, lowest_price = NULL,\n            quiet_restart = ?2 AND (quiet_restart OR lowest_price IS NOT NULL)\n        WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "6c61cadc0e0bd5564c38eba037373efb6daf4e4d05735e865f63b05c03657a22"
+}

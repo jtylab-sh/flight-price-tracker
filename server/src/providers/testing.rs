@@ -104,6 +104,7 @@ impl Provider for Fake {
                 cache_key: format!("{}:{index}", self.key),
                 url: url.clone(),
                 currency: query.currency,
+                dates_only: false,
             })
             .collect()
     }

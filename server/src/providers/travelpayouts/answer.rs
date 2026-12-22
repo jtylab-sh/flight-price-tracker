@@ -4,10 +4,13 @@
 //! with their offset, so a flight's local date is the date as written. An
 //! entry missing what a quote needs is skipped, not the whole answer; an
 //! answer with entries but none readable is refused (a changed format).
+//! `airline` is one per ticket; the link names the first flight's carrier,
+//! which can differ (`airline` W4, first flight U2), so both are kept.
 
 use serde::Deserialize;
 use serde_json::Value;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+use tracing::debug;
 
 use super::{CAPABILITIES, SOURCE};
 use crate::{
@@ -76,6 +79,11 @@ fn quote(entry: Entry, currency: Currency, observed_at: i64) -> Option<Quote> {
     let flight_number = entry
         .flight_number
         .and_then(|number| designator(entry.airline.as_deref(), number));
+    let first_carrier = entry.link.as_deref().and_then(first_carrier);
+    let other_airlines = first_carrier
+        .filter(|code| entry.airline.as_deref() != Some(code.as_str()))
+        .into_iter()
+        .collect();
     Some(Quote {
         origin: entry.origin_airport?,
         destination: entry.destination_airport?,
@@ -84,6 +92,7 @@ fn quote(entry: Entry, currency: Currency, observed_at: i64) -> Option<Quote> {
         price: currency.minor_units(entry.price?)?,
         currency,
         airline: entry.airline,
+        other_airlines,
         flight_number,
         stops_out: entry.transfers,
         stops_back: entry.return_transfers,
@@ -97,6 +106,33 @@ fn quote(entry: Entry, currency: Currency, observed_at: i64) -> Option<Quote> {
             .filter(|link| link.starts_with('/'))
             .map(|link| format!("{BOOKING_SITE}{link}")),
     })
+}
+
+/// The carrier of the first flight, from the link's `t=` parameter:
+/// `t=U21803302400...` starts with its code and then the departure time.
+/// The way back's carrier is not in it.
+fn first_carrier(link: &str) -> Option<String> {
+    let code = link
+        .split(['?', '&'])
+        .find_map(|part| part.strip_prefix("t="))
+        .and_then(carrier);
+    if code.is_none() {
+        // The link can carry a partner marker: only that it did not parse.
+        debug!(
+            provider = SOURCE.as_str(),
+            "booking link without a readable carrier"
+        );
+    }
+    code
+}
+
+fn carrier(ticket: &str) -> Option<String> {
+    let (code, rest) = (ticket.get(..2)?, ticket.get(2..)?);
+    let valid = code
+        .bytes()
+        .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+        && rest.starts_with(|next: char| next.is_ascii_digit());
+    valid.then(|| code.to_owned())
 }
 
 /// `FR6672` from airline `FR` and number `6672`.

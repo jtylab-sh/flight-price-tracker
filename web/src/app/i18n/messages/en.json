@@ -221,6 +221,7 @@
       "daily_share": "Skipped: today's share of searches is used up",
       "trip_interval": "Skipped: asked {interval}",
       "currency": "Skipped: no prices in {currency} for this trip. Asked again when the search changes.",
+      "no_dates": "Skipped: no dates in the window fit this trip's days and stay",
       "skipped": "Skipped in the last check",
       "failed": "Failed {time}: {reason}",
       "held": "On hold after errors, trying again {time}",

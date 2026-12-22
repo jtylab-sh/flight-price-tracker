@@ -39,6 +39,7 @@ struct Pending {
     stops_out: Option<u8>,
     stops_back: Option<u8>,
     booking_url: Option<String>,
+    passengers: u8,
     created_at: i64,
     done_urls: String,
     failed_urls: String,
@@ -69,6 +70,7 @@ impl Pending {
             stops_back: self.stops_back,
             trip_link: notifier.trip_link(self.trip_id),
             booking_url: self.booking_url.clone(),
+            passengers: self.passengers,
         };
         message::alert(self.locale, &alert)
     }
@@ -110,7 +112,7 @@ async fn due(db: &SqlitePool, now: i64) -> Result<Vec<Pending>, sqlx::Error> {
             a.departure_date AS "departure_date!: Date", a.return_date AS "return_date!: Date",
             a.airline AS "airline?", a.stops_out AS "stops_out?: u8",
             a.stops_back AS "stops_back?: u8", a.booking_url AS "booking_url?",
-            a.created_at AS "created_at!", a.done_urls AS "done_urls!",
+            a.passengers AS "passengers!: u8", a.created_at AS "created_at!", a.done_urls AS "done_urls!",
             a.failed_urls AS "failed_urls!", a.refused_urls AS "refused_urls!",
             u.locale AS "locale!: Locale",
             u.apprise_urls AS "apprise_urls?", t.name AS "trip_name?",

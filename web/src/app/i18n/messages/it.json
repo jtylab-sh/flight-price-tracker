@@ -221,6 +221,7 @@
       "daily_share": "Saltata: la quota di ricerche di oggi è esaurita",
       "trip_interval": "Saltata: interrogata {interval}",
       "currency": "Saltata: nessun prezzo in {currency} per questo viaggio. Verrà interrogata di nuovo quando cambi la ricerca.",
+      "no_dates": "Saltata: nessuna data del periodo va bene per i giorni e la durata del viaggio",
       "skipped": "Saltata nell'ultimo controllo",
       "failed": "Errore {time}: {reason}",
       "held": "In pausa dopo alcuni errori, si riprova {time}",

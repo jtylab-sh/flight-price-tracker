@@ -65,8 +65,13 @@ pub enum Field {
     MaxStayDays,
     Name,
     CheckIntervalMinutes,
+    MaxStops,
+    MaxTravelMinutes,
+    Passengers,
     /// The notification URLs.
     Urls,
+    /// The blocked airlines.
+    Airlines,
 }
 
 /// The rules of `/api/server`'s limits and of the trip rules in `docs/api.md`.
@@ -104,6 +109,22 @@ pub enum Rule {
     SchemeNotAllowed,
     /// More notification URLs than the server allows.
     TooManyUrls,
+    /// Not the IATA code of an airline in service.
+    UnknownAirline,
+}
+
+impl Violation {
+    /// The English text of the rule, for `detail`.
+    fn message(self) -> &'static str {
+        match (self.field, self.code) {
+            (Field::MaxStops, Rule::NotAChoice) => "the most stops must be 0, 1 or 2",
+            (Field::MaxTravelMinutes, Rule::OutOfRange) => {
+                "the longest travel time must be 60 to 2880 minutes"
+            }
+            (Field::Passengers, Rule::OutOfRange) => "a trip is for 1 to 9 passengers",
+            _ => self.code.message(),
+        }
+    }
 }
 
 impl Rule {
@@ -130,6 +151,7 @@ impl Rule {
             Self::NotAnAppriseUrl => "not an Apprise URL of the form scheme://...",
             Self::SchemeNotAllowed => "generic webhook URLs (json, xml, form, apprise) are refused",
             Self::TooManyUrls => "at most 10 notification URLs",
+            Self::UnknownAirline => "unknown airline code",
         }
     }
 }
@@ -138,7 +160,7 @@ impl Rule {
 pub fn messages(violations: &[Violation]) -> String {
     let mut messages: Vec<&str> = Vec::new();
     for violation in violations {
-        let message = violation.code.message();
+        let message = violation.message();
         if !messages.contains(&message) {
             messages.push(message);
         }

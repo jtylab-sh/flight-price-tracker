@@ -77,8 +77,9 @@ pub enum SourceOutcome {
 
 /// Why a source was not asked: `monthly_cap` and `daily_share` (its calls
 /// are used up), `trip_interval` (it was asked for this trip less than its
-/// per-trip interval ago) or `currency` (it does not quote the trip's
-/// currency; asked again when the search changes).
+/// per-trip interval ago), `currency` (it does not quote the trip's
+/// currency; asked again when the search changes) or `no_dates` (no dates
+/// fit the trip's stay range and weekdays).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(rename_all = "snake_case")]
@@ -94,6 +95,9 @@ pub enum SkipReason {
     /// The source does not quote the trip's currency (Ryanair answers some
     /// currencies in another one). Asked again when the search changes.
     Currency,
+    /// No dates in the trip's window fit its stay range and weekdays, or
+    /// the source had none left to ask for.
+    NoDates,
 }
 
 /// What one source did in a trip's check.
@@ -112,6 +116,10 @@ pub struct SourceCheck {
     /// Options it gave for the trip; 0 when it has no prices for these
     /// routes and dates (Ryanair on a route it does not fly).
     pub prices: u32,
+    /// Routes and departure days it had prices for in the search, none of
+    /// which passed the trip's filters or its owner's blocked airlines: with
+    /// `prices`, why a trip can have no price.
+    pub left_out: u32,
 }
 
 impl SourceCheck {
@@ -123,6 +131,7 @@ impl SourceCheck {
             failure: None,
             hold: None,
             prices: u32::try_from(prices).unwrap_or(u32::MAX),
+            left_out: 0,
         }
     }
 
@@ -134,6 +143,7 @@ impl SourceCheck {
             failure: None,
             hold: None,
             prices: 0,
+            left_out: 0,
         }
     }
 
@@ -145,6 +155,7 @@ impl SourceCheck {
             failure: Some(failure),
             hold: None,
             prices: 0,
+            left_out: 0,
         }
     }
 

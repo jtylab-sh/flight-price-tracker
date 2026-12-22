@@ -131,13 +131,13 @@ impl Engine {
     }
 }
 
-/// The dates of known round trips inside the query, cheapest first, each
+/// The dates of known round trips that fit the query, cheapest first, each
 /// once.
-fn promising(found: &[(i64, DatePair)], query: &Query) -> Vec<DatePair> {
+pub(super) fn promising(found: &[(i64, DatePair)], query: &Query) -> Vec<DatePair> {
     let mut found: Vec<(i64, DatePair)> = found
         .iter()
         .copied()
-        .filter(|(_, dates)| query.accepts_dates(*dates))
+        .filter(|(_, dates)| query.fits_dates(*dates))
         .collect();
     found.sort_unstable();
     let mut pairs: Vec<DatePair> = Vec::new();

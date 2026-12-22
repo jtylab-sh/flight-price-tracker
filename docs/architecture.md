@@ -134,6 +134,85 @@ the source's format shows as failed checks, and then as a hold.
   service: what is not confirmed is listed in
   [configuration](configuration.md#serpapi-not-confirmed-yet).
 
+### Filters and passengers
+
+A trip may limit its options (`providers/filters.rs`): the most stops each
+way (`maxStops`, 0 to 2), the longest travel time each way, stopovers
+included (`maxTravelMinutes`), and the weekdays it may leave and come back
+on (`departureWeekdays`, `returnWeekdays`, the weekday of the local
+departure date; empty for any). An account may block airlines
+(`users.blocked_airlines`, codes from `data/airlines.tsv`). All of them go
+into the query, so a change is a new search like a change of dates; the
+blocked airlines are added by the checker only (`DueTrip::query`), so an
+edit of the trip compares its own filters.
+
+- **Dates** (`fit.rs`): the weekdays narrow the dates a source is asked
+  for (`Query::fits_dates`). When no date pair in the window fits the stay
+  range and the weekdays, no source is asked and each reports `no_dates`;
+  so does a source that had nothing left to ask.
+- **Applied before saving** (`finish.rs`): one-way legs are filtered before
+  pairing, so a departure gets the cheapest return that passes; round trips
+  are filtered after. A filtered out price is never stored, shown or
+  alerted on. The report counts the route and departure days that had
+  prices but none that passed (`leftOut`), so the web app can say "4
+  prices, 2 left out by your filters"; nothing passing is an answer, not a
+  failure.
+- **Unknown data**: a value the source does not give passes a filter only
+  when it cannot break it, or when the source applied the same filter on
+  its side (`Provider::vouches`). Otherwise the price is left out while the
+  filter is set. A price with no airline is left out once any airline is
+  blocked. Every airline a source names for an option is checked
+  (`Quote::other_airlines`), in any case.
+  - Travelpayouts gives stops and travel time for both ways, `airline` (one
+    per ticket) and, in the link's `t=` parameter, the carrier of the first
+    flight (`airline` W4 with an easyJet first flight in our sample): both
+    are checked. A ticket with changes may still include an airline it does
+    not name, such as the way back's. `direct=true` is sent when the trip
+    wants direct flights only.
+  - Ryanair sells direct flights only, so its fares have 0 stops and pass
+    every stop filter, and its airline is always FR. Its times are local and
+    carry no zone, so a fare's travel time is not known. On the same
+    airports the zone difference cancels over the two ways: clock time out
+    plus clock time back is the real total. A pair's travel time each way
+    is estimated as half of that plus 60 minutes (winds, a clock change
+    between the two dates), and the pair passes when the estimate is within
+    the limit. The estimate errs toward leaving a pair out only while the
+    two ways differ by less than two hours (half the difference is within
+    the margin); further apart, the longer way can be over the limit and
+    pass. Returns are paired within it, so a departure gets the cheapest
+    return that passes.
+  - SerpApi is sent `stops`, `max_duration` (flight searches),
+    `exclude_airlines` and, in flight searches, `adults`, and vouches for
+    them: its answer describes the way out only, so the way back, and the
+    calendar's days, pass on Google's word. Its calendar picks the stay
+    nearest the middle of the range that lands on the trip's weekdays. The
+    calendar cannot take a travel time, so with one set, one calendar
+    search only chooses the dates (`Request::dates_only`, its prices are
+    not kept, its answer is reused as long as SerpApi's prices last) and
+    flight searches price them, within the source's searches per check
+    (`run::gather`). The calendar is only sent when the caps leave every
+    search the path needs; otherwise SerpApi is skipped for the cap. Dates
+    alone do not make an answer: a path cut short by a cap reports it. Filters are part of the cache key, after the
+    old key, so trips without filters share the cache as before.
+- **Blocked airlines** (`trips/blocked.rs`): a new list restarts every trip
+  of the account that is not over, in one transaction, with the reset of a
+  new search (`store::start_over`). Unpaused trips are due at once through
+  the checker's schedule; the account's immediate checks ("Check now") are
+  not spent. It is quiet: `trips.quiet_restart` is set on trips that had a
+  price, and the first price after it records no alert (later lows do). The
+  flag is cleared by the first price saved or by an edit of the trip's
+  search. A blocked code a release drops from `data/airlines.tsv` stays
+  valid in that account's list, answered without a name.
+  `GET /api/airlines` lists the airlines to choose from, cached a day with
+  an ETag, since the list changes only with a release.
+- **Passengers** (`passengers`, 1 to 9, default 1) are not part of the search:
+  prices stay per person everywhere, and the count multiplies at the edge.
+  The web app shows the total, and an alert for more than one adds a line
+  ("€120 per person, about €360 for 3 passengers"). SerpApi flight searches
+  are asked with `adults` and their price divided by them, rounded up, so a
+  total is never understated; the other sources, and SerpApi's calendar,
+  price one adult, so the total is an estimate.
+
 ### Price checker
 
 One tokio task, started with the server when a price source is configured.
@@ -179,7 +258,8 @@ source sees one caller; requests never check prices themselves.
   the interval. A panic inside a check is caught, logged as an error and
   recorded as an `internal` failure; the checker goes on.
 - **Changes during a check**: each trip has a search revision, bumped when its
-  airports, dates, stay or currency change. A check whose trip changed or was
+  airports, dates, stay, currency or filters change, or its owner's blocked
+  airlines do. A check whose trip changed or was
   deleted meanwhile is not saved.
 - **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
   cut short is not saved and runs again at the next start.
@@ -253,9 +333,10 @@ the position never leaves it. Sources and refresh:
 
 ## Airline names (`data/airlines.tsv`)
 
-Server only. The server embeds the file at compile time and reads it the
+The server embeds the file at compile time and reads it the
 first time a name is needed; it is sorted by code, so a lookup is a binary
-search. Each option in the API
+search. The web app gets it from `GET /api/airlines` for choosing blocked
+airlines; blocked codes must be in it. Each option in the API
 carries `airline` (the IATA code) and `airlineName` (null when the code is
 missing or not in the file); the web app shows the name, or the code without
 one. Alerts write the name alone ("Wizz Air Malta, out direct") or, without
