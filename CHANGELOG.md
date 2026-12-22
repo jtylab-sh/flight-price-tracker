@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* one-way trips and open jaws on the screens ([#42](https://github.com/jtylab-sh/flight-price-tracker/issues/42)) ([b91fb1d](https://github.com/jtylab-sh/flight-price-tracker/commit/b91fb1da33290ed794420e4b76939d9053f08909))
+* one-way trips and open jaws on the server ([#37](https://github.com/jtylab-sh/flight-price-tracker/issues/37)) ([0ab7301](https://github.com/jtylab-sh/flight-price-tracker/commit/0ab7301c62be6fbb5159484c09ac01df9fa98759))
+
 ## [0.4.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
