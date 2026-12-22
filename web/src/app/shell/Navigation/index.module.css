@@ -2,6 +2,8 @@
   grid-area: nav;
   position: sticky;
   bottom: 0;
+  /* Above positioned parts of the page that scroll under it. */
+  z-index: 1;
   background: var(--md-sys-color-surface-container);
 }
 

@@ -1,0 +1,39 @@
+import { useTranslations } from "use-intl";
+import { useFormat } from "../../app/i18n/useFormat";
+import { dayToDate } from "../../lib/dates";
+
+const SHORT_DAY: Intl.DateTimeFormatOptions = {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+};
+const WINDOW_DAY: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
+
+/** The phrases every trip screen shows, in the active language. */
+export function useTripText() {
+  const t = useTranslations("trips");
+  const format = useFormat();
+  return {
+    /** "MXP, LIN and BGY to FNC" */
+    route: (origins: readonly string[], destinations: readonly string[]) =>
+      t("route", {
+        origins: format.list(origins),
+        destinations: format.list(destinations),
+      }),
+    /** "5 to 7 days", or "7 days" when both are the same. */
+    length: (minDays: number, maxDays: number) =>
+      minDays === maxDays
+        ? t("days", { count: minDays })
+        : t("daysRange", { min: minDays, max: maxDays }),
+    /** The window, "Jan 1 – Mar 28, 2027" as the locale writes ranges. */
+    window: (start: string, end: string) =>
+      format.dateRange(dayToDate(start), dayToDate(end), WINDOW_DAY),
+    /** A flight's dates with weekdays, "Thu, Jan 28 – Thu, Feb 4". */
+    dates: (departure: string, back: string) =>
+      format.dateRange(dayToDate(departure), dayToDate(back), SHORT_DAY),
+    stops: (count: number) => t("stops", { count }),
+    /** Facts side by side, "7 days · MXP to FNC · Direct". */
+    details: (parts: readonly (string | null)[]) =>
+      parts.filter((part) => part !== null && part !== "").join(" · "),
+  };
+}

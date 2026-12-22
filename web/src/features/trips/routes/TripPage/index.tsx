@@ -1,0 +1,125 @@
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "react-router";
+import { useTranslations } from "use-intl";
+import { BestPrice } from "../../components/BestPrice";
+import { CheckFailure } from "../../components/CheckFailure";
+import { LoadError } from "../../components/LoadError";
+import { OptionRow } from "../../components/OptionRow";
+import { PriceChart } from "../../components/PriceChart";
+import { TripChecks } from "../../components/TripChecks";
+import { TripHeader } from "../../components/TripHeader";
+import { TripNotFound } from "../../components/TripNotFound";
+import { TripPageSkeleton } from "../../components/TripPageSkeleton";
+import { tripId } from "../../loaders";
+import { serverInfoQuery, useTrip } from "../../queries";
+import {
+  isNotFound,
+  tripStatus,
+  type PriceOption,
+  type TripDetail,
+} from "../../trips";
+import { useNow } from "../../useNow";
+import { Skeleton } from "../../../../ui/Skeleton";
+import styles from "./index.module.css";
+
+export function TripPage() {
+  const id = tripId(useParams().id);
+  return id === null ? <TripNotFound /> : <TripLoader id={id} />;
+}
+
+function TripLoader({ id }: { id: number }) {
+  const t = useTranslations("trip");
+  const trip = useTrip(id);
+  // Before the data: a trip deleted elsewhere keeps its old data in the cache.
+  if (isNotFound(trip.error)) return <TripNotFound />;
+  if (trip.data)
+    return <TripView detail={trip.data} partial={trip.isPlaceholderData} />;
+  if (trip.isError)
+    return (
+      <section className={styles.page} aria-labelledby="trip-error-title">
+        <h1 id="trip-error-title">{t("loadFailed")}</h1>
+        <LoadError
+          message={t("loadFailedHint")}
+          retryLabel={t("retry")}
+          onRetry={() => void trip.refetch()}
+        />
+      </section>
+    );
+  return <TripPageSkeleton />;
+}
+
+interface ViewProps {
+  detail: TripDetail;
+  /** Only the list's data so far: no history, only the best option. */
+  partial: boolean;
+}
+
+function TripView({ detail, partial }: ViewProps) {
+  const t = useTranslations("trip");
+  const server = useQuery(serverInfoQuery);
+  const now = useNow();
+  const { trip, cheapest, history } = detail;
+  return (
+    <article className={styles.page} aria-labelledby="trip-title">
+      <TripHeader
+        trip={trip}
+        status={tripStatus(trip, now)}
+        defaultInterval={server.data?.defaultCheckIntervalMinutes}
+      />
+      {trip.lastError && trip.status === "failed" && (
+        <CheckFailure failure={trip.lastError} />
+      )}
+      <div className={styles.columns}>
+        {trip.best ? (
+          <BestPrice option={trip.best} now={now} />
+        ) : (
+          <section className={styles.noPrices}>
+            <h2>{t("noPricesTitle")}</h2>
+            <p>{t("noPricesBody")}</p>
+          </section>
+        )}
+        <section className={styles.card} aria-labelledby="history-title">
+          <h2 id="history-title">{t("historyTitle")}</h2>
+          {partial ? (
+            <Skeleton className={styles.chartSkeleton} />
+          ) : (
+            <PriceChart
+              points={history.map(({ checkedAt, price }) => ({
+                at: new Date(checkedAt),
+                amountMinor: price.amount,
+              }))}
+              currency={trip.currency}
+            />
+          )}
+        </section>
+      </div>
+      {!partial && cheapest.length > 0 && (
+        <Options options={cheapest} now={now} />
+      )}
+      <TripChecks
+        trip={trip}
+        priceSource={server.data?.priceSource ?? true}
+        checkNowGap={server.data?.checkNowGapMinutes}
+        now={now}
+      />
+    </article>
+  );
+}
+
+function Options({ options, now }: { options: PriceOption[]; now: number }) {
+  const t = useTranslations("trip");
+  return (
+    <section className={styles.card} aria-labelledby="options-title">
+      <h2 id="options-title">{t("options")}</h2>
+      <ol className={styles.options}>
+        {options.map((option) => (
+          <OptionRow
+            key={`${option.origin}${option.destination}${option.departureDate}${option.returnDate}`}
+            option={option}
+            now={now}
+          />
+        ))}
+      </ol>
+    </section>
+  );
+}

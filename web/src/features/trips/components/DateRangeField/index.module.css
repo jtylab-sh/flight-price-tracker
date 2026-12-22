@@ -1,0 +1,212 @@
+.field {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* The label sits on the outline, as in the TextField. */
+.label {
+  position: absolute;
+  top: -0.5rem;
+  left: var(--space-3);
+  z-index: 1;
+  padding: 0 var(--space-1);
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-height: 3.5rem;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-body-large);
+}
+
+.group[data-hovered] {
+  border-color: var(--md-sys-color-on-surface);
+}
+
+.group[data-focus-within] {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+}
+
+.field:focus-within .label {
+  color: var(--md-sys-color-primary);
+}
+
+.group[data-invalid] {
+  border-color: var(--md-sys-color-error);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-error);
+}
+
+.field[data-invalid] .label,
+.error {
+  color: var(--md-sys-color-error);
+}
+
+.input {
+  display: flex;
+  white-space: nowrap;
+}
+
+.segment {
+  padding: 0 1px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.segment[data-placeholder] {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.segment[data-focused] {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.arrow {
+  display: inline-flex;
+  color: var(--md-sys-color-on-surface-variant);
+  --icon-size: 1.125rem;
+}
+
+.open,
+.nav {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  outline: none;
+}
+
+.nav {
+  margin: 0;
+}
+
+.open[data-hovered],
+.nav[data-hovered] {
+  background: color-mix(
+    in srgb,
+    currentColor var(--md-sys-state-hover),
+    transparent
+  );
+}
+
+.open[data-focus-visible],
+.nav[data-focus-visible] {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.nav[data-disabled] {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.description,
+.error {
+  padding: 0 var(--space-4);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.description {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.field[data-invalid] .description {
+  display: none;
+}
+
+.dialog {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  outline: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month {
+  margin: 0;
+  font: var(--md-sys-typescale-title-small);
+}
+
+.grid {
+  border-collapse: collapse;
+}
+
+.grid th {
+  padding-bottom: var(--space-1);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.grid td {
+  padding: 1px 0;
+}
+
+/* Material 3 date cell; the range between the ends gets a tonal band. */
+.cell {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--md-sys-shape-corner-full);
+  font: var(--md-sys-typescale-body-large);
+  cursor: pointer;
+  outline: none;
+}
+
+.cell[data-outside-month] {
+  visibility: hidden;
+}
+
+.cell[data-hovered] {
+  background: color-mix(
+    in srgb,
+    currentColor var(--md-sys-state-hover),
+    transparent
+  );
+}
+
+.cell[data-selected] {
+  border-radius: 0;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.cell[data-selection-start],
+.cell[data-selection-end] {
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.cell[data-disabled],
+.cell[data-unavailable] {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  cursor: default;
+}
+
+.cell[data-focus-visible] {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}

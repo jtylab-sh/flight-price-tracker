@@ -1,14 +1,31 @@
 // Material Symbols Rounded, weight 400, as SVG path data (see build/svgPath.ts).
 // Add icons here so every component picks them from one place.
+export { default as add } from "@material-symbols/svg-400/rounded/add.svg?path";
+export { default as arrowBack } from "@material-symbols/svg-400/rounded/arrow_back.svg?path";
 export { default as arrowDropDown } from "@material-symbols/svg-400/rounded/arrow_drop_down.svg?path";
+export { default as arrowForward } from "@material-symbols/svg-400/rounded/arrow_forward.svg?path";
+export { default as calendarMonth } from "@material-symbols/svg-400/rounded/calendar_month.svg?path";
 export { default as check } from "@material-symbols/svg-400/rounded/check.svg?path";
+export { default as chevronLeft } from "@material-symbols/svg-400/rounded/chevron_left.svg?path";
+export { default as chevronRight } from "@material-symbols/svg-400/rounded/chevron_right.svg?path";
 export { default as close } from "@material-symbols/svg-400/rounded/close.svg?path";
+export { default as cloudOff } from "@material-symbols/svg-400/rounded/cloud_off.svg?path";
 export { default as darkMode } from "@material-symbols/svg-400/rounded/dark_mode.svg?path";
+export { default as deleteIcon } from "@material-symbols/svg-400/rounded/delete.svg?path";
+export { default as edit } from "@material-symbols/svg-400/rounded/edit.svg?path";
 export { default as error } from "@material-symbols/svg-400/rounded/error.svg?path";
 export { default as flight } from "@material-symbols/svg-400/rounded/flight.svg?path";
+export { default as flightLand } from "@material-symbols/svg-400/rounded/flight_land.svg?path";
+export { default as flightTakeoff } from "@material-symbols/svg-400/rounded/flight_takeoff.svg?path";
 export { default as lightMode } from "@material-symbols/svg-400/rounded/light_mode.svg?path";
 export { default as luggage } from "@material-symbols/svg-400/rounded/luggage.svg?path";
 export { default as luggageFill } from "@material-symbols/svg-400/rounded/luggage-fill.svg?path";
 export { default as myLocation } from "@material-symbols/svg-400/rounded/my_location.svg?path";
+export { default as openInNew } from "@material-symbols/svg-400/rounded/open_in_new.svg?path";
+export { default as pause } from "@material-symbols/svg-400/rounded/pause.svg?path";
+export { default as playArrow } from "@material-symbols/svg-400/rounded/play_arrow.svg?path";
+export { default as refresh } from "@material-symbols/svg-400/rounded/refresh.svg?path";
+export { default as schedule } from "@material-symbols/svg-400/rounded/schedule.svg?path";
 export { default as settings } from "@material-symbols/svg-400/rounded/settings.svg?path";
 export { default as settingsFill } from "@material-symbols/svg-400/rounded/settings-fill.svg?path";
+export { default as sync } from "@material-symbols/svg-400/rounded/sync.svg?path";

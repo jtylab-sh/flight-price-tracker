@@ -10,21 +10,32 @@ import { Navigation } from "../Navigation";
 import { TopBar } from "../TopBar";
 import styles from "./index.module.css";
 
+/** Navigation state that moves the focus to the new page, even on REPLACE. */
+export const focusPageState = { focusPage: true };
+
+function hasFocusRequest(state: unknown): boolean {
+  return typeof state === "object" && state !== null && "focusPage" in state;
+}
+
 /** The app layout: top bar, navigation and the current page. */
 export function Shell() {
   const t = useTranslations("app");
   const main = useRef<HTMLElement>(null);
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const navigationType = useNavigationType();
   const shownPath = useRef(pathname);
 
   // After a navigation, keyboard and screen reader users land on the new page.
-  // Redirects (REPLACE) and the first render keep focus where it is.
+  // Redirects (REPLACE) and the first render keep focus where it is, unless
+  // the navigation asks for it (`focusPageState`), as after saving a form.
+  const asked = hasFocusRequest(location.state as unknown);
   useEffect(() => {
     if (shownPath.current === pathname) return;
     shownPath.current = pathname;
-    if (navigationType !== NavigationType.Replace) main.current?.focus();
-  }, [pathname, navigationType]);
+    if (navigationType !== NavigationType.Replace || asked)
+      main.current?.focus();
+  }, [pathname, navigationType, asked]);
 
   return (
     <div className={styles.shell}>

@@ -187,9 +187,11 @@ Every screen is taken in light and dark, English and Italian, on a desktop
 (1280 by 800) and a phone (390 by 844), named
 `<screen>.<theme>.<language>.<device>.png`, for example
 `trips-empty.dark.it.phone.png`. Light, English, desktop also gets a
-full-page picture, `<screen>.light.en.desktop.full.png`. Pictures are the
-same every run: fixed size, time zone, clock and reduced motion, taken once
-requests and the web font have finished loading.
+full-page picture, `<screen>.light.en.desktop.full.png`. Pictures are
+taken at a fixed size and time zone, with reduced motion, from the top of
+the page, once requests and the web font have finished loading. The page's
+clock stands still at the start of the run, and the trip's dates are a fixed
+number of days after it, so only the dates shown change from run to run.
 
 When something breaks, the run fails and uploads a `failure` artifact with
 the server log and a Playwright trace of the browser context that failed;
@@ -205,16 +207,23 @@ screen:
 { name: "trip-new", path: "/trips/new", stage: "signed-in" },
 ```
 
-`stage` says when it is taken: `first-run` (no account yet), `signed-out` or
-`signed-in`. The page must have an `h1`, and the capture fails if the app
+`stage` says when it is taken: `first-run` (no account yet), `signed-out`,
+`signed-in` (no trips yet) or `with-trip` (after the capture adds the Madeira
+trip, id 1, through the Add trip page). A shot can also `prepare` the page
+before the picture, in the language of each variant, as `trip-new` does to
+fill in the form. The page must have an `h1`, and the capture fails if the app
 redirects away from `path`. The `web` workflow typechecks the script on
 every pull request; run the screenshot workflow on the branch to see the
 pictures.
 
-Screens that need data will get it without the real price API: the job will
-start a small fake price source and point the server at it (a setting the
-trips pull request adds). Shots sign in first and can create trips through
-the page itself.
+Prices come from `screenshots/fake-travelpayouts.ts`, a stand-in for the
+Travelpayouts API that the job starts on the runner and points the server
+at, with a fake token: the real API is never called. Its answers are the
+real sample in `screenshots/fixtures/` moved to the asked route and days,
+the same for the same days. Once the first check has found prices, the
+capture runs `screenshots/history.sql` on the server's database: the page's
+clock stands still while the server's runs on, so it moves that check to the
+page's clock and adds four days of earlier checks for the chart.
 
 Pictures for the README are committed by hand, from a downloaded
 `screenshots` artifact, to `docs/images/`.

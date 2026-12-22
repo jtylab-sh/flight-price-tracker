@@ -1,0 +1,45 @@
+import { Link } from "react-router";
+import { useTranslations } from "use-intl";
+import { useFormat } from "../../../../app/i18n/useFormat";
+import { Icon } from "../../../../ui/Icon";
+import { arrowBack } from "../../../../ui/icons";
+import type { Trip, TripStatus } from "../../trips";
+import { useTripText } from "../../useTripText";
+import { TripState } from "../TripState";
+import styles from "./index.module.css";
+
+interface Props {
+  trip: Trip;
+  status: TripStatus;
+  /** Undefined while the server's settings load. */
+  defaultInterval: number | undefined;
+}
+
+/** A trip page's title and the facts of its search. */
+export function TripHeader({ trip, status, defaultInterval }: Props) {
+  const t = useTranslations("trip");
+  const text = useTripText();
+  const format = useFormat();
+  const route = text.route(trip.origins, trip.destinations);
+  const interval = trip.checkIntervalMinutes ?? defaultInterval;
+  return (
+    <header className={styles.header}>
+      <Link to="/trips" className={styles.back}>
+        <Icon path={arrowBack} />
+        {t("back")}
+      </Link>
+      <div className={styles.title}>
+        <h1 id="trip-title">{trip.name ?? route}</h1>
+        <TripState status={status} />
+      </div>
+      <ul className={styles.facts}>
+        {trip.name && <li>{route}</li>}
+        <li>{text.window(trip.earliestDeparture, trip.latestReturn)}</li>
+        <li>{text.length(trip.minStayDays, trip.maxStayDays)}</li>
+        {interval !== undefined && (
+          <li>{t("every", { duration: format.duration(interval, "long") })}</li>
+        )}
+      </ul>
+    </header>
+  );
+}

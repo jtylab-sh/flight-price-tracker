@@ -1,0 +1,36 @@
+.state {
+  --icon-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: max-content;
+  height: 1.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.state[data-status="checking"] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.state[data-status="failed"] {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .state[data-status="checking"] svg {
+    animation: spin 1.5s linear infinite;
+  }
+}
+
+/* The sync arrows turn the other way round. */
+@keyframes spin {
+  to {
+    transform: rotate(-360deg);
+  }
+}

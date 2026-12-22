@@ -1,7 +1,15 @@
 import { Button as AriaButton, type ButtonProps } from "react-aria-components";
 import styles from "./index.module.css";
 
-/** Material 3 filled button. */
-export function Button(props: Omit<ButtonProps, "className">) {
-  return <AriaButton {...props} className={styles.button} />;
+export type ButtonVariant = "filled" | "tonal" | "text" | "danger";
+
+interface Props extends Omit<ButtonProps, "className"> {
+  variant?: ButtonVariant;
+}
+
+/** Material 3 common button: filled by default. */
+export function Button({ variant = "filled", ...props }: Props) {
+  return (
+    <AriaButton {...props} className={styles.button} data-variant={variant} />
+  );
 }

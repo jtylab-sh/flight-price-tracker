@@ -14,6 +14,8 @@ interface Props {
   onChange: (codes: string[]) => void;
   /** Offer "Use my location", for origins. */
   withLocation?: boolean;
+  /** Why the picked airports are not accepted. */
+  error?: string | null;
 }
 
 /**
@@ -25,6 +27,7 @@ export function AirportPicker({
   value,
   onChange,
   withLocation = false,
+  error = null,
 }: Props) {
   const t = useTranslations("airports");
   const { data, isError, refetch } = useAirports();
@@ -40,6 +43,7 @@ export function AirportPicker({
         data={data}
         exclude={value}
         inputRef={input}
+        error={error}
         onAdd={(code) => {
           add([code]);
         }}

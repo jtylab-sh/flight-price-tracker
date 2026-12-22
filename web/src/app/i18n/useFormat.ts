@@ -2,6 +2,7 @@ import {
   formatDate,
   formatDateRange,
   formatDistance,
+  formatDuration,
   formatList,
   formatPrice,
   formatRegion,
@@ -29,6 +30,7 @@ export function useFormat() {
     list: bind(formatList, language),
     plural: bind(pluralCategory, language),
     distance: bind(formatDistance, language),
+    duration: bind(formatDuration, language),
     region: bind(formatRegion, language),
   };
 }

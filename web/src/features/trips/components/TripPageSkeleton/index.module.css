@@ -1,0 +1,31 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.title {
+  width: 14rem;
+  height: 2.25rem;
+}
+
+.facts {
+  width: 70%;
+  height: 1.25rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: var(--space-4);
+}
+
+.best,
+.chart {
+  height: 15rem;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+}
+
+.options {
+  height: 12rem;
+  border-radius: var(--md-sys-shape-corner-large);
+}

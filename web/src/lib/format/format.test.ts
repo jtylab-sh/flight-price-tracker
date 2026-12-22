@@ -3,9 +3,11 @@ import {
   formatDate,
   formatDateRange,
   formatDistance,
+  formatDuration,
   formatList,
   formatPrice,
   formatRegion,
+  minorPerMajor,
   formatRelativeTime,
   pluralCategory,
 } from ".";
@@ -15,12 +17,25 @@ const plain = (text: string) => text.replace(/\s/gu, " ");
 
 describe("formatPrice", () => {
   it("turns minor units into the currency's major unit", () => {
-    expect(plain(formatPrice("en", 8800, "EUR"))).toBe("€88.00");
+    expect(plain(formatPrice("en", 8850, "EUR"))).toBe("€88.50");
     expect(plain(formatPrice("it", 1234567, "EUR"))).toBe("12.345,67 €");
+  });
+
+  it("drops the decimals of whole amounts", () => {
+    expect(plain(formatPrice("en", 8800, "EUR"))).toBe("€88");
+    expect(plain(formatPrice("it", 8800, "EUR"))).toBe("88 €");
   });
 
   it("knows currencies without minor units", () => {
     expect(formatPrice("en", 12000, "JPY")).toBe("¥12,000");
+    expect(plain(formatPrice("it", 12000, "JPY"))).toBe("12.000 JPY");
+  });
+
+  it("reads minor units as the server stores them, not as Intl counts them", () => {
+    // Intl gives HUF no decimals; the server keeps two.
+    expect(plain(formatPrice("en", 4500000, "HUF"))).toBe("HUF 45,000");
+    expect(minorPerMajor("HUF")).toBe(100);
+    expect(minorPerMajor("KRW")).toBe(1);
   });
 });
 
@@ -41,8 +56,8 @@ describe("dates", () => {
 });
 
 describe("formatRelativeTime", () => {
-  const now = new Date("2026-12-21T12:00:00Z");
-  const at = (seconds: number) => new Date(now.getTime() + seconds * 1000);
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  const at = (seconds: number) => new Date(now + seconds * 1000);
 
   it("picks the largest unit that fits", () => {
     expect(formatRelativeTime("en", at(-5 * 3600), now)).toBe("5 hours ago");
@@ -53,6 +68,20 @@ describe("formatRelativeTime", () => {
   it("uses words where the locale has them", () => {
     expect(formatRelativeTime("en", at(-86400), now)).toBe("yesterday");
     expect(formatRelativeTime("it", at(86400), now)).toBe("domani");
+  });
+});
+
+describe("formatDuration", () => {
+  it("leaves out the parts that are zero", () => {
+    expect(plain(formatDuration("en", 155))).toBe("2 hr, 35 min");
+    expect(plain(formatDuration("it", 155))).toBe("2 h e 35 min");
+    expect(plain(formatDuration("en", 360, "long"))).toBe("6 hours");
+    expect(plain(formatDuration("en", 1440, "long"))).toBe("1 day");
+    expect(plain(formatDuration("it", 45, "long"))).toBe("45 minuti");
+  });
+
+  it("says zero minutes rather than nothing", () => {
+    expect(plain(formatDuration("en", 0))).toBe("0 min");
   });
 });
 

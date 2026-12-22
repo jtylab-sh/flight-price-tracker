@@ -10,6 +10,7 @@ import {
 } from "playwright";
 import { createAdmin, signIn } from "./account.ts";
 import { shots, type Shot, type Stage } from "./shots.ts";
+import { addTrip, backdateChecks, NOW, waitForPrices } from "./trip.ts";
 import {
   contextOptions,
   fileName,
@@ -23,9 +24,6 @@ import {
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:8080";
 const OUT_DIR = process.env.OUT_DIR ?? "out";
 const TRACES_DIR = process.env.TRACES_DIR ?? "traces";
-// What the page's clock says, every run, so relative times and date windows
-// do not change between runs. Data a shot needs is dated relative to it.
-const NOW = new Date("2027-01-11T09:00:00Z");
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
@@ -73,6 +71,11 @@ async function settle(page: Page) {
 async function take(page: Page, shot: Shot, variant: Variant) {
   await page.goto(shot.path);
   await page.getByRole("heading", { level: 1 }).waitFor();
+  await shot.prepare?.(page, variant.language);
+  // Filling a form scrolls; every picture starts at the top of the page.
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
   await settle(page);
   const landed = new URL(page.url()).pathname;
   if (landed !== shot.path) {
@@ -140,6 +143,18 @@ async function main() {
       },
     );
     files.push(...(await captureStage(browser, "signed-in", signedIn)));
+    await inContext(
+      browser,
+      MAIN_VARIANT,
+      "add-trip",
+      async (page) => {
+        await addTrip(page);
+        await waitForPrices(page);
+      },
+      signedIn,
+    );
+    backdateChecks(NOW);
+    files.push(...(await captureStage(browser, "with-trip", signedIn)));
     console.log(`${files.length} pictures in ${OUT_DIR}`);
   } finally {
     await browser.close();

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, unwrap } from ".";
 
-const answer = (status: number, body: unknown) =>
+const answer = (status: number, body: unknown, headers?: HeadersInit) =>
   Promise.resolve({
     data: status < 300 ? body : undefined,
     error: status < 300 ? undefined : body,
-    response: new Response(null, { status }),
+    response: new Response(null, { status, headers }),
   });
 
 describe("unwrap", () => {
@@ -25,5 +25,15 @@ describe("unwrap", () => {
       (e: unknown) => e,
     );
     expect(error).toMatchObject({ status: 502, problem: undefined });
+  });
+
+  it("reads how long to wait from Retry-After", async () => {
+    const problem = { title: "Too Many Requests", status: 429, detail: "wait" };
+    const later = await unwrap(
+      answer(429, problem, { "Retry-After": "1800" }),
+    ).catch((e: unknown) => e);
+    expect(later).toMatchObject({ retryAfter: 1800 });
+    const now = await unwrap(answer(429, problem)).catch((e: unknown) => e);
+    expect(now).toMatchObject({ retryAfter: null });
   });
 });

@@ -1,6 +1,11 @@
 // Route code loaders, shared by the router (lazy routes) and the navigation
 // (preload on hover, focus or touch). Each import() is one chunk.
 export const loadTripsPage = () => import("../features/trips/routes/TripsPage");
+export const loadTripPage = () => import("../features/trips/routes/TripPage");
+export const loadNewTripPage = () =>
+  import("../features/trips/routes/NewTripPage");
+export const loadEditTripPage = () =>
+  import("../features/trips/routes/EditTripPage");
 export const loadSettingsPage = () =>
   import("../features/settings/routes/SettingsPage");
 export const loadSignInPage = () =>

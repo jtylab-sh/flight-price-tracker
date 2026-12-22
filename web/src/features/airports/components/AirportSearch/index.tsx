@@ -1,5 +1,11 @@
 import { useState, type Ref } from "react";
-import { ComboBox, Input, Label, ListBox } from "react-aria-components";
+import {
+  ComboBox,
+  FieldError,
+  Input,
+  Label,
+  ListBox,
+} from "react-aria-components";
 import { useTranslations } from "use-intl";
 import { Popover } from "../../../../ui/Popover";
 import type { Airport, AirportData } from "../../airports";
@@ -17,6 +23,8 @@ interface Props {
   exclude: readonly string[];
   onAdd: (code: string) => void;
   inputRef?: Ref<HTMLInputElement>;
+  /** Why the picked airports are not accepted, shown under the field. */
+  error?: string | null;
 }
 
 /** The text field of the picker: each pick adds an airport and clears it. */
@@ -26,6 +34,7 @@ export function AirportSearch({
   exclude,
   onAdd,
   inputRef,
+  error = null,
 }: Props) {
   const t = useTranslations("airports");
   const [query, setQuery] = useState("");
@@ -50,6 +59,8 @@ export function AirportSearch({
       // Only typed text can fail to match. Empty, the list has nothing to
       // show and closes, also right after a pick clears the text.
       allowsEmptyCollection={query.trim() !== ""}
+      isInvalid={error !== null}
+      validationBehavior="aria"
     >
       <Label className={styles.label}>{label}</Label>
       <Input
@@ -57,6 +68,7 @@ export function AirportSearch({
         className={styles.input}
         placeholder={t("placeholder")}
       />
+      <FieldError className={styles.error}>{error}</FieldError>
       <Popover>
         <ListBox
           className={styles.list}

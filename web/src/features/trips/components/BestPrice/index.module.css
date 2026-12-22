@@ -1,0 +1,69 @@
+.best {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.label {
+  font: var(--md-sys-typescale-label-large);
+}
+
+.amount {
+  color: var(--md-sys-color-on-secondary-container);
+  font: var(--md-sys-typescale-display-medium);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dates {
+  font: var(--md-sys-typescale-title-small);
+}
+
+.legs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.legs dt {
+  --icon-size: 1.125rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 500;
+}
+
+.legs dd {
+  margin: 0;
+}
+
+.book {
+  --icon-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  min-height: 2.5rem;
+  margin-top: var(--space-3);
+  padding: 0 var(--space-5) 0 var(--space-4);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font: var(--md-sys-typescale-label-large);
+  text-decoration: none;
+}
+
+.book:hover {
+  box-shadow: inset 0 0 0 100vmax
+    color-mix(in srgb, currentColor var(--md-sys-state-hover), transparent);
+}
+
+.seen {
+  font: var(--md-sys-typescale-body-small);
+}

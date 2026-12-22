@@ -13,9 +13,13 @@ there are no alerts yet.
   its data in a single SQLite file.
 - Web app shell in English and Italian, with light and dark themes.
 - One account, created on first run, with password sign-in.
-- Trips in the API: one or more origin and destination airports, a date
-  window and a range of trip lengths, for example Milan (MXP, LIN, BGY) to
-  Madeira between 1 January and 28 March, 5 to 7 days.
+- Trips: one or more origin and destination airports, a date window and a
+  range of trip lengths, for example Milan (MXP, LIN, BGY) to Madeira between
+  1 January and 28 March, 5 to 7 days. Add, edit, pause and delete them in
+  the web app; "Use my location" suggests the airports near you.
+- A trip page with the best price now (dates, airports, stops and travel
+  time each way), the cheapest options with their booking links, the price
+  history as a chart, and a "Check now" button.
 - A price checker that checks each trip on an interval (6 hours by default)
   through [Travelpayouts](https://www.travelpayouts.com/), keeps the cheapest
   options and a price history, and reuses answers so trips on the same route

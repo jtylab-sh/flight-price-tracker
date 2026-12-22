@@ -1,9 +1,14 @@
+import type { Page } from "playwright";
+import type { Language } from "../web/src/app/i18n/language.ts";
+import { fillTrip } from "./trip.ts";
+
 /**
  * Where the server is when a shot is taken. The capture runs the stages in
  * this order on one fresh server: first run (no account yet), then the admin
- * is created and the browser is signed out, then it signs in.
+ * is created and the browser is signed out, then it signs in, then it adds
+ * the Madeira trip (id 1) through the Add trip page.
  */
-export type Stage = "first-run" | "signed-out" | "signed-in";
+export type Stage = "first-run" | "signed-out" | "signed-in" | "with-trip";
 
 export interface Shot {
   /** The start of each file name, for example `trips-empty`. */
@@ -11,6 +16,8 @@ export interface Shot {
   /** The page to open. The capture fails if the app redirects elsewhere. */
   path: string;
   stage: Stage;
+  /** What to do on the page before the picture, in the variant's language. */
+  prepare?: (page: Page, language: Language) => Promise<void>;
 }
 
 /**
@@ -22,4 +29,12 @@ export const shots: Shot[] = [
   { name: "sign-in", path: "/sign-in", stage: "signed-out" },
   { name: "trips-empty", path: "/trips", stage: "signed-in" },
   { name: "settings", path: "/settings", stage: "signed-in" },
+  {
+    name: "trip-new",
+    path: "/trips/new",
+    stage: "signed-in",
+    prepare: fillTrip,
+  },
+  { name: "trips", path: "/trips", stage: "with-trip" },
+  { name: "trip", path: "/trips/1", stage: "with-trip" },
 ];

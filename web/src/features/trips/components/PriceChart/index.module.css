@@ -1,0 +1,122 @@
+.figure {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.caption,
+.empty {
+  margin: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+/* Tick labels beside the plot, as wide as the longest amount; dates under it. */
+.chart {
+  --plot-height: 10rem;
+  --tick-line: 1rem;
+
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: var(--space-2);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Spread so each label's middle meets its grid line. */
+.ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: calc(var(--plot-height) + var(--tick-line));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  line-height: var(--tick-line);
+  text-align: end;
+}
+
+.plot {
+  position: relative;
+  height: var(--plot-height);
+  margin-block: calc(var(--tick-line) / 2);
+}
+
+.plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.days {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  margin: var(--space-1) 0 0;
+}
+
+.grid {
+  stroke: var(--md-sys-color-outline-variant);
+  stroke-width: 1;
+}
+
+.area {
+  fill: var(--md-sys-color-primary);
+  fill-opacity: 0.12;
+}
+
+.line {
+  fill: none;
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.low {
+  position: absolute;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--md-sys-color-surface-container-low);
+  border-radius: 50%;
+  background: var(--md-sys-color-tertiary);
+  transform: translate(-50%, -50%);
+}
+
+.toggle {
+  width: max-content;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  color: var(--md-sys-color-primary);
+  font: var(--md-sys-typescale-label-large);
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.table {
+  width: 100%;
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  text-align: start;
+}
+
+.table th {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.table :is(th, td):last-child {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

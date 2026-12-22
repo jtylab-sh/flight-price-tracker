@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { utcDay } from "../../../../lib/dates";
+import {
+  checkTripForm,
+  sameField,
+  type TripField,
+  type TripFormValues,
+  type TripLimits,
+} from "../../form";
+import { useNow } from "../../useNow";
+import { useTripProblemText } from "../../useTripProblemText";
+
+/**
+ * The trip form's values and what to say about each field. Problems show
+ * after the first submit; the server's messages stay until their field
+ * changes.
+ */
+export function useTripForm(
+  initial: TripFormValues,
+  limits: TripLimits,
+  serverErrors: Partial<Record<TripField, string>>,
+  onSubmit: (values: TripFormValues) => void,
+) {
+  const problemText = useTripProblemText(limits);
+  const today = utcDay(useNow());
+  const form = useRef<HTMLFormElement | null>(null);
+  const [values, setValues] = useState(initial);
+  const [submitted, setSubmitted] = useState<TripFormValues | null>(null);
+  const problems = checkTripForm(values, today, limits, initial);
+
+  const errorOf = (field: TripField): string | null => {
+    const fromServer = serverErrors[field];
+    if (submitted && fromServer && sameField(field, values, submitted))
+      return fromServer;
+    return submitted ? problemText(field, problems[field]) : null;
+  };
+
+  // A refusal from the server focuses its first field, as the form's own
+  // problems do: once per sent attempt, not again when only its words change.
+  const [sent, setSent] = useState(0);
+  const focusedFor = useRef(0);
+  const refused = Object.keys(serverErrors).length > 0;
+  useEffect(() => {
+    if (!refused || focusedFor.current === sent) return;
+    focusedFor.current = sent;
+    focusFirstInvalid(form.current);
+  }, [refused, sent]);
+
+  return {
+    values,
+    today,
+    errorOf,
+    change: (change: Partial<TripFormValues>) => {
+      setValues((current) => ({ ...current, ...change }));
+    },
+    /** Sends the values if they pass, else focuses the first invalid field. */
+    submit: (element: HTMLFormElement) => {
+      form.current = element;
+      // Render the errors now, so the first invalid field can take the focus.
+      flushSync(() => {
+        setSubmitted(values);
+      });
+      if (Object.keys(problems).length > 0) {
+        focusFirstInvalid(element);
+        return;
+      }
+      setSent((count) => count + 1);
+      onSubmit(values);
+    },
+  };
+}
+
+function focusFirstInvalid(form: HTMLFormElement | null) {
+  form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+}

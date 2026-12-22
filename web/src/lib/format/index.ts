@@ -3,15 +3,29 @@
  * get them bound to the active language from `useFormat()`.
  */
 
-/** Formats a price kept as an integer in minor units (cents for EUR). */
+/**
+ * Formats a price kept as an integer in minor units (cents for EUR). Whole
+ * amounts drop their zero decimals: €88, but €88.50.
+ */
 export function formatPrice(
   locale: string,
   amountMinor: number,
   currency: string,
 ): string {
-  const format = new Intl.NumberFormat(locale, { style: "currency", currency });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 0;
-  return format.format(amountMinor / 10 ** digits);
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency,
+    trailingZeroDisplay: "stripIfInteger",
+  }).format(amountMinor / minorPerMajor(currency));
+}
+
+/**
+ * Minor units in one major unit, as the server stores prices: 1 for yen and
+ * won, 100 for every other currency (`Currency::minor_digits` in
+ * server/src/money.rs). Not `Intl`'s digits, which say 0 for HUF.
+ */
+export function minorPerMajor(currency: string): number {
+  return ["JPY", "KRW"].includes(currency.toUpperCase()) ? 1 : 100;
 }
 
 export function formatDate(
@@ -44,9 +58,9 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 export function formatRelativeTime(
   locale: string,
   date: Date,
-  now: Date = new Date(),
+  now: number,
 ): string {
-  const seconds = (date.getTime() - now.getTime()) / 1000;
+  const seconds = (date.getTime() - now) / 1000;
   const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   for (const [unit, size] of UNITS) {
     if (Math.abs(seconds) >= size)
@@ -61,6 +75,41 @@ export function formatList(
   type: Intl.ListFormatType = "conjunction",
 ): string {
   return new Intl.ListFormat(locale, { type }).format(items);
+}
+
+const DURATION_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["day", 24 * 60],
+  ["hour", 60],
+  ["minute", 1],
+];
+
+/**
+ * A length of time given in minutes, in days, hours and minutes, leaving out
+ * the zero parts: "2 hr 35 min", or "6 hours" with the long unit display.
+ */
+export function formatDuration(
+  locale: string,
+  minutes: number,
+  unitDisplay: "long" | "short" | "narrow" = "short",
+): string {
+  let rest = Math.max(0, Math.round(minutes));
+  const parts: string[] = [];
+  for (const [unit, size] of DURATION_UNITS) {
+    const count = Math.floor(rest / size);
+    rest -= count * size;
+    if (count > 0 || (unit === "minute" && parts.length === 0))
+      parts.push(
+        new Intl.NumberFormat(locale, {
+          style: "unit",
+          unit,
+          unitDisplay,
+        }).format(count),
+      );
+  }
+  return new Intl.ListFormat(locale, {
+    type: "unit",
+    style: unitDisplay,
+  }).format(parts);
 }
 
 /** "7 km": a distance in whole kilometres, in the locale's unit style. */

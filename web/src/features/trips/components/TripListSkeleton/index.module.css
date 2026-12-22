@@ -1,0 +1,37 @@
+.list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Same box as a TripCard. */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  min-height: 7.5rem;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.title {
+  width: 60%;
+  height: 1.5rem;
+}
+
+.price {
+  grid-row: span 2;
+  width: 4.5rem;
+  height: 2.5rem;
+}
+
+.line {
+  width: 80%;
+  height: 1rem;
+}
+
+.short {
+  grid-column: 1 / -1;
+  width: 40%;
+  height: 1rem;
+}

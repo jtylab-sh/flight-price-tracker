@@ -1,0 +1,41 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 60rem;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.card,
+.noPrices {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.card h2,
+.noPrices h2 {
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.noPrices {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.chartSkeleton {
+  aspect-ratio: 400 / 180;
+}
+
+.options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

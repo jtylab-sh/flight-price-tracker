@@ -10,17 +10,32 @@ export type Problem = Schemas["Problem"];
  */
 export const api = createClient<paths>({ credentials: "include" });
 
-/** Any answer that is not a success. `problem` is the server's JSON problem. */
+/**
+ * Any answer that is not a success. `problem` is the server's JSON problem;
+ * `retryAfter` the seconds its `Retry-After` header asks to wait, if any.
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem | undefined;
+  readonly retryAfter: number | null;
 
-  constructor(status: number, problem: Problem | undefined) {
+  constructor(
+    status: number,
+    problem: Problem | undefined,
+    retryAfter: number | null = null,
+  ) {
     super(problem?.detail ?? `HTTP ${String(status)}`);
     this.name = "ApiError";
     this.status = status;
     this.problem = problem;
+    this.retryAfter = retryAfter;
   }
+}
+
+/** Seconds from a `Retry-After` header; the server sends only seconds. */
+function retryAfter(response: Response): number | null {
+  const seconds = Number(response.headers.get("Retry-After") ?? NaN);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
 function isProblem(body: unknown): body is Problem {
@@ -38,6 +53,10 @@ export async function unwrap<Data>(
 ): Promise<Data> {
   const { data, error, response } = await request;
   if (!response.ok)
-    throw new ApiError(response.status, isProblem(error) ? error : undefined);
+    throw new ApiError(
+      response.status,
+      isProblem(error) ? error : undefined,
+      retryAfter(response),
+    );
   return data as Data;
 }

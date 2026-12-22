@@ -1,7 +1,9 @@
+/* min-width 0: side by side in a grid, fields shrink instead of overflowing. */
 .field {
   position: relative;
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 /* The label sits on the outline, as in the outlined Select. */
@@ -16,6 +18,7 @@
 }
 
 .input {
+  min-width: 0;
   min-height: 3.5rem;
   padding: 0 var(--space-4);
   border: 1px solid var(--md-sys-color-outline);

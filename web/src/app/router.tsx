@@ -1,10 +1,19 @@
 import type { ComponentType } from "react";
 import { createBrowserRouter, redirect } from "react-router";
 import {
+  editTripLoader,
+  newTripLoader,
+  tripLoader,
+  tripsLoader,
+} from "../features/trips/loaders";
+import {
+  loadEditTripPage,
+  loadNewTripPage,
   loadNotFoundPage,
   loadSettingsPage,
   loadSetupPage,
   loadSignInPage,
+  loadTripPage,
   loadTripsPage,
 } from "./routeModules";
 import { handleExpiredSessions } from "./session/expiry";
@@ -48,7 +57,30 @@ export const router = createBrowserRouter([
               { index: true, loader: () => redirect("/trips") },
               {
                 path: "trips",
-                ...page(async () => (await loadTripsPage()).TripsPage),
+                children: [
+                  {
+                    index: true,
+                    loader: tripsLoader,
+                    ...page(async () => (await loadTripsPage()).TripsPage),
+                  },
+                  {
+                    path: "new",
+                    loader: newTripLoader,
+                    ...page(async () => (await loadNewTripPage()).NewTripPage),
+                  },
+                  {
+                    path: ":id",
+                    loader: tripLoader,
+                    ...page(async () => (await loadTripPage()).TripPage),
+                  },
+                  {
+                    path: ":id/edit",
+                    loader: editTripLoader,
+                    ...page(
+                      async () => (await loadEditTripPage()).EditTripPage,
+                    ),
+                  },
+                ],
               },
               {
                 path: "settings",

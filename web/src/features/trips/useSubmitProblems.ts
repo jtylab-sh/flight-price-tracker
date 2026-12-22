@@ -1,0 +1,47 @@
+import { useTranslations } from "use-intl";
+import { ApiError } from "../../api";
+import { serverProblems, type TripField, type TripLimits } from "./form";
+import { useTripProblemText } from "./useTripProblemText";
+
+interface SubmitProblems {
+  /** The server's word on a field, shown next to it. */
+  fieldErrors: Partial<Record<TripField, string>>;
+  /** Anything else, shown above the buttons. */
+  formError: string | null;
+}
+
+const FIELDS_WITH_ERRORS: TripField[] = [
+  "name",
+  "origins",
+  "destinations",
+  "window",
+  "minDays",
+  "maxDays",
+];
+
+/** What to tell the user about a trip the server would not save. */
+export function useSubmitProblems(
+  error: Error | null,
+  limits: (TripLimits & { maxTrips: number }) | undefined,
+): SubmitProblems {
+  const t = useTranslations("tripForm.problems");
+  const problemText = useTripProblemText(limits);
+  if (!error) return { fieldErrors: {}, formError: null };
+  const problem = error instanceof ApiError ? error.problem : undefined;
+  if (problem?.code === "too_many_trips")
+    return {
+      fieldErrors: {},
+      formError: t("too_many_trips", { max: limits?.maxTrips ?? 0 }),
+    };
+  if (!problem?.errors?.length)
+    return { fieldErrors: {}, formError: t("generic") };
+  const problems = serverProblems(problem.errors);
+  const fieldErrors: Partial<Record<TripField, string>> = {};
+  for (const field of FIELDS_WITH_ERRORS)
+    fieldErrors[field] = problemText(field, problems[field]) ?? undefined;
+  // The interval is a choice from the server's list; it has no error slot.
+  return {
+    fieldErrors,
+    formError: problemText("interval", problems.interval),
+  };
+}

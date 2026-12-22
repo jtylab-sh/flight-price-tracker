@@ -112,6 +112,28 @@ React with React Router in data mode, built by Vite into static files with
 `.br` and `.gz` copies beside them. The server sends the precompressed copy
 the browser accepts.
 
+Server data lives in TanStack Query, one module per resource. For trips,
+`features/trips/queries.ts` holds the query keys and the reads; route loaders
+start a page's reads while its code downloads, without waiting for them, so
+the page paints its skeleton or cached data at once. A trip opened from the
+list shows the list's entry until its own answer arrives. Writes stop reads
+in flight, then put the server's answer into both the list and the trip, so
+the two never disagree; a `404` (a trip deleted elsewhere) takes it out of
+both. Refusals (`4xx`) are never retried. While a trip's check is due the app
+reads it again after 5 seconds, then less often the longer the check is late,
+up to once a minute; otherwise it reads it when its next check is due and
+when the window gets the focus back. Reads send the ETag of the last answer
+and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
+come from one clock that ticks every half minute.
+
+The trip form, the date picker, the chart and the airport list load only
+with the pages that use them. Prices are in minor units as the server
+stores them: 1 per yen or won, 100 per unit of any other currency. The form
+checks the server's rules with the limits `GET /api/server` publishes, and words problems by the server's own
+codes, so a refusal (`422` with `errors`, or a `409`/`429` with a `code`) is
+shown in the user's language next to the field it is about. A refused Check
+now says when it will be possible, from `Retry-After`.
+
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,
 `Last-Modified`), so a new deploy shows up on the next page load.
