@@ -3,7 +3,7 @@ use std::{fmt, path::PathBuf};
 use clap::{Parser, Subcommand, ValueEnum};
 use url::Url;
 
-use crate::{alerts::DigestConfig, money::Currency, trips};
+use crate::{alerts::DigestConfig, money::Currency, safety_lists::SafetyListId, trips};
 
 /// Self-hosted flight price tracker.
 ///
@@ -81,6 +81,11 @@ pub struct Config {
     /// Where Ryanair's fare finder is, for tests and proxies.
     #[arg(long, env, default_value = "https://services-api.ryanair.com", value_parser = http_url)]
     pub ryanair_base_url: Url,
+
+    /// Days between two reads of the official air safety lists (0 to 365).
+    /// 0 turns the refresh off: the lists stay as bundled with the release.
+    #[arg(long, env, default_value_t = 7, value_parser = clap::value_parser!(u16).range(0..=365))]
+    pub safety_list_refresh_days: u16,
 
     /// Minutes between price checks of trips that do not set their own (60 to 10080).
     #[arg(
@@ -185,6 +190,9 @@ pub enum Command {
     Healthcheck,
     /// Print the OpenAPI description to stdout.
     Openapi,
+    /// Read an official safety list, check it as a refresh does and print
+    /// it as the bundled copy, `data/safety-lists/<list>.tsv`.
+    SafetyListSeed { list: SafetyListId },
     /// Set a new password for an account and end its sessions. The password
     /// is read from stdin; from a terminal a random one is made and printed.
     ResetPassword { username: String },

@@ -77,6 +77,10 @@
   color: var(--md-sys-color-on-primary);
 }
 
+.input[aria-disabled] + .box {
+  opacity: 0.38;
+}
+
 .input[aria-invalid="true"] + .box {
   border-color: var(--md-sys-color-error);
 }

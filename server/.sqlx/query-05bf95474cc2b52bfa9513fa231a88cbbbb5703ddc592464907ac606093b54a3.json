@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH kept AS (SELECT MIN(price_minor) AS lowest FROM price_history WHERE trip_id = ?1\n            AND (airline IS NULL OR upper(airline) NOT IN (SELECT value FROM json_each(?2))))\n        UPDATE trips SET search_revision = search_revision + 1,\n            next_check_at = CASE WHEN paused THEN next_check_at ELSE MIN(next_check_at, ?3) END,\n            lowest_price = (SELECT lowest FROM kept),\n            quiet_restart = quiet_restart\n                OR ((SELECT lowest FROM kept) IS NULL AND lowest_price IS NOT NULL)\n        WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "05bf95474cc2b52bfa9513fa231a88cbbbb5703ddc592464907ac606093b54a3"
+}

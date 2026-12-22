@@ -1,14 +1,19 @@
-//! A new list of blocked airlines restarts the owner's trips without a word.
+//! A new list of blocked airlines, or a safety list turned on or off,
+//! restarts the owner's trips without a word.
 
 use axum::http::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 use wiremock::MockServer;
 
 use super::{
     new_lows::{ada, check, recorded},
     scalar,
 };
-use crate::testing::{body_json, send};
+use crate::{
+    checker::save,
+    dates,
+    testing::{body_json, send},
+};
 
 const BLOCKED: &str = "/api/me/blocked-airlines";
 
@@ -52,4 +57,47 @@ async fn new_blocked_airlines_restart_trips_quietly() {
     let same = json!({ "airlines": ["W4", "FR"] });
     send(&app, "PUT", BLOCKED, &ada, same).await;
     assert_eq!(scalar(&db, "SELECT search_revision FROM trips").await, 1);
+}
+
+#[tokio::test]
+async fn a_safety_list_restarts_trips_when_what_is_left_out_changes() {
+    let apprise = MockServer::start().await;
+    let (app, db, ada, _) = ada(&apprise).await;
+    check(&db, 14_200).await;
+    let revision = || scalar(&db, "SELECT search_revision FROM trips");
+    // An account from before the lists (made in the database): none is on.
+    let before = body_json(send(&app, "GET", BLOCKED, &ada, Value::Null).await).await;
+    let eu = &before["safetyLists"][0];
+    assert_eq!(
+        (eu["id"].as_str(), eu["on"].as_bool()),
+        (Some("eu"), Some(false))
+    );
+    assert!(eu["airlines"].as_u64().unwrap() > 10);
+
+    let on = json!({ "safetyLists": ["eu"] });
+    let saved = body_json(send(&app, "PUT", BLOCKED, &ada, on).await).await;
+    assert_eq!(saved["safetyLists"][0]["on"], true);
+    assert_eq!(revision().await, 1);
+    let trip = save::next_due(&db).await.unwrap().unwrap();
+    let left_out = trip.query(dates::today()).filters.blocked_airlines;
+    assert!(left_out.contains(&"SU".to_owned()) && !left_out.contains(&"FR".to_owned()));
+    // Its first price says nothing.
+    check(&db, 15_000).await;
+    assert!(recorded(&db).await.is_empty());
+
+    // Blocking an airline the list has already left out changes nothing;
+    // the lists, not in the body, stay on.
+    let own = json!({ "airlines": ["SU"] });
+    let saved = body_json(send(&app, "PUT", BLOCKED, &ada, own).await).await;
+    assert_eq!(saved["safetyLists"][0]["on"], true);
+    assert_eq!(revision().await, 1);
+    // Off again: the other listed airlines come back, a new search.
+    let off = json!({ "airlines": ["SU"], "safetyLists": [] });
+    send(&app, "PUT", BLOCKED, &ada, off).await;
+    assert_eq!(revision().await, 2);
+
+    let unknown = json!({ "safetyLists": ["moon"] });
+    let refused = send(&app, "PUT", BLOCKED, &ada, unknown).await;
+    assert!(refused.status().is_client_error());
+    assert_eq!(revision().await, 2);
 }

@@ -141,10 +141,12 @@ way (`maxStops`, 0 to 2), the longest travel time each way, stopovers
 included (`maxTravelMinutes`), and the weekdays it may leave and come back
 on (`departureWeekdays`, `returnWeekdays`, the weekday of the local
 departure date; empty for any). An account may block airlines
-(`users.blocked_airlines`, codes from `data/airlines.tsv`). All of them go
-into the query, so a change is a new search like a change of dates; the
-blocked airlines are added by the checker only (`DueTrip::query`), so an
-edit of the trip compares its own filters.
+(`users.blocked_airlines`, codes from `data/airlines.tsv`) and turn on
+official safety lists (`users.safety_lists`, see below); what it leaves out
+is the union of the two (`safety_lists::left_out`). All of them go into the
+query, so a change is a new search like a change of dates; the blocked
+airlines are added by the checker only (`DueTrip::query`), so an edit of the
+trip compares its own filters.
 
 - **Dates** (`fit.rs`): the weekdays narrow the dates a source is asked
   for (`Query::fits_dates`). When no date pair in the window fits the stay
@@ -194,8 +196,10 @@ edit of the trip compares its own filters.
     search the path needs; otherwise SerpApi is skipped for the cap. Dates
     alone do not make an answer: a path cut short by a cap reports it. Filters are part of the cache key, after the
     old key, so trips without filters share the cache as before.
-- **Blocked airlines** (`trips/blocked.rs`): a new list restarts every trip
-  of the account that is not over, in one transaction, with the reset of a
+- **Blocked airlines** (`trips/blocked/`): when what the account leaves out
+  changes (its own list or a safety list turned on or off; blocking an
+  airline a list already leaves out changes nothing), every trip
+  of the account that is not over restarts, in one transaction, with the reset of a
   new search (`store::start_over`). Unpaused trips are due at once through
   the checker's schedule; the account's immediate checks ("Check now") are
   not spent. It is quiet: `trips.quiet_restart` is set on trips that had a
@@ -203,6 +207,39 @@ edit of the trip compares its own filters.
   flag is cleared by the first price saved or by an edit of the trip's
   search. A blocked code a release drops from `data/airlines.tsv` stays
   valid in that account's list, answered without a name.
+- **Safety lists** (`safety_lists/`): official lists of airlines banned
+  on safety grounds, one row each in the `safety_lists` table (date, sheet
+  counts, airlines as JSON: IATA code, name as the list prints it, state).
+  A new database starts from the copy bundled as
+  `data/safety-lists/<id>.tsv`; a newer release's copy replaces an older
+  stored list. A background task (`refresh.rs`) reads the official page and
+  Excel file every `SAFETY_LIST_REFRESH_DAYS`; nothing of it reaches the
+  table except through `validate.rs`, which returns a checked list or the
+  check that failed (`Rejection`). A rejected refresh leaves the list as it
+  was and records `failed_at` and `failure`; the API shows `failingSince`.
+  The checker reads the listed codes in `next_due`, so a refreshed list
+  applies from each trip's next check. A list that adds airlines (a
+  refresh, or a newer bundled copy at start: both go through
+  `store::replace`) makes, in the same transaction, the trips of accounts
+  with the list on that have one of them in `price_history.airline` (the
+  airline of each check's best option) or in `trip_options` forget them
+  (`trips::forget_airlines`): their options go, the lowest price becomes
+  the lowest of the history not set by them (none left: a quiet start),
+  and no history point is ever deleted. History rows from before that
+  column, and a lowest price whose points were pruned, have no airline to
+  trace, so for those only the kept options tell. An airline that leaves
+  the list changes nothing. The refresh records
+  `attempted_at` before downloading, so one that ends the process is not
+  repeated at every start. Only the EU Air
+  Safety List (Annex A, airlines banned outright) for now. A list is turned
+  on per account (`users.safety_lists`, keys joined by commas): on for the
+  account made at setup, off for accounts from before the lists, so an
+  upgrade changes nobody's prices. A new list is a seed file, a variant of
+  `SafetyListId` with its two `match` arms and an `Official` (page, sheet,
+  header texts, landmarks), and its EN and IT names in the web catalogs. Limits: an airline without an IATA code never shows up in
+  prices, so it is not needed; a country banned as a whole can have
+  airlines the list does not name; and a ticket with changes can include an
+  airline its source does not name.
   `GET /api/airlines` lists the airlines to choose from, cached a day with
   an ETag, since the list changes only with a release.
 - **Passengers** (`passengers`, 1 to 9, default 1) are not part of the search:

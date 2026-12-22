@@ -3,7 +3,7 @@ use sqlx::SqlitePool;
 use utoipa::ToSchema;
 
 use super::password;
-use crate::error::AppError;
+use crate::{error::AppError, safety_lists};
 
 const MAX_USERNAME_LENGTH: usize = 64;
 
@@ -71,24 +71,26 @@ pub async fn any_exists(db: &SqlitePool) -> Result<bool, AppError> {
     )
 }
 
-/// Creates the first account as admin. `None` when an account already
-/// exists: the check and the insert are one statement, so two concurrent
-/// setups cannot both succeed.
+/// Creates the first account as admin, leaving out the airlines of every
+/// safety list. `None` when an account already exists: the check and the
+/// insert are one statement, so two concurrent setups cannot both succeed.
 pub async fn create_first_admin(
     db: &SqlitePool,
     username: &str,
     password_hash: &str,
     locale: Locale,
 ) -> Result<Option<User>, AppError> {
+    let all_lists = safety_lists::joined(&safety_lists::SafetyListId::ALL);
     Ok(sqlx::query_as!(
         User,
-        r#"INSERT INTO users (username, password_hash, is_admin, locale)
-        SELECT ?1, ?2, TRUE, ?3 WHERE NOT EXISTS (SELECT 1 FROM users)
+        r#"INSERT INTO users (username, password_hash, is_admin, locale, safety_lists)
+        SELECT ?1, ?2, TRUE, ?3, ?4 WHERE NOT EXISTS (SELECT 1 FROM users)
         RETURNING id AS "id!", username AS "username!", is_admin AS "is_admin!: bool",
             locale AS "locale!: Locale""#,
         username,
         password_hash,
         locale,
+        all_lists,
     )
     .fetch_optional(db)
     .await?)

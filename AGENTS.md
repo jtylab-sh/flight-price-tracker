@@ -19,10 +19,14 @@ notifies you through Apprise when a new lowest price shows up.
   Italian name from OpenTravelData (CC BY 4.0: keep the attribution in the
   file header and the docs). One file for both sides: the server embeds it at
   compile time, the web app loads it as a lazy chunk. Refresh it with
-  `node scripts/update-airports.mjs` and commit the result.
-- `data/airlines.tsv`: the name of each IATA airline code in use, from
-  OpenTravelData (same license and attribution). Server only, embedded at
-  compile time. Refresh it with `node scripts/update-airlines.mjs`.
+  `node scripts/update-airports.ts` and commit the result.
+- `data/airlines.tsv`: the name of each IATA airline code in use and its
+  holder's ICAO designator, from OpenTravelData (same license and
+  attribution). Server only, embedded at compile time. Refresh it with
+  `node scripts/update-airlines.ts`.
+- `scripts/`: the data scripts, TypeScript run by Node directly (no build
+  step), typechecked in the `web` workflow. The commit hook in `.githooks/`
+  stays POSIX sh, so it works without Node.
 - `compose.yaml`, `Dockerfile`: how people run it.
 - `docs/`: development, architecture, configuration and the API
   (`docs/openapi.json`, generated from the server).

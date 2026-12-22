@@ -1,4 +1,4 @@
-{"sources":["OurAirports, https://ourairports.com/data/ (public domain)","OpenTravelData, https://github.com/opentraveldata/opentraveldata (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/): served city, its IATA code and Italian name; selected and merged by scripts/update-airports.mjs"],"fields":["code","name","city","cityIt","cityCode","country","latitude","longitude","size","keywords"],"note":"cityCode is empty when it equals code","airports":[
+{"sources":["OurAirports, https://ourairports.com/data/ (public domain)","OpenTravelData, https://github.com/opentraveldata/opentraveldata (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/): served city, its IATA code and Italian name; selected and merged by scripts/update-airports.ts"],"fields":["code","name","city","cityIt","cityCode","country","latitude","longitude","size","keywords"],"note":"cityCode is empty when it equals code","airports":[
 ["AAA","Anaa Airport","Anaa","","","PF",-17.35,-145.51,"medium",""],
 ["AAC","El Arish International Airport","Arīsh","Al-Arish","","EG",31.06,33.83,"large",""],
 ["AAE","Annaba Rabah Bitat Airport","Annaba","","","DZ",36.83,7.81,"large","Les Salines El Mellah Annabah"],
@@ -789,7 +789,7 @@
 ["DIU","Diu Airport","Diu","","","IN",20.71,70.92,"small","VA1P"],
 ["DIY","Diyarbakır Airport","Diyarbakır","","","TR",37.89,40.2,"medium",""],
 ["DJB","Sultan Thaha Airport","Jambi City","","","ID",-1.64,103.65,"small","WIPA Palmerah"],
-["DJE","Djerba Zarzis International Airport","Djerba Island","Isola di Gérba","","TN",33.87,10.78,"large",""],
+["DJE","Djerba Zarzis International Airport","Djerba Island","Isola di Gérba","","TN",33.88,10.78,"large",""],
 ["DJG","Tiska Djanet Airport","Djanet","","","DZ",24.29,9.46,"large","Cheikh Amoud Ben el Mokhtar Inedbirene"],
 ["DJJ","Dortheys Hiyo Eluay International Airport","Sentani","","","ID",-2.58,140.52,"large","Bandar Udara Internasional Hollandia Jayapura"],
 ["DJT","President Donald J. Trump International Airport","West Palm Beach","","PBI","US",26.68,-80.1,"large","KPBI MFW South Florida"],

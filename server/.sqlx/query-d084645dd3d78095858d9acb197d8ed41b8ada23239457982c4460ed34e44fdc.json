@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE users SET blocked_airlines = ?2, safety_lists = ?3 WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "d084645dd3d78095858d9acb197d8ed41b8ada23239457982c4460ed34e44fdc"
+}

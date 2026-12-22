@@ -29,20 +29,29 @@ pub fn client() -> Result<Client, BoxError> {
 }
 
 /// The body, up to `MAX_BODY_BYTES`.
-pub async fn read_body(source: Source, mut response: Response) -> Result<Vec<u8>, FetchError> {
-    let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
+pub async fn read_body(source: Source, response: Response) -> Result<Vec<u8>, FetchError> {
+    let body = read_capped(response, MAX_BODY_BYTES)
         .await
-        .map_err(|error| transport_error(source, error))?
-    {
-        if body.len() + chunk.len() > MAX_BODY_BYTES {
-            let detail = format!("{} answer too large", source.as_str());
-            return Err(FetchError::new(CheckFailure::BadAnswer, detail));
+        .map_err(|error| transport_error(source, error))?;
+    body.ok_or_else(|| {
+        let detail = format!("{} answer too large", source.as_str());
+        FetchError::new(CheckFailure::BadAnswer, detail)
+    })
+}
+
+/// The body, or None when it is longer than `max` bytes: read no further.
+pub async fn read_capped(
+    mut response: Response,
+    max: usize,
+) -> Result<Option<Vec<u8>>, reqwest::Error> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if body.len() + chunk.len() > max {
+            return Ok(None);
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(body)
+    Ok(Some(body))
 }
 
 /// Without the URL: a source's key may be one of its query parameters.

@@ -92,7 +92,7 @@ async fn a_failed_check_keeps_the_old_prices_and_backs_off() {
 
     assert_eq!(checker.step().await, Duration::ZERO);
     assert_eq!(scalar(&db, "SELECT COUNT(*) FROM trip_options").await, 2);
-    let best = "SELECT price_minor FROM price_history";
+    let best = "SELECT price_minor FROM price_history WHERE airline = 'W4'";
     assert_eq!(scalar(&db, best).await, 12_000);
     let next = scalar(&db, "SELECT next_check_at - last_checked_at FROM trips").await;
     assert!((21_600..=21_600 + 1080).contains(&next), "{next}");

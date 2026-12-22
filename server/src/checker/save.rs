@@ -9,7 +9,7 @@ use crate::{
     alerts::{self, AlertKind},
     money::Currency,
     providers::{CheckFailure, Checked, Filters, Query, Weekdays},
-    trips,
+    safety_lists, trips,
 };
 
 /// History points kept per trip, the newest.
@@ -34,6 +34,9 @@ pub struct DueTrip {
     pub passengers: u8,
     /// The owner's blocked airlines, joined by commas.
     pub blocked_airlines: Option<String>,
+    /// The airlines on the safety lists the owner turned on, as stored now,
+    /// joined by commas.
+    pub listed_airlines: Option<String>,
     pub search_revision: i64,
     pub failures: u32,
     pub next_check_at: i64,
@@ -55,7 +58,10 @@ impl DueTrip {
                 max_travel_minutes: self.max_travel_minutes,
                 departure_weekdays: Weekdays(self.departure_weekdays),
                 return_weekdays: Weekdays(self.return_weekdays),
-                blocked_airlines: trips::airline_codes(self.blocked_airlines.as_deref()),
+                blocked_airlines: safety_lists::left_out(
+                    &trips::airline_codes(self.blocked_airlines.as_deref()),
+                    trips::airline_codes(self.listed_airlines.as_deref()),
+                ),
             },
             passengers: self.passengers,
         }
@@ -97,6 +103,10 @@ pub async fn next_due(db: &SqlitePool) -> Result<Option<DueTrip>, sqlx::Error> {
             t.departure_weekdays AS "departure_weekdays!: u8",
             t.return_weekdays AS "return_weekdays!: u8", t.passengers AS "passengers!: u8",
             u.blocked_airlines AS "blocked_airlines?",
+            (SELECT group_concat(json_extract(j.value, '$.code'))
+                FROM safety_lists s, json_each(s.airlines) j
+                WHERE instr(',' || u.safety_lists || ',', ',' || s.id || ',') > 0
+            ) AS "listed_airlines?: String",
             t.search_revision AS "search_revision!", t.failures AS "failures!: u32",
             t.next_check_at AS "next_check_at!"
         FROM trips t JOIN users u ON u.id = t.user_id
@@ -206,8 +216,9 @@ async fn add_history(
     best: i64,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)
-        VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency, airline)
+        VALUES (?1, ?2, ?3, ?4, ?5, (SELECT airline FROM trip_options
+            WHERE trip_id = ?1 AND price_minor = ?4 ORDER BY airline IS NULL LIMIT 1))",
         trip.id,
         trip.user_id,
         now,

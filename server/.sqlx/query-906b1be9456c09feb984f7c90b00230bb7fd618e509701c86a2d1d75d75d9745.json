@@ -1,0 +1,110 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\", list_date AS \"date: Date\", sheet_rows AS \"rows: u32\",\n            designated_rows AS \"designated: u32\", airlines, checked_at, attempted_at,\n            failed_at\n        FROM safety_lists",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "safety_lists",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "date: Date",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "safety_lists",
+            "name": "list_date"
+          }
+        }
+      },
+      {
+        "name": "rows: u32",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "safety_lists",
+            "name": "sheet_rows"
+          }
+        }
+      },
+      {
+        "name": "designated: u32",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "safety_lists",
+            "name": "designated_rows"
+          }
+        }
+      },
+      {
+        "name": "airlines",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "safety_lists",
+            "name": "airlines"
+          }
+        }
+      },
+      {
+        "name": "checked_at",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "safety_lists",
+            "name": "checked_at"
+          }
+        }
+      },
+      {
+        "name": "attempted_at",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "safety_lists",
+            "name": "attempted_at"
+          }
+        }
+      },
+      {
+        "name": "failed_at",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "safety_lists",
+            "name": "failed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "906b1be9456c09feb984f7c90b00230bb7fd618e509701c86a2d1d75d75d9745"
+}

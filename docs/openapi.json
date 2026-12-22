@@ -599,7 +599,7 @@
         "tags": [
           "airlines"
         ],
-        "summary": "The signed-in account's blocked airlines.",
+        "summary": "The signed-in account's blocked airlines and safety lists.",
         "operationId": "read_blocked",
         "parameters": [
           {
@@ -668,7 +668,7 @@
         "tags": [
           "airlines"
         ],
-        "summary": "Replaces the signed-in account's blocked airlines. A different list\nrestarts every trip that is not over, as a new search: its prices go, it\nis due at once unless paused (not counted as an immediate check), and\nits next first price sends no alert.",
+        "summary": "Replaces the signed-in account's blocked airlines, its safety lists, or\nboth. When the airlines left out change (the blocked ones and\nthose on the lists turned on), every trip that is not over restarts, as\na new search: its prices go, it is due at once unless paused (not\ncounted as an immediate check), and its next first price sends no alert.",
         "operationId": "replace_blocked",
         "requestBody": {
           "content": {
@@ -1814,9 +1814,10 @@
       },
       "BlockedAirlines": {
         "type": "object",
-        "description": "The airlines an account never wants. Options flown by them are never\nsaved, shown or alerted on.",
+        "description": "The airlines an account never wants: its own block list and the\nofficial safety lists it turned on. Options flown by them are never\nsaved, shown or alerted on.",
         "required": [
-          "airlines"
+          "airlines",
+          "safetyLists"
         ],
         "properties": {
           "airlines": {
@@ -1824,7 +1825,14 @@
             "items": {
               "$ref": "#/components/schemas/Airline"
             },
-            "description": "Sorted by code."
+            "description": "The account's own, sorted by code."
+          },
+          "safetyLists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SafetyList"
+            },
+            "description": "Every official safety list the server has a copy of."
           }
         }
       },
@@ -2021,17 +2029,27 @@
       },
       "NewBlockedAirlines": {
         "type": "object",
-        "description": "A new list of blocked airlines.",
-        "required": [
-          "airlines"
-        ],
+        "description": "What changes in what an account never wants; what is left out of the\nbody stays as it is.",
         "properties": {
           "airlines": {
-            "type": "array",
+            "type": [
+              "array",
+              "null"
+            ],
             "items": {
               "type": "string"
             },
-            "description": "IATA codes of airlines in `GET /api/airlines`, or already blocked,\nany case; kept upper case, each once. Empty for none."
+            "description": "The new block list: IATA codes of airlines in `GET /api/airlines`,\nor already blocked, any case; kept upper case, each once. Empty for\nnone."
+          },
+          "safetyLists": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SafetyListId"
+            },
+            "description": "The safety lists whose airlines are left out, each once; empty for\nnone."
           }
         },
         "additionalProperties": false
@@ -2428,6 +2446,65 @@
           "scheme_not_allowed",
           "too_many_urls",
           "unknown_airline"
+        ]
+      },
+      "SafetyList": {
+        "type": "object",
+        "description": "An official list of airlines banned on safety grounds, as the server\nlast read it (or as bundled, before its first read). The official list\nis what counts: the copy can be out of date.",
+        "required": [
+          "id",
+          "date",
+          "airlines",
+          "link",
+          "checkedAt",
+          "failingSince",
+          "on"
+        ],
+        "properties": {
+          "airlines": {
+            "type": "integer",
+            "description": "How many of its airlines have an IATA code: the ones left out.\nAirlines without one never show up in prices.",
+            "minimum": 0
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The last read of the official file that was used; null before the\nfirst one, or with the refresh turned off."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The date the official page gives the file the copy was made from."
+          },
+          "failingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when the official file could not be read or did not pass the\nchecks; null when the last read was used. The stored copy still\napplies meanwhile."
+          },
+          "id": {
+            "$ref": "#/components/schemas/SafetyListId"
+          },
+          "link": {
+            "type": "string",
+            "description": "The official page."
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether the account leaves its airlines out."
+          }
+        }
+      },
+      "SafetyListId": {
+        "type": "string",
+        "description": "An official air safety list.",
+        "enum": [
+          "eu"
         ]
       },
       "SendError": {

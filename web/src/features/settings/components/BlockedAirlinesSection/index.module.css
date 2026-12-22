@@ -13,8 +13,8 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
-/* About the height of a row of chips and the search box. */
+/* About the height of a row of chips, the search box and the safety lists. */
 .skeleton {
   width: min(28rem, 100%);
-  height: 6.5rem;
+  height: 16rem;
 }

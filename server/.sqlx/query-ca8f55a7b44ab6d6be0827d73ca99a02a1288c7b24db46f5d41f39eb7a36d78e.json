@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE trips\n            SET next_check_at =\n                CASE WHEN paused THEN next_check_at ELSE MIN(next_check_at, unixepoch()) END\n            WHERE user_id = ?1 AND date(latest_return, -min_stay_days || ' days') >= date('now')\n            RETURNING id AS \"id!\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ca8f55a7b44ab6d6be0827d73ca99a02a1288c7b24db46f5d41f39eb7a36d78e"
+}

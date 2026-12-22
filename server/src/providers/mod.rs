@@ -11,7 +11,8 @@ mod filters;
 mod finish;
 mod fit;
 mod holds;
-mod http;
+// The safety list refresh shares the client.
+pub mod http;
 mod pacing;
 mod pairing;
 mod query;

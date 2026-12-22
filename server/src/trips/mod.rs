@@ -15,6 +15,7 @@ mod validate;
 mod tests;
 
 pub use prices::best as best_prices;
+pub use store::forget_airlines;
 
 use std::{ops::RangeInclusive, time::Duration};
 

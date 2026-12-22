@@ -10,7 +10,8 @@ Read [`AGENTS.md`](../AGENTS.md) first: it has the rules every change follows.
 | `web/` | React web app (Vite, strict TypeScript). |
 | `data/airports.json` | The airport list. The server embeds it, the web app loads it on demand. |
 | `data/airlines.tsv` | Airline names by IATA code. The server embeds it. |
-| `scripts/` | `update-airports.mjs` and `update-airlines.mjs`, which rebuild those two files. |
+| `data/safety-lists/` | The airlines on each official safety list, one file per list. The server embeds them. |
+| `scripts/` | `update-airports.ts` and `update-airlines.ts`, which rebuild those files, and their shared helpers: TypeScript that Node runs directly. |
 | `screenshots/` | The Playwright script that takes pictures of the web app, run in CI. |
 | `docs/` | These docs and `openapi.json`. |
 | `Dockerfile`, `compose.yaml`, `.env.example` | The container image and how people run it. |
@@ -139,7 +140,7 @@ searches it in the browser.
 Refresh it every few months, or when an airport is missing, with plain Node:
 
 ```sh
-node scripts/update-airports.mjs
+node scripts/update-airports.ts
 ```
 
 The script downloads both sources, checks the result (row by row, counts, a
@@ -161,14 +162,16 @@ Sources:
 ## Airline names
 
 `data/airlines.tsv` holds one line per two character IATA airline code in
-use today: the code, a tab, the name. The server embeds it at compile time
-(`server/src/airlines.rs`). It comes from OpenTravelData's
+use today: the code, the name and the ICAO designator of the code's holder
+(empty when it has none), tab separated. The server embeds it at compile
+time (`server/src/airlines.rs`) and maps the safety lists, which name
+airlines by ICAO designator, through it. It comes from OpenTravelData's
 `optd_airlines.csv` (CC BY 4.0, credited in the file header and the README).
 Refresh it when the airport data is refreshed, or when a name is missing or
 wrong:
 
 ```sh
-node scripts/update-airlines.mjs
+node scripts/update-airlines.ts
 ```
 
 The script keeps the airline records (key `air-`, not booking systems or IT
@@ -182,6 +185,55 @@ then the one with more flights, then the most recent holder, then the record
 key. The same source on the same day gives the same file. Commit it; the
 `server` and `image` workflows run again.
 
+## Safety lists
+
+The server keeps each official safety list in the `safety_lists` table and
+refreshes it from the official file itself (what it contacts, how often, the
+checks and how to turn it off: [configuration](configuration.md#safety-lists)).
+`data/safety-lists/<id>.tsv` is the copy bundled with a release: what a new
+database starts with, and what replaces an older stored list. It holds the
+airlines the list bans that have an IATA code (code, name as the list
+prints it, state), sorted by code; the header gives the official page, the
+file's date and the sheet's counts, which the first refresh is held
+against. Today there is one list, `eu`: Annex A of the EU Air Safety List
+(airlines banned outright; Annex B, airlines restricted to some aircraft,
+is not used).
+
+The code is in `server/src/safety_lists/`: `page.rs` finds the file's link
+and date on the page, `sheet.rs` bounds the file and reads the sheet with
+calamine cell by cell, `validate.rs` turns a download into a checked list
+or a `Rejection`, `store.rs` keeps the table, `refresh.rs` runs the downloads.
+Each ICAO designator maps to the IATA code whose holder today has it, as
+`data/airlines.tsv` says; a code reused by another airline is never taken.
+Airlines without an ICAO designator or an IATA code are left out: the
+price sources name airlines by IATA code only. The tests write small Excel
+files and check every rejection; none touches the network.
+
+Refresh the bundled copy before a release when the EU has published a new
+list (two or three times a year), and after refreshing `data/airlines.tsv`:
+
+```sh
+cd server
+cargo run --quiet -- safety-list-seed eu > /tmp/eu.tsv && mv /tmp/eu.tsv ../data/safety-lists/eu.tsv
+```
+
+It downloads the official file and runs the same checks as the server,
+against the bundled copy; a failed check exits with the reason and the old
+file stays. Read the diff before committing it. If one of the
+list's `landmarks` really leaves the list, drop it from `Official` in
+`safety_lists/mod.rs`.
+
+A second list is one more seed file, a variant of `SafetyListId` with its
+two `match` arms and an `Official` (page, sheet, header texts, landmarks;
+a reader of its own if its format is not an Excel sheet like the EU's),
+and its name and link text in both web catalogs (`airlines.listNames`,
+`airlines.listLinks`). Other lists, as checked in
+December 2026: the UK Air Safety List is a gov.uk web page that names
+airlines without ICAO designators and bans some countries as a whole, so
+it cannot be mapped reliably; the US FAA rates countries' aviation
+authorities (IASA), not airlines; ICAO audits states and publishes no list
+of airlines.
+
 ## CI
 
 `server`, `web`, `image` and `secrets` run on pull requests and again on
@@ -191,7 +243,7 @@ pinned by commit, and each job gets only the permissions it needs.
 | Workflow | Runs when | What it does |
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
-| `web` | `web/`, `data/`, `screenshots/` or `docs/openapi.json` changes | Lint, type check (with the screenshot script), tests, build, size budgets. |
+| `web` | `web/`, `data/`, `screenshots/`, `scripts/` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets. |
 | `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`). `main`: also `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |

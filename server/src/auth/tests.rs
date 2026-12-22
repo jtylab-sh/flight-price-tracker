@@ -54,6 +54,12 @@ async fn setup_needs_the_code_and_works_exactly_once() {
     let signed_in = status(&app, &session_cookie(&first)).await;
     let admin = json!({ "id": 1, "username": "Ada", "isAdmin": true, "locale": "it" });
     assert_eq!(signed_in, json!({ "setupRequired": false, "user": admin }));
+    // A new account leaves out the airlines of every safety list.
+    let path = "/api/me/blocked-airlines";
+    let blocked = send(&app, "GET", path, &session_cookie(&first), Value::Null).await;
+    let lists = &body_json(blocked).await["safetyLists"];
+    assert_eq!(lists[0]["id"], "eu");
+    assert_eq!(lists[0]["on"], true);
 
     assert_eq!(set_up(&app, &code).await.status(), StatusCode::CONFLICT);
     let signed_out = json!({ "setupRequired": false, "user": null });

@@ -258,6 +258,17 @@
     "unknown_airline": "Il server non conosce questa compagnia.",
     "saveFailed": "Non è stato possibile salvare la modifica. Riprova.",
     "loadError": "Non è stato possibile caricare le compagnie bloccate.",
+    "lists": "Elenchi ufficiali per la sicurezza aerea",
+    "listsHint": "Esclude anche tutte le compagnie di un elenco. Il server ne tiene una copia letta dall'elenco ufficiale, che può restare indietro: conta l'elenco ufficiale. Un paese bandito per intero può avere compagnie che l'elenco non nomina.",
+    "listCount": "Copre {count, plural, one {una compagnia} other {# compagnie}} con un codice di volo a due lettere; data dell'elenco: {date}.",
+    "listChecked": "Ultima lettura: {date}.",
+    "listFailing": "Dal {date} non è stato possibile leggere l'elenco ufficiale; resta valida la copia salvata.",
+    "listNames": {
+      "eu": "Compagnie bandite dall'UE"
+    },
+    "listLinks": {
+      "eu": "Elenco UE per la sicurezza aerea, pagina ufficiale (si apre in una nuova scheda)"
+    },
     "retry": "Riprova"
   },
   "sources": {

@@ -1,21 +1,35 @@
 //! Airline names by IATA code from `data/airlines.tsv`, embedded at compile
-//! time. Refresh it with `scripts/update-airlines.mjs`. The file is sorted by
-//! code, so a lookup is a binary search.
+//! time, with the ICAO designator of each code's holder. Refresh it with
+//! `scripts/update-airlines.ts`. The file is sorted by code, so a lookup is
+//! a binary search.
 
 use std::sync::LazyLock;
 
 const DATA: &str = include_str!("../../data/airlines.tsv");
 
-/// `(code, name)` pairs, sorted by code. `#` lines are the file's header.
-static AIRLINES: LazyLock<Vec<(&str, &str)>> = LazyLock::new(|| {
+/// An airline in service: the holder of an IATA code today.
+pub struct Airline {
+    pub code: &'static str,
+    pub name: &'static str,
+    /// Empty when the holder has none.
+    pub icao: &'static str,
+}
+
+/// Sorted by code. `#` lines are the file's header.
+static AIRLINES: LazyLock<Vec<Airline>> = LazyLock::new(|| {
     DATA.lines()
         .filter(|line| !line.starts_with('#'))
-        .filter_map(|line| line.split_once('\t'))
+        .filter_map(|line| {
+            let mut cells = line.split('\t');
+            let (code, name) = (cells.next()?, cells.next()?);
+            let icao = cells.next().unwrap_or_default();
+            Some(Airline { code, name, icao })
+        })
         .collect()
 });
 
-/// Every airline in service, `(code, name)`, sorted by code.
-pub fn all() -> &'static [(&'static str, &'static str)] {
+/// Every airline in service, sorted by code.
+pub fn all() -> &'static [Airline] {
     &AIRLINES
 }
 
@@ -24,9 +38,17 @@ pub fn all() -> &'static [(&'static str, &'static str)] {
 pub fn name(code: &str) -> Option<&'static str> {
     let airlines = &*AIRLINES;
     airlines
-        .binary_search_by(|&(known, _)| known.cmp(code))
+        .binary_search_by(|airline| airline.code.cmp(code))
         .ok()
-        .map(|index| airlines[index].1)
+        .map(|index| airlines[index].name)
+}
+
+/// The IATA codes whose holder today has this ICAO designator.
+pub fn codes_of(icao: &str) -> impl Iterator<Item = &'static str> {
+    AIRLINES
+        .iter()
+        .filter(move |airline| !icao.is_empty() && airline.icao == icao)
+        .map(|airline| airline.code)
 }
 
 #[cfg(test)]
@@ -48,8 +70,15 @@ mod tests {
     }
 
     #[test]
+    fn icao_designators_lead_to_their_current_holder() {
+        assert_eq!(codes_of("RYR").collect::<Vec<_>>(), ["FR"]);
+        assert_eq!(codes_of("AFL").collect::<Vec<_>>(), ["SU"]);
+        assert_eq!(codes_of("").count(), 0);
+    }
+
+    #[test]
     fn the_table_is_sorted_by_code() {
         assert!(AIRLINES.len() > 500);
-        assert!(AIRLINES.windows(2).all(|pair| pair[0].0 < pair[1].0));
+        assert!(AIRLINES.windows(2).all(|pair| pair[0].code < pair[1].code));
     }
 }

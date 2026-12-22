@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT blocked_airlines AS \"airlines?\", safety_lists AS \"lists?\"\n        FROM users WHERE id = ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "airlines?",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "blocked_airlines"
+          }
+        }
+      },
+      {
+        "name": "lists?",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "safety_lists"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "beb8e7835ec1b3571f84eac11137032af8a3d620d51c8d0f1db7dbe70e401efe"
+}

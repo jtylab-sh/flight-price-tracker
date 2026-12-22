@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api";
-import { airlineOption, matchAirlines, saveFailure } from "./airlines";
+import {
+  airlineOption,
+  listHint,
+  matchAirlines,
+  saveFailure,
+  shownLists,
+  type SafetyList,
+} from "./airlines";
 
 const airlines = [
   { code: "D8", name: "Norwegian" },
@@ -58,5 +65,57 @@ describe("blocked airlines", () => {
     });
     expect(saveFailure(refused)).toBe("unknown_airline");
     expect(saveFailure(new Error("offline"))).toBe("saveFailed");
+  });
+});
+
+describe("shownLists", () => {
+  const eu: SafetyList = {
+    id: "eu",
+    date: "2026-12-11",
+    airlines: 53,
+    link: "https://example.com/eu",
+    checkedAt: null,
+    failingSince: null,
+    on: false,
+  };
+  const on = (saving?: Parameters<typeof shownLists>[1]) =>
+    shownLists([eu], saving).map((list) => list.on);
+
+  it("shows the saved choice, unless a save under way changes the lists", () => {
+    expect(on()).toEqual([false]);
+    expect(on({ airlines: ["FR"] })).toEqual([false]);
+    expect(on({ safetyLists: ["eu"] })).toEqual([true]);
+    expect(shownLists([{ ...eu, on: true }], { safetyLists: [] })[0]?.on).toBe(
+      false,
+    );
+  });
+});
+
+describe("listHint", () => {
+  const eu: SafetyList = {
+    id: "eu",
+    date: "2026-12-11",
+    airlines: 53,
+    link: "https://example.com/eu",
+    checkedAt: null,
+    failingSince: null,
+    on: true,
+  };
+
+  it("says the count and date, then when it was read and since when it fails", () => {
+    expect(listHint(eu).map(({ key }) => key)).toEqual(["listCount"]);
+    const hint = listHint({
+      ...eu,
+      checkedAt: "2026-12-15T08:00:00Z",
+      failingSince: "2026-12-22T08:00:00Z",
+    });
+    expect(hint.map(({ key }) => key)).toEqual([
+      "listCount",
+      "listChecked",
+      "listFailing",
+    ]);
+    expect(hint[0]).toMatchObject({ count: 53 });
+    expect(hint[0]?.date.getDate()).toBe(11);
+    expect(hint[2]?.date.toISOString()).toBe("2026-12-22T08:00:00.000Z");
   });
 });

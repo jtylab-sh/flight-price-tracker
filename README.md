@@ -26,7 +26,10 @@ destinations, more accounts with passkeys, and access for AI agents.
 - **Filters**: the most stops, the longest travel time each way, the
   weekdays to leave and come back on, and how many people travel (prices
   per person, with about what the party pays). Settings keeps a list of
-  airlines you never want, for every trip.
+  airlines you never want, for every trip, and can leave out every airline
+  on an official safety list (the EU Air Safety List). The lists are on for
+  the account made at setup on a new install; an upgraded install keeps them
+  off until they are turned on in Settings.
 - **Trips you control**: edit, pause, resume or delete a trip at any time.
 - **Best price and history**: each trip shows the cheapest options with
   their dates, flights, stops and travel time, a booking link, and a chart of
@@ -225,6 +228,7 @@ ones:
 | `CHECK_INTERVAL_MINUTES` | `360` | Minutes between checks of trips that do not choose their own interval. |
 | `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps. |
 | `DEFAULT_CURRENCY` | `EUR` | Currency of new trips. |
+| `SAFETY_LIST_REFRESH_DAYS` | `7` | Days between reads of the EU Air Safety List from the European Commission's site; `0` for never. |
 | `APPRISE_URL` | `http://apprise:8000` in `compose.yaml` | The Apprise API that sends alerts. Empty: no alerts. |
 | `PUBLIC_URL` | none | The address people open; alerts link to trips only when it is set. |
 | `DIGEST_WEEKDAY`, `DIGEST_HOUR` | `monday`, `8` | When the weekly summary goes out, in the server's time zone (`TZ`, for example `Europe/Rome`; UTC by default). |
@@ -255,8 +259,13 @@ people and coding agents alike. Security issues:
 Airport data comes from [OurAirports](https://ourairports.com/data/) (public
 domain) and [OpenTravelData](https://github.com/opentraveldata/opentraveldata)
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), selected and
-merged by `scripts/update-airports.mjs`. Airline names come from
-OpenTravelData too, selected by `scripts/update-airlines.mjs`.
+merged by `scripts/update-airports.ts`. Airline names come from
+OpenTravelData too, selected by `scripts/update-airlines.ts`. The EU Air
+Safety List comes from the
+[European Commission](https://transport.ec.europa.eu/transport-themes/eu-air-safety-list_en),
+read by the server from the Commission's site (see
+[Safety lists](docs/configuration.md#safety-lists)); the version in the
+Official Journal of the European Union is the only authentic one.
 
 ## License
 

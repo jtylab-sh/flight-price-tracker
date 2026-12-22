@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!\" FROM trips\n            WHERE date(latest_return, -min_stay_days || ' days') >= date(?3, 'unixepoch')\n                AND user_id IN (SELECT id FROM users\n                    WHERE instr(',' || safety_lists || ',', ',' || ?1 || ',') > 0)\n                AND (id IN (SELECT trip_id FROM price_history\n                        WHERE upper(airline) IN (SELECT value FROM json_each(?2)))\n                    OR id IN (SELECT trip_id FROM trip_options\n                        WHERE upper(airline) IN (SELECT value FROM json_each(?2))))",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6013fb47ce1796310f21e66c16b84fcd2faebd3e0037d9165da95837ddfee417"
+}

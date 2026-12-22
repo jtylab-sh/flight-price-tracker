@@ -11,6 +11,7 @@ mod healthcheck;
 mod http;
 mod money;
 mod providers;
+mod safety_lists;
 mod server;
 mod state;
 mod telemetry;
@@ -35,6 +36,9 @@ async fn main() -> Result<ExitCode, BoxError> {
         None => server::serve(&config).await,
         Some(Command::Healthcheck) => healthcheck::check(config.port).await,
         Some(Command::Openapi) => http::write_spec(std::io::stdout().lock()),
+        Some(Command::SafetyListSeed { list }) => {
+            safety_lists::write_seed(list, std::io::stdout().lock()).await
+        }
         Some(Command::ResetPassword { username }) => {
             auth::reset_password(&config.database_url, &username).await
         }

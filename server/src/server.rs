@@ -1,4 +1,4 @@
-use std::net::Ipv4Addr;
+use std::{net::Ipv4Addr, time::Duration};
 
 use tokio::{
     net::TcpListener,
@@ -16,12 +16,13 @@ use crate::{
     error::BoxError,
     http,
     providers::{self, Engine},
+    safety_lists,
     state::AppState,
     trips::TripSettings,
 };
 
 /// Runs the HTTP server and the price checker until SIGTERM or Ctrl-C, then
-/// lets open requests finish and stops the checker.
+/// lets open requests finish and stops the checker and the safety list refresh.
 pub async fn serve(config: &Config) -> Result<(), BoxError> {
     let schedule = config.digest.schedule()?;
     let airports = airports::init()?;
@@ -54,6 +55,16 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
         let engine = Engine::new(setup.providers, db.clone());
         Some(checker::spawn(engine, &state, stopped))
     };
+    let refresh = match config.safety_list_refresh_days {
+        0 => {
+            info!("safety list refresh is off");
+            None
+        }
+        days => {
+            let every = Duration::from_secs(u64::from(days) * 86_400);
+            Some(safety_lists::spawn(db.clone(), every, stop.subscribe())?)
+        }
+    };
     let app = http::app(state, &config.web_dist);
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, config.port)).await?;
     let mut terminate = signal(SignalKind::terminate())?;
@@ -71,8 +82,8 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown)
         .await?;
-    if let Some(checker) = checker {
-        checker.await?;
+    for task in checker.into_iter().chain(refresh) {
+        task.await?;
     }
     db.close().await;
     Ok(())

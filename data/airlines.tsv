@@ -1,857 +1,857 @@
 # OpenTravelData, https://github.com/opentraveldata/opentraveldata (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/)
-# optd_airlines.csv: current two character IATA codes and names, selected by scripts/update-airlines.mjs
-# code<TAB>name
-0B	BBN Airlines Indonesia
-0J	Premium Jet
-0N	North Star Air
-0O	STA Travel
-0V	Vietnam Air Services Company
-0W	W Caribbean Costa Rica
-1I	Netjets Aviation
-1K	Sutra
-1M	Sirena
-1Q	Joint Stock Company Ital
-1T	East Line
-1X	Branson Air Express
-2A	Air Astra
-2D	Eastern Airlines
-2E	Smokey Bay Air
-2F	Fair Aviation
-2G	Hungary Airlines
-2I	Star Perú
-2J	Air Burkina
-2K	Avianca Ecuador
-2L	Helvetic Airways
-2M	Maya Island Air
-2O	Island Air Service
-2P	PAL Express
-2Q	Air Cargo Carriers
-2T	BermudAir
-2U	Sundor
-2W	World2Fly
-3A	Chu Kong Passenger Transport
-3B	Braspress Air Cargo
-3C	Air Chathams
-3D	Dokasch
-3F	FlyOne Armenia
-3G	World Cargo Airlines
-3H	Air Inuit
-3I	Pison Airways
-3J	Jubba Airways Kenya
-3L	Air Arabia Abu Dhabi
-3N	Air Urga
-3O	Air Arabia Maroc
-3P	World 2 Fly Portugal
-3R	Divi Divi Air
-3S	AeroLogic
-3T	Tarco Aviation
-3U	Sichuan Airlines
-3V	ASL Airlines Belgium
-3W	Malawi Airlines
-3X	Premier Trans Aire
-3Z	Smartwings Poland
-4A	Aero Transporte
-4B	Boutique Air
-4C	LATAM Colombia
-4F	Freedom Airline Express
-4G	Gazpromavia
-4H	Air Congo
-4K	Freedom Airline Express (Somalia)
-4L	Palau National Airlines
-4N	Air North
-4O	Air Montenegro
-4P	Air Arabia DMM
-4R	Star East Airline
-4U	XEJet
-4V	Lacbravo
-4W	Warbelows Air Ventures
-4X	Avion Express Malta
-4Y	Discover Airlines
-4Z	Airlink
-5A	Lanexang Airways International
-5B	Bassaka Air
-5C	Challenge Airlines (IL)
-5D	Aeroméxico Connect
-5E	Aero
-5F	FLYONE
-5G	Shirak Avia
-5J	Cebu Pacific
-5K	Hi Fly
-5L	Liat Air
-5M	Montserrat Airways
-5N	Smartavia
-5O	ASL Airlines France
-5R	RUTACA Airlines
-5S	Servicios Aereos Profesionales
-5T	Canadian North
-5U	TAG Airlines
-5V	Everts Air Cargo
-5X	UPS Airlines
-5Y	Atlas Air
-5Z	CemAir
-6A	Armenia Airways
-6B	Tuifly Nordic
-6D	Smartwings Slovakia
-6E	IndiGo
-6F	Fox Air
-6G	Go2Sky
-6H	Israir Airlines
-6I	Air Alsie
-6J	Solaseed Air
-6L	Hokkaido Air System
-6N	Niger Airlines
-6O	Iberojet
-6R	ALROSA
-6V	Avanza
-6Z	Eurasia Air
-7A	Express Air Cargo
-7B	CVsky
-7C	Jeju Air
-7E	Sylt Air
-7G	StarFlyer
-7I	Air Libya
-7J	Tajik Air
-7L	Silk Way West Airlines
-7M	Mayair
-7O	Smartwings Hungary
-7P	Air Panama
-7Q	FlyOne Asia
-7R	RusLine
-7S	Ryan Air Services
-7U	Commercial Aviation Services
-7V	Federal Airlines
-7W	Wind Rose Aviation
-7Y	Mann Yadanarpon Airlines
-8A	Panama Airways
-8B	TransNusa Air Services
-8C	Air Transport International
-8D	FitsAir
-8E	Bering Air
-8F	STP Airways
-8H	BH Air
-8J	Línea Aerea Eco Jet
-8L	Lucky Air
-8M	Myanmar Airways International
-8N	Regional Air Services
-8P	Pacific Coastal Airlines
-8R	Amelia
-8S	TurboJET
-8T	Air Tindi
-8U	Afriqiyah Airways
-8V	Wright Air Service
-8W	Fly All Ways Airlines
-8Y	Pan Pacific Airlines
-8Z	Congo Airways
-9C	Spring Airlines
-9D	Tian Jiao Airlines
-9E	Endeavor Air
-9G	Sun PhuQuoc Airways
-9H	Chang An Airlines
-9I	Alliance Air
-9K	Cape Air
-9L	West Link Airways
-9M	Central Mountain Air
-9N	Tropic Air
-9P	Fly Jinnah
-9Q	Caicos Express Airways
-9R	SATENA
-9S	Air Samarkand
-9T	Air ACT
-9V	Avior Airlines
-9X	Southern Airways Express
-9Y	National Airways
-A0	BA EuroFlyer
-A1	APG Distribution System
-A2	Animawings
-A3	Aegean Airlines
-A4	Azimuth
-A5	Air France HOP
-A6	Air Travel
-A7	Calafia Airlines
-A8	Aerolink Uganda
-A9	Georgian Airways
-AA	American Airlines
-AC	Air Canada
-AD	Azul Brazilian Airlines
-AE	Mandarin Airlines
-AF	Air France
-AG	Aruba Airlines
-AH	Air Algerie
-AI	Air India
-AJ	Aztec Worldwide Airlines
-AK	AirAsia
-AL	AlpAvia
-AM	AeroMexico
-AN	Advanced Air
-AO	Air Juan Aviation
-AP	AlbaStar
-AQ	9 Air
-AR	Aerolíneas Argentinas
-AS	Alaska Airlines
-AT	Royal Air Maroc
-AV	Avianca
-AW	Africa World Airlines
-AY	Finnair
-AZ	ITA Airways
-B0	La Compagnie
-B2	Belavia
-B3	Bhutan Airlines
-B4	Zanair
-B5	Eastafrican.com
-B6	JetBlue
-B7	Uni Airways
-B8	Eritrean Airlines
-B9	Iran Airtour
-BA	British Airways
-BB	Seaborne Airlines
-BC	Skymark Airlines
-BD	Cambodia Bayon Airlines
-BF	French Bee
-BG	Biman Bangladesh Airlines
-BI	Royal Brunei
-BJ	Nouvelair
-BK	Okay Airways
-BL	Pacific Airlines
-BM	Medsky Airways
-BN	Luxwing
-BO	BB Airways
-BP	Air Botswana
-BQ	SkyAlps
-BR	EVA Air
-BS	US-Bangla Airlines
-BT	airBaltic
-BU	Compagnie Africaine d'Aviation
-BV	Toki Air
-BW	Caribbean Airlines
-BX	Air Busan
-BY	TUI Airways
-BZ	Bluebird Airways
-C2	Ceiba Intercontinental
-C3	Trade Air
-C5	CommuteAir
-C6	Centrum Air
-C7	Cinnamon Air
-C8	Cronos Airlines
-CA	Air China
-CB	Trans Caribbean Air ExportImport
-CC	Air Atlanta Icelandic
-CD	Corendon Dutch Airlines
-CE	Chalair Aviation
-CF	China Postal Airlines
-CG	PNG Air
-CH	Bemidji Airlines
-CI	China Airlines
-CJ	BA CityFlyer
-CK	China Cargo Airlines
-CM	Copa Airlines
-CN	Grand China Air
-CQ	Coastal Air
-CS	Chair Airlines
-CT	Air Atlanta Europe
-CU	Cubana De Aviacion
-CV	Cargolux
-CX	Cathay Pacific
-CY	Cyprus Airways
-CZ	China Southern Airlines
-D0	DHL Air UK
-D2	Severstal Air Company
-D3	Daallo Airlines
-D7	AirAsia X
-D8	Norwegian
-DC	Braathens Regional Airways
-DD	Nok Air
-DE	Condor
-DG	Cebgo
-DH	FlyAden
-DI	Marabu
-DK	Sunclass Airlines
-DL	Delta Air Lines
-DM	Arajet
-DN	Dan Air
-DO	Discovery Airways
-DP	Pobeda
-DQ	Delta Connection
-DR	Ruili Airlines
-DS	easyJet Switzerland
-DT	Taag
-DV	SCAT Airlines
-DX	DAT
-DY	Norwegian
-DZ	Donghai Airlines
-E2	Air Haifa
-E4	Enter Air
-E5	Air Arabia Egypt
-E6	Eurowings Europe
-E7	Equaflight Service
-E9	Iberojet
-EB	Wamos Air
-EC	easyJet Europe
-ED	AirExplore
-EH	ANA Wings
-EI	Aer Lingus
-EJ	ECAir
-EK	Emirates
-EM	Aero Benin
-EN	Air Dolomiti
-EO	Air Go Egypt
-EP	Iran Aseman Airlines
-ER	SereneAir
-ES	Estelar Latinoamerica
-ET	Ethiopian Airlines
-EU	Chengdu Airlines
-EW	Eurowings
-EX	Avianca Express
-EY	Etihad Airways
-EZ	Sun Air of Scandinavia
-F2	Safarilink Aviation
-F3	Flyadeal
-F4	Air Flamenco
-F6	Fly2sky
-F8	Flair Airlines
-F9	Frontier Airlines
-FA	Safair
-FB	Bulgaria Air
-FC	Link Airways
-FD	Thai AirAsia
-FG	Ariana Afghan Airlines
-FH	Freebird Airlines
-FI	Icelandair
-FJ	Fiji Airways
-FK	KF Cargo
-FM	Shanghai Airlines
-FN	Fastjet Zimbabwe
-FO	Felix Airways
-FP	FlyPelican
-FQ	SOL SA LINEAS AEREAS (DBA Flyest Lineas Aereas)
-FR	Ryanair
-FS	FlyArystan
-FU	Fuzhou Airlines
-FV	Rossiya
-FW	Ibex Airlines
-FX	FedEx Express
-FY	Firefly
-FZ	flydubai
-G0	Albatros Airlines
-G2	Galeyr Airline
-G3	Gol Transportes Aéreos
-G4	Allegiant Air
-G5	China Express Airlines
-G7	GoJet Airlines
-G9	Air Arabia
-GA	Garuda Indonesia
-GB	ABX Air
-GC	Global Feeder Services
-GD	Aviair
-GE	Lift Airline
-GF	Gulf Air
-GG	Sky Lease Cargo
-GJ	Zhejiang Loong Airlines
-GK	Jetstar Japan
-GL	Air Greenland
-GP	APG Airlines
-GQ	Sky Express
-GR	Aurigny Air Services
-GS	Tianjin Airlines
-GT	Air Guilin
-GU	Avianca Guatemala
-GV	Grant Aviation
-GW	Costa Rica Green Airways
-GX	Guangxi Beibu Gulf Airlines
-GY	Colorful Guizhou Airlines
-GZ	Air Rarotonga
-H2	Sky Airline
-H3	Harbour Air
-H4	HiSky Europe
-H5	CM Airlines
-H6	European Air Charter
-H7	Eagle Air
-H8	Sky Airline Peru
-H9	Himalaya Airlines
-HA	Hawaiian Airlines
-HB	Greater Bay Airlines
-HC	Air Senegal
-HD	Air Do
-HE	One Air
-HF	Air Côte d'Ivoire
-HH	Qanot Sharq
-HI	Papillon Airways
-HK	Skippers Aviation
-HL	Holiday Europe
-HM	Air Seychelles
-HO	Juneyao Airlines
-HP	PopulAir
-HR	Hahn Air
-HS	Heli Sécurité
-HU	Hainan Airlines
-HV	Transavia Airlines
-HW	North-Wright Airways
-HX	Hong Kong Airlines
-HY	Uzbekistan Airways
-HZ	Aurora Airlines
-I1	CTS Viaggi
-I2	Iberia Express
-I3	ATA Airlines
-I4	Island Air Express
-I7	IndiaOne Air
-IA	Iraqi Airways
-IB	Iberia
-IC	Fly91
-ID	Batik Air
-IE	Solomon Airlines
-IF	FlyBaghdad
-II	IBC Airways
-IJ	Spring Japan
-IK	Air Kiribati
-IL	Trigana Air Service
-IN	NAM Air
-IO	IrAero
-IP	Pelita Air
-IQ	Vietjet Qazaqstan
-IR	Iran Air
-IT	Tigerair Taiwan
-IU	Super Air Jet
-IV	Air Djibouti
-IW	Wings Air
-IX	Air India Express
-IY	Yemenia
-IZ	Arkia
-J2	Azerbaijan Airlines
-J3	Northwestern Air Lease
-J4	Badr Airlines
-J5	Alaska Seaplane Service
-J6	JetSmart Colombia
-J7	FlyGabon
-J8	Berjaya Air
-J9	Jazeera Airways
-JA	Jetsmart Chile
-JB	Helijet International
-JC	Japan Air Commuter
-JD	Beijing Capital Airlines
-JH	Fuji Dream Airlines
-JI	Eastern Caribbean Airlines
-JJ	LATAM Brasil
-JL	Japan Airlines
-JM	Jambojet
-JN	Alaska Air Transit
-JQ	Jetstar
-JS	Air Koryo
-JT	Lion Air
-JU	Air Serbia
-JV	Bearskin Airlines
-JX	STARLUX Airlines
-JY	InterCaribbean Airways
-JZ	Jetsmart Peru
-K2	Yute Commuter Service
-K3	Taquan Air
-K4	ALS
-K6	Air Cambodia
-K7	Mingalar
-K9	Kalitta Charters
-KB	Druk Air
-KC	Air Astana
-KD	Western Global Airlines
-KE	Korean Air
-KG	Key Lime Air
-KH	Aloha Air Cargo
-KJ	AirZeta
-KL	KLM
-KM	KM Malta Airlines
-KN	China United Airlines
-KO	Komiaviatrans
-KP	ASKY Airlines
-KQ	Kenya Airways
-KR	Cambodia Airways
-KS	FlyJaya
-KT	AirAsia Cambodia
-KU	Kuwait Airways
-KV	KrasAvia
-KX	Cayman Airways
-KY	Kunming Airlines
-KZ	Nippon Cargo Airlines
-L1	E Savtravel
-L4	Air Service Liege (ASL)
-L6	Mauritania Airlines
-LA	LATAM Chile
-LD	Air Hong Kong
-LF	Contour Airlines
-LG	Luxair
-LH	Lufthansa
-LJ	Jin Air
-LK	Lao Skyway
-LL	Level
-LM	Loganair
-LN	Libyan Airlines
-LO	LOT Polish Airlines
-LP	LATAM Perú
-LR	Avianca Costa Rica
-LS	Jet2.com
-LT	Longjiang Airlines
-LU	LATAM Airlines Chile
-LX	Swiss International Air Lines
-LY	El Al
-LZ	Air Link
-M0	Aero Mongolia
-M2	MHS Aviation
-M3	LATAM Cargo Brasil
-M4	Poste Air Cargo
-M5	Kenmore Air
-M6	Amerijet International
-M8	SKYJET Airlines
-M9	Motor Sich
-MB	Mng Airlines Cargo
-MC	Air Mobility Command
-MD	Madagascar Airlines
-ME	Middle East Airlines
-MF	XiamenAir
-MG	Miami Air Lease
-MH	Malaysia Airlines
-MK	Air Mauritius
-ML	Sky Mali
-MM	Peach Aviation
-MO	Calm Air International
-MP	Martinair
-MQ	Envoy Air
-MR	Hunnu Air
-MS	EgyptAir
-MU	China Eastern Airlines
-MV	Air Mediterranean
-MW	Malta Air
-MX	Breeze Airways
-MY	AirBorneo
-MZ	Amakusa Airlines
-N0	Norse Atlantic Airways
-N4	Nordwind Airlines
-N5	Nolinor Aviation
-N6	Nomad Aviation
-N7	Nordic Regional Airlines
-N8	National Airlines
-N9	Shree Airlines
-NA	Nesma Airlines
-NB	Skypower Express Airways
-NC	Cobham Aviation Services Australia
-NE	Nesma Airlines
-NF	Air Vanuatu
-NG	NovAir
-NH	All Nippon Airways
-NI	Portugalia
-NJ	Niger Airways
-NL	Amelia International
-NM	Air Moana
-NO	Neos
-NP	Nile Air
-NQ	Air Japan
-NR	Manta Air
-NS	Hebei Airlines
-NT	Binter Canarias
-NU	Japan Transocean Air
-NV	Karun Airlines
-NX	Air Macau
-NZ	Air New Zealand
-O2	Hopscotch Air
-O3	SF Airlines
-O4	Andes Líneas Aéreas
-O7	Orenburg Region Airlines
-O9	Nova Airways
-OA	Olympic Air
-OB	Boliviana de Aviación (BoA)
-OC	Oriental Air Bridge
-OD	Batik Air Malaysia
-OE	FlyOne Romania
-OF	Overland Airways
-OH	PSA Airlines
-OI	Hinterland Aviation
-OL	Samoa Airways
-OM	Miat Mongolian Airlines
-ON	Nauru Airlines
-OO	SkyWest Airlines
-OP	PassionAir
-OQ	Chongqing Airlines
-OR	TUI Airlines Netherlands
-OS	Austrian Airlines
-OU	Croatia Airlines
-OV	SalamAir
-OW	Skyward Airlines
-OY	Omni Air International
-OZ	Asiana Airlines
-P0	Proflight Zambia
-P1	Public Charters
-P2	Airkenya Express
-P4	Air Peace
-P5	Wingo
-P6	Pascan Aviation
-P8	SprintAir
-PA	Airblue
-PB	PAL Airlines
-PC	Pegasus Airlines
-PD	Porter Airlines
-PE	People's
-PF	AirSial
-PG	Bangkok Airways
-PI	Polar Airlines
-PJ	Air Saint Pierre
-PK	Pakistan International Airlines (PIA)
-PL	Southern Air Charter
-PM	Canaryfly
-PN	West Air
-PO	Polar Air Cargo
-PP	Jet Aviation Business Jets
-PQ	SkyUp Airlines
-PR	Philippine Airlines
-PS	Ukraine International Airlines
-PT	Piedmont Airlines
-PU	Plus Ultra Líneas Aéreas
-PV	Saint Barth Commuter
-PW	Precision Air
-PX	Air Niugini
-PY	Surinam Airways
-PZ	LATAM Paraguay
-Q2	Maldivian
-Q3	Anguilla Air Services
-Q4	Starlink Aviation
-Q5	Forty Mile Air
-Q6	Volaris CostaRica
-Q8	Trans Air Congo
-Q9	Green Africa Airways
-QB	Qeshm Air
-QC	Camair-Co
-QE	Fars Qeshm Airlines
-QF	Qantas
-QG	Citilink Indonesia
-QH	Bamboo Airways
-QI	Ibom Air
-QK	Jazz Aviation
-QL	LASER Airlines
-QM	Monacair
-QN	Skytrans Australia
-QP	Akasa Air
-QQ	Alliance Airlines
-QR	Qatar Airways
-QS	Smartwings
-QT	Avianca Cargo
-QU	Skyline Express Airlines
-QV	Lao Airlines
-QW	Qingdao Airlines
-QX	Horizon Air
-QY	European Air Transport
-QZ	Indonesia AirAsia
-R0	MS Royal Airlines
-R2	Transair
-R3	Yakutia Airlines
-R4	Rano Air
-R5	Jordan Aviation
-R6	DAT LT
-R7	7Air Cargo
-RA	Nepal Airlines
-RB	Syrian Arab Airlines
-RC	Atlantic Airways
-RE	Airhub Airlines
-RF	Aero K
-RG	Rotana Jet
-RH	Hong Kong Air Cargo
-RJ	Royal Jordanian
-RK	Ryanair UK
-RN	Eswatini Air
-RO	TAROM
-RP	BASe Airlines
-RQ	Kam Air
-RR	Buzz
-RS	Air Seoul
-RV	Air Canada Rouge
-RW	Royal Air Charter Service
-RX	Riyadh Air
-RY	Jiangxi Air
-RZ	SANSA Airlines
-S0	Aerolineas Sosa
-S4	Azores Airlines
-S5	Star Air
-S6	Sunrise Airways
-S7	S7 Airlines
-S8	Sounds Air
-SA	South African Airways
-SB	Aircalin
-SC	Shandong Airlines
-SD	Sudan Airways
-SF	Domestic Airlines
-SG	SpiceJet
-SH	Sharp Airlines
-SJ	Sriwijaya Air
-SK	Scandinavian Airlines
-SL	Thai Lion Air
-SM	Air Cairo
-SN	Brussels Airlines
-SP	SATA Air Açores
-SQ	Singapore Airlines
-SR	SundAir
-SS	Corsair
-SU	Aeroflot
-SV	Saudia
-SY	Sun Country
-SZ	Somon Air
-T2	Fly Art
-T5	Turkmenistan Airlines
-T7	Twin Jet
-T9	Aviator Aviation
-TA	Avianca El Salvador
-TB	TUIfly Belgium
-TC	Air Tanzania
-TE	SkyTaxi
-TF	BRA
-TG	Thai Airways
-TH	Raya Airways
-TI	Tailwind Hava Yollari As
-TJ	Tradewind Aviation
-TK	Turkish Airlines
-TL	Airnorth
-TM	Lam Mozambique
-TN	Air Tahiti Nui
-TO	Transavia France
-TP	TAP Air Portugal
-TR	Scoot
-TS	Air Transat
-TU	Tunisair
-TV	Xizang Airlines
-TW	Trinity Airways
-TX	Air Caraibes
-TY	Air Caledonie
-U2	easyJet
-U4	Buddha Air
-U5	SkyUp MT
-U6	Ural Airlines
-U8	Tus Airways
-UA	United Airlines
-UB	Myanmar National Airlines
-UC	LATAM Cargo Chile
-UG	Tunisair Express
-UI	Auric Air Services
-UJ	AlMasria Universal Airlines
-UL	SriLankan Airlines
-UM	Air Zimbabwe
-UN	United Nigeria Airlines Company
-UO	Hong Kong Express Airways
-UP	Bahamasair
-UR	Uganda Airlines
-UT	UTair Aviation
-UU	Air Austral
-UV	Helicopteros Del Sureste
-UX	Air Europa
-UY	Sky Prime Charter
-UZ	Buraq Air
-V0	Conviasa
-V3	Carpatair
-V4	Vieques Air Link
-V5	Aerovias DAP
-V6	Air Link
-V7	Volotea
-V8	Iliamna Air Taxi
-V9	Van Air Europe
-VA	Virgin Australia
-VB	Viva
-VC	ViaAir
-VE	Clic Air
-VF	AJet
-VI	Volga Dnepr Airline
-VJ	VietJet Air
-VK	ValueJet
-VL	Lufthansa City Airlines
-VM	Max Air
-VN	Vietnam Airlines
-VP	Villa Air
-VQ	Novoair
-VR	Cabo Verde Airlines
-VS	Virgin Atlantic
-VT	Air Tahiti
-VU	Vietravel Airlines
-VV	Pattaya Airways
-VY	Vueling
-VZ	Thai Vietjet Air
-W2	Flexflight
-W3	Arik Air
-W4	Wizz Air Malta
-W5	Mahan Airlines
-W6	Wizz Air
-W8	Cargojet
-W9	Wizz Air UK
-WA	KLM Cityhopper
-WB	Rwandair
-WE	Parata Air
-WF	Widerøe
-WH	West African Airlines
-WI	White Airways
-WJ	JetSmart Argentina
-WK	Edelweiss Air
-WM	Winair
-WN	Southwest Airlines
-WP	Wasaya Airways
-WR	WestJet Encore
-WS	WestJet
-WT	Swiftair
-WU	Western Air
-WV	Sevenair Air Services
-WX	CityJet
-WY	Oman Air
-WZ	Red Wings Airlines
-X3	TUIfly
-X4	Air Excursions
-X6	Challenge Airlines (MT)
-X7	Challenge Airlines (BE)
-X9	Avion Express
-XC	Corendon Airlines
-XE	JSX
-XH	Non Iata Codeshare Carrier
-XJ	Thai AirAsia X
-XK	Air Corsica
-XL	LATAM Ecuador
-XM	Zimex Aviation
-XN	Mexicana de Aviación
-XO	SEAir International
-XP	Avelo Airlines
-XQ	SunExpress
-XR	Corendon Airlines Europe
-XU	African Express Airways
-XY	Flynas
-XZ	Aeroitalia
-Y0	Yellow Airtaxi
-Y2	Air Century
-Y4	Volaris
-Y5	Hayways
-Y7	NordStar
-Y8	Suparna Airlines
-Y9	Kish Air
-YA	Nego Airline One
-YB	Harbour Air Seaplanes
-YC	Yamal Airlines
-YE	Yan Air
-YH	Air Thanlwin
-YK	Avia Traffic Company
-YL	Libyan Wings
-YN	Air Creebec
-YO	Heli Air Monaco
-YP	Air Premia
-YQ	TAR Aerolíneas
-YR	Grand Canyon Scenic Airlines
-YT	Yeti Airlines
-YU	Euroatlantic Airways
-YV	Mesa Airlines
-YW	Air Nostrum
-YX	Republic Airways
-Z0	Norse Atlantic UK
-Z2	Philippines AirAsia
-Z3	PM Air
-ZA	Sky Angkor Airlines
-ZD	Ewa Air
-ZE	Eastar Jet
-ZF	Azur Air
-ZG	ZIPAIR
-ZH	Shenzhen Airlines
-ZL	Regional Express
-ZN	Zambia Airways
-ZP	Paranair
-ZQ	German Airways
-ZR	Punto Azul
-ZS	Kazaviaspas
-ZT	Titan Airways
-ZU	Sunair
-ZV	Aerus
-ZW	Air Wisconsin
-ZY	China Air Cargo
-ZZ	Airline Service
+# optd_airlines.csv: current two character IATA codes and names, selected by scripts/update-airlines.ts
+# code<TAB>name<TAB>ICAO designator of that holder, empty when it has none
+0B	BBN Airlines Indonesia	BBL
+0J	Premium Jet	PJZ
+0N	North Star Air	
+0O	STA Travel	
+0V	Vietnam Air Services Company	VFC
+0W	W Caribbean Costa Rica	
+1I	Netjets Aviation	EJA
+1K	Sutra	
+1M	Sirena	
+1Q	Joint Stock Company Ital	
+1T	East Line	
+1X	Branson Air Express	
+2A	Air Astra	AWA
+2D	Eastern Airlines	EAL
+2E	Smokey Bay Air	EIX
+2F	Fair Aviation	FAV
+2G	Hungary Airlines	HUA
+2I	Star Perú	SRU
+2J	Air Burkina	VBW
+2K	Avianca Ecuador	GLG
+2L	Helvetic Airways	OAW
+2M	Maya Island Air	MYD
+2O	Island Air Service	RNE
+2P	PAL Express	GAP
+2Q	Air Cargo Carriers	SNC
+2T	BermudAir	BMA
+2U	Sundor	ERO
+2W	World2Fly	WFL
+3A	Chu Kong Passenger Transport	
+3B	Braspress Air Cargo	BPC
+3C	Air Chathams	CVA
+3D	Dokasch	
+3F	FlyOne Armenia	FIE
+3G	World Cargo Airlines	WCM
+3H	Air Inuit	AIE
+3I	Pison Airways	KWA
+3J	Jubba Airways Kenya	JBW
+3L	Air Arabia Abu Dhabi	ADY
+3N	Air Urga	URG
+3O	Air Arabia Maroc	MAC
+3P	World 2 Fly Portugal	WPT
+3R	Divi Divi Air	DVR
+3S	AeroLogic	BOX
+3T	Tarco Aviation	TQQ
+3U	Sichuan Airlines	CSC
+3V	ASL Airlines Belgium	TAY
+3W	Malawi Airlines	MWI
+3X	Premier Trans Aire	
+3Z	Smartwings Poland	TVP
+4A	Aero Transporte	AMP
+4B	Boutique Air	BTQ
+4C	LATAM Colombia	ARE
+4F	Freedom Airline Express	FDT
+4G	Gazpromavia	GZP
+4H	Air Congo	DRC
+4K	Freedom Airline Express (Somalia)	SMK
+4L	Palau National Airlines	
+4N	Air North	ANT
+4O	Air Montenegro	MNE
+4P	Air Arabia DMM	DSB
+4R	Star East Airline	SEK
+4U	XEJet	XEJ
+4V	Lacbravo	
+4W	Warbelows Air Ventures	WAV
+4X	Avion Express Malta	MLH
+4Y	Discover Airlines	OCN
+4Z	Airlink	LNK
+5A	Lanexang Airways International	LXW
+5B	Bassaka Air	BSX
+5C	Challenge Airlines (IL)	ICL
+5D	Aeroméxico Connect	SLI
+5E	Aero	BLK
+5F	FLYONE	FIA
+5G	Shirak Avia	SHS
+5J	Cebu Pacific	CEB
+5K	Hi Fly	HFY
+5L	Liat Air	GAO
+5M	Montserrat Airways	MNT
+5N	Smartavia	AUL
+5O	ASL Airlines France	FPO
+5R	RUTACA Airlines	RUC
+5S	Servicios Aereos Profesionales	PSV
+5T	Canadian North	AKT
+5U	TAG Airlines	TGU
+5V	Everts Air Cargo	VTS
+5X	UPS Airlines	UPS
+5Y	Atlas Air	GTI
+5Z	CemAir	KEM
+6A	Armenia Airways	AMW
+6B	Tuifly Nordic	BLX
+6D	Smartwings Slovakia	TVQ
+6E	IndiGo	IGO
+6F	Fox Air	
+6G	Go2Sky	RLX
+6H	Israir Airlines	ISR
+6I	Air Alsie	MMD
+6J	Solaseed Air	SNJ
+6L	Hokkaido Air System	NTH
+6N	Niger Airlines	NIN
+6O	Iberojet	OBS
+6R	ALROSA	DRU
+6V	Avanza	
+6Z	Eurasia Air	
+7A	Express Air Cargo	XRC
+7B	CVsky	KGF
+7C	Jeju Air	JJA
+7E	Sylt Air	AWU
+7G	StarFlyer	SFJ
+7I	Air Libya	TLR
+7J	Tajik Air	TJK
+7L	Silk Way West Airlines	AZG
+7M	Mayair	MYI
+7O	Smartwings Hungary	TVL
+7P	Air Panama	PST
+7Q	FlyOne Asia	AUV
+7R	RusLine	RLU
+7S	Ryan Air Services	RYA
+7U	Commercial Aviation Services	
+7V	Federal Airlines	FDR
+7W	Wind Rose Aviation	WRC
+7Y	Mann Yadanarpon Airlines	MYP
+8A	Panama Airways	
+8B	TransNusa Air Services	TNU
+8C	Air Transport International	ATN
+8D	FitsAir	EXV
+8E	Bering Air	BRG
+8F	STP Airways	STP
+8H	BH Air	BGH
+8J	Línea Aerea Eco Jet	ECO
+8L	Lucky Air	LKE
+8M	Myanmar Airways International	MMA
+8N	Regional Air Services	REG
+8P	Pacific Coastal Airlines	PCO
+8R	Amelia	AIA
+8S	TurboJET	
+8T	Air Tindi	TIN
+8U	Afriqiyah Airways	AAW
+8V	Wright Air Service	WRF
+8W	Fly All Ways Airlines	EDR
+8Y	Pan Pacific Airlines	AAV
+8Z	Congo Airways	COG
+9C	Spring Airlines	CQH
+9D	Tian Jiao Airlines	NMG
+9E	Endeavor Air	EDV
+9G	Sun PhuQuoc Airways	SPQ
+9H	Chang An Airlines	CGN
+9I	Alliance Air	LLR
+9K	Cape Air	KAP
+9L	West Link Airways	WLN
+9M	Central Mountain Air	GLR
+9N	Tropic Air	TOS
+9P	Fly Jinnah	FJL
+9Q	Caicos Express Airways	CXE
+9R	SATENA	NSE
+9S	Air Samarkand	UZS
+9T	Air ACT	RUN
+9V	Avior Airlines	ROI
+9X	Southern Airways Express	FDY
+9Y	National Airways	NAE
+A0	BA EuroFlyer	EFW
+A1	APG Distribution System	
+A2	Animawings	AWG
+A3	Aegean Airlines	AEE
+A4	Azimuth	AZO
+A5	Air France HOP	HOP
+A6	Air Travel	OTC
+A7	Calafia Airlines	CFV
+A8	Aerolink Uganda	XAU
+A9	Georgian Airways	TGZ
+AA	American Airlines	AAL
+AC	Air Canada	ACA
+AD	Azul Brazilian Airlines	AZU
+AE	Mandarin Airlines	MDA
+AF	Air France	AFR
+AG	Aruba Airlines	ARU
+AH	Air Algerie	DAH
+AI	Air India	AIC
+AJ	Aztec Worldwide Airlines	AZY
+AK	AirAsia	AXM
+AL	AlpAvia	APP
+AM	AeroMexico	AMX
+AN	Advanced Air	RLA
+AO	Air Juan Aviation	
+AP	AlbaStar	LAV
+AQ	9 Air	JYH
+AR	Aerolíneas Argentinas	ARG
+AS	Alaska Airlines	ASA
+AT	Royal Air Maroc	RAM
+AV	Avianca	AVA
+AW	Africa World Airlines	AFW
+AY	Finnair	FIN
+AZ	ITA Airways	ITY
+B0	La Compagnie	DJT
+B2	Belavia	BRU
+B3	Bhutan Airlines	BTN
+B4	Zanair	TAN
+B5	Eastafrican.com	EXZ
+B6	JetBlue	JBU
+B7	Uni Airways	UIA
+B8	Eritrean Airlines	ERT
+B9	Iran Airtour	IRB
+BA	British Airways	BAW
+BB	Seaborne Airlines	SBS
+BC	Skymark Airlines	SKY
+BD	Cambodia Bayon Airlines	BYC
+BF	French Bee	FBU
+BG	Biman Bangladesh Airlines	BBC
+BI	Royal Brunei	RBA
+BJ	Nouvelair	LBT
+BK	Okay Airways	OKA
+BL	Pacific Airlines	PIC
+BM	Medsky Airways	MNS
+BN	Luxwing	LWG
+BO	BB Airways	
+BP	Air Botswana	BOT
+BQ	SkyAlps	SWU
+BR	EVA Air	EVA
+BS	US-Bangla Airlines	UBG
+BT	airBaltic	BTI
+BU	Compagnie Africaine d'Aviation	DBP
+BV	Toki Air	
+BW	Caribbean Airlines	BWA
+BX	Air Busan	ABL
+BY	TUI Airways	TOM
+BZ	Bluebird Airways	BBG
+C2	Ceiba Intercontinental	CEL
+C3	Trade Air	TDR
+C5	CommuteAir	UCA
+C6	Centrum Air	MFX
+C7	Cinnamon Air	CIN
+C8	Cronos Airlines	CRA
+CA	Air China	CCA
+CB	Trans Caribbean Air ExportImport	
+CC	Air Atlanta Icelandic	ABD
+CD	Corendon Dutch Airlines	CND
+CE	Chalair Aviation	CLG
+CF	China Postal Airlines	CYZ
+CG	PNG Air	TOK
+CH	Bemidji Airlines	BMJ
+CI	China Airlines	CAL
+CJ	BA CityFlyer	CFE
+CK	China Cargo Airlines	CKK
+CM	Copa Airlines	CMP
+CN	Grand China Air	GDC
+CQ	Coastal Air	CSV
+CS	Chair Airlines	CSW
+CT	Air Atlanta Europe	AAE
+CU	Cubana De Aviacion	CUB
+CV	Cargolux	CLX
+CX	Cathay Pacific	CPA
+CY	Cyprus Airways	CYP
+CZ	China Southern Airlines	CSN
+D0	DHL Air UK	DHK
+D2	Severstal Air Company	SSF
+D3	Daallo Airlines	DAO
+D7	AirAsia X	XAX
+D8	Norwegian	NSZ
+DC	Braathens Regional Airways	BRX
+DD	Nok Air	NOK
+DE	Condor	CFG
+DG	Cebgo	SRQ
+DH	FlyAden	QFF
+DI	Marabu	MBU
+DK	Sunclass Airlines	VKG
+DL	Delta Air Lines	DAL
+DM	Arajet	DWI
+DN	Dan Air	DNA
+DO	Discovery Airways	
+DP	Pobeda	PBD
+DQ	Delta Connection	DCP
+DR	Ruili Airlines	RLH
+DS	easyJet Switzerland	EZS
+DT	Taag	DTA
+DV	SCAT Airlines	VSV
+DX	DAT	DTR
+DY	Norwegian	NOZ
+DZ	Donghai Airlines	EPA
+E2	Air Haifa	HFA
+E4	Enter Air	ENT
+E5	Air Arabia Egypt	RBG
+E6	Eurowings Europe	EWL
+E7	Equaflight Service	EKA
+E9	Iberojet	EVE
+EB	Wamos Air	PLM
+EC	easyJet Europe	EJU
+ED	AirExplore	AXE
+EH	ANA Wings	AKX
+EI	Aer Lingus	EIN
+EJ	ECAir	EQR
+EK	Emirates	UAE
+EM	Aero Benin	
+EN	Air Dolomiti	DLA
+EO	Air Go Egypt	AGY
+EP	Iran Aseman Airlines	IRC
+ER	SereneAir	SEP
+ES	Estelar Latinoamerica	ETR
+ET	Ethiopian Airlines	ETH
+EU	Chengdu Airlines	UEA
+EW	Eurowings	EWG
+EX	Avianca Express	AVR
+EY	Etihad Airways	ETD
+EZ	Sun Air of Scandinavia	SUS
+F2	Safarilink Aviation	XLK
+F3	Flyadeal	FAD
+F4	Air Flamenco	WAF
+F6	Fly2sky	VAW
+F8	Flair Airlines	FLE
+F9	Frontier Airlines	FFT
+FA	Safair	SFR
+FB	Bulgaria Air	LZB
+FC	Link Airways	
+FD	Thai AirAsia	AIQ
+FG	Ariana Afghan Airlines	AFG
+FH	Freebird Airlines	FHY
+FI	Icelandair	ICE
+FJ	Fiji Airways	FJI
+FK	KF Cargo	KFA
+FM	Shanghai Airlines	CSH
+FN	Fastjet Zimbabwe	FJW
+FO	Felix Airways	FXX
+FP	FlyPelican	
+FQ	SOL SA LINEAS AEREAS (DBA Flyest Lineas Aereas)	
+FR	Ryanair	RYR
+FS	FlyArystan	AYN
+FU	Fuzhou Airlines	FZA
+FV	Rossiya	SDM
+FW	Ibex Airlines	IBX
+FX	FedEx Express	FDX
+FY	Firefly	FFM
+FZ	flydubai	FDB
+G0	Albatros Airlines	GAL
+G2	Galeyr Airline	
+G3	Gol Transportes Aéreos	GLO
+G4	Allegiant Air	AAY
+G5	China Express Airlines	HXA
+G7	GoJet Airlines	GJS
+G9	Air Arabia	ABY
+GA	Garuda Indonesia	GIA
+GB	ABX Air	ABX
+GC	Global Feeder Services	
+GD	Aviair	
+GE	Lift Airline	GBB
+GF	Gulf Air	GFA
+GG	Sky Lease Cargo	KYE
+GJ	Zhejiang Loong Airlines	CDC
+GK	Jetstar Japan	JJP
+GL	Air Greenland	GRL
+GP	APG Airlines	RIV
+GQ	Sky Express	SEH
+GR	Aurigny Air Services	AUR
+GS	Tianjin Airlines	GCR
+GT	Air Guilin	CGH
+GU	Avianca Guatemala	GUG
+GV	Grant Aviation	GUN
+GW	Costa Rica Green Airways	CRG
+GX	Guangxi Beibu Gulf Airlines	CBG
+GY	Colorful Guizhou Airlines	CGZ
+GZ	Air Rarotonga	RAR
+H2	Sky Airline	SKU
+H3	Harbour Air	
+H4	HiSky Europe	HYS
+H5	CM Airlines	OMT
+H6	European Air Charter	BUC
+H7	Eagle Air	EGU
+H8	Sky Airline Peru	SKX
+H9	Himalaya Airlines	HIM
+HA	Hawaiian Airlines	HAL
+HB	Greater Bay Airlines	HGB
+HC	Air Senegal	SZN
+HD	Air Do	ADO
+HE	One Air	HGO
+HF	Air Côte d'Ivoire	VRE
+HH	Qanot Sharq	QNT
+HI	Papillon Airways	
+HK	Skippers Aviation	
+HL	Holiday Europe	HES
+HM	Air Seychelles	SEY
+HO	Juneyao Airlines	DKH
+HP	PopulAir	APF
+HR	Hahn Air	HHN
+HS	Heli Sécurité	HLI
+HU	Hainan Airlines	CHH
+HV	Transavia Airlines	TRA
+HW	North-Wright Airways	NWL
+HX	Hong Kong Airlines	CRK
+HY	Uzbekistan Airways	UZB
+HZ	Aurora Airlines	SHU
+I1	CTS Viaggi	
+I2	Iberia Express	IBS
+I3	ATA Airlines	TBZ
+I4	Island Air Express	
+I7	IndiaOne Air	IOA
+IA	Iraqi Airways	IAW
+IB	Iberia	IBE
+IC	Fly91	GOA
+ID	Batik Air	BTK
+IE	Solomon Airlines	SOL
+IF	FlyBaghdad	FBA
+II	IBC Airways	CSQ
+IJ	Spring Japan	SJO
+IK	Air Kiribati	AKL
+IL	Trigana Air Service	TGN
+IN	NAM Air	LKN
+IO	IrAero	IAE
+IP	Pelita Air	PAS
+IQ	Vietjet Qazaqstan	QAZ
+IR	Iran Air	IRA
+IT	Tigerair Taiwan	TTW
+IU	Super Air Jet	SJV
+IV	Air Djibouti	DJU
+IW	Wings Air	WON
+IX	Air India Express	AXB
+IY	Yemenia	IYE
+IZ	Arkia	AIZ
+J2	Azerbaijan Airlines	AHY
+J3	Northwestern Air Lease	PLR
+J4	Badr Airlines	BDR
+J5	Alaska Seaplane Service	
+J6	JetSmart Colombia	JEC
+J7	FlyGabon	ABS
+J8	Berjaya Air	BVT
+J9	Jazeera Airways	JZR
+JA	Jetsmart Chile	JAT
+JB	Helijet International	JBA
+JC	Japan Air Commuter	JAC
+JD	Beijing Capital Airlines	CBJ
+JH	Fuji Dream Airlines	FDA
+JI	Eastern Caribbean Airlines	
+JJ	LATAM Brasil	TAM
+JL	Japan Airlines	JAL
+JM	Jambojet	JMA
+JN	Alaska Air Transit	
+JQ	Jetstar	JST
+JS	Air Koryo	KOR
+JT	Lion Air	LNI
+JU	Air Serbia	ASL
+JV	Bearskin Airlines	BLS
+JX	STARLUX Airlines	SJX
+JY	InterCaribbean Airways	IWY
+JZ	Jetsmart Peru	JAP
+K2	Yute Commuter Service	TUD
+K3	Taquan Air	TQN
+K4	ALS	ALW
+K6	Air Cambodia	KHV
+K7	Mingalar	KBZ
+K9	Kalitta Charters	KFS
+KB	Druk Air	DRK
+KC	Air Astana	KZR
+KD	Western Global Airlines	WGN
+KE	Korean Air	KAL
+KG	Key Lime Air	LYM
+KH	Aloha Air Cargo	AAH
+KJ	AirZeta	AIH
+KL	KLM	KLM
+KM	KM Malta Airlines	KMM
+KN	China United Airlines	CUA
+KO	Komiaviatrans	KMA
+KP	ASKY Airlines	SKK
+KQ	Kenya Airways	KQA
+KR	Cambodia Airways	KME
+KS	FlyJaya	FHS
+KT	AirAsia Cambodia	KTC
+KU	Kuwait Airways	KAC
+KV	KrasAvia	SSJ
+KX	Cayman Airways	CAY
+KY	Kunming Airlines	KNA
+KZ	Nippon Cargo Airlines	NCA
+L1	E Savtravel	
+L4	Air Service Liege (ASL)	
+L6	Mauritania Airlines	MAI
+LA	LATAM Chile	LAN
+LD	Air Hong Kong	AHK
+LF	Contour Airlines	VTE
+LG	Luxair	LGL
+LH	Lufthansa	DLH
+LJ	Jin Air	JNA
+LK	Lao Skyway	LLL
+LL	Level	LVL
+LM	Loganair	LOG
+LN	Libyan Airlines	LAA
+LO	LOT Polish Airlines	LOT
+LP	LATAM Perú	LPE
+LR	Avianca Costa Rica	LRC
+LS	Jet2.com	EXS
+LT	Longjiang Airlines	SNG
+LU	LATAM Airlines Chile	LXP
+LX	Swiss International Air Lines	SWR
+LY	El Al	ELY
+LZ	Air Link	
+M0	Aero Mongolia	MNG
+M2	MHS Aviation	MHV
+M3	LATAM Cargo Brasil	LTG
+M4	Poste Air Cargo	MSA
+M5	Kenmore Air	KEN
+M6	Amerijet International	AJT
+M8	SKYJET Airlines	MSJ
+M9	Motor Sich	MSI
+MB	Mng Airlines Cargo	MNB
+MC	Air Mobility Command	
+MD	Madagascar Airlines	MGY
+ME	Middle East Airlines	MEA
+MF	XiamenAir	CXA
+MG	Miami Air Lease	MGD
+MH	Malaysia Airlines	MAS
+MK	Air Mauritius	MAU
+ML	Sky Mali	FML
+MM	Peach Aviation	APJ
+MO	Calm Air International	CAV
+MP	Martinair	MPH
+MQ	Envoy Air	ENY
+MR	Hunnu Air	MML
+MS	EgyptAir	MSR
+MU	China Eastern Airlines	CES
+MV	Air Mediterranean	MAR
+MW	Malta Air	MAY
+MX	Breeze Airways	MXY
+MY	AirBorneo	MWG
+MZ	Amakusa Airlines	AHX
+N0	Norse Atlantic Airways	NBT
+N4	Nordwind Airlines	NWS
+N5	Nolinor Aviation	NRL
+N6	Nomad Aviation	
+N7	Nordic Regional Airlines	FCM
+N8	National Airlines	NCR
+N9	Shree Airlines	SHA
+NA	Nesma Airlines	NSS
+NB	Skypower Express Airways	EAN
+NC	Cobham Aviation Services Australia	JTE
+NE	Nesma Airlines	NMA
+NF	Air Vanuatu	AVN
+NG	NovAir	NAI
+NH	All Nippon Airways	ANA
+NI	Portugalia	PGA
+NJ	Niger Airways	
+NL	Amelia International	AEH
+NM	Air Moana	NTR
+NO	Neos	NOS
+NP	Nile Air	NIA
+NQ	Air Japan	AJX
+NR	Manta Air	MAV
+NS	Hebei Airlines	HBH
+NT	Binter Canarias	IBB
+NU	Japan Transocean Air	JTA
+NV	Karun Airlines	IRG
+NX	Air Macau	AMU
+NZ	Air New Zealand	ANZ
+O2	Hopscotch Air	HPK
+O3	SF Airlines	CSS
+O4	Andes Líneas Aéreas	ANS
+O7	Orenburg Region Airlines	
+O9	Nova Airways	NOV
+OA	Olympic Air	OAL
+OB	Boliviana de Aviación (BoA)	BOV
+OC	Oriental Air Bridge	ORC
+OD	Batik Air Malaysia	MXD
+OE	FlyOne Romania	FOE
+OF	Overland Airways	OLA
+OH	PSA Airlines	JIA
+OI	Hinterland Aviation	HND
+OL	Samoa Airways	PAO
+OM	Miat Mongolian Airlines	MGL
+ON	Nauru Airlines	RON
+OO	SkyWest Airlines	SKW
+OP	PassionAir	DIG
+OQ	Chongqing Airlines	CQN
+OR	TUI Airlines Netherlands	TFL
+OS	Austrian Airlines	AUA
+OU	Croatia Airlines	CTN
+OV	SalamAir	OMS
+OW	Skyward Airlines	SEW
+OY	Omni Air International	OAE
+OZ	Asiana Airlines	AAR
+P0	Proflight Zambia	PFZ
+P1	Public Charters	
+P2	Airkenya Express	XAK
+P4	Air Peace	APK
+P5	Wingo	RPB
+P6	Pascan Aviation	PSC
+P8	SprintAir	SRN
+PA	Airblue	ABQ
+PB	PAL Airlines	PVL
+PC	Pegasus Airlines	PGT
+PD	Porter Airlines	POE
+PE	People's	PEV
+PF	AirSial	SIF
+PG	Bangkok Airways	BKP
+PI	Polar Airlines	RKA
+PJ	Air Saint Pierre	SPM
+PK	Pakistan International Airlines (PIA)	PIA
+PL	Southern Air Charter	SOA
+PM	Canaryfly	CNF
+PN	West Air	CHB
+PO	Polar Air Cargo	PAC
+PP	Jet Aviation Business Jets	PJS
+PQ	SkyUp Airlines	SQP
+PR	Philippine Airlines	PAL
+PS	Ukraine International Airlines	AUI
+PT	Piedmont Airlines	PDT
+PU	Plus Ultra Líneas Aéreas	PUE
+PV	Saint Barth Commuter	SBU
+PW	Precision Air	PRF
+PX	Air Niugini	ANG
+PY	Surinam Airways	SLM
+PZ	LATAM Paraguay	LAP
+Q2	Maldivian	DQA
+Q3	Anguilla Air Services	AXL
+Q4	Starlink Aviation	TLK
+Q5	Forty Mile Air	MLA
+Q6	Volaris CostaRica	VOC
+Q8	Trans Air Congo	TSG
+Q9	Green Africa Airways	GWG
+QB	Qeshm Air	QSM
+QC	Camair-Co	CRC
+QE	Fars Qeshm Airlines	QFZ
+QF	Qantas	QFA
+QG	Citilink Indonesia	CTV
+QH	Bamboo Airways	BAV
+QI	Ibom Air	IAN
+QK	Jazz Aviation	JZA
+QL	LASER Airlines	LER
+QM	Monacair	MCR
+QN	Skytrans Australia	SKP
+QP	Akasa Air	AKJ
+QQ	Alliance Airlines	UTY
+QR	Qatar Airways	QTR
+QS	Smartwings	TVS
+QT	Avianca Cargo	TPA
+QU	Skyline Express Airlines	UTN
+QV	Lao Airlines	LAO
+QW	Qingdao Airlines	QDA
+QX	Horizon Air	QXE
+QY	European Air Transport	
+QZ	Indonesia AirAsia	AWQ
+R0	MS Royal Airlines	
+R2	Transair	GTS
+R3	Yakutia Airlines	SYL
+R4	Rano Air	RAN
+R5	Jordan Aviation	JAV
+R6	DAT LT	DNU
+R7	7Air Cargo	TXG
+RA	Nepal Airlines	RNA
+RB	Syrian Arab Airlines	SYR
+RC	Atlantic Airways	FLI
+RE	Airhub Airlines	GJM
+RF	Aero K	EOK
+RG	Rotana Jet	RJD
+RH	Hong Kong Air Cargo	HKC
+RJ	Royal Jordanian	RJA
+RK	Ryanair UK	RUK
+RN	Eswatini Air	SZL
+RO	TAROM	ROT
+RP	BASe Airlines	BPS
+RQ	Kam Air	KMF
+RR	Buzz	RYS
+RS	Air Seoul	ASV
+RV	Air Canada Rouge	ROU
+RW	Royal Air Charter Service	RYL
+RX	Riyadh Air	RXI
+RY	Jiangxi Air	CJX
+RZ	SANSA Airlines	LRS
+S0	Aerolineas Sosa	NSO
+S4	Azores Airlines	RZO
+S5	Star Air	SDG
+S6	Sunrise Airways	KSZ
+S7	S7 Airlines	SBI
+S8	Sounds Air	SDA
+SA	South African Airways	SAA
+SB	Aircalin	ACI
+SC	Shandong Airlines	CDG
+SD	Sudan Airways	SUD
+SF	Domestic Airlines	DTH
+SG	SpiceJet	SEJ
+SH	Sharp Airlines	
+SJ	Sriwijaya Air	SJY
+SK	Scandinavian Airlines	SAS
+SL	Thai Lion Air	TLM
+SM	Air Cairo	MSC
+SN	Brussels Airlines	BEL
+SP	SATA Air Açores	SAT
+SQ	Singapore Airlines	SIA
+SR	SundAir	SDR
+SS	Corsair	CRL
+SU	Aeroflot	AFL
+SV	Saudia	SVA
+SY	Sun Country	SCX
+SZ	Somon Air	SMR
+T2	Fly Art	FLB
+T5	Turkmenistan Airlines	TUA
+T7	Twin Jet	TJT
+T9	Aviator Aviation	
+TA	Avianca El Salvador	TAI
+TB	TUIfly Belgium	JAF
+TC	Air Tanzania	ATC
+TE	SkyTaxi	IGA
+TF	BRA	BRA
+TG	Thai Airways	THA
+TH	Raya Airways	RMY
+TI	Tailwind Hava Yollari As	TWI
+TJ	Tradewind Aviation	GPD
+TK	Turkish Airlines	THY
+TL	Airnorth	ANO
+TM	Lam Mozambique	LAM
+TN	Air Tahiti Nui	THT
+TO	Transavia France	TVF
+TP	TAP Air Portugal	TAP
+TR	Scoot	TGW
+TS	Air Transat	TSC
+TU	Tunisair	TAR
+TV	Xizang Airlines	TBA
+TW	Trinity Airways	TWB
+TX	Air Caraibes	FWI
+TY	Air Caledonie	TPC
+U2	easyJet	EZY
+U4	Buddha Air	BHA
+U5	SkyUp MT	SEU
+U6	Ural Airlines	SVR
+U8	Tus Airways	CYF
+UA	United Airlines	UAL
+UB	Myanmar National Airlines	UBA
+UC	LATAM Cargo Chile	LCO
+UG	Tunisair Express	TUX
+UI	Auric Air Services	AUK
+UJ	AlMasria Universal Airlines	LMU
+UL	SriLankan Airlines	ALK
+UM	Air Zimbabwe	AZW
+UN	United Nigeria Airlines Company	NUA
+UO	Hong Kong Express Airways	HKE
+UP	Bahamasair	BHS
+UR	Uganda Airlines	UGD
+UT	UTair Aviation	UTA
+UU	Air Austral	REU
+UV	Helicopteros Del Sureste	
+UX	Air Europa	AEA
+UY	Sky Prime Charter	SPD
+UZ	Buraq Air	BRQ
+V0	Conviasa	VCV
+V3	Carpatair	KRP
+V4	Vieques Air Link	VES
+V5	Aerovias DAP	DAP
+V6	Air Link	
+V7	Volotea	VOE
+V8	Iliamna Air Taxi	IAR
+V9	Van Air Europe	VAA
+VA	Virgin Australia	VOZ
+VB	Viva	VIV
+VC	ViaAir	SRY
+VE	Clic Air	EFY
+VF	AJet	TKJ
+VI	Volga Dnepr Airline	VDA
+VJ	VietJet Air	VJC
+VK	ValueJet	FVJ
+VL	Lufthansa City Airlines	LHX
+VM	Max Air	NGL
+VN	Vietnam Airlines	HVN
+VP	Villa Air	VQI
+VQ	Novoair	NVQ
+VR	Cabo Verde Airlines	TCV
+VS	Virgin Atlantic	VIR
+VT	Air Tahiti	VTA
+VU	Vietravel Airlines	VAG
+VV	Pattaya Airways	PTW
+VY	Vueling	VLG
+VZ	Thai Vietjet Air	TVJ
+W2	Flexflight	FXT
+W3	Arik Air	ARA
+W4	Wizz Air Malta	WMT
+W5	Mahan Airlines	IRM
+W6	Wizz Air	WZZ
+W8	Cargojet	CJT
+W9	Wizz Air UK	WUK
+WA	KLM Cityhopper	KLC
+WB	Rwandair	RWD
+WE	Parata Air	PTA
+WF	Widerøe	WIF
+WH	West African Airlines	
+WI	White Airways	WHT
+WJ	JetSmart Argentina	JES
+WK	Edelweiss Air	EDW
+WM	Winair	WIA
+WN	Southwest Airlines	SWA
+WP	Wasaya Airways	WSG
+WR	WestJet Encore	WEN
+WS	WestJet	WJA
+WT	Swiftair	SWT
+WU	Western Air	WST
+WV	Sevenair Air Services	RVP
+WX	CityJet	BCY
+WY	Oman Air	OMA
+WZ	Red Wings Airlines	RWZ
+X3	TUIfly	TUI
+X4	Air Excursions	
+X6	Challenge Airlines (MT)	CHZ
+X7	Challenge Airlines (BE)	CHG
+X9	Avion Express	NVD
+XC	Corendon Airlines	CAI
+XE	JSX	JSX
+XH	Non Iata Codeshare Carrier	
+XJ	Thai AirAsia X	TAX
+XK	Air Corsica	CCM
+XL	LATAM Ecuador	LNE
+XM	Zimex Aviation	IMX
+XN	Mexicana de Aviación	MXA
+XO	SEAir International	SGD
+XP	Avelo Airlines	VXP
+XQ	SunExpress	SXS
+XR	Corendon Airlines Europe	CXI
+XU	African Express Airways	AXK
+XY	Flynas	KNE
+XZ	Aeroitalia	AEZ
+Y0	Yellow Airtaxi	
+Y2	Air Century	CEY
+Y4	Volaris	VOI
+Y5	Hayways	HYY
+Y7	NordStar	TYA
+Y8	Suparna Airlines	YZR
+Y9	Kish Air	KIS
+YA	Nego Airline One	
+YB	Harbour Air Seaplanes	
+YC	Yamal Airlines	LLM
+YE	Yan Air	ANR
+YH	Air Thanlwin	RTL
+YK	Avia Traffic Company	AVJ
+YL	Libyan Wings	LWA
+YN	Air Creebec	CRQ
+YO	Heli Air Monaco	MCM
+YP	Air Premia	APZ
+YQ	TAR Aerolíneas	LCT
+YR	Grand Canyon Scenic Airlines	SCE
+YT	Yeti Airlines	NYT
+YU	Euroatlantic Airways	MMZ
+YV	Mesa Airlines	ASH
+YW	Air Nostrum	ANE
+YX	Republic Airways	RPA
+Z0	Norse Atlantic UK	UBT
+Z2	Philippines AirAsia	APG
+Z3	PM Air	
+ZA	Sky Angkor Airlines	SWM
+ZD	Ewa Air	EWR
+ZE	Eastar Jet	ESR
+ZF	Azur Air	AZV
+ZG	ZIPAIR	TZP
+ZH	Shenzhen Airlines	CSZ
+ZL	Regional Express	RXA
+ZN	Zambia Airways	AZB
+ZP	Paranair	AZP
+ZQ	German Airways	GER
+ZR	Punto Azul	
+ZS	Kazaviaspas	KZS
+ZT	Titan Airways	AWC
+ZU	Sunair	
+ZV	Aerus	RFD
+ZW	Air Wisconsin	AWI
+ZY	China Air Cargo	
+ZZ	Airline Service	

@@ -27,6 +27,7 @@ same name, for example `--log-level debug`.
 | `RYANAIR_BASE_URL` | `https://services-api.ryanair.com` | Where Ryanair's fare finder is. Meant for tests (a fake price source) and proxies; a path is kept. Same URL rules as `TRAVELPAYOUTS_BASE_URL`. Redirects are not followed. |
 | `CHECK_INTERVAL_MINUTES` | `360` | Minutes between price checks of a trip that does not choose its own interval, 60 to 10080. A trip can choose 1, 3, 6, 12 or 24 hours. |
 | `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps and shows, 1 to 20. |
+| `SAFETY_LIST_REFRESH_DAYS` | `7` | Days between two reads of the official [safety lists](#safety-lists), 0 to 365. `0` turns the refresh off: the lists stay as bundled with the release. |
 | `DEFAULT_CURRENCY` | `EUR` | Currency of new trips that do not choose one. One of AUD, BRL, CAD, CHF, CNY, CZK, DKK, EUR, GBP, HKD, HUF, ILS, INR, JPY, KRW, MXN, NOK, NZD, PLN, RON, SEK, SGD, THB, TRY, USD, ZAR. |
 
 The defaults of `DATABASE_URL` and `WEB_DIST` match the container image, so
@@ -289,6 +290,52 @@ happens twice is sent at the first. Settings shows the time of the next
 summary in the reader's own time zone. The summary is sent by the price
 checker, so a server without a price source sends none.
 
+## Safety lists
+
+Settings can leave out every airline on an official safety list (today the
+EU Air Safety List, Annex A). The server keeps each list in its database,
+starting from the copy bundled with the release, and refreshes it every
+`SAFETY_LIST_REFRESH_DAYS` days (at start too, when the last refresh
+started longer ago than that, whether it was used or not). A refresh is two requests to the European
+Commission's site: the
+[official page](https://transport.ec.europa.eu/transport-themes/eu-air-safety-list_en)
+and the Excel file it links (about 160 KB together). They carry the
+server's user agent, `flight-price-tracker/<version>`, and nothing about
+your instance or its accounts. `SAFETY_LIST_REFRESH_DAYS=0` turns them off;
+the bundled copy then stays until the next release brings a newer one.
+
+The official file is someone else's and will change shape one day, so a
+refresh is used only when every check passes:
+
+- Download: answer 200, at most 4 MB each, the usual timeouts, no redirects,
+  and the file opens as an Excel workbook of at most 100 parts, none
+  unpacking past 2 MB and all together past 8 MB (counted as they unpack,
+  before anything is read). The sheet is read cell by cell; a cell with
+  text outside columns A to D or rows 1 to 2000 rejects the file. The file
+  is read off the server's main tasks, and a crash while reading it is a
+  rejection.
+- Shape: the sheet `Annex A` exists; its header row names the airline, the
+  certificate, the ICAO designator and the state, in that order; every row
+  under it has a name and a state; a designator is three capital letters,
+  `Unknown` or empty.
+- Content: the number of rows and of airlines the server can map stays
+  between 70% and 150% of the stored list, the share of rows with a
+  designator moves by 20 points at most, a few airlines on the list for
+  years (Aeroflot, Iraqi Airways, Nepal Airlines) are still there.
+- Date: the date the page gives beside the linked file reads as a date, is
+  not in the future and is not older than the stored list's.
+
+Otherwise the stored list stays exactly as it was, the server logs one
+warning naming the check that failed (`safety list refresh not used, the
+stored list stays`, with `reason`), and Settings says since when the
+official list could not be read. A refreshed list applies from each trip's
+next check. When it adds airlines, the trips of accounts with the list on
+whose stored prices one of them set drop those airlines' options and take
+as lowest price the lowest one they did not set (with none left, the next
+price sets it again without an alert), so later alerts are not measured
+against a fare nobody can take. Price history is never deleted. An airline
+that leaves the list changes nothing.
+
 ## First run and sign-in
 
 A fresh install has no account. Until the first one exists, the server logs a
@@ -327,6 +374,7 @@ The binary is `fpt`. Without a command it starts the server.
 |---|---|
 | `fpt healthcheck` | Exits 0 if the server on `PORT` answers on `/api/health`. The image uses it as its Docker healthcheck. |
 | `fpt openapi` | Prints the OpenAPI description to stdout. |
+| `fpt safety-list-seed eu` | Reads the official safety list, checks it as a refresh does and prints it as the bundled copy, `data/safety-lists/eu.tsv`. For development. |
 | `fpt reset-password <username>` | Sets a new password and ends all of that account's sessions. Reads the password from stdin; run from a terminal, it makes a random one and prints it. |
 | `fpt --help` | Lists the options. |
 

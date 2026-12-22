@@ -1,5 +1,5 @@
 //! Airport codes from `data/airports.json`, the same file the web app loads,
-//! embedded at compile time. Refresh it with `scripts/update-airports.mjs`.
+//! embedded at compile time. Refresh it with `scripts/update-airports.ts`.
 //! The server only needs to know which codes exist; names, places and sizes
 //! are for the web app.
 

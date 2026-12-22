@@ -13,8 +13,8 @@
     "dev": "pnpm gen:api && vite",
     "build": "pnpm gen:api && vite build",
     "typecheck": "pnpm gen:api && tsc -b",
-    "lint": "pnpm gen:api && eslint . && prettier --check .",
-    "format": "prettier --write .",
+    "lint": "pnpm gen:api && eslint . && prettier --check . ../scripts",
+    "format": "prettier --write . ../scripts",
     "test": "pnpm gen:api && vitest run",
     "size": "size-limit",
     "build:measure": "pnpm gen:api && vite build --mode measure"

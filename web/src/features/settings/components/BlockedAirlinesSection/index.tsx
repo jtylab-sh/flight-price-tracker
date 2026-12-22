@@ -8,17 +8,26 @@ import { Skeleton } from "../../../../ui/Skeleton";
 import {
   blockedAirlinesQuery,
   saveFailure,
+  shownLists,
   useSaveBlockedAirlines,
   type Airline,
+  type SafetyList,
 } from "../../airlines";
 import { AirlineSearch } from "../AirlineSearch";
+import { SafetyLists } from "../SafetyLists";
 import styles from "./index.module.css";
 
 /**
- * The blocked airlines as chips, and a box to add one. A code the server no
- * longer knows shows as itself, and can be removed.
+ * The blocked airlines as chips, a box to add one, and the safety lists. A
+ * code the server no longer knows shows as itself, and can be removed.
  */
-function BlockedAirlines({ blocked }: { blocked: readonly Airline[] }) {
+function BlockedAirlines({
+  blocked,
+  lists,
+}: {
+  blocked: readonly Airline[];
+  lists: readonly SafetyList[];
+}) {
   const t = useTranslations("airlines");
   const save = useSaveBlockedAirlines();
   const search = useRef<HTMLInputElement>(null);
@@ -38,7 +47,7 @@ function BlockedAirlines({ blocked }: { blocked: readonly Airline[] }) {
             const rest = codes.filter((code) => code !== removed);
             // The chips move the focus to the next one; after the last, here.
             if (rest.length === 0) search.current?.focus();
-            save.mutate(rest);
+            save.mutate({ airlines: rest });
           }}
         />
       ) : (
@@ -49,7 +58,17 @@ function BlockedAirlines({ blocked }: { blocked: readonly Airline[] }) {
         inputRef={search}
         isPending={save.isPending}
         onAdd={(code) => {
-          save.mutate([...codes, code]);
+          save.mutate({ airlines: [...codes, code] });
+        }}
+      />
+      {/* Held like the chips and the search while a save runs: a second
+          save would leave only its own outcome, so a failed first one
+          would go unseen. */}
+      <SafetyLists
+        lists={shownLists(lists, save.isPending ? save.variables : undefined)}
+        isPending={save.isPending}
+        onChange={(safetyLists) => {
+          save.mutate({ safetyLists });
         }}
       />
       {save.error && <FormError>{t(saveFailure(save.error))}</FormError>}
@@ -63,7 +82,12 @@ export function BlockedAirlinesSection() {
   const blocked = useQuery(blockedAirlinesQuery);
   let body;
   if (blocked.data) {
-    body = <BlockedAirlines blocked={blocked.data.airlines} />;
+    body = (
+      <BlockedAirlines
+        blocked={blocked.data.airlines}
+        lists={blocked.data.safetyLists}
+      />
+    );
   } else if (blocked.isError) {
     body = (
       <LoadError

@@ -73,5 +73,5 @@ async fn airlines_are_listed_for_a_day_and_unknown_ones_cannot_be_blocked() {
     let errors = json!([{ "field": "airlines", "code": "unknown_airline" }]);
     assert_eq!(problem["errors"], errors);
     let none = body_json(send(&app, "GET", path, &ada, Value::Null).await).await;
-    assert_eq!(none, json!({ "airlines": [] }));
+    assert_eq!(none["airlines"], json!([]));
 }

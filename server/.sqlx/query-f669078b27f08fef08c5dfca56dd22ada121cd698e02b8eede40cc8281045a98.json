@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE safety_lists SET list_date = ?2, sheet_rows = ?3, designated_rows = ?4,\n            changed_at = CASE WHEN airlines = ?5 THEN changed_at ELSE ?6 END, airlines = ?5,\n            checked_at = CASE WHEN ?7 THEN ?6 ELSE checked_at END,\n            failed_at = CASE WHEN ?7 THEN NULL ELSE failed_at END,\n            failure = CASE WHEN ?7 THEN NULL ELSE failure END\n        WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "f669078b27f08fef08c5dfca56dd22ada121cd698e02b8eede40cc8281045a98"
+}

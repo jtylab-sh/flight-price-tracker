@@ -4,10 +4,13 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ApiError, api, unwrap, type Schemas } from "../../api";
+import { dayToDate } from "../../lib/dates";
 import { normalize } from "../airports/search";
 import { tripKeys } from "../trips/queries";
 
 export type Airline = Schemas["Airline"];
+export type SafetyList = Schemas["SafetyList"];
+type Changes = Schemas["NewBlockedAirlines"];
 
 /** The account's blocked airlines. */
 export const blockedAirlinesQuery = queryOptions({
@@ -29,20 +32,57 @@ export const airlinesQuery = queryOptions({
 });
 
 /**
- * Replaces the blocked airlines. The server then starts every trip's search
- * over, so the trips are read again too.
+ * Replaces the blocked airlines, the safety lists turned on, or both; what
+ * is left out stays. Saves run one after another, so quick changes end in
+ * the last one. The server may then start every trip's search over, so the
+ * trips are read again too.
  */
 export function useSaveBlockedAirlines() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (airlines: string[]) =>
-      unwrap(api.PUT("/api/me/blocked-airlines", { body: { airlines } })),
+    scope: { id: "blocked-airlines" },
+    mutationFn: (changes: Changes) =>
+      unwrap(api.PUT("/api/me/blocked-airlines", { body: changes })),
     onSuccess: (blocked) => {
       queryClient.setQueryData(blockedAirlinesQuery.queryKey, blocked);
       void queryClient.invalidateQueries({ queryKey: tripKeys.all });
     },
   });
 }
+
+/** The lists as shown: turned on as a save under way asks, if one does. */
+export const shownLists = (
+  lists: readonly SafetyList[],
+  saving: Changes | undefined,
+): SafetyList[] =>
+  lists.map((list) => ({
+    ...list,
+    on: saving?.safetyLists?.includes(list.id) ?? list.on,
+  }));
+
+/** The texts a list's hint is made of, in order. */
+export type ListHint =
+  | { key: "listCount"; count: number; date: Date }
+  | { key: "listChecked" | "listFailing"; date: Date };
+
+/**
+ * What to say under a list: how many airlines it covers and its date, when
+ * the server last read it, and since when it could not, if it could not.
+ */
+export const listHint = ({
+  airlines,
+  date,
+  checkedAt,
+  failingSince,
+}: SafetyList): ListHint[] => [
+  { key: "listCount", count: airlines, date: dayToDate(date) },
+  ...(checkedAt
+    ? [{ key: "listChecked" as const, date: new Date(checkedAt) }]
+    : []),
+  ...(failingSince
+    ? [{ key: "listFailing" as const, date: new Date(failingSince) }]
+    : []),
+];
 
 /** What a failed save means for the user. */
 export const saveFailure = (error: unknown) =>

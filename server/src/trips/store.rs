@@ -194,6 +194,46 @@ pub async fn start_over(
     Ok(())
 }
 
+/// After a safety list adds `airlines` (a JSON array of IATA codes, upper
+/// case), a gentler step than `start_over`: no price history is deleted.
+/// The trip drops its stored options of those airlines (a cache the next
+/// check rebuilds) and its lowest price becomes the lowest of its history
+/// not set by them (a point with no airline counts); with none left it
+/// starts quietly, as after `start_over(.., true)`. The revision moves on,
+/// so a check under way with the old list is not saved, and an unpaused
+/// trip is due at `now`.
+pub async fn forget_airlines(
+    connection: &mut SqliteConnection,
+    id: i64,
+    airlines: &str,
+    now: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query!(
+        "DELETE FROM trip_options
+        WHERE trip_id = ?1 AND upper(airline) IN (SELECT value FROM json_each(?2))",
+        id,
+        airlines,
+    )
+    .execute(&mut *connection)
+    .await?;
+    sqlx::query!(
+        "WITH kept AS (SELECT MIN(price_minor) AS lowest FROM price_history WHERE trip_id = ?1
+            AND (airline IS NULL OR upper(airline) NOT IN (SELECT value FROM json_each(?2))))
+        UPDATE trips SET search_revision = search_revision + 1,
+            next_check_at = CASE WHEN paused THEN next_check_at ELSE MIN(next_check_at, ?3) END,
+            lowest_price = (SELECT lowest FROM kept),
+            quiet_restart = quiet_restart
+                OR ((SELECT lowest FROM kept) IS NULL AND lowest_price IS NOT NULL)
+        WHERE id = ?1",
+        id,
+        airlines,
+        now,
+    )
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
 /// False if the user has no such trip. Its prices go with it.
 pub async fn delete(db: &SqlitePool, user_id: i64, id: i64) -> Result<bool, sqlx::Error> {
     let deleted = sqlx::query!(

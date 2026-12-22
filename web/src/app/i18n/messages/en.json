@@ -258,6 +258,17 @@
     "unknown_airline": "The server does not know this airline.",
     "saveFailed": "The change could not be saved. Try again.",
     "loadError": "Could not load your blocked airlines.",
+    "lists": "Official safety lists",
+    "listsHint": "Also leave out every airline on a list. The server keeps a copy read from the official list, which can lag behind it: the official list is what counts. A country banned as a whole can have airlines the list does not name.",
+    "listCount": "Covers {count, plural, one {one airline} other {# airlines}} that have a two-letter flight code; list dated {date}.",
+    "listChecked": "Last read {date}.",
+    "listFailing": "The official list could not be read since {date}; the stored copy still applies.",
+    "listNames": {
+      "eu": "Airlines banned in the EU"
+    },
+    "listLinks": {
+      "eu": "EU Air Safety List, official page (opens in a new tab)"
+    },
     "retry": "Try again"
   },
   "sources": {

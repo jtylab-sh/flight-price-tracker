@@ -21,6 +21,12 @@ interface Props<T extends string> {
   error?: string | null;
   /** Side by side, wrapping, for short labels. */
   inline?: boolean;
+  /**
+   * Held while something else finishes: the boxes keep their focus and are
+   * announced as unavailable (`aria-disabled`; the native `disabled` would
+   * drop the focus), and a click changes nothing.
+   */
+  isDisabled?: boolean;
 }
 
 /**
@@ -36,6 +42,7 @@ export function Checkboxes<T extends string>({
   description,
   error = null,
   inline = false,
+  isDisabled = false,
 }: Props<T>) {
   const id = useId();
   const ids = items.map((item) => item.id);
@@ -57,8 +64,9 @@ export function Checkboxes<T extends string>({
             item={item}
             checked={value.includes(item.id)}
             onChange={(on) => {
-              onChange(toggle(value, ids, item.id, on));
+              if (!isDisabled) onChange(toggle(value, ids, item.id, on));
             }}
+            isDisabled={isDisabled}
             hintId={`${id}-${item.id}`}
             errorId={error ? `${id}-error` : null}
           />
@@ -79,6 +87,7 @@ function Checkbox<T extends string>({
   onChange,
   hintId,
   errorId,
+  isDisabled,
 }: {
   item: CheckboxItem<T>;
   checked: boolean;
@@ -86,6 +95,7 @@ function Checkbox<T extends string>({
   hintId: string;
   /** The group's error, when it has one. */
   errorId: string | null;
+  isDisabled: boolean;
 }) {
   const described = [item.hint && hintId, errorId];
   return (
@@ -99,6 +109,7 @@ function Checkbox<T extends string>({
             onChange(event.target.checked);
           }}
           aria-invalid={errorId !== null}
+          aria-disabled={isDisabled || undefined}
           aria-describedby={described.filter(Boolean).join(" ") || undefined}
         />
         <span className={styles.box}>
