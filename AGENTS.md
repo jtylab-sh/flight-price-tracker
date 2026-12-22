@@ -54,9 +54,9 @@ notifies you through Apprise when a new lowest price shows up.
 
 - Reuse first. Look for an existing helper, hook, component or type before
   writing one. Extract shared code on the second use, not in advance.
-- Small files, one job each. Split long functions and components. Lint flags
-  files over 250 lines and functions over 60 lines; fix the code, do not
-  silence the rule.
+- Small files, one job each. Split a function or component when that makes
+  it easier to read; there is no line count for functions, use judgment.
+  Lint flags files over 250 lines; fix the code, do not silence the rule.
 - Clear names over comments. Comments explain why, never what.
 - No speculative abstractions, no dead code, no config for values that never
   change.
