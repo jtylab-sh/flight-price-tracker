@@ -9,7 +9,8 @@ when; it watches the prices and notifies you when a new lowest price shows up.
 </picture>
 
 **Status: early (0.1).** It works for one person on a home server: trips,
-price checks from three sources, history and alerts are all there. The
+price checks from three sources (each trip can pick its own, and shows what
+each source did), history and alerts are all there. The
 SerpApi source is written from SerpApi's public documentation and has not
 been run against the real service yet. Planned next: filters
 (airlines, stops, times) and a weekly digest, a map to explore destinations,
@@ -54,7 +55,7 @@ Say you live near Milan and want a week in Madeira this winter.
    </picture>
 
 2. **It checks the prices** every 6 hours and keeps the cheapest options. The
-   first picture shows the best one now (LIN to FNC, 6 days, €122),
+   first picture shows the best one now (MXP to FNC, 5 days, €122),
    the runners-up and the price history; the trip list shows the best price
    of every trip at a glance.
 
@@ -123,8 +124,13 @@ to the dates the others found cheapest.
   pairing of two, the cheapest way back within your trip length. Its terms
   allow personal, non-commercial use only.
 
-The app shows how long ago each price was seen, and which sources answered
-the last check.
+Every option on a trip says which source found it and how long ago. When
+the server has more than one source, the trip page lists what each one did
+in the last check (answered, skipped and why, held after errors, or
+failed), and Add and Edit trip let a trip ask only some of them. Settings
+shows each source, on or off and why, its limits, and for the admin the
+SerpApi searches used this month and today. Sources are turned on with
+environment variables only (see [Configuration](#configuration)).
 
 ## Quick start
 

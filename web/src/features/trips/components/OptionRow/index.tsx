@@ -3,6 +3,8 @@ import { useFormat } from "../../../../app/i18n/useFormat";
 import { daysBetween } from "../../../../lib/dates";
 import { Icon } from "../../../../ui/Icon";
 import { openInNew } from "../../../../ui/icons";
+import { isPair } from "../../../sources/sources";
+import { useSourceText } from "../../../sources/useSourceText";
 import { useTripText } from "../../useTripText";
 import type { PriceOption } from "../../trips";
 import styles from "./index.module.css";
@@ -19,6 +21,7 @@ export function OptionRow({
   const t = useTranslations("trip");
   const text = useTripText();
   const format = useFormat();
+  const sourceText = useSourceText();
   const dates = text.dates(option.departureDate, option.returnDate);
   const price = format.price(option.price.amount, option.price.currency);
   const days = daysBetween(option.departureDate, option.returnDate);
@@ -32,10 +35,9 @@ export function OptionRow({
             text.length(days, days),
             t("airports", { from: option.origin, to: option.destination }),
             option.stopsOut === null ? null : text.stops(option.stopsOut),
-            option.airlineName ?? option.airline,
-            t("seen", {
-              time: format.relativeTime(new Date(option.observedAt), now),
-            }),
+            // A paired round trip names Ryanair in its source already.
+            isPair(option) ? null : (option.airlineName ?? option.airline),
+            sourceText.seen(option, now),
           ])}
         </span>
       </div>

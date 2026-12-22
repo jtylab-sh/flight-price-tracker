@@ -19,6 +19,7 @@ import {
   type TripDetail,
 } from "../../trips";
 import { useNow } from "../../../../lib/now";
+import { SourceReport } from "../../../sources/components/SourceReport";
 import { Skeleton } from "../../../../ui/Skeleton";
 import styles from "./index.module.css";
 
@@ -95,6 +96,14 @@ function TripView({ detail, partial }: ViewProps) {
       </div>
       {!partial && cheapest.length > 0 && (
         <Options options={cheapest} now={now} />
+      )}
+      {!partial && (
+        <SourceReport
+          trip={trip}
+          report={detail.sources}
+          infos={server.data?.sources}
+          now={now}
+        />
       )}
       <TripChecks
         trip={trip}

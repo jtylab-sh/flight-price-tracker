@@ -132,6 +132,18 @@ jobs:
           TRACES_DIR: ${{ runner.temp }}/failure
         run: pnpm capture
 
+      # history.sql writes the Ryanair and SerpApi part of the check; a
+      # statement that matched no row would leave the pictures without it.
+      - name: Check the written source report
+        run: |
+          found=$(sudo sqlite3 "$DATABASE_FILE" "SELECT
+            (SELECT COUNT(*) FROM trip_sources WHERE trip_id = 1 AND position IS NOT NULL)
+            || ' ' || (SELECT COUNT(*) FROM trip_options WHERE trip_id = 1 AND source = 'ryanair')")
+          [ "$found" = "3 1" ] || {
+            echo "::error::history.sql wrote $found (sources reported, Ryanair options), expected 3 1"
+            exit 1
+          }
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenshots

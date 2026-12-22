@@ -69,6 +69,7 @@ export function toFormValues(trip: Trip): TripFormValues {
     minDays: trip.minStayDays,
     maxDays: trip.maxStayDays,
     intervalMinutes: trip.checkIntervalMinutes,
+    sources: trip.sources ?? null,
   };
 }
 
@@ -83,6 +84,7 @@ export function toNewTrip(values: TripFormValues): Schemas["NewTrip"] {
     minStayDays: values.minDays ?? 0,
     maxStayDays: values.maxDays ?? 0,
     checkIntervalMinutes: values.intervalMinutes,
+    sources: values.sources,
   };
 }
 

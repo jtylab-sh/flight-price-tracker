@@ -64,6 +64,10 @@
     "more": "Controlli e nome",
     "interval": "Controlla ogni",
     "intervalDefault": "Predefinito del server, {duration}",
+    "sources": "Fonti dei prezzi",
+    "sourcesDefault": "Tutte quelle disponibili (predefinito del server)",
+    "sourcesChosen": "Solo quelle che scelgo",
+    "sourcesPick": "Fonti da interrogare",
     "name": "Nome",
     "nameHint": "Facoltativo. Senza nome, il viaggio prende il nome dal percorso.",
     "save": "Salva viaggio",
@@ -71,6 +75,7 @@
     "problems": {
       "required": "Compila questo campo.",
       "requiredAirport": "Scegli almeno un aeroporto.",
+      "requiredSource": "Scegli almeno una fonte.",
       "unknown_airport": "Uno di questi aeroporti non è noto al server.",
       "overlap": "Un aeroporto non può essere sia di partenza sia di arrivo.",
       "too_many": "Troppi aeroporti: partenze per destinazioni può fare al massimo {max}.",
@@ -132,7 +137,8 @@
       "source_error": "La fonte dei prezzi ha avuto un problema nel rispondere. Il prossimo controllo riprova.",
       "token_refused": "La fonte dei prezzi ha rifiutato il token del server. L'amministratore deve verificarlo.",
       "bad_answer": "La fonte dei prezzi ha mandato una risposta che il server non sa leggere.",
-      "internal": "Qualcosa non ha funzionato sul server. Il suo log dice cosa."
+      "internal": "Qualcosa non ha funzionato sul server. Il suo log dice cosa.",
+      "other": "Non è stato possibile interrogare la fonte dei prezzi. Il prossimo controllo riprova."
     },
     "notFoundTitle": "Viaggio non trovato",
     "notFoundBody": "Forse è stato eliminato, o l'indirizzo è sbagliato.",
@@ -141,7 +147,6 @@
     "retry": "Riprova",
     "firstCheck": "Primo controllo {time}",
     "overNote": "Concluso: nel periodo non può più partire nessun viaggio. Gli ultimi prezzi restano qui.",
-    "seen": "Visto {time}",
     "failed": {
       "check": "Non è stato possibile richiedere il controllo. Riprova.",
       "update": "Non è stato possibile salvare la modifica. Riprova.",
@@ -191,6 +196,57 @@
     "removeTitle": "Rimuovere tutti gli URL di notifica?",
     "removeBody": "Gli avvisi si fermano finché non aggiungi di nuovo un URL. Gli URL salvati non possono essere mostrati di nuovo: tienine una copia se ti serviranno.",
     "cancel": "Annulla"
+  },
+  "sources": {
+    "title": "Fonti dei prezzi",
+    "names": {
+      "serpapi": "Google Flights tramite SerpApi",
+      "ryanair": "Ryanair",
+      "travelpayouts": "Travelpayouts",
+      "other": "Un'altra fonte"
+    },
+    "seen": "Visto su {source} {time}",
+    "seenPair": "Due voli di sola andata Ryanair combinati da questa app, visti {time}",
+    "kinds": {
+      "travelpayouts": "Travelpayouts ripete i prezzi trovati da altri viaggiatori nelle ultime 48 ore, quindi una tariffa può essere cambiata nel frattempo.",
+      "ryanair": "Le tariffe Ryanair hanno al massimo qualche ora.",
+      "serpapi": "Google Flights dà il prezzo del momento della ricerca."
+    },
+    "interval": "{hours, plural, =24 {al massimo una volta al giorno per viaggio} other {al massimo una volta ogni {duration} per viaggio}}",
+    "limit": "{monthly, plural, one {Fino a # ricerca al mese} other {Fino a # ricerche al mese}}, {interval}",
+    "usage": "Ricerche usate questo mese: {month, number} su {cap, number}; oggi {today, number} su {share, number}. Il conteggio riparte il {date}.",
+    "check": {
+      "answered": "{prices, plural, =0 {Ha risposto {time}, nessun prezzo per questo viaggio} one {Ha risposto {time}, # prezzo} other {Ha risposto {time}, # prezzi}}",
+      "monthly_cap": "Saltata: le ricerche di questo mese sono esaurite",
+      "daily_share": "Saltata: la quota di ricerche di oggi è esaurita",
+      "trip_interval": "Saltata: interrogata {interval}",
+      "currency": "Saltata: nessun prezzo in {currency} per questo viaggio. Verrà interrogata di nuovo quando cambi la ricerca.",
+      "skipped": "Saltata nell'ultimo controllo",
+      "failed": "Errore {time}: {reason}",
+      "held": "In pausa dopo alcuni errori, si riprova {time}",
+      "wasHeld": "Non interrogata: era in pausa dopo alcuni errori",
+      "notSetUp": "Non configurata su questo server",
+      "unknown": "Nessun dettaglio"
+    },
+    "failures": {
+      "unreachable": "non raggiungibile in tempo",
+      "rate_limited": "troppe richieste o accesso bloccato",
+      "source_error": "errore della fonte",
+      "token_refused": "chiave o token rifiutati",
+      "bad_answer": "risposta che il server non riesce a leggere",
+      "internal": "errore su questo server",
+      "other": "motivo non noto"
+    },
+    "status": {
+      "on": "Attiva",
+      "off": "Disattivata",
+      "noKey": "Disattivata: nessuna chiave impostata ({setting})",
+      "notEnabled": "Disattivata finché chi amministra il server non la attiva ({setting}). I suoi termini consentono solo un uso personale e non commerciale."
+    },
+    "settingsIntro": "Chi amministra il server imposta le fonti dei prezzi con le variabili d'ambiente.",
+    "settingsDocs": "Come impostarle",
+    "loadError": "Impossibile caricare le fonti dei prezzi.",
+    "retry": "Riprova"
   },
   "errors": {
     "title": "Qualcosa non ha funzionato",

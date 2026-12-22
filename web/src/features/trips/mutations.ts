@@ -6,6 +6,7 @@ import { logger } from "../../lib/logger";
 import {
   dropFromList,
   forgetTrip,
+  serverInfoQuery,
   stopReads,
   storeTrip,
   tripKeys,
@@ -70,6 +71,15 @@ export function useCheckNow(id: number) {
   return useMutation({
     mutationFn: () => unwrap(api.POST("/api/trips/{id}/check", path(id))),
     ...tripChange(queryClient, id),
+    onSuccess: (detail: Schemas["TripDetail"]) => {
+      storeTrip(queryClient, detail);
+      // The check spends source calls: the usage in Settings is out of
+      // date. Read again on its next use, once the check has run.
+      void queryClient.invalidateQueries({
+        queryKey: serverInfoQuery.queryKey,
+        refetchType: "none",
+      });
+    },
   });
 }
 

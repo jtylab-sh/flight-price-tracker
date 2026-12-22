@@ -13,6 +13,7 @@ export function useTripProblemText(limits: TripLimits | undefined) {
     if (problem === undefined) return null;
     switch (problem) {
       case "required":
+        if (field === "sources") return t("requiredSource");
         return AIRPORT_FIELDS.includes(field)
           ? t("requiredAirport")
           : t("required");

@@ -1,0 +1,87 @@
+.group {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+/* The native box is kept for keyboard, forms and screen readers, and drawn by .box. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* Material 3 checkbox: an 18 px box in a 40 px target, then its label. */
+.checkbox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-body-large);
+  cursor: pointer;
+}
+
+.box {
+  --icon-size: 1rem;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.6875rem;
+  border: 2px solid var(--md-sys-color-on-surface-variant);
+  border-radius: 2px;
+  color: transparent;
+}
+
+.checkbox:hover .box {
+  box-shadow: 0 0 0 0.6875rem
+    color-mix(
+      in srgb,
+      var(--md-sys-color-on-surface) var(--md-sys-state-hover),
+      transparent
+    );
+}
+
+.input:focus-visible + .box {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 0.5rem;
+}
+
+.input:checked + .box {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.input[aria-invalid="true"] + .box {
+  border-color: var(--md-sys-color-error);
+}
+
+.input[aria-invalid="true"]:checked + .box {
+  background: var(--md-sys-color-error);
+}
+
+/* Under the name, past the box's 40 px target. */
+.hint {
+  display: block;
+  margin: -0.5rem 0 var(--space-1) calc(2.5rem + var(--space-2));
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.error {
+  color: var(--md-sys-color-error);
+  font: var(--md-sys-typescale-body-small);
+}

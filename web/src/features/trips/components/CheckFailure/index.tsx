@@ -1,5 +1,6 @@
 import { useTranslations } from "use-intl";
 import type { Schemas } from "../../../../api";
+import { failureKey } from "../../../sources/sources";
 import { Icon } from "../../../../ui/Icon";
 import { error } from "../../../../ui/icons";
 import styles from "./index.module.css";
@@ -16,7 +17,7 @@ export function CheckFailure({
       <Icon path={error} />
       <div>
         <h2 className={styles.title}>{t("failureTitle")}</h2>
-        <p>{t(`failures.${failure}`)}</p>
+        <p>{t(`failures.${failureKey(failure)}`)}</p>
       </div>
     </div>
   );

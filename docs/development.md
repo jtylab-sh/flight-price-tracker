@@ -243,7 +243,9 @@ screen:
 `signed-in` (no trips yet) or `with-trip` (after the capture adds the Madeira
 trip, id 1, through the Add trip page). A shot can also `prepare` the page
 before the picture, in the language of each variant, as `trip-new` does to
-fill in the form. The page must have an `h1`, and the capture fails if the app
+fill in the form, and `scrollTo` names a heading (in the variant's
+language) to bring to the top of the picture, for a lower part of a page,
+as `trip-sources` does. The page must have an `h1`, and the capture fails if the app
 redirects away from `path`. The `web` workflow typechecks the script on
 pull requests; run the screenshot workflow on the branch to see the
 pictures.
@@ -255,7 +257,12 @@ real sample in `screenshots/fixtures/` moved to the asked route and days,
 the same for the same days. Once the first check has found prices, the
 capture runs `screenshots/history.sql` on the server's database: the page's
 clock stands still while the server's runs on, so it moves that check to the
-page's clock and adds four days of earlier checks for the chart.
+page's clock and adds four days of earlier checks for the chart. The server
+has no base URL setting for Ryanair or SerpApi, so the job cannot fake them
+the same way: the script also writes their part of that check (a Ryanair
+option, and SerpApi skipped with its month used up), so the trip page shows
+two sources and a capped one (the job fails if it wrote none). Settings and the trip form still see a server
+with Travelpayouts only.
 
 Pictures for the README are committed by hand, from a downloaded
 `screenshots` artifact, to `docs/images/`, resized to keep them small (the

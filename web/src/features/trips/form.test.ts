@@ -24,6 +24,7 @@ const madeira: TripFormValues = {
   minDays: 5,
   maxDays: 7,
   intervalMinutes: null,
+  sources: null,
 };
 const check = (change: Partial<TripFormValues>) =>
   checkTripForm({ ...madeira, ...change }, today, limits);
@@ -90,6 +91,15 @@ describe("checkTripForm", () => {
     expect(check({ name: "" })).toEqual({});
     expect(check({ name: "x".repeat(101) }).name).toBe("too_long");
     expect(check({ name: "✈".repeat(100) }).name).toBe(undefined);
+  });
+});
+
+describe("checkTripForm sources", () => {
+  it("needs a source when the trip picks its own, and none for the default", () => {
+    expect(check({ sources: [] }).sources).toBe("required");
+    expect(check({ sources: ["ryanair"] })).toEqual({});
+    const chosen = { ...madeira, sources: ["serpapi" as const] };
+    expect(checkTripForm(chosen, today, limits, madeira)).toEqual({});
   });
 });
 

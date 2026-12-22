@@ -9,6 +9,7 @@ import { FormError } from "../../../../ui/FormError";
 import { Select } from "../../../../ui/Select";
 import { TextField } from "../../../../ui/TextField";
 import { AirportPicker } from "../../../airports/components/AirportPicker";
+import { SourcesField } from "../../../sources/components/SourcesField";
 import type { TripField, TripFormValues } from "../../form";
 import { DateRangeField } from "../DateRangeField";
 import { TripLengthFields } from "../TripLengthFields";
@@ -49,7 +50,11 @@ export function TripForm(props: Props) {
     >
       <RouteSection form={form} />
       <WhenSection form={form} maxStay={props.server.maxStayDays} />
-      <MoreSection form={form} server={props.server} />
+      <MoreSection
+        form={form}
+        server={props.server}
+        saved={props.initial.sources}
+      />
       {props.formError && <FormError>{props.formError}</FormError>}
       <div className={styles.actions}>
         <Link to={props.cancelTo} className={styles.cancel}>
@@ -138,9 +143,11 @@ const DEFAULT = "default";
 function MoreSection({
   form,
   server,
+  saved,
 }: {
   form: TripFormState;
   server: Schemas["ServerInfo"];
+  saved: TripFormValues["sources"];
 }) {
   const t = useTranslations("tripForm");
   const format = useFormat();
@@ -166,6 +173,15 @@ function MoreSection({
         onSelect={(id) => {
           form.change({ intervalMinutes: id === DEFAULT ? null : Number(id) });
         }}
+      />
+      <SourcesField
+        value={form.values.sources}
+        onChange={(sources) => {
+          form.change({ sources });
+        }}
+        saved={saved}
+        server={server}
+        error={form.errorOf("sources")}
       />
       <TextField
         label={t("name")}

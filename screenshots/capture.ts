@@ -76,6 +76,16 @@ async function take(page: Page, shot: Shot, variant: Variant) {
   await page.evaluate(() => {
     window.scrollTo(0, 0);
   });
+  if (shot.scrollTo) {
+    await page
+      .getByRole("heading", {
+        name: shot.scrollTo(variant.language),
+        exact: true,
+      })
+      .evaluate((heading) => {
+        heading.scrollIntoView({ block: "start" });
+      });
+  }
   await settle(page);
   const landed = new URL(page.url()).pathname;
   if (landed !== shot.path) {

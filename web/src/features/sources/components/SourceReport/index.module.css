@@ -1,0 +1,41 @@
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.title {
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.rows {
+  display: grid;
+  margin: 0;
+}
+
+/* Name and state side by side when they fit, stacked on a phone. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.row dd {
+  margin: 0;
+}
+
+.name {
+  flex: 0 0 13rem;
+  color: var(--md-sys-color-on-surface);
+}
+
+.note {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}

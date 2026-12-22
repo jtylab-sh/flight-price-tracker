@@ -26,11 +26,14 @@ export const tripKeys = {
 // Long enough that a loader's read is not repeated when the page mounts.
 const STALE_MS = 30_000;
 
-/** What the server allows for trips; it changes only when the server restarts. */
+/**
+ * What the server allows for trips, and its price sources. The limits change
+ * only when the server restarts; the sources' use and holds with each check.
+ */
 export const serverInfoQuery = queryOptions({
   queryKey: ["server"],
   queryFn: () => unwrap(api.GET("/api/server")),
-  staleTime: 5 * 60_000,
+  staleTime: STALE_MS,
 });
 
 export const tripsQuery = queryOptions({

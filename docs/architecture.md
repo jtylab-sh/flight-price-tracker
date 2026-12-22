@@ -290,6 +290,16 @@ codes, so a refusal (`422` with `errors`, or a `409`/`429` with a `code`) is
 shown in the user's language next to the field it is about. A refused Check
 now says when it will be possible, from `Retry-After`.
 
+Price sources (`features/sources/`) are named and worded from the values
+the API sends; a value this build does not know (a source, outcome, skip
+reason or failure added by a newer server) gets a neutral text, so an older
+web app keeps working against a newer server. The trip page shows what each
+source did in the last check only when the server has, or the trip asked,
+more than one source; the form offers the choice on a server with more
+than one, or for a trip with a list of its own (so it can go back to the
+default). Its checkboxes are native inputs, so the form carries no
+checkbox script.
+
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,
 `Last-Modified`), so a new deploy shows up on the next page load.

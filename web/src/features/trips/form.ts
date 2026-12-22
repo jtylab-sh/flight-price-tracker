@@ -22,6 +22,8 @@ export interface TripFormValues {
   maxDays: number | null;
   /** Minutes between checks, null for the server default. */
   intervalMinutes: number | null;
+  /** The price sources to ask, null for the server default. */
+  sources: Schemas["Source"][] | null;
 }
 
 export type TripField =
@@ -31,7 +33,8 @@ export type TripField =
   | "window"
   | "minDays"
   | "maxDays"
-  | "interval";
+  | "interval"
+  | "sources";
 
 /** Rules of the notification settings: a trip's answer never names them. */
 const NOTIFICATION_RULES = [
@@ -60,6 +63,7 @@ export const emptyTripForm: TripFormValues = {
   minDays: null,
   maxDays: null,
   intervalMinutes: null,
+  sources: null,
 };
 
 function checkDestinations(
@@ -144,6 +148,7 @@ export function checkTripForm(
     ["window", checkWindow(values, today, limits, newSearch)],
     ["minDays", checkMinDays(values, limits)],
     ["maxDays", checkMaxDays(values, limits)],
+    ["sources", values.sources?.length === 0 ? "required" : null],
   ];
   const problems: TripProblems = {};
   for (const [field, problem] of found) if (problem) problems[field] = problem;
@@ -158,9 +163,10 @@ const FIELD_KEYS: Record<TripField, (keyof TripFormValues)[]> = {
   minDays: ["minDays"],
   maxDays: ["maxDays"],
   interval: ["intervalMinutes"],
+  sources: ["sources"],
 };
 
-/** Airports are a set to the server: their order means nothing. */
+/** Airports and sources are sets here: their order means nothing. */
 const comparable = (value: TripFormValues[keyof TripFormValues]) =>
   JSON.stringify(Array.isArray(value) ? value.toSorted() : value);
 

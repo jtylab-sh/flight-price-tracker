@@ -3,6 +3,7 @@ import { useFormat } from "../../../../app/i18n/useFormat";
 import { daysBetween } from "../../../../lib/dates";
 import { Icon } from "../../../../ui/Icon";
 import { flightLand, flightTakeoff, openInNew } from "../../../../ui/icons";
+import { useSourceText } from "../../../sources/useSourceText";
 import { useTripText } from "../../useTripText";
 import type { PriceOption } from "../../trips";
 import styles from "./index.module.css";
@@ -19,6 +20,7 @@ export function BestPrice({
   const t = useTranslations("trip");
   const text = useTripText();
   const format = useFormat();
+  const sourceText = useSourceText();
   const days = daysBetween(option.departureDate, option.returnDate);
   return (
     <section className={styles.best} aria-labelledby="best-title">
@@ -35,11 +37,7 @@ export function BestPrice({
         ])}
       </p>
       <Legs option={option} />
-      <p className={styles.seen}>
-        {t("seen", {
-          time: format.relativeTime(new Date(option.observedAt), now),
-        })}
-      </p>
+      <p className={styles.seen}>{sourceText.seen(option, now)}</p>
       {option.bookingUrl && (
         <a
           className={styles.book}

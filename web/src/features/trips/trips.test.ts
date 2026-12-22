@@ -101,7 +101,10 @@ describe("form and API", () => {
       minStayDays: 5,
       maxStayDays: 7,
       checkIntervalMinutes: null,
+      sources: null,
     });
+    const chosen = toFormValues({ ...madeira, sources: ["ryanair"] });
+    expect(toNewTrip(chosen).sources).toEqual(["ryanair"]);
   });
 
   it("sends a blank name as no name", () => {

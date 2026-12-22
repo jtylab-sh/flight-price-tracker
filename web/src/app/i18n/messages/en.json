@@ -64,6 +64,10 @@
     "more": "Checks and name",
     "interval": "Check every",
     "intervalDefault": "Server default, {duration}",
+    "sources": "Price sources",
+    "sourcesDefault": "All available (server default)",
+    "sourcesChosen": "Only the ones I pick",
+    "sourcesPick": "Sources to ask",
     "name": "Name",
     "nameHint": "Optional. Without one, the trip is named after its route.",
     "save": "Save trip",
@@ -71,6 +75,7 @@
     "problems": {
       "required": "Fill in this field.",
       "requiredAirport": "Pick at least one airport.",
+      "requiredSource": "Pick at least one source.",
       "unknown_airport": "One of these airports is not known to the server.",
       "overlap": "An airport cannot be both where you leave from and where you go.",
       "too_many": "Too many airports: origins times destinations can be at most {max}.",
@@ -132,7 +137,8 @@
       "source_error": "The price source had a problem answering. The next check tries again.",
       "token_refused": "The price source refused the server's token. The admin needs to check it.",
       "bad_answer": "The price source sent an answer the server could not read.",
-      "internal": "Something went wrong on the server. Its log says what."
+      "internal": "Something went wrong on the server. Its log says what.",
+      "other": "The price source could not be checked. The next check tries again."
     },
     "notFoundTitle": "Trip not found",
     "notFoundBody": "It may have been deleted, or the address is wrong.",
@@ -141,7 +147,6 @@
     "retry": "Try again",
     "firstCheck": "First check {time}",
     "overNote": "Finished: no departure in the window can still happen. Its last prices stay here.",
-    "seen": "Seen {time}",
     "failed": {
       "check": "The check could not be requested. Try again.",
       "update": "The change could not be saved. Try again.",
@@ -191,6 +196,57 @@
     "removeTitle": "Remove all notification URLs?",
     "removeBody": "Alerts stop until you add a URL again. The saved URLs cannot be shown again, so keep a copy if you want them back.",
     "cancel": "Cancel"
+  },
+  "sources": {
+    "title": "Price sources",
+    "names": {
+      "serpapi": "Google Flights via SerpApi",
+      "ryanair": "Ryanair",
+      "travelpayouts": "Travelpayouts",
+      "other": "Another source"
+    },
+    "seen": "Seen on {source} {time}",
+    "seenPair": "Two Ryanair one-way fares combined by this app, seen {time}",
+    "kinds": {
+      "travelpayouts": "Travelpayouts repeats prices other travellers found in the last 48 hours, so a fare may have changed since.",
+      "ryanair": "Ryanair's fares are at most a few hours old.",
+      "serpapi": "Google Flights gives the price at the time of the search."
+    },
+    "interval": "{hours, plural, =24 {at most once a day per trip} other {at most once every {duration} per trip}}",
+    "limit": "{monthly, plural, one {Up to # search a month} other {Up to # searches a month}}, {interval}",
+    "usage": "Searches used this month: {month, number} of {cap, number}; today: {today, number} of {share, number}. The count starts over on {date}.",
+    "check": {
+      "answered": "{prices, plural, =0 {Answered {time}, no prices for this trip} one {Answered {time}, # price} other {Answered {time}, # prices}}",
+      "monthly_cap": "Skipped: this month's searches are used up",
+      "daily_share": "Skipped: today's share of searches is used up",
+      "trip_interval": "Skipped: asked {interval}",
+      "currency": "Skipped: no prices in {currency} for this trip. Asked again when the search changes.",
+      "skipped": "Skipped in the last check",
+      "failed": "Failed {time}: {reason}",
+      "held": "On hold after errors, trying again {time}",
+      "wasHeld": "Not asked: it was on hold after errors",
+      "notSetUp": "Not set up on this server",
+      "unknown": "No details"
+    },
+    "failures": {
+      "unreachable": "could not be reached in time",
+      "rate_limited": "rate limited or blocked",
+      "source_error": "an error at the source",
+      "token_refused": "key or token refused",
+      "bad_answer": "an answer the server could not read",
+      "internal": "an error on this server",
+      "other": "reason not known"
+    },
+    "status": {
+      "on": "On",
+      "off": "Off",
+      "noKey": "Off: no key set ({setting})",
+      "notEnabled": "Off until the admin turns it on ({setting}). Its terms allow personal, non-commercial use only."
+    },
+    "settingsIntro": "The admin sets the price sources with environment variables on the server.",
+    "settingsDocs": "How to set them up",
+    "loadError": "Could not load the price sources.",
+    "retry": "Try again"
   },
   "errors": {
     "title": "Something went wrong",

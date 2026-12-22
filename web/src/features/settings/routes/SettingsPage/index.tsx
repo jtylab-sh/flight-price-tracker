@@ -7,6 +7,7 @@ import { THEME_PREFERENCES } from "../../../../app/theme/theme";
 import { useTheme } from "../../../../app/theme/useTheme";
 import { Button } from "../../../../ui/Button";
 import { Select } from "../../../../ui/Select";
+import { SourcesSection } from "../../../sources/components/SourcesSection";
 import { NotificationsSection } from "../../components/NotificationsSection";
 import styles from "./index.module.css";
 
@@ -36,6 +37,7 @@ export function SettingsPage() {
         }}
       />
       <NotificationsSection />
+      <SourcesSection />
       <section className={styles.account} aria-labelledby="account-title">
         <h2 id="account-title">{t("auth.account")}</h2>
         {user && <p>{t("auth.signedInAs", { username: user.username })}</p>}
