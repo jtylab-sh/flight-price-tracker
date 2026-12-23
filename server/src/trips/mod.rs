@@ -6,6 +6,7 @@ mod handlers;
 mod immediate;
 mod input;
 mod list_change;
+mod made;
 mod model;
 mod option;
 mod prices;
@@ -20,10 +21,10 @@ mod tests;
 
 pub use blocked::left_out;
 pub use input::{NewTrip, TripChanges};
+pub use made::MadeTrips;
 pub use model::{PriceOption, TripDetail};
 pub use prices::best as best_prices;
 pub use restart::forget_airlines;
-pub use service::MadeTrips;
 
 use std::{ops::RangeInclusive, time::Duration};
 
