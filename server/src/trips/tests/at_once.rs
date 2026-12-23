@@ -9,7 +9,7 @@ use sqlx::SqlitePool;
 use super::{ada, ada_at, create, madeira};
 use crate::{
     db,
-    testing::{TempDb, body_json, send},
+    testing::{TempDb, body_json, run, scalar, send},
 };
 
 #[tokio::test]
@@ -76,10 +76,7 @@ async fn airlines_blocked_and_allowed_on_two_devices_are_all_kept() {
 
 /// The immediate checks the account took.
 async fn taken(db: &SqlitePool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM immediate_checks")
-        .fetch_one(db)
-        .await
-        .unwrap()
+    scalar(db, "SELECT COUNT(*) FROM immediate_checks").await
 }
 
 #[tokio::test]
@@ -97,7 +94,7 @@ async fn check_now_costs_nothing_on_a_trip_that_is_due() {
     assert_eq!(taken(&db).await, 1);
 
     let planned = "UPDATE trips SET next_check_at = unixepoch() + 21600";
-    sqlx::query(planned).execute(&db).await.unwrap();
+    run(&db, planned).await;
     let (one, two) = tokio::join!(press(), press());
     assert_eq!(one.status(), StatusCode::ACCEPTED);
     assert_eq!(two.status(), StatusCode::ACCEPTED);
@@ -112,10 +109,7 @@ async fn a_search_changed_while_it_is_checked_costs_a_check_or_waits() {
     let trip = create(&app, &ada, madeira()).await;
     let wait = || async {
         let sql = "SELECT next_check_at - unixepoch() FROM trips";
-        sqlx::query_scalar::<_, i64>(sql)
-            .fetch_one(&db)
-            .await
-            .unwrap()
+        scalar(&db, sql).await
     };
     for stay in [6, 5, 6, 5, 6, 5, 6, 5, 6] {
         send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": stay })).await;
@@ -161,7 +155,7 @@ async fn a_new_trip_of_an_account_removed_meanwhile_answers_401() {
     // Gone once the trip was saved, before its immediate check is counted.
     let gone = "CREATE TRIGGER gone BEFORE INSERT ON immediate_checks
         BEGIN DELETE FROM users WHERE id = NEW.user_id; END";
-    sqlx::query(gone).execute(&db).await.unwrap();
+    run(&db, gone).await;
     let created = send(&app, "POST", "/api/trips", &ada, madeira()).await;
     assert_eq!(created.status(), StatusCode::UNAUTHORIZED);
 }

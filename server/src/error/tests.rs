@@ -1,7 +1,5 @@
 //! What broken requests and broken queries answer.
 
-use std::path::Path;
-
 use axum::{
     http::{StatusCode, header},
     response::IntoResponse,
@@ -11,9 +9,8 @@ use serde_json::{Value, json};
 use super::AppError;
 use crate::{
     db,
-    http::app,
     state::AppState,
-    testing::{Log, body_json, send, signed_in},
+    testing::{self, Log, body_json, run, send},
 };
 
 #[tokio::test]
@@ -24,12 +21,11 @@ async fn a_missing_row_or_a_broken_reference_answers_500_and_is_logged() {
     assert!(missing.text().contains("ERROR"), "{}", missing.text());
 
     let db = db::connect("sqlite::memory:").await.unwrap();
-    let app = app(AppState::new(db.clone(), None), Path::new("missing"));
-    let ada = signed_in(&app, &db, "ada").await;
+    let (app, db, ada) = testing::ada(AppState::new(db, None)).await;
     // The bug: her change also writes a row of an account that never was.
     let bug = "CREATE TRIGGER bug AFTER UPDATE ON users BEGIN
         INSERT INTO immediate_checks (user_id, requested_at) VALUES (999, 0); END";
-    sqlx::query(bug).execute(&db).await.unwrap();
+    run(&db, bug).await;
     let broken = Log::capture();
     let answer = send(&app, "PATCH", "/api/me", &ada, json!({ "locale": "it" })).await;
     assert_eq!(answer.status(), StatusCode::INTERNAL_SERVER_ERROR);
@@ -39,8 +35,7 @@ async fn a_missing_row_or_a_broken_reference_answers_500_and_is_logged() {
 #[tokio::test]
 async fn a_wrong_method_answers_a_problem_that_names_the_right_ones() {
     let db = db::connect("sqlite::memory:").await.unwrap();
-    let app = app(AppState::new(db.clone(), None), Path::new("missing"));
-    let ada = signed_in(&app, &db, "ada").await;
+    let (app, _, ada) = testing::ada(AppState::new(db, None)).await;
     for (method, path, allowed) in [
         ("GET", "/api/auth/login", "POST"),
         ("DELETE", "/api/trips", "GET,HEAD,POST"),

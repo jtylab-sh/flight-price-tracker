@@ -10,6 +10,7 @@ use super::{HEADER, ID, database, download, good_rows, workbook};
 use crate::{
     dates, db,
     safety_lists::{List, refresh, seed, store},
+    testing::run,
 };
 
 type History = Vec<(i64, i64, Option<String>)>;
@@ -20,13 +21,12 @@ type Options = Vec<(i64, String)>;
 /// 2 only `airline` prices (an option back with it, in lower case), 3 only
 /// easyJet, 4 (list off) `airline`.
 async fn trips(db: &SqlitePool, airline: &str) {
-    sqlx::query(
+    run(
+        db,
         "INSERT INTO users (id, username, password_hash, locale, safety_lists)
         VALUES (1, 'on', 'x', 'en', 'eu'), (2, 'off', 'x', 'en', NULL)",
     )
-    .execute(db)
-    .await
-    .unwrap();
+    .await;
     let day = |days| dates::add_days(dates::today(), days).unwrap();
     for (id, user, lowest) in [(1, 1, 8000), (2, 1, 8500), (3, 1, 9000), (4, 2, 8000)] {
         sqlx::query(

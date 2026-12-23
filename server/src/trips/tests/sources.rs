@@ -1,51 +1,25 @@
 //! A trip's sources through the API.
 
-use std::path::Path;
-
 use axum::{Router, http::StatusCode};
 use clap::Parser;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
-use super::{ada, create, day, madeira};
+use super::{ada, create, madeira};
 use crate::{
-    airports,
     config::Config,
-    dates, db,
-    http::app,
-    providers,
+    dates, db, providers,
     state::AppState,
-    testing::{body_json, new_key, send, send_with_key, signed_in},
+    testing::{self, body_json, new_key, option, run, scalar, send, send_with_key, signed_in},
     trips::TripSettings,
 };
-
-/// Malpensa to Madeira a month from now, from `source`.
-async fn option(db: &SqlitePool, source: &str, price: i64) {
-    sqlx::query(
-        "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, return_origin, return_destination, price_minor, currency, source,
-            observed_at, expires_at)
-        VALUES (1, 1, 'MXP', 'FNC', ?1, ?2, 'FNC', 'MXP', ?3, 'EUR', ?4, 0, 0)",
-    )
-    .bind(day(31))
-    .bind(day(36))
-    .bind(price)
-    .bind(source)
-    .execute(db)
-    .await
-    .unwrap();
-}
-
-async fn run(db: &SqlitePool, sql: &'static str) {
-    sqlx::query(sql).execute(db).await.unwrap();
-}
 
 #[tokio::test]
 async fn the_cheapest_source_wins_and_the_fresher_one_at_the_same_price() {
     let (app, db, ada) = ada(true).await;
     let trip = create(&app, &ada, madeira()).await;
-    option(&db, "travelpayouts", 14_200).await;
-    option(&db, "serpapi", 14_200).await;
+    option(&db, 1, "travelpayouts", 14_200).await;
+    option(&db, 1, "serpapi", 14_200).await;
 
     let read = body_json(send(&app, "GET", &trip, &ada, Value::Null).await).await;
     assert_eq!(read["cheapest"].as_array().unwrap().len(), 1);
@@ -67,7 +41,7 @@ async fn a_trip_chooses_its_sources_and_sees_what_each_did() {
     assert_eq!(read["trip"]["sources"], json!(["ryanair", "serpapi"]));
     assert!(read.get("sources").is_none(), "not checked yet");
 
-    option(&db, "ryanair", 13_000).await;
+    option(&db, 1, "ryanair", 13_000).await;
     run(
         &db,
         "INSERT INTO trip_sources (trip_id, user_id, source, position, outcome, skipped,
@@ -97,7 +71,7 @@ async fn a_trip_chooses_its_sources_and_sees_what_each_did() {
     let changed = body_json(send(&app, "PATCH", &path, &ada, longer).await).await;
     assert!(changed.get("sources").is_none());
     let tried = "SELECT COUNT(*) FROM trip_sources WHERE tried_at = 100 AND position IS NULL";
-    let tried: i64 = sqlx::query_scalar(tried).fetch_one(&db).await.unwrap();
+    let tried = scalar(&db, tried).await;
     assert_eq!(tried, 2);
 
     let unknown = json!({ "sources": ["kiwi"] });
@@ -107,7 +81,6 @@ async fn a_trip_chooses_its_sources_and_sees_what_each_did() {
 
 /// A server with SerpApi (100 searches a month) and Ryanair, and its admin.
 async fn with_sources() -> (Router, SqlitePool, String) {
-    airports::init().unwrap();
     let args = [
         "fpt",
         "--serpapi-key=test-key",
@@ -119,9 +92,8 @@ async fn with_sources() -> (Router, SqlitePool, String) {
     assert_eq!(setup.providers.len(), 2);
     let db = db::connect("sqlite::memory:").await.unwrap();
     let settings = TripSettings::new(&config, setup.sources);
-    let state = AppState::new(db.clone(), None).with_trips(settings);
-    let app = app(state, Path::new("missing"));
-    let ada = signed_in(&app, &db, "ada").await;
+    let state = AppState::new(db, None).with_trips(settings);
+    let (app, db, ada) = testing::ada(state).await;
     run(
         &db,
         "UPDATE users SET is_admin = TRUE WHERE username = 'ada'",

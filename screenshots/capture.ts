@@ -17,11 +17,9 @@ import {
 import { failOnErrors, failOnErrorScreen, watchErrors } from "./errors.ts";
 import { shots, type Shot, type Stage } from "./shots.ts";
 import { NOW } from "../scripts/demo.ts";
-import { exploreToTrip } from "./explore.ts";
-import { mapFromMemory } from "./globe.ts";
+import { clickArc, mapFromMemory } from "./globe.ts";
 import { guestJoins, inviteGuest } from "./people.ts";
-import { addTrip, backdateChecks, waitForCheck } from "./trip.ts";
-import { addTripTypes } from "./types.ts";
+import { addTrip, addTripTypes, backdateChecks, waitForCheck } from "./trip.ts";
 import {
   contextOptions,
   fileName,
@@ -212,7 +210,8 @@ async function main() {
     );
     backdateChecks(NOW, 1);
     files.push(...(await captureStage(browser, "with-trip", signedIn)));
-    // After the Madeira trip's pictures, whose globe click finds its arc.
+    // While the Madeira trip is the only one, so the click finds its arc.
+    await inContext(browser, MAIN_VARIANT, "arc-click", clickArc, signedIn);
     const types = await inContext(
       browser,
       MAIN_VARIANT,
@@ -222,14 +221,6 @@ async function main() {
     );
     for (const id of types) backdateChecks(NOW, id);
     files.push(...(await captureStage(browser, "all-types", signedIn)));
-    // After the trips' pictures: it adds a second trip, which none shows.
-    await inContext(
-      browser,
-      MAIN_VARIANT,
-      "explore-to-trip",
-      exploreToTrip,
-      signedIn,
-    );
     files.push(...(await captureStage(browser, "held", signedIn)));
     // Last, as no trip picture shows the second account.
     await inContext(

@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use super::{ada, ask, call, refused};
 use crate::{
     dates,
-    testing::{body_json, madeira, new_key, send, signed_in},
+    testing::{body_json, madeira, new_key, option, run, send, signed_in},
 };
 
 #[tokio::test]
@@ -19,20 +19,10 @@ async fn an_agent_adds_the_madeira_trip() {
     let one = json!({ "tripId": id });
 
     // What a check would have found.
-    let departure = dates::add_days(dates::today(), 31).unwrap().to_string();
-    sqlx::query(
-        "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, return_origin, return_destination, price_minor, currency, source,
-            observed_at, expires_at)
-        SELECT id, user_id, 'MXP', 'FNC', ?1, ?1, 'FNC', 'MXP', 9850, 'EUR', 'ryanair',
-            unixepoch(), 4102444800 FROM trips",
-    )
-    .bind(&departure)
-    .execute(&db)
-    .await
-    .unwrap();
+    option(&db, 1, "ryanair", 9850).await;
     let read = call(&app, &key, "get_trip", one.clone()).await;
     assert_eq!(read["trip"]["best"]["price"]["amount"], 9850);
+    let departure = dates::add_days(dates::today(), 31).unwrap().to_string();
     assert_eq!(read["cheapest"][0]["departureDate"], departure);
     assert!(read.get("history").is_none());
     let listed = call(&app, &key, "list_trips", json!({})).await;
@@ -85,18 +75,12 @@ async fn refusals_say_what_to_do() {
 
     let added = call(&app, &key, "create_trip", madeira()).await;
     let one = json!({ "tripId": added["trip"]["id"] });
-    sqlx::query("UPDATE trips SET last_checked_at = unixepoch() - 600")
-        .execute(&db)
-        .await
-        .unwrap();
+    run(&db, "UPDATE trips SET last_checked_at = unixepoch() - 600").await;
     let early = refused(&app, &key, "check_trip", one.clone()).await;
     assert!(early.contains("possible in 50 min"), "{early}");
 
     // What broke stays in the log.
-    sqlx::query("ALTER TABLE trips RENAME TO gone")
-        .execute(&db)
-        .await
-        .unwrap();
+    run(&db, "ALTER TABLE trips RENAME TO gone").await;
     let broken = refused(&app, &key, "list_trips", json!({})).await;
     assert_eq!(broken, "database error");
 

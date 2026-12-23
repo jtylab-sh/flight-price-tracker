@@ -6,7 +6,10 @@ use axum::http::StatusCode;
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 
 use super::http::{ada, ada_at, get, malpensa, next_month};
-use crate::providers::testing::{calls, losing};
+use crate::{
+    providers::testing::{calls, losing},
+    testing::scalar,
+};
 
 const AT_ONCE: Duration = Duration::ZERO;
 const LATE: Duration = Duration::from_secs(5);
@@ -18,10 +21,7 @@ async fn search(lost: &'static [(Duration, usize)]) -> (StatusCode, u32, i64) {
     let (source, got) = losing(lost, &body.to_string()).await;
     let (app, db, cookie) = ada_at(Some(source)).await;
     let answer = get(&app, &malpensa(&month), &cookie).await;
-    let counted = sqlx::query_scalar("SELECT SUM(calls) FROM source_usage")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let counted = scalar(&db, "SELECT SUM(calls) FROM source_usage").await;
     (answer.status(), calls(&got), counted)
 }
 

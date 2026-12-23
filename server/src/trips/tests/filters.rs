@@ -5,11 +5,11 @@ use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
 use super::{ada, create, madeira};
-use crate::testing::{body_json, send};
+use crate::testing::{body_json, scalar, send};
 
 async fn revision(db: &SqlitePool) -> i64 {
     let sql = "SELECT search_revision FROM trips";
-    sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
+    scalar(db, sql).await
 }
 
 #[tokio::test]

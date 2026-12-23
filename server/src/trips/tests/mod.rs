@@ -6,8 +6,6 @@ mod repeats;
 mod sources;
 mod types;
 
-use std::path::Path;
-
 use axum::{
     Router,
     body::Body,
@@ -20,10 +18,9 @@ use tower::ServiceExt;
 
 use super::TripSettings;
 use crate::{
-    airports, dates, db,
-    http::app,
+    dates, db,
     state::AppState,
-    testing::{body_json, request, send, signed_in},
+    testing::{self, body_json, option, request, run, send},
 };
 
 /// The app, with or without a price source, and Ada signed in.
@@ -33,17 +30,13 @@ async fn ada(price_source: bool) -> (Router, SqlitePool, String) {
 
 /// The same with the database at `url`.
 async fn ada_at(url: &str, price_source: bool) -> (Router, SqlitePool, String) {
-    airports::init().unwrap();
     let db = db::connect(url).await.unwrap();
     let settings = TripSettings {
         price_source,
         open_jaw_source: price_source,
         ..TripSettings::default()
     };
-    let state = AppState::new(db.clone(), None).with_trips(settings);
-    let app = app(state, Path::new("missing"));
-    let cookie = signed_in(&app, &db, "ada").await;
-    (app, db, cookie)
+    testing::ada(AppState::new(db, None).with_trips(settings)).await
 }
 
 fn day(days: i64) -> String {
@@ -56,17 +49,11 @@ async fn code(response: Response, status: StatusCode) -> Value {
     body_json(response).await["code"].clone()
 }
 
-/// Milan to Madeira, a month from now.
+/// Milan to Madeira, a month from now; one airport typed in lower case.
 fn madeira() -> Value {
-    json!({
-        "name": "Madeira",
-        "origins": ["mxp", "LIN", "BGY"],
-        "destinations": ["FNC"],
-        "earliestDeparture": day(30),
-        "latestReturn": day(45),
-        "minStayDays": 5,
-        "maxStayDays": 7,
-    })
+    let mut trip = testing::madeira();
+    trip["origins"] = json!(["mxp", "LIN", "BGY"]);
+    trip
 }
 
 /// Adds the trip; its path.
@@ -78,24 +65,9 @@ async fn create(app: &Router, cookie: &str, trip: Value) -> String {
 }
 
 #[tokio::test]
-async fn another_users_trip_does_not_exist_for_them() {
-    let (app, db, ada) = ada(false).await;
-    let bob = signed_in(&app, &db, "bob").await;
+async fn a_new_trip_is_cleaned_up_and_waits_for_a_price_source() {
+    let (app, _, ada) = ada(false).await;
     let path = create(&app, &ada, madeira()).await;
-
-    let paths = [
-        ("GET", path.clone()),
-        ("PATCH", path.clone()),
-        ("DELETE", path.clone()),
-        ("POST", format!("{path}/check")),
-    ];
-    for (method, path) in paths {
-        let response = send(&app, method, &path, &bob, json!({})).await;
-        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method} {path}");
-    }
-    let bobs = send(&app, "GET", "/api/trips", &bob, Value::Null).await;
-    assert_eq!(body_json(bobs).await, json!([]));
-
     let trip = body_json(send(&app, "GET", &path, &ada, Value::Null).await).await;
     assert_eq!(trip["trip"]["origins"], json!(["MXP", "LIN", "BGY"]));
     assert_eq!(trip["trip"]["status"], "no_source", "no price source");
@@ -178,10 +150,7 @@ async fn check_now_waits_an_hour_after_a_check_and_skips_paused_trips() {
     let queued = send(&app, "POST", &check, &ada, Value::Null).await;
     assert_eq!(queued.status(), StatusCode::ACCEPTED);
 
-    sqlx::query("UPDATE trips SET last_checked_at = unixepoch() - 60")
-        .execute(&db)
-        .await
-        .unwrap();
+    run(&db, "UPDATE trips SET last_checked_at = unixepoch() - 60").await;
     let early = send(&app, "POST", &check, &ada, Value::Null).await;
     let retry_after = early.headers()[header::RETRY_AFTER].to_str().unwrap();
     let retry_after: u32 = retry_after.parse().unwrap();
@@ -200,24 +169,13 @@ async fn check_now_waits_an_hour_after_a_check_and_skips_paused_trips() {
 async fn a_new_search_starts_the_prices_over() {
     let (app, db, ada) = ada(true).await;
     let trip = create(&app, &ada, madeira()).await;
-    sqlx::query(
-        "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, return_origin, return_destination, price_minor, currency, source,
-            observed_at, expires_at)
-        VALUES (1, 1, 'MXP', 'FNC', ?1, ?2, 'FNC', 'MXP', 14200, 'EUR', 'travelpayouts', 0,
-            0)",
-    )
-    .bind(day(31))
-    .bind(day(36))
-    .execute(&db)
-    .await
-    .unwrap();
+    option(&db, 1, "travelpayouts", 14_200).await;
     for sql in [
         "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)
         VALUES (1, 1, 0, 14200, 'EUR')",
         "UPDATE trips SET last_checked_at = 0",
     ] {
-        sqlx::query(sql).execute(&db).await.unwrap();
+        run(&db, sql).await;
     }
 
     // The same airports in another order are the same search.

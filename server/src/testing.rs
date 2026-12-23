@@ -3,6 +3,7 @@
 use std::{
     cell::RefCell,
     io,
+    path::Path,
     sync::{Arc, Mutex, Once},
 };
 
@@ -19,7 +20,7 @@ use tracing_subscriber::EnvFilter;
 use url::Url;
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers};
 
-use crate::{alerts::Notifier, dates};
+use crate::{airports, alerts::Notifier, dates, http::app, state::AppState};
 
 pub const PASSWORD: &str = "correct horse battery";
 
@@ -97,6 +98,47 @@ pub async fn signed_in(app: &Router, db: &SqlitePool, username: &str) -> String 
     let credentials = json!({ "username": username, "password": PASSWORD });
     let response = send(app, "POST", "/api/auth/login", "", credentials).await;
     session_cookie(&response)
+}
+
+/// The app of a server in this state, its database and Ada signed in: her
+/// cookie.
+pub async fn ada(state: AppState) -> (Router, SqlitePool, String) {
+    airports::init().unwrap();
+    let db = state.db.clone();
+    let app = app(state, Path::new("missing"));
+    let cookie = signed_in(&app, &db, "ada").await;
+    (app, db, cookie)
+}
+
+/// Runs a statement on the test's database.
+pub async fn run(db: &SqlitePool, sql: &'static str) {
+    sqlx::query(sql).execute(db).await.unwrap();
+}
+
+/// The one number a query answers.
+pub async fn scalar(db: &SqlitePool, sql: &'static str) -> i64 {
+    sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
+}
+
+/// A price of the trip `trip`, as a check of `source` saves it: Malpensa to
+/// Madeira a month from now, five days.
+pub async fn option(db: &SqlitePool, trip: i64, source: &str, price: i64) {
+    let day = |days| dates::add_days(dates::today(), days).unwrap();
+    sqlx::query(
+        "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
+            return_date, return_origin, return_destination, price_minor, currency, source,
+            observed_at, expires_at)
+        SELECT id, user_id, 'MXP', 'FNC', ?2, ?3, 'FNC', 'MXP', ?4, 'EUR', ?5, 0, 0
+        FROM trips WHERE id = ?1",
+    )
+    .bind(trip)
+    .bind(day(31))
+    .bind(day(36))
+    .bind(price)
+    .bind(source)
+    .execute(db)
+    .await
+    .unwrap();
 }
 
 /// A database file, for tests that need what an in-memory one does not have

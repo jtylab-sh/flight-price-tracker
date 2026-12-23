@@ -6,7 +6,6 @@
   "packages": {
     ".": {
       "package-name": "flight-price-tracker",
-      "initial-version": "0.1.0",
       "extra-files": [
         { "type": "toml", "path": "server/Cargo.toml", "jsonpath": "$.package.version" },
         { "type": "toml", "path": "server/Cargo.lock", "jsonpath": "$.package[?(@.name.value === 'fpt')].version" },

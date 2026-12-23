@@ -1,6 +1,6 @@
-// What the globe shots do on the Trips page before the picture: they
-// prove in a real browser what the app cannot show on the maintainer's
-// machine.
+// What the globe shots do on the Trips page before the picture, and the
+// click on an arc, which no walk of the browser check does (their map is a
+// stand-in).
 import type { BrowserContext, Page } from "playwright";
 import { MADEIRA } from "../scripts/demo.ts";
 import { MAP_HOST } from "./map-host.ts";
@@ -45,7 +45,6 @@ export async function mapFromMemory(context: BrowserContext) {
 }
 
 const drawn = (page: Page) => page.locator('[data-globe="ready"]').waitFor();
-const canvas = (page: Page) => page.locator("[data-globe] canvas");
 
 /** Points at the trip in the list, which lights up its arcs. */
 export async function hoverTrip(page: Page) {
@@ -55,14 +54,12 @@ export async function hoverTrip(page: Page) {
 }
 
 /**
- * Clicks the middle of the globe, which the camera centres on the trip's
- * arcs, and checks that it opens the trip; then comes back.
+ * Clicks the middle of the globe, which the camera centres on the only
+ * trip's arcs: the trip opens.
  */
 export async function clickArc(page: Page) {
+  await page.goto("/trips");
   await drawn(page);
-  await canvas(page).click();
+  await page.locator("[data-globe] canvas").click();
   await page.waitForURL("**/trips/1");
-  console.log(`arc click opened ${new URL(page.url()).pathname}`);
-  await page.goBack();
-  await page.getByRole("heading", { level: 1 }).waitFor();
 }

@@ -23,7 +23,7 @@ use super::{SETTINGS, ada, deliver, pending_alert};
 use crate::{
     alerts::{self, Notifier},
     state::AppState,
-    testing::{SECRET_URL, apprise, body_json, notifier, send, signed_in},
+    testing::{SECRET_URL, apprise, body_json, notifier, run, scalar, send, signed_in},
 };
 
 /// An Apprise that takes every message, the ones for `mailto://` after
@@ -36,10 +36,6 @@ async fn slow_mail(delay: Duration) -> MockServer {
     let others = Mock::given(method("POST")).respond_with(ResponseTemplate::new(200));
     others.mount(&apprise).await;
     apprise
-}
-
-async fn count(db: &SqlitePool, sql: &'static str) -> i64 {
-    sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
 }
 
 #[tokio::test]
@@ -57,7 +53,7 @@ async fn slow_urls_hold_up_neither_another_url_nor_another_account() {
         pending_alert(&db).await;
     }
     let to_bob = "UPDATE alerts SET user_id = 2, next_attempt_at = 1 WHERE id > 2";
-    sqlx::query(to_bob).execute(&db).await.unwrap();
+    run(&db, to_bob).await;
 
     let started = Instant::now();
     deliver(&db, &notifier(&apprise)).await.unwrap();
@@ -65,7 +61,7 @@ async fn slow_urls_hold_up_neither_another_url_nor_another_account() {
     let took = started.elapsed();
     assert!(took < Duration::from_secs(4), "{took:?}");
     let sent = "SELECT COUNT(*) FROM alerts WHERE user_id = 2 AND sent_at IS NOT NULL";
-    assert_eq!(count(&db, sent).await, 2);
+    assert_eq!(scalar(&db, sent).await, 2);
     // Ada's good URL has her first alert; her second waits for the next
     // round, so Bob's next one does not wait for it.
     let tried = "SELECT attempts FROM alerts WHERE user_id = 1 ORDER BY id";
@@ -89,7 +85,7 @@ fn sender(db: &SqlitePool, apprise: &MockServer) -> (watch::Sender<bool>, JoinHa
 /// Waits until `sql` counts `expected`, `within` at most.
 async fn reaches(db: &SqlitePool, sql: &'static str, expected: i64, within: Duration) {
     let reached = async {
-        while count(db, sql).await < expected {
+        while scalar(db, sql).await < expected {
             sleep(Duration::from_millis(50)).await;
         }
     };
@@ -104,7 +100,7 @@ async fn the_sender_wakes_by_itself_and_stops_with_the_server() {
     // A failed alert, tried again in a second.
     pending_alert(&db).await;
     let later = "UPDATE alerts SET next_attempt_at = unixepoch() + 1";
-    sqlx::query(later).execute(&db).await.unwrap();
+    run(&db, later).await;
 
     let (stop, sender) = sender(&db, &apprise);
     let sent = "SELECT COUNT(sent_at) FROM alerts";
@@ -130,7 +126,7 @@ async fn slow_alerts_and_summaries_do_not_wait_for_each_other() {
         "INSERT INTO digests (user_id, due_at, title, body, created_at, next_attempt_at)
         SELECT id, 0, 'Your trips', 'Madeira', unixepoch(), id FROM users",
     ] {
-        sqlx::query(sql).execute(&db).await.unwrap();
+        run(&db, sql).await;
     }
 
     let (_stop, _sender) = sender(&db, &apprise);
@@ -148,7 +144,7 @@ async fn an_alert_a_day_old_is_given_up_without_sending_it() {
     // Recorded, then the server was off for a day.
     pending_alert(&db).await;
     let old = "UPDATE alerts SET created_at = created_at - 86400";
-    sqlx::query(old).execute(&db).await.unwrap();
+    run(&db, old).await;
 
     assert_eq!(deliver(&db, &notifier(&apprise)).await.unwrap(), None);
     assert!(apprise.received_requests().await.unwrap().is_empty());
@@ -169,7 +165,7 @@ async fn a_delivery_under_way_leaves_the_alert_that_replaced_its_own() {
     let replaced = async {
         sleep(Duration::from_millis(200)).await;
         let gone = "DELETE FROM alerts";
-        sqlx::query(gone).execute(&db).await.unwrap();
+        run(&db, gone).await;
         pending_alert(&db).await;
     };
     let notifier = notifier(&apprise);
@@ -177,7 +173,7 @@ async fn a_delivery_under_way_leaves_the_alert_that_replaced_its_own() {
     delivered.unwrap();
     assert_eq!(apprise.received_requests().await.unwrap().len(), 1);
     let waiting = "SELECT COUNT(*) FROM alerts WHERE sent_at IS NULL AND attempts = 0";
-    assert_eq!(count(&db, waiting).await, 1);
+    assert_eq!(scalar(&db, waiting).await, 1);
 }
 
 #[tokio::test]
@@ -201,5 +197,5 @@ async fn a_delivery_the_server_was_killed_in_is_sent_again() {
     deliver(&db, &notifier(&working)).await.unwrap();
     assert_eq!(working.received_requests().await.unwrap().len(), 1);
     let sent = "SELECT COUNT(*) FROM alerts WHERE sent_at IS NOT NULL AND attempts = 1";
-    assert_eq!(count(&db, sent).await, 1);
+    assert_eq!(scalar(&db, sent).await, 1);
 }
