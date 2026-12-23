@@ -9,7 +9,7 @@ use crate::{
     alerts::{Notifier, Schedule},
     auth::Auth,
     providers::Explorer,
-    trips::TripSettings,
+    trips::{MadeTrips, TripSettings},
 };
 
 /// What request handlers can reach.
@@ -18,6 +18,8 @@ pub struct AppState {
     pub db: SqlitePool,
     pub auth: Arc<Auth>,
     pub trips: Arc<TripSettings>,
+    /// The trips made lately, for a request that comes again.
+    pub made_trips: Arc<MadeTrips>,
     /// Wakes the price checker when a trip is due sooner than it planned.
     pub checker: Arc<Notify>,
     /// Sends alerts; none without `APPRISE_URL`.
@@ -34,6 +36,7 @@ impl AppState {
             db,
             auth: Arc::new(Auth::new(public_url)),
             trips: Arc::default(),
+            made_trips: Arc::default(),
             checker: Arc::default(),
             notifier: None,
             digest: Arc::default(),

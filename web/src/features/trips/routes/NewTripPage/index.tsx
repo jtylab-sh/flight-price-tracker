@@ -6,9 +6,9 @@ import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { notificationsQuery } from "../../../settings/queries";
 import { newTripForm, tripStart } from "../../form";
-import { useCreateTrip } from "../../mutations";
 import { serverInfoQuery } from "../../queries";
 import { toNewTrip } from "../../trips";
+import { useCreateTrip } from "../../useCreateTrip";
 import { useSubmitProblems } from "../../useSubmitProblems";
 import styles from "./index.module.css";
 

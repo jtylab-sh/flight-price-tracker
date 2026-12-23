@@ -1,28 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
 import { api, unwrap, type Schemas } from "../../api";
-import { focusPageState } from "../../app/shell/Shell";
 import { dropFromList, stopReads, storeTrip, tripKeys } from "./queries";
 import { isNotFound } from "./trips";
 
 export const path = (id: number) => ({ params: { path: { id } } });
-
-/** Adds a trip and opens it. */
-export function useCreateTrip() {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  return useMutation({
-    mutationFn: (body: Schemas["NewTrip"]) =>
-      unwrap(api.POST("/api/trips", { body })),
-    onSuccess: (detail) => {
-      storeTrip(queryClient, detail);
-      void navigate(`/trips/${String(detail.trip.id)}`, {
-        replace: true,
-        state: focusPageState,
-      });
-    },
-  });
-}
 
 /**
  * Options for a mutation of trip `id` that answers with the trip: reads in

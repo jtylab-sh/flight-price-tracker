@@ -22,6 +22,7 @@ pub use input::{NewTrip, TripChanges};
 pub use model::{PriceOption, TripDetail};
 pub use prices::best as best_prices;
 pub use restart::forget_airlines;
+pub use service::MadeTrips;
 
 use std::{ops::RangeInclusive, time::Duration};
 

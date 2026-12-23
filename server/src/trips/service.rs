@@ -1,9 +1,13 @@
 //! What can be done with a user's trips. The HTTP API and the MCP tools
 //! both call these, so there is one set of rules.
 
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 use sqlx::{SqliteConnection, SqliteExecutor};
+use tokio::sync::Mutex;
 use tracing::info;
 
 use super::{
@@ -21,6 +25,13 @@ use crate::{
     error::{AppError, Refusal},
     state::AppState,
 };
+
+/// How long a request that comes again gets the trip the first one made.
+const REMEMBERED: Duration = Duration::from_secs(3600);
+
+/// The trips made lately, by account and the key their request came with. In
+/// memory: a restart forgets them.
+pub type MadeTrips = Mutex<HashMap<(i64, String), (i64, Instant)>>;
 
 /// The user's trips, oldest first.
 pub async fn list(state: &AppState, user_id: i64) -> Result<Vec<Trip>, AppError> {
@@ -49,7 +60,19 @@ pub async fn detail(state: &AppState, user_id: i64, id: i64) -> Result<TripDetai
 }
 
 /// Adds a trip, checked right away if the user has an immediate check left.
-pub async fn create(state: &AppState, user_id: i64, trip: NewTrip) -> Result<TripDetail, AppError> {
+pub async fn create(
+    state: &AppState,
+    user_id: i64,
+    trip: NewTrip,
+    key: Option<String>,
+) -> Result<TripDetail, AppError> {
+    // Held until the trip is in: the same request may come while this one runs.
+    let mut made = state.made_trips.lock().await;
+    made.retain(|_, (_, at)| at.elapsed() < REMEMBERED);
+    let key = key.map(|key| (user_id, key));
+    if let Some((id, _)) = key.as_ref().and_then(|key| made.get(key)) {
+        return detail(state, user_id, *id).await;
+    }
     let trip = validate::check(trip, state.trips.default_currency, None, dates::today())?;
     state.trips.refuse_unpriced(trip.search.trip_type, None)?;
     let interval = trip
@@ -58,6 +81,10 @@ pub async fn create(state: &AppState, user_id: i64, trip: NewTrip) -> Result<Tri
     let id = store::insert(&state.db, user_id, &trip, interval)
         .await?
         .ok_or(AppError::Conflict(Refusal::TooManyTrips))?;
+    if let Some(key) = key {
+        made.insert(key, (id, Instant::now()));
+    }
+    drop(made);
     info!(trip_id = id, "trip created");
     check_new_search(state, user_id, id, &trip).await?;
     detail(state, user_id, id).await
