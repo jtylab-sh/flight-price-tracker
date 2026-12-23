@@ -364,14 +364,15 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   a save answered after the session ended;
   signing out and in as someone else in a second tab during a slow save, and
   a change of account that no tab tells about; signing out while a save and a
-  part of Settings are late; the next person after a sign-out whose answer
-  got lost, and going back to the last one's pages, in the app and past
+  part of Settings are late; the same and the next person after a sign-out whose
+  answer got lost, and going back to the last one's pages, in the app and past
   another site; that the browser keeps no answer. Not covered: a tab that the
   browser restores when it starts.
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose
-  answers get lost, both tried again; a save offline, given up with Cancel.
+  answers get lost, both tried again; a save offline, given up with Cancel;
+  a test message and a summary that take longer than the time limit.
 - `release.walk.ts`: a tab left open across a release: a page whose code is
   gone from the server, pointed at while a name is typed in Add trip, then
   opened with one full load; a page whose code stays missing, which shows the

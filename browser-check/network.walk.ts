@@ -4,7 +4,7 @@ import { arrive, choose, comeBack, hold, navigate } from "./hands.ts";
 import { addTrip } from "./saves.ts";
 import { en, expect, it } from "./watch.ts";
 
-const { auth, errors, tripForm } = en;
+const { auth, errors, notifications, tripForm } = en;
 
 test.use({
   storageState: SIGNED_OUT,
@@ -85,7 +85,26 @@ test("a refresh that fails, and changes that fail", async ({ page, admin }) => {
   answer();
   await page.getByText(en.trip.failed.delete).waitFor();
 
+  // Unlike every other call, the two sends may take longer than 25 seconds.
+  const data = { urls: ["ntfy://127.0.0.1/walk"] };
+  await page.request.put("/api/me/notifications", { data });
   await navigate(page, en, "settings");
+  const sends = "**/api/me/notifications/*";
+  await page.route(sends, (route) =>
+    route.fulfill({ json: { delivered: true, error: null } }),
+  );
+  for (const [name, sent] of [
+    [notifications.test, notifications.testDelivered],
+    [notifications.digestNow, notifications.digestDelivered],
+  ] as const) {
+    const slow = await hold(page, sends);
+    await press(page, name);
+    await slow.asked;
+    await page.clock.runFor("00:26");
+    slow.release();
+    await page.getByText(sent).waitFor();
+  }
+
   await page.route("**/api/{me,auth/logout}", (route) =>
     route.fulfill({ status: 500, json: {} }),
   );

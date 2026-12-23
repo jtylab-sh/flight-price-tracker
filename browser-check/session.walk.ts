@@ -209,6 +209,23 @@ test("signing out while a save and a part of Settings are late", async ({
   await page.getByText(en.trips.emptyTitle).waitFor();
 });
 
+test("the same person after a sign-out whose answer got lost", async ({
+  page,
+  admin,
+}) => {
+  const username = await admin.guest(page);
+  await page.goto("/settings");
+  await page.route("**/api/auth/logout", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await pressSignOut(page);
+  await page.getByText(auth.sessionEnded).waitFor();
+  await signIn(page, username);
+  await arrive(page, "/settings", en.settings.title);
+  await expect(page.getByText(auth.signOutFailed)).toHaveCount(0);
+});
+
 test("the next person after a sign-out whose answer got lost", async ({
   page,
   admin,

@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect } from "react";
 import { api, unwrap, type Schemas } from "../../api";
 import { logger } from "../../lib/logger";
 import { changeSession, startOver, tabs } from "./watch";
@@ -6,7 +7,7 @@ import { changeSession, startOver, tabs } from "./watch";
 /** Signs out and goes to sign-in, or to `next`. */
 export function useSignOut(next = "/sign-in") {
   const queryClient = useQueryClient();
-  return useMutation({
+  const signOut = useMutation({
     mutationFn: () => unwrap(api.POST("/api/auth/logout")),
     onMutate: () => {
       changeSession({ leaving: true });
@@ -22,6 +23,11 @@ export function useSignOut(next = "/sign-in") {
       void queryClient.invalidateQueries();
     },
   });
+  const { reset } = signOut;
+  // The page is shown again after a new sign-in: that an earlier sign-out
+  // failed is no longer true.
+  useLayoutEffect(reset, [reset]);
+  return signOut;
 }
 
 /** Saves the language to the account, so it follows the user to other devices. */
