@@ -1,11 +1,12 @@
 name: image
 
 # Pull requests build and test the image without pushing it (`test`, no
-# registry access). main pushes `edge` and `sha-<commit>`; a release (called
+# registry login). main pushes `edge` and `sha-<commit>`; a release (called
 # from release.yml) pushes the version tags (`build` and `publish`).
 on:
   # A pull request tests the image only when what the build depends on
-  # changes: source changes are checked by the server and web workflows.
+  # changes, or the quick start does: source changes are checked by the
+  # server and web workflows.
   pull_request:
     paths:
       - "Dockerfile"
@@ -20,6 +21,9 @@ on:
       - "web/pnpm-lock.yaml"
       - "web/pnpm-workspace.yaml"
       - "web/patches/**"
+      - "README.md"
+      - "compose.yaml"
+      - ".env.example"
       - ".github/workflows/image.yml"
   push:
     branches: [main]
@@ -95,6 +99,39 @@ jobs:
           curl -fsS -o /dev/null -D - http://localhost:8080/ | grep -i '^last-modified:'
           docker cp fpt:/app/LICENSE "$RUNNER_TEMP/LICENSE" && cmp "$RUNNER_TEMP/LICENSE" LICENSE
           docker image ls fpt:test
+
+      # Runs the README's commands, each only while the README has that exact
+      # line. Not `docker build`: it would build again without the cache, so
+      # the image built above gets the name that command gives. The smoke test's
+      # container goes first: both use port 8080.
+      - name: README quick start (Compose runs the image just built)
+        timeout-minutes: 5
+        run: |
+          in_readme() {
+            grep -qxF "   $1" README.md || { echo "::error file=README.md::The quick start has no line: $1"; exit 1; }
+          }
+          readme() {
+            in_readme "$1"
+            echo "+ $1"
+            bash -eo pipefail -c "$1"
+          }
+          docker rm -f fpt
+          image=ghcr.io/jtylab-sh/flight-price-tracker:edge
+          in_readme "docker build -t $image ."
+          docker tag fpt:test "$image"
+          readme "cp .env.example .env"
+          readme "docker compose up -d"
+          app=$(docker compose ps -aq app)
+          [ "$(docker inspect -f '{{.Image}}' "$app")" = "$(docker image inspect -f '{{.Id}}' fpt:test)" ] || { echo "::error::Compose does not run the image just built"; exit 1; }
+          curl -fsS -o /dev/null --max-time 5 --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080
+          readme "docker compose logs app | grep setup_code"
+          docker compose down -v
+
+      - name: Quick start logs
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs
 
   build:
     if: github.event_name != 'pull_request'
