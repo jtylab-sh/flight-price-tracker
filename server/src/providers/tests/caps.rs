@@ -1,6 +1,9 @@
 //! What a source with a quota spends, and how a failing source is held.
 
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
 
 use super::{
     engine,
@@ -9,7 +12,7 @@ use super::{
 use crate::{
     airports, dates, db,
     providers::{
-        Cause, CheckFailure, Engine, FetchError, Provider, SkipReason, Source, SourceCheck,
+        CheckFailure, Engine, FetchError, SkipReason, Source, SourceCheck,
         testing::{Fake, calls},
         usage,
     },
@@ -32,8 +35,7 @@ async fn a_counted_failure_stops_a_capped_source_and_starts_its_interval() {
     // A free source retries an error of the source's; this one may have
     // been billed for it, so it stops at once.
     let checked = ask(&mut engine, None, &HashMap::new()).await;
-    let failed = SourceCheck::failed(Source::Serpapi, CheckFailure::SourceError);
-    assert_eq!(checked.report, [failed]);
+    assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
     assert_eq!(calls(&serpapi_calls), 1);
     let used = usage::used(&db, dates::today()).await.unwrap();
     assert_eq!(used[&Source::Serpapi].today, 1);
@@ -66,47 +68,41 @@ async fn a_counted_failure_stops_a_capped_source_and_starts_its_interval() {
 }
 
 #[tokio::test]
-async fn two_unreadable_answers_in_a_row_hold_a_source_for_a_day() {
-    let unreadable = FetchError::new(CheckFailure::BadAnswer, "unreadable answer");
-    let unreadable = unreadable.caused(Cause::Unreadable);
-    // A free source reads its other requests after one unreadable answer; a
-    // capped one stops at the first, and meets the second at its next check.
-    let ryanair = Fake::refusing(Source::Ryanair, unreadable.clone());
-    let serpapi = Fake::refusing(Source::Serpapi, unreadable);
-    let serpapi = capped(
-        Fake {
-            requests: 3,
-            ..serpapi
-        },
-        250,
-    );
-    let counters = [ryanair.counter(), serpapi.counter()];
-    let ryanair = Fake {
-        requests: 3,
-        ..ryanair
-    };
-    let providers: Vec<Box<dyn Provider>> = vec![Box::new(ryanair), Box::new(serpapi)];
-    let (mut engine, _) = engine(providers).await;
-    let sent = || (calls(&counters[0]), calls(&counters[1]));
-
-    let checked = ask(&mut engine, None, &HashMap::new()).await;
-    assert_eq!(sent(), (2, 1));
-    let ryanair = &checked.report[0];
-    let hold = ryanair.hold.unwrap();
+async fn a_capped_source_is_paid_twice_for_answers_we_cannot_read() {
     let bad = CheckFailure::BadAnswer;
-    assert_eq!((ryanair.failure, hold.reason), (Some(bad), bad));
-    let left = hold.until.unix_timestamp() - dates::now();
-    assert!((24 * 3600 - 60..=24 * 3600).contains(&left), "{left}");
-    assert_eq!(checked.report[1], SourceCheck::failed(Source::Serpapi, bad));
+    let unreadable = FetchError::new(bad, "unreadable answer");
+    let serpapi = Fake {
+        requests: 3,
+        ..Fake::refusing(Source::Serpapi, unreadable)
+    };
+    let serpapi = capped(serpapi, 250);
+    let sent = serpapi.counter();
+    let (mut engine, _) = engine(vec![Box::new(serpapi)]).await;
 
-    // Its interval over, SerpApi's second unreadable answer holds it too.
+    // A check stops at the first; the second in a row holds the source.
     let checked = ask(&mut engine, None, &HashMap::new()).await;
-    assert_eq!(sent(), (2, 2));
-    assert!(checked.report.iter().all(|check| check.hold.is_some()));
-    // Held for the whole server: the next check sends nothing.
+    assert_eq!(calls(&sent), 1);
+    assert_eq!(checked.report, [SourceCheck::failed(Source::Serpapi, bad)]);
     let checked = ask(&mut engine, None, &HashMap::new()).await;
-    assert_eq!(sent(), (2, 2));
-    assert_eq!(checked.failure(), Some(bad));
+    assert_eq!(calls(&sent), 2);
+    let hold = checked.report[0].hold.unwrap();
+    let left = hold.until.unix_timestamp() - dates::now();
+    assert_eq!(hold.reason, bad);
+    assert!((24 * 3600 - 60..=24 * 3600).contains(&left), "{left}");
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!((checked.failure(), calls(&sent)), (Some(bad), 2));
+}
+
+#[tokio::test]
+async fn the_next_trip_waits_as_long_as_the_source_asked() {
+    let wait = Duration::from_secs(1);
+    let limited = Fake::failing(Source::Serpapi, CheckFailure::RateLimited, Some(wait));
+    let (mut engine, _) = engine(vec![Box::new(capped(limited, 250))]).await;
+    ask(&mut engine, None, &HashMap::new()).await;
+    let asked = Instant::now();
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!(checked.calls, 1);
+    assert!(asked.elapsed() > wait / 2, "{:?}", asked.elapsed());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

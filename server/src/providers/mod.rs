@@ -144,9 +144,6 @@ pub struct FetchError {
 pub enum Cause {
     #[default]
     Plain,
-    /// An answer in a shape we cannot read: the source may have changed its
-    /// format. Two in a row hold the source for a day.
-    Unreadable,
     /// Refused without a valid token, redirected or not JSON: the source
     /// blocks us or moved. The source is held at once.
     Blocked,

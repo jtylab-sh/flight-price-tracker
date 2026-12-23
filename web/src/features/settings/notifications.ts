@@ -32,7 +32,7 @@ export const useSaveUrls = () =>
 export const useSaveTripDefaults = () =>
   useSaveSettings((defaults: NotifyChoices) => defaults);
 
-/** With the browser's `fetch`: up to 30 seconds per URL is past our limit. */
+/** With the browser's `fetch`: a send may take 30 seconds, past our limit. */
 const slow = { fetch: (request: Request) => fetch(request) };
 
 /** Sends a test message to the saved URLs. */

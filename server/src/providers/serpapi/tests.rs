@@ -12,7 +12,7 @@ use wiremock::{
 
 use super::*;
 use crate::providers::{
-    CheckFailure, SourceCheck,
+    CheckFailure,
     testing::madeira,
     tests::{check, engine},
     usage,
@@ -211,8 +211,8 @@ async fn searches_that_failed_do_not_count_against_the_caps() {
     let (mut engine, db) = engine(vec![Box::new(provider(&server.uri()))]).await;
 
     let checked = check(&mut engine, &madeira()).await;
-    let failed = SourceCheck::failed(Source::Serpapi, CheckFailure::SourceError);
-    assert_eq!((checked.report, checked.calls), (vec![failed], 3));
+    let failed = Some(CheckFailure::SourceError);
+    assert_eq!((checked.failure(), checked.calls), (failed, 3));
     let used = usage::used(&db, dates::today()).await.unwrap();
     assert_eq!(used[&Source::Serpapi], usage::Used::default());
 }

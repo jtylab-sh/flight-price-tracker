@@ -103,10 +103,14 @@ function Failure({ results }: { results: Props["results"] }) {
         ? null
         : results.errorUpdatedAt + failure.retryAfter * 1000;
     const waiting = retryAt !== null && now < retryAt;
+    const used = failure.status === 429;
     return (
-      <ExploreMessage icon={cloudOff} title={t("unavailableTitle")}>
+      <ExploreMessage
+        icon={cloudOff}
+        title={t(used ? "limitTitle" : "unavailableTitle")}
+      >
         <p>
-          {t("unavailableBody")}{" "}
+          {t(used ? "limitBody" : "unavailableBody")}{" "}
           {waiting &&
             t("retryAt", { time: format.relativeTime(new Date(retryAt), now) })}
         </p>
