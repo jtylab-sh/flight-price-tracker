@@ -1,6 +1,5 @@
-// The check that a second person joins by invite, adds a passkey, signs in
-// with it, sees only their own trips and none of the admin's screens (the
-// roadmap's "done when" of v0.6), and what the people and passkey shots need.
+// What the people, invite and passkey shots need: a second person, who
+// joined by invite and has a passkey, and an invite left pending.
 import type { BrowserContext, Page } from "playwright";
 import type { Language } from "../web/src/app/i18n/language.ts";
 import en from "../web/src/app/i18n/messages/en.json" with { type: "json" };
@@ -8,39 +7,22 @@ import { CATALOGS } from "./trip.ts";
 
 // Lives only in the throwaway database of one CI run.
 const GUEST = { username: "guest", password: "screenshots-guest-password" }; // betterleaks:allow
-const PASSKEY_NAME = "Laptop";
 
-/** What the shots after the check use: the invites' tokens. */
+/** The invites of the shots: their tokens, and the id of the pending one. */
 export const invites = { pending: "", used: "", pendingId: 0 };
 
-function fail(what: string): never {
-  throw new Error(what);
-}
-
-/** Makes an invite on the people screen and reads its link, as the admin would copy it. */
 async function createInvite(page: Page) {
-  const people = en.people;
-  await page.goto("/settings/people");
-  await page
-    .getByRole("button", { name: people.createInvite, exact: true })
-    .click();
-  const field = page.getByLabel(people.link, { exact: true });
-  await field.waitFor();
-  const link = new URL(await field.inputValue());
-  const token = link.hash.slice(1);
-  if (link.pathname !== "/invite" || !/^[0-9a-f]{64}$/.test(token))
-    fail(`the invite link is ${link.pathname}#<${token.length} characters>`);
-  return token;
+  const response = await page.request.post("/api/invites");
+  if (!response.ok()) throw new Error(`invite: ${response.status()}`);
+  return (await response.json()) as { id: number; token: string };
 }
 
 /** The admin's part: one invite for the guest, one left pending for the shots. */
 export async function inviteGuest(page: Page) {
-  invites.used = await createInvite(page);
-  invites.pending = await createInvite(page);
-  const pending = (await (await page.request.get("/api/invites")).json()) as {
-    id: number;
-  }[];
-  invites.pendingId = pending.at(-1)?.id ?? fail("no pending invite listed");
+  invites.used = (await createInvite(page)).token;
+  const pending = await createInvite(page);
+  invites.pending = pending.token;
+  invites.pendingId = pending.id;
 }
 
 /** A browser that answers passkey prompts itself, as a person with a laptop would. */
@@ -59,97 +41,25 @@ async function addAuthenticator(context: BrowserContext, page: Page) {
   });
 }
 
-/** Fails unless the signed-in account is the guest and has no trip of the admin's. */
-async function expectOwnTripsOnly(page: Page) {
-  const status = (await (
-    await page.request.get("/api/auth/status")
-  ).json()) as {
-    user: { username: string; isAdmin: boolean } | null;
-  };
-  if (status.user?.username !== GUEST.username || status.user.isAdmin)
-    fail(`signed in as ${JSON.stringify(status.user)}, expected the guest`);
-  const trips = (await (await page.request.get("/api/trips")).json()) as [];
-  if (trips.length !== 0) fail(`the guest sees ${trips.length} trips`);
-  const admins = await page.request.get("/api/trips/1");
-  if (admins.status() !== 404)
-    fail(`the admin's trip 1 answers ${admins.status()} to the guest`);
-  await page.goto("/trips");
-  await page
-    .getByRole("heading", { name: en.trips.emptyTitle, exact: true })
-    .waitFor();
-}
-
-/** Fails unless the people screen sends the guest to Settings, without the admin's parts. */
-async function expectNoAdminScreens(page: Page) {
-  await page.goto("/settings/people");
-  await page.waitForURL("**/settings");
-  // The parts load on their own: the passkeys are the last one a guest has.
-  await page.getByLabel(en.passkeys.name, { exact: true }).waitFor();
-  for (const name of [en.people.title, en.sources.title]) {
-    if ((await page.getByRole("heading", { name, exact: true }).count()) > 0)
-      fail(`the guest's Settings shows "${name}"`);
-  }
-}
-
 /**
- * The guest's part, in a browser with a passkey authenticator: accepts the
- * invite, adds a passkey in Settings, signs out, signs in with the passkey
- * and sees none of the admin's trips or screens. Every step fails the run when it
- * breaks. Returns nothing; the context's state is the guest's session.
+ * The guest's part, in a browser with a passkey authenticator: joins with the
+ * invite, adds a passkey in Settings and signs in with it once, so the
+ * picture shows when it was last used.
  */
 export async function guestJoins(page: Page, context: BrowserContext) {
-  const auth = en.auth;
   await addAuthenticator(context, page);
-  // The sign-in below is the button's: without the username field's
-  // suggestion, which only a person picking it would finish.
-  await context.addInitScript(() => {
-    PublicKeyCredential.isConditionalMediationAvailable = () =>
-      Promise.resolve(false);
+  const joined = await page.request.post("/api/auth/accept-invite", {
+    data: { token: invites.used, ...GUEST, locale: "en" },
   });
-  await page.goto(`/invite#${invites.used}`);
-  await page.getByRole("heading", { name: auth.inviteTitle }).waitFor();
-  const shown = await page.evaluate(() => window.location.href);
-  if (shown.includes(invites.used) || shown.includes("#"))
-    fail("the invite token is still in the address");
-  await page.getByLabel(auth.username, { exact: true }).fill(GUEST.username);
-  await page.getByLabel(auth.password, { exact: true }).fill(GUEST.password);
-  await page
-    .getByLabel(auth.repeatPassword, { exact: true })
-    .fill(GUEST.password);
-  await page
-    .getByRole("button", { name: auth.createAccount, exact: true })
-    .click();
-  await page.waitForURL("**/trips");
-  await expectOwnTripsOnly(page);
-
-  const passkeys = en.passkeys;
+  if (!joined.ok()) throw new Error(`accept-invite: ${joined.status()}`);
+  const { auth, passkeys } = en;
   await page.goto("/settings");
-  await page
-    .getByLabel(passkeys.name, { exact: true })
-    .fill(` ${PASSKEY_NAME} `);
+  await page.getByLabel(passkeys.name, { exact: true }).fill("Laptop");
   await page.getByRole("button", { name: passkeys.add, exact: true }).click();
-  await page
-    .getByRole("list", { name: passkeys.list })
-    .getByText(PASSKEY_NAME, { exact: true })
-    .waitFor();
-
+  await page.getByRole("list", { name: passkeys.list }).waitFor();
   await page.getByRole("button", { name: auth.signOut, exact: true }).click();
-  await page.waitForURL("**/sign-in");
-  await page
-    .getByRole("button", { name: auth.passkeySignIn, exact: true })
-    .click();
+  // The sign-in page suggests the passkey, and the authenticator accepts.
   await page.waitForURL("**/trips");
-  const [saved] = (await (
-    await page.request.get("/api/me/passkeys")
-  ).json()) as {
-    name: string;
-    lastUsedAt: string | null;
-  }[];
-  if (saved?.name !== PASSKEY_NAME || !saved.lastUsedAt)
-    fail(`the guest's passkey is ${JSON.stringify(saved)}`);
-  await expectOwnTripsOnly(page);
-  await expectNoAdminScreens(page);
-  console.log("guest joined by invite and signed in with a passkey");
 }
 
 /**

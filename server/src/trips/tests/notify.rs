@@ -7,7 +7,7 @@ use sqlx::SqlitePool;
 use super::{ada, create, madeira};
 use crate::{
     alerts::{self, AlertKind},
-    testing::{SECRET_URL, body_json, send},
+    testing::{SECRET_URL, body_json, option, scalar, send},
 };
 
 const SETTINGS: &str = "/api/me/notifications";
@@ -63,7 +63,7 @@ async fn a_new_trip_starts_from_the_defaults_and_keeps_its_own() {
         (json!(false), json!(false))
     );
     let sql = "SELECT MAX(search_revision) FROM trips";
-    let revision: i64 = sqlx::query_scalar(sql).fetch_one(&db).await.unwrap();
+    let revision = scalar(&db, sql).await;
     assert_eq!(revision, 0);
 }
 
@@ -74,7 +74,7 @@ async fn recorded(db: &SqlitePool) -> i64 {
         .unwrap();
     drop(connection);
     let sql = "SELECT COUNT(*) FROM alerts";
-    sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
+    scalar(db, sql).await
 }
 
 #[tokio::test]
@@ -84,22 +84,13 @@ async fn a_trip_with_alerts_off_records_none() {
     let mut trip = madeira();
     trip["newLowAlerts"] = json!(false);
     let path = create(&app, &ada, trip).await;
-    sqlx::query(
-        "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, return_origin, return_destination, price_minor, currency, source,
-            observed_at, expires_at)
-        VALUES (1, 1, 'MXP', 'FNC', '2027-02-05', '2027-02-10', 'FNC', 'MXP', 14200, 'EUR',
-            'travelpayouts', 0, 0)",
-    )
-    .execute(&db)
-    .await
-    .unwrap();
+    option(&db, 1, "travelpayouts", 14_200).await;
     assert_eq!(recorded(&db).await, 0);
     send(&app, "PATCH", &path, &ada, json!({ "newLowAlerts": true })).await;
     assert_eq!(recorded(&db).await, 1);
     // Turned off again before it went out: the waiting alert goes too.
     send(&app, "PATCH", &path, &ada, json!({ "newLowAlerts": false })).await;
     let sql = "SELECT COUNT(*) FROM alerts";
-    let left: i64 = sqlx::query_scalar(sql).fetch_one(&db).await.unwrap();
+    let left = scalar(&db, sql).await;
     assert_eq!(left, 0);
 }

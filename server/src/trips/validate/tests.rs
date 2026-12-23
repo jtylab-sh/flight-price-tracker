@@ -235,9 +235,15 @@ fn an_open_jaw_needs_its_way_back_and_comes_home_by_default() {
 }
 
 #[test]
-fn the_filter_limits_are_the_ones_the_messages_state() {
-    // `Violation::message` in `error/codes.rs` words them: change both.
-    assert_eq!(STOP_CHOICES, [0, 1, 2]);
-    assert_eq!(TRAVEL_MINUTES, 60..=2880);
-    assert_eq!(PASSENGERS, 1..=9);
+fn the_messages_state_the_filter_limits() {
+    let message = |field, code| Violation { field, code }.message();
+    let [none, one, most] = STOP_CHOICES;
+    let stops = format!(" {none}, {one} or {most}");
+    assert!(message(Field::MaxStops, Rule::NotAChoice).ends_with(&stops));
+    let (least, most) = TRAVEL_MINUTES.into_inner();
+    let minutes = format!(" {least} to {most} minutes");
+    assert!(message(Field::MaxTravelMinutes, Rule::OutOfRange).ends_with(&minutes));
+    let (least, most) = PASSENGERS.into_inner();
+    let passengers = format!(" {least} to {most} passengers");
+    assert!(message(Field::Passengers, Rule::OutOfRange).ends_with(&passengers));
 }

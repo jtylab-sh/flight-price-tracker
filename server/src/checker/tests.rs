@@ -13,6 +13,7 @@ use crate::{
         testing::{self, travelpayouts},
     },
     state::AppState,
+    testing::{run, scalar},
     trips::TripSettings,
 };
 use sources::found;
@@ -52,10 +53,6 @@ fn answer(today: Date) -> serde_json::Value {
             "d": entry("MXP", 32, 41, 80),
         }
     })
-}
-
-async fn scalar(db: &SqlitePool, sql: &'static str) -> i64 {
-    sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
 }
 
 /// `days` from the day the tests started: midnight may fall inside a test.
@@ -119,7 +116,7 @@ async fn a_failed_check_keeps_the_old_prices_and_backs_off() {
         "DELETE FROM price_cache",
         "UPDATE trips SET next_check_at = 0",
     ] {
-        sqlx::query(sql).execute(&db).await.unwrap();
+        run(&db, sql).await;
     }
     assert_eq!(checker.step().await, Duration::ZERO);
     assert_eq!(scalar(&db, "SELECT COUNT(*) FROM trip_options").await, 2);

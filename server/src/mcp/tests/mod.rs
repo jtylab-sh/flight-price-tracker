@@ -1,8 +1,6 @@
 mod at_once;
 mod tools;
 
-use std::path::Path;
-
 use axum::{
     Router,
     body::Body,
@@ -16,10 +14,9 @@ use url::Url;
 
 use super::{BODY_LIMIT, PATH};
 use crate::{
-    airports, db,
-    http::app,
+    db,
     state::AppState,
-    testing::{body_json, new_key, send, signed_in},
+    testing::{self, body_json, new_key, send},
     trips::TripSettings,
 };
 
@@ -30,17 +27,13 @@ async fn ada() -> (Router, SqlitePool, String) {
 
 /// The same with the database at `url`.
 async fn ada_at(url: &str) -> (Router, SqlitePool, String) {
-    airports::init().unwrap();
     let db = db::connect(url).await.unwrap();
     let settings = TripSettings {
         price_source: true,
         ..TripSettings::default()
     };
     let public_url = Url::parse("https://flights.example.com").unwrap();
-    let state = AppState::new(db.clone(), Some(&public_url)).with_trips(settings);
-    let app = app(state, Path::new("missing"));
-    let cookie = signed_in(&app, &db, "ada").await;
-    (app, db, cookie)
+    testing::ada(AppState::new(db, Some(&public_url)).with_trips(settings)).await
 }
 
 /// A request as a client sends it, with these headers besides the usual.
