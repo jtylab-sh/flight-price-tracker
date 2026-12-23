@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 import type { Schemas } from "../../../../api";
@@ -15,6 +15,7 @@ import {
   apiKeysQuery,
   createApiKey,
   createProblem,
+  isCreating,
   type Said,
 } from "../../apiKeys";
 import { useNameText } from "../../useNameText";
@@ -37,13 +38,20 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
   const [name, setName] = useState("");
   // Every key reads; the box is for more.
   const [allowed, setAllowed] = useState<"change"[]>([]);
-  const create = useMutation(createApiKey);
-  // `Form` refuses a second send once the button is drawn waiting. A frozen
-  // page can send twice before that.
-  const sending = useRef(false);
+  const client = useQueryClient();
   const { data: keys } = useQuery(apiKeysQuery);
   // Not the mutation's own answer: that goes as soon as the next one starts.
   const [made, setMade] = useState<Schemas["CreatedApiKey"] | null>(null);
+  const create = useMutation(
+    createApiKey((created) => {
+      // The only copy of the secret from here on.
+      setMade(created);
+      create.reset();
+      setName("");
+      setAllowed([]);
+      setSaid("created");
+    }),
+  );
   const gone = keys && !keys.some(({ id }) => id === made?.id);
   const secret = gone ? null : made?.key;
   const field = useRef<HTMLInputElement>(null);
@@ -59,25 +67,11 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
       <Form
         onSubmit={(event) => {
           event.preventDefault();
-          if (sending.current) return;
-          sending.current = true;
+          // `Form` refuses a second send once the button is drawn waiting. A
+          // frozen page can send twice before that.
+          if (isCreating(client)) return;
           setSaid(null);
-          create.mutate(
-            { name: name.trim(), kind: allowed[0] ?? "read" },
-            {
-              onSuccess: (created) => {
-                // The only copy of the secret from here on.
-                setMade(created);
-                create.reset();
-                setName("");
-                setAllowed([]);
-                setSaid("created");
-              },
-              onSettled: () => {
-                sending.current = false;
-              },
-            },
-          );
+          create.mutate({ name: name.trim(), kind: allowed[0] ?? "read" });
         }}
       >
         <TextField

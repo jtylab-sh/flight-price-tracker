@@ -22,7 +22,7 @@ describe("createApiKey", () => {
       response: new Response(null, { status: 201 }),
     });
     queryClient.setQueryData(apiKeysQuery.queryKey, []);
-    const screen = new MutationObserver(queryClient, createApiKey);
+    const screen = new MutationObserver(queryClient, createApiKey(vi.fn()));
     const leave = screen.subscribe(() => undefined);
     const made = await screen.mutate({ name: "Claude", kind: "read" });
     expect(made.key).toBe("fpt_secret");
@@ -44,12 +44,29 @@ describe("createApiKey", () => {
   it("reads the list again after a lost answer: the key may exist", async () => {
     vi.spyOn(api, "POST").mockRejectedValue(new TypeError("connection lost"));
     queryClient.setQueryData(apiKeysQuery.queryKey, []);
-    const screen = new MutationObserver(queryClient, createApiKey);
+    const screen = new MutationObserver(queryClient, createApiKey(vi.fn()));
     await expect(
       screen.mutate({ name: "Claude", kind: "read" }),
     ).rejects.toThrow("connection lost");
     expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
       isInvalidated: true,
+    });
+  });
+});
+
+describe("a session that ended", () => {
+  it("refuses a key, and the list is not asked for again", async () => {
+    vi.spyOn(api, "POST").mockResolvedValue({
+      error: undefined,
+      response: new Response(null, { status: 401 }),
+    });
+    queryClient.setQueryData(apiKeysQuery.queryKey, []);
+    const screen = new MutationObserver(queryClient, createApiKey(vi.fn()));
+    await expect(
+      screen.mutate({ name: "Claude", kind: "read" }),
+    ).rejects.toThrow("401");
+    expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
+      isInvalidated: false,
     });
   });
 });

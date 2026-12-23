@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
-import { SIGNED_OUT, test } from "./guests.ts";
-import { comeBack, pressOnce, typeSlowly } from "./hands.ts";
+import { signIn, SIGNED_OUT, test } from "./guests.ts";
+import { arrive, comeBack, navigate, pressOnce, typeSlowly } from "./hands.ts";
 import { answer, lateRead } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
@@ -11,9 +11,9 @@ const MOST = 20;
 
 test.use({
   storageState: SIGNED_OUT,
-  // One key too many, and a key revoked twice.
+  // One key too many, a key revoked twice, and a session that ends.
   expected: [
-    /^(409 POST \/api\/me\/api-keys|404 DELETE \/api\/me\/api-keys\/\d+)$/,
+    /^(4(01|09) POST \/api\/me\/api-keys|404 DELETE \/api\/me\/api-keys\/\d+|401 GET .+)$/,
   ],
 });
 
@@ -240,4 +240,71 @@ test("a key made before the list has come stays on screen", async ({
     .getByRole("list", { name: apiKeys.title })
     .getByText("Early", { exact: true })
     .waitFor();
+});
+
+test("a session that ends while a key is made", async ({ page, admin }) => {
+  const other = await admin.guest(page);
+  const username = await admin.guest(page);
+  const address = "/api/me/api-keys";
+  const { auth } = en;
+  const name = page.getByLabel(apiKeys.name, { exact: true });
+  const shown = page.getByLabel(apiKeys.key, { exact: true });
+  const made = page
+    .getByRole("list", { name: apiKeys.title })
+    .getByText("Late", { exact: true });
+  let arrived = () => {};
+  const saved = new Promise<void>((resolve) => (arrived = resolve));
+  let release = () => {};
+  const late = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**${address}`, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const response = await route.fetch();
+    arrived();
+    await late;
+    await route.fulfill({ response });
+  });
+  await page.goto("/settings");
+  await page.getByText(apiKeys.none, { exact: true }).waitFor();
+  await name.fill("Late");
+  await page.keyboard.press("Enter");
+  await saved;
+  await page.context().clearCookies();
+  await comeBack(page);
+  await page.getByText(auth.sessionEnded).waitFor();
+  await answer(page, { release }, address);
+  await expect(shown).toBeHidden();
+
+  // The same person finds the key, and can make another.
+  await signIn(page, username);
+  await expect(shown).toHaveValue(/^fpt_/);
+  await made.waitFor();
+  const first = await shown.inputValue();
+  await name.fill("Next");
+  await page.keyboard.press("Enter");
+  await expect(shown).not.toHaveValue(first);
+  await expect(shown).toHaveValue(/^fpt_/);
+  const secret = await shown.inputValue();
+
+  // A key refused because the session is gone: nothing is asked after that.
+  await page.waitForLoadState("networkidle");
+  await page.context().clearCookies();
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    asked.push(`${request.method()} ${new URL(request.url()).pathname}`);
+  });
+  await name.fill("Refused");
+  await page.keyboard.press("Enter");
+  await page.getByText(auth.sessionEnded).waitFor();
+  await page.waitForTimeout(500);
+  expect(asked.filter((line) => line.includes("/api/me"))).toEqual([
+    `POST ${address}`,
+  ]);
+
+  // Someone else gets a new page, with nothing of it.
+  await signIn(page, other);
+  await arrive(page, "/trips", en.trips.title);
+  expect(await leftovers(page)).not.toContain(secret);
+  await navigate(page, en, "settings");
+  await page.getByText(apiKeys.none, { exact: true }).waitFor();
+  expect(await leftovers(page)).not.toContain(secret);
 });

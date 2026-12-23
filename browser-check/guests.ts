@@ -9,6 +9,14 @@ export const PASSWORD = "walker-guest"; // betterleaks:allow
 
 export const SIGNED_OUT = { cookies: [], origins: [] };
 
+/** Fills in sign-in for an account the walks made, and sends it. */
+export async function signIn(page: Page, username: string) {
+  const { auth } = en;
+  await page.getByLabel(auth.username, { exact: true }).fill(username);
+  await page.getByLabel(auth.password, { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: auth.signIn, exact: true }).click();
+}
+
 /** Add trip, filled in as Explore does. */
 export async function fillTrip(page: Page, name: string) {
   await page.goto("/trips/new");

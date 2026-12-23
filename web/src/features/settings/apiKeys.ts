@@ -3,6 +3,7 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { ApiError, api, isNotFound, unwrap, type Schemas } from "../../api";
 
@@ -16,26 +17,50 @@ export const apiKeysQuery = queryOptions({
   queryFn: () => unwrap(api.GET("/api/me/api-keys")),
 });
 
-/** Makes a key. Its secret is in the answer only, never in the list. */
-export const createApiKey = mutationOptions({
-  mutationFn: (body: Schemas["NewApiKey"]) =>
-    unwrap(api.POST("/api/me/api-keys", { body })),
-  gcTime: 0,
-  onSuccess: async (created, _asked, _before, { client }) => {
-    const { id, name, kind, createdAt, lastUsedAt } = created;
-    // A read that started before the key was made would hide it.
-    await client.cancelQueries(apiKeysQuery);
-    // Listed at once: a key missing from the list is one that is gone.
-    client.setQueryData(
-      apiKeysQuery.queryKey,
-      (keys) => keys && [...keys, { id, name, kind, createdAt, lastUsedAt }],
-    );
-  },
-  // After a lost answer too: the key may exist, and is there to revoke.
-  onSettled: (_created, _error, _asked, _before, { client }) => {
-    void client.invalidateQueries(apiKeysQuery);
-  },
-});
+/**
+ * Reads the list again however a change ended: after a lost answer a key may
+ * exist, and is there to revoke. Not once the session is gone: signing in
+ * again reads everything.
+ */
+const readAgain = async (client: QueryClient, error: Error | null) => {
+  if (error instanceof ApiError && error.status === 401) return;
+  await client.invalidateQueries(apiKeysQuery);
+};
+
+const CREATE = ["createApiKey"];
+
+/** Whether a key is being made, also before the page is drawn again. */
+export const isCreating = (client: QueryClient) =>
+  client.isMutating({ mutationKey: CREATE }) > 0;
+
+/**
+ * Makes a key. Its secret is in the answer only, never in the list. `onMade`
+ * is the mutation's: a page hidden behind sign-in misses the callbacks of
+ * `mutate`, and the key would be lost.
+ */
+export const createApiKey = (
+  onMade: (created: Schemas["CreatedApiKey"]) => void,
+) =>
+  mutationOptions({
+    mutationKey: CREATE,
+    mutationFn: (body: Schemas["NewApiKey"]) =>
+      unwrap(api.POST("/api/me/api-keys", { body })),
+    gcTime: 0,
+    onSuccess: async (created, _asked, _before, { client }) => {
+      const { id, name, kind, createdAt, lastUsedAt } = created;
+      // A read that started before the key was made would hide it.
+      await client.cancelQueries(apiKeysQuery);
+      // Listed at once: a key missing from the list is one that is gone.
+      client.setQueryData(
+        apiKeysQuery.queryKey,
+        (keys) => keys && [...keys, { id, name, kind, createdAt, lastUsedAt }],
+      );
+      onMade(created);
+    },
+    onSettled: (_created, error, _asked, _before, { client }) => {
+      void readAgain(client, error);
+    },
+  });
 
 /** Why no key was made: the account has all it may have, or anything else. */
 export const createProblem = (error: Error) =>
@@ -57,7 +82,7 @@ export function useRevokeApiKey(id: number, onSuccess: () => void) {
       }
     },
     onSuccess,
-    onSettled: () => queryClient.invalidateQueries(apiKeysQuery),
+    onSettled: (_revoked, error) => readAgain(queryClient, error),
   });
 }
 
