@@ -83,6 +83,20 @@ one. Revoking a key ends it at once; so do removing its account and
 An agent reads what it is given, and may be talked into things by a text it
 finds elsewhere. Give it a read key unless it should change trips.
 
+## Open connections
+
+A connection that does not send the whole head of a request within 150
+seconds is closed, and so is one that stays unused that long between two
+requests. Bodies have a size limit on every address.
+
+The server does not limit how many connections are open, or how many one
+address opens: a limit for all of them would let one visitor use it up and
+shut out everybody else, and behind a proxy every visitor has the proxy's
+address. It does not limit how long a body may take either. When the server
+can be reached from the internet, put a reverse proxy in front (it is needed
+for HTTPS anyway) and set there how many connections an address may open and
+how long a request may take, body included.
+
 ## Notification URLs
 
 Alerts are sent by the Apprise API next to the app. Each account's

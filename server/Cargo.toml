@@ -18,6 +18,10 @@ clap = { version = "4.6.10", features = ["derive", "env"] }
 # Only for `catch_unwind` on a check; already in the tree through axum and sqlx.
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 getrandom = "0.4.4"
+# These two serve the connections, for the time limit `axum::serve` has no
+# setting for; already in the tree through axum.
+hyper = { version = "1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", features = ["server-graceful", "service", "tokio"] }
 # Accents off airport names for the search; already in the tree through url.
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 # Time zones for the weekly summary's hour, with its own tz database so every
