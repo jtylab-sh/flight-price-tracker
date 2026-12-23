@@ -3,11 +3,8 @@
   --md-ref-typeface: "Roboto Flex Variable", Roboto, system-ui, sans-serif;
 
   /* Material 3 type scale: weight, size / line height, family. */
-  --md-sys-typescale-display-large: 400 3.5625rem / 4rem var(--md-ref-typeface);
   --md-sys-typescale-display-medium: 400 2.8125rem / 3.25rem
     var(--md-ref-typeface);
-  --md-sys-typescale-display-small: 400 2.25rem / 2.75rem var(--md-ref-typeface);
-  --md-sys-typescale-headline-large: 400 2rem / 2.5rem var(--md-ref-typeface);
   --md-sys-typescale-headline-medium: 400 1.75rem / 2.25rem
     var(--md-ref-typeface);
   --md-sys-typescale-headline-small: 400 1.5rem / 2rem var(--md-ref-typeface);
@@ -29,7 +26,6 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
-  --space-8: 4rem;
 
   /* Material 3 shape scale. */
   --md-sys-shape-corner-extra-small: 4px;
@@ -66,7 +62,6 @@
   --md-sys-motion-duration-long: 500ms;
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
 
   /* Opacity of the Material 3 state layers. */
   --md-sys-state-hover: 8%;

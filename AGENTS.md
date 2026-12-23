@@ -158,8 +158,8 @@ At 1.0 this rule ends and upgrades get a real migration path.
   paint is lazy. Bundle budgets are enforced in CI with size-limit.
 - Accessibility basics are not optional: real buttons and links, labels,
   keyboard access, focus visible, reduced motion respected.
-- Logging: use the shared `logger` from `src/lib/logger` (levels, one place to
-  change the output). No stray `console.*`; lint forbids it.
+- Logging: use the shared `logger` from `src/lib/logger` (`warn` and `error`,
+  one place to change the output). No stray `console.*`; lint forbids it.
 
 ## Caching rules
 

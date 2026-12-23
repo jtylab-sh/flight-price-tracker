@@ -4,16 +4,22 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { colorTokens } from "./build/colorTokens.ts";
 import { compressAssets } from "./build/compressAssets.ts";
-import { FORMAT_ONLY_ALIAS, SEED_COLOR } from "./build/config.ts";
+import {
+  FORMAT_ONLY_ALIAS,
+  REACT_ARIA_LOCALES,
+  SEED_COLOR,
+} from "./build/config.ts";
 import { icuMessages } from "./build/icuMessages.ts";
 import { svgPath } from "./build/svgPath.ts";
+import { trimReactAria } from "./build/trimReactAria.ts";
 
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     // React Aria ships strings for 30+ locales; keep the app's two.
-    optimizeLocales.vite({ locales: ["en-US", "it-IT"] }),
+    optimizeLocales.vite({ locales: REACT_ARIA_LOCALES }),
+    trimReactAria(REACT_ARIA_LOCALES),
     colorTokens(SEED_COLOR),
     svgPath(),
     icuMessages(),
@@ -29,5 +35,22 @@ export default defineConfig(({ mode }) => ({
     // `vite build --mode measure` (CI) writes the chunk graph for size-limit;
     // the shipped build does not need it.
     manifest: mode === "measure",
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // Everything the app needs to start, in one file. Without this,
+            // each part that a lazy page uses too gets a file of its own, and
+            // many small files compress worse than one. The entry stays out:
+            // Vite would drop its file, and size-limit starts from it.
+            {
+              name: "app",
+              tags: ["$initial"],
+              test: (id) => !/[\\/](index\.html|main\.tsx)$/.test(id),
+            },
+          ],
+        },
+      },
+    },
   },
 }));

@@ -648,9 +648,10 @@ when the window gets the focus back. Reads send the ETag of the last answer
 and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
-The trip form, the chart, Explore and the airport list load only with the pages
-that use them, and the date range calendar only when its popover is about
-to open.
+What every page needs is one file, `app` (`codeSplitting` in
+`vite.config.ts`), loaded with the entry. The trip form, the chart, Explore
+and the airport list load only with the pages that use them, and the date
+range calendar only when its popover is about to open.
 
 The Trips page shows every trip as great-circle arcs on a globe
 (`ui/Globe`, MapLibre GL in globe projection) beside the list, or above it
