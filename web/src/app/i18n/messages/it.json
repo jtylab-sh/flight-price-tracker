@@ -599,6 +599,7 @@
     "connectIntro": "A un client MCP servono una chiave e questo indirizzo.",
     "connectDocs": "Come collegarlo",
     "command": "Comando per Claude Code",
+    "commandHint": "Metti la tua chiave al posto di fpt_your-key.",
     "copyCommand": "Copia il comando"
   }
 }

@@ -1,12 +1,11 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { Checkboxes as CheckboxesType } from "../../../../ui/Checkboxes";
 import { LoadError } from "../../../../ui/LoadError";
 import { Rows } from "../../../../ui/Rows";
 import { Skeleton } from "../../../../ui/Skeleton";
-import { Status } from "../../../../ui/Status";
-import { apiKeysQuery, createApiKey } from "../../apiKeys";
+import { apiKeysQuery, type Said } from "../../apiKeys";
 import { ApiKeyRow } from "../ApiKeyRow";
 import { ConnectAgent } from "../ConnectAgent";
 import { NewApiKey } from "../NewApiKey";
@@ -27,7 +26,7 @@ export function ApiKeysSection({ Checkboxes }: Props) {
   const errors = useTranslations("errors");
   const passkeys = useTranslations("passkeys");
   const keys = useQuery(apiKeysQuery);
-  const create = useMutation(createApiKey);
+  const [said, setSaid] = useState<Said>(null);
   const [revoked, setRevoked] = useState<number | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   let list;
@@ -46,9 +45,9 @@ export function ApiKeysSection({ Checkboxes }: Props) {
           <ApiKeyRow
             key={item.id}
             item={item}
-            setRevoked={(id) => {
-              setRevoked(id);
-              if (id !== null && id === create.data?.id) create.reset();
+            onChange={(change) => {
+              setSaid(change);
+              if (change) setRevoked(item.id);
             }}
           />
         )}
@@ -70,9 +69,9 @@ export function ApiKeysSection({ Checkboxes }: Props) {
       <h2 id="api-keys-title">{t("title")}</h2>
       <p>{t("intro")}</p>
       {list}
-      <Status>{revoked !== null && t("revoked")}</Status>
       <NewApiKey
-        create={create}
+        said={said}
+        setSaid={setSaid}
         addButton={addButton}
         Checkboxes={Checkboxes}
       />

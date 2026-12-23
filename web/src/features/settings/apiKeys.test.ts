@@ -2,7 +2,13 @@ import { MutationObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../api";
 import { queryClient } from "../../app/queryClient";
-import { apiKeysQuery, createApiKey, createProblem } from "./apiKeys";
+import {
+  apiKeysQuery,
+  claudeCommand,
+  createApiKey,
+  createProblem,
+  mcpAddress,
+} from "./apiKeys";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -22,8 +28,10 @@ describe("createApiKey", () => {
     expect(made.key).toBe("fpt_secret");
     expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
       isInvalidated: true,
-      data: [],
+      data: [{ id: 1 }],
     });
+    const listed = queryClient.getQueryData(apiKeysQuery.queryKey);
+    expect(JSON.stringify(listed)).not.toContain("fpt_secret");
 
     screen.reset();
     expect(screen.getCurrentResult().data).toBeUndefined();
@@ -31,6 +39,35 @@ describe("createApiKey", () => {
       expect(queryClient.getMutationCache().getAll()).toEqual([]);
     });
     leave();
+  });
+
+  it("reads the list again after a lost answer: the key may exist", async () => {
+    vi.spyOn(api, "POST").mockRejectedValue(new TypeError("connection lost"));
+    queryClient.setQueryData(apiKeysQuery.queryKey, []);
+    const screen = new MutationObserver(queryClient, createApiKey);
+    await expect(
+      screen.mutate({ name: "Claude", kind: "read" }),
+    ).rejects.toThrow("connection lost");
+    expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
+      isInvalidated: true,
+    });
+  });
+});
+
+describe("what an agent needs", () => {
+  const origin = "http://192.168.1.5:8080";
+
+  it("is the public address, or where the app is open without one", () => {
+    const mcpUrl = "https://flights.example.com/api/mcp";
+    expect(mcpAddress({ mcpUrl }, origin)).toBe(mcpUrl);
+    expect(mcpAddress({ mcpUrl: null }, origin)).toBe(`${origin}/api/mcp`);
+    expect(mcpAddress(undefined, origin)).toBe(`${origin}/api/mcp`);
+  });
+
+  it("is a command as the README has it, never with a real key", () => {
+    expect(claudeCommand("https://flights.example.com/api/mcp")).toBe(
+      'claude mcp add --transport http --scope user flights https://flights.example.com/api/mcp --header "Authorization: Bearer fpt_your-key"',
+    );
   });
 });
 

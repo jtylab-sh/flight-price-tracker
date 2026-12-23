@@ -8,6 +8,9 @@ import { ApiError, api, unwrap, type Schemas } from "../../api";
 
 export type ApiKey = Schemas["ApiKey"];
 
+/** What just happened in the section, a key of its texts. */
+export type Said = "created" | "copied" | "failed" | "revoked" | null;
+
 export const apiKeysQuery = queryOptions({
   queryKey: ["apiKeys"],
   queryFn: () => unwrap(api.GET("/api/me/api-keys")),
@@ -17,9 +20,17 @@ export const apiKeysQuery = queryOptions({
 export const createApiKey = mutationOptions({
   mutationFn: (body: Schemas["NewApiKey"]) =>
     unwrap(api.POST("/api/me/api-keys", { body })),
-  // The secret lives as long as the screen that shows it.
   gcTime: 0,
-  onSuccess: (_created, _asked, _before, { client }) => {
+  onSuccess: (created, _asked, _before, { client }) => {
+    const { id, name, kind, createdAt, lastUsedAt } = created;
+    // Listed at once: a key missing from the list is one that is gone.
+    client.setQueryData(
+      apiKeysQuery.queryKey,
+      (keys) => keys && [...keys, { id, name, kind, createdAt, lastUsedAt }],
+    );
+  },
+  // After a lost answer too: the key may exist, and is there to revoke.
+  onSettled: (_created, _error, _asked, _before, { client }) => {
     void client.invalidateQueries(apiKeysQuery);
   },
 });
@@ -34,12 +45,25 @@ export const createProblem = (error: Error) =>
 export function useRevokeApiKey(id: number, onSuccess: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () =>
-      unwrap(api.DELETE("/api/me/api-keys/{id}", { params: { path: { id } } })),
+    mutationFn: async () => {
+      try {
+        const params = { path: { id } };
+        await unwrap(api.DELETE("/api/me/api-keys/{id}", { params }));
+      } catch (error) {
+        // Revoked elsewhere meanwhile: gone, as asked.
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      }
+    },
     onSuccess,
     onSettled: () => queryClient.invalidateQueries(apiKeysQuery),
   });
 }
+
+/** Where agents connect: without a public address, where the app is open. */
+export const mcpAddress = (
+  server: Pick<Schemas["ServerInfo"], "mcpUrl"> | undefined,
+  origin: string,
+) => server?.mcpUrl ?? `${origin}/api/mcp`;
 
 /** What Claude Code needs to connect, as the README has it. */
 export const claudeCommand = (address: string) =>

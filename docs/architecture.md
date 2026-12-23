@@ -838,9 +838,10 @@ address than `PUBLIC_URL`'s, and the page then says that.
 API keys (`features/settings/components/ApiKeysSection`) are a chunk of
 their own in Settings: the list, a form that makes one, and what an agent
 needs to connect (`mcpUrl`, or the page's own origin without it). A new
-key's secret is only in the answer that made it, which the section holds
-until the person is done with it, makes another, revokes it or leaves the
-page; the list is read again without it.
+key's secret is only in the answer that made it, which the form holds until
+the person is done with it, makes another, the key is revoked (here or
+elsewhere) or the page is left; the list is kept without it. The list is read
+again however the call ends: when the answer got lost, the key may exist.
 
 Settings shows the server's parts (the price sources and their use, the
 safety lists' refresh, the way to People) only to the admin

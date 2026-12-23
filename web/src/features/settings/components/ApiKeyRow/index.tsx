@@ -6,20 +6,20 @@ import { useRevokeApiKey, type ApiKey } from "../../apiKeys";
 
 interface Props {
   item: ApiKey;
-  /** The revoked key's id; null as a revoke starts, so that the same words are announced again. */
-  setRevoked: (id: number | null) => void;
+  /** Null as a revoke starts, so that the same words are announced again. */
+  onChange: (change: "revoked" | null) => void;
 }
 
 /** One key, without its secret: its name, what it may do, when it was made and last used. */
 export function ApiKeyRow({
   item: { id, name, kind, createdAt, lastUsedAt },
-  setRevoked,
+  onChange,
 }: Props) {
   const t = useTranslations("apiKeys");
   const passkeys = useTranslations("passkeys");
   const format = useFormat();
   const revoke = useRevokeApiKey(id, () => {
-    setRevoked(id);
+    onChange("revoked");
   });
   const date = (at: string) => format.date(new Date(at));
   return (
@@ -43,7 +43,7 @@ export function ApiKeyRow({
           isPending={revoke.isPending}
           error={revoke.isError ? t("revokeFailed") : null}
           onConfirm={() => {
-            setRevoked(null);
+            onChange(null);
             revoke.mutate();
           }}
         />

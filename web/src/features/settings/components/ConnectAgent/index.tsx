@@ -4,7 +4,7 @@ import { useTranslations } from "use-intl";
 import { CopyField } from "../../../../ui/CopyField";
 import { Status } from "../../../../ui/Status";
 import { serverInfoQuery } from "../../../trips/queries";
-import { claudeCommand } from "../../apiKeys";
+import { claudeCommand, mcpAddress } from "../../apiKeys";
 
 const DOCS =
   "https://github.com/jtylab-sh/flight-price-tracker/blob/main/README.md#connect-an-agent";
@@ -14,8 +14,7 @@ export function ConnectAgent() {
   const t = useTranslations("apiKeys");
   const { data: server } = useQuery(serverInfoQuery);
   const [said, setSaid] = useState<"copied" | "failed" | null>(null);
-  // Without a public address, agents connect where the app is open.
-  const address = server?.mcpUrl ?? `${window.location.origin}/api/mcp`;
+  const address = mcpAddress(server, window.location.origin);
   return (
     <>
       <h3>{t("connect")}</h3>
@@ -29,6 +28,7 @@ export function ConnectAgent() {
       <CopyField
         label={t("command")}
         value={claudeCommand(address)}
+        description={t("commandHint")}
         copyLabel={t("copyCommand")}
         onCopy={setSaid}
       />

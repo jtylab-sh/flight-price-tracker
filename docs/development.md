@@ -331,10 +331,12 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   button and with the browser's suggestion; the suggestion kept open for
   minutes and made again after a closed prompt, one at a time, none once
   signed in.
-- `api-keys.walk.ts`: an API key made, copied, used and put away, another
-  revoked while it is shown, the first listed without its secret after a
-  reload and revoked by keyboard, the command for an agent copied, and one
-  key too many refused.
+- `api-keys.walk.ts`: an API key made (Enter pressed twice on a slow
+  answer), copied, used and put away, another revoked while it is shown, the
+  first listed without its secret after a reload and revoked by keyboard, the
+  command for an agent copied, one revoked here and elsewhere, and one key
+  too many refused, with the key on screen kept until it is revoked
+  elsewhere.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
   keyboard; an account removed, after Cancel.
@@ -615,7 +617,7 @@ for the chart, priced a little above the first.
 
 Pictures for the README are committed by hand, from a downloaded
 `screenshots` artifact, to `docs/images/`, resized to keep them small (the
-README's set stays under about 700 KB). Refresh them when a screen they show
+README's set stays under about 800 KB). Refresh them when a screen they show
 changes.
 
 ## Releases

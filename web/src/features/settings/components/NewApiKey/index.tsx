@@ -1,4 +1,4 @@
-import type { UseMutationResult } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 import type { Schemas } from "../../../../api";
@@ -11,36 +11,44 @@ import { Icon } from "../../../../ui/Icon";
 import { add } from "../../../../ui/icons";
 import { Status } from "../../../../ui/Status";
 import { TextField } from "../../../../ui/TextField";
-import { createProblem } from "../../apiKeys";
+import {
+  apiKeysQuery,
+  createApiKey,
+  createProblem,
+  type Said,
+} from "../../apiKeys";
 import { useNameText } from "../../useNameText";
 
-type NewKey = Schemas["NewApiKey"];
-
 interface Props {
-  /** The making of a key. Its answer is the only copy of the secret: `reset` forgets it. */
-  create: UseMutationResult<Schemas["CreatedApiKey"], Error, NewKey>;
+  said: Said;
+  setSaid: (said: Said) => void;
   addButton: RefObject<HTMLButtonElement | null>;
   Checkboxes: typeof CheckboxesType;
 }
 
 /**
- * Makes a key and shows it this once, until the person is done with it,
- * makes another, revokes it or leaves the page.
+ * Makes a key and shows it this once, until the person is done with it, it
+ * is revoked or followed by a new one, or the page is left.
  */
-export function NewApiKey({ create, addButton, Checkboxes }: Props) {
+export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
   const t = useTranslations("apiKeys");
   const problems = useTranslations("passkeys.problems");
   const nameText = useNameText();
   const [name, setName] = useState("");
   // Every key reads; the box is for more.
   const [allowed, setAllowed] = useState<"change"[]>([]);
-  const [said, setSaid] = useState<"created" | "copied" | "failed" | null>(
-    null,
-  );
-  const secret = create.data?.key;
+  const create = useMutation(createApiKey);
+  const { data: keys } = useQuery(apiKeysQuery);
+  // Not the mutation's own answer: that goes as soon as the next one starts.
+  const [made, setMade] = useState<Schemas["CreatedApiKey"] | null>(null);
+  const gone = keys && !keys.some(({ id }) => id === made?.id);
+  const secret = gone ? null : made?.key;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (secret) field.current?.focus();
+    if (!secret) return;
+    field.current?.focus();
+    // To copy by hand where the page may not (plain http).
+    field.current?.select();
   }, [secret]);
   const problem = create.error && createProblem(create.error);
   return (
@@ -48,11 +56,16 @@ export function NewApiKey({ create, addButton, Checkboxes }: Props) {
       <Form
         onSubmit={(event) => {
           event.preventDefault();
+          // The button waits, but Enter in the field sends the form again.
+          if (create.isPending) return;
           setSaid(null);
           create.mutate(
             { name: name.trim(), kind: allowed[0] ?? "read" },
             {
-              onSuccess: () => {
+              onSuccess: (created) => {
+                // The only copy of the secret from here on.
+                setMade(created);
+                create.reset();
                 setName("");
                 setAllowed([]);
                 setSaid("created");
@@ -70,6 +83,7 @@ export function NewApiKey({ create, addButton, Checkboxes }: Props) {
         />
         <Checkboxes
           legend={t("kind")}
+          description={t("read")}
           items={[
             { id: "change", label: t("mayChange"), hint: t("mayChangeHint") },
           ]}
@@ -93,6 +107,7 @@ export function NewApiKey({ create, addButton, Checkboxes }: Props) {
           </Button>
         </div>
       </Form>
+      <Status>{said && t(said)}</Status>
       {secret && (
         <>
           <CopyField
@@ -106,7 +121,8 @@ export function NewApiKey({ create, addButton, Checkboxes }: Props) {
           <Button
             variant="text"
             onPress={() => {
-              create.reset();
+              setMade(null);
+              setSaid(null);
               addButton.current?.focus();
             }}
           >
@@ -114,7 +130,6 @@ export function NewApiKey({ create, addButton, Checkboxes }: Props) {
           </Button>
         </>
       )}
-      <Status>{secret && said && t(said)}</Status>
     </>
   );
 }

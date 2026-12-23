@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { SIGNED_OUT, test } from "./guests.ts";
-import { pressOnce, typeSlowly } from "./hands.ts";
+import { comeBack, pressOnce, typeSlowly } from "./hands.ts";
 import { en, expect } from "./watch.ts";
 
 const { apiKeys } = en;
@@ -10,8 +10,10 @@ const MOST = 20;
 
 test.use({
   storageState: SIGNED_OUT,
-  // One key too many.
-  expected: [/^409 POST \/api\/me\/api-keys$/],
+  // One key too many, and a key revoked twice.
+  expected: [
+    /^(409 POST \/api\/me\/api-keys|404 DELETE \/api\/me\/api-keys\/\d+)$/,
+  ],
 });
 
 /** Everything the page keeps or shows, where a secret must not stay. */
@@ -49,13 +51,18 @@ test("API keys made, copied, used, revoked and one too many", async ({
   const press = (name: string, within: Page | Locator = page) =>
     within.getByRole("button", { name, exact: true }).click();
 
-  /** Makes a key by hand and reads it where it is shown. */
-  const make = async (name: string) => {
+  /** Makes a key by hand and reads it where it is shown, selected to copy. */
+  const make = async (name: string, send = () => pressOnce(add)) => {
     await page.getByLabel(apiKeys.name, { exact: true }).click();
     await typeSlowly(page, name);
-    await pressOnce(add);
+    await send();
     await expect(shown).toBeFocused();
     await expect(shown).toHaveValue(/^fpt_[0-9a-f]{64}$/);
+    expect(
+      await shown.evaluate((field: HTMLInputElement) =>
+        field.value.slice(field.selectionStart!, field.selectionEnd!),
+      ),
+    ).toBe(await shown.inputValue());
     await page.getByText(apiKeys.created, { exact: true }).waitFor();
     return shown.inputValue();
   };
@@ -71,10 +78,34 @@ test("API keys made, copied, used, revoked and one too many", async ({
     await expect(add).toBeFocused();
   };
 
+  /** Revokes every key as another tab would. */
+  const revokeElsewhere = async () => {
+    const path = "/api/me/api-keys";
+    const keys = (await (await page.request.get(path)).json()) as {
+      id: number;
+    }[];
+    for (const { id } of keys) await page.request.delete(`${path}/${id}`);
+  };
+
   await add.click();
   await page.getByText(en.passkeys.problems.required).waitFor();
   await page.getByText(apiKeys.mayChange, { exact: true }).click();
-  const first = await make("Claude");
+  // Enter twice while the answer takes its time: one key.
+  let sent = 0;
+  await page.route("**/api/me/api-keys", async (route) => {
+    if (route.request().method() === "POST") {
+      sent++;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    await route.continue();
+  });
+  const first = await make("Claude", async () => {
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(100);
+    await page.keyboard.press("Enter");
+  });
+  expect(sent).toBe(1);
+  await page.unroute("**/api/me/api-keys");
   await expect(rows).toHaveCount(1);
   await press(apiKeys.copyKey);
   await page.getByText(apiKeys.copied, { exact: true }).waitFor();
@@ -101,7 +132,8 @@ test("API keys made, copied, used, revoked and one too many", async ({
   await revoke("Script");
   await expect(shown).toHaveCount(0);
   await expect(rows).toHaveCount(1);
-  expect(await status(second)).toBe(401);
+  // 401, or 429 after too many wrong keys: every walk's count as one.
+  expect(await status(second)).not.toBe(200);
   await agent.dispose();
 
   await page.reload();
@@ -111,13 +143,26 @@ test("API keys made, copied, used, revoked and one too many", async ({
 
   await press(apiKeys.copyCommand);
   await page.getByText(apiKeys.copied, { exact: true }).waitFor();
+  if (browserName === "chromium")
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      ` ${baseURL}/api/mcp --header "Authorization: Bearer fpt_your-key"`,
+    );
 
   await press(apiKeys.revokeLabel.replace("{name}", "Claude"));
   await press(en.passkeys.cancel, page.getByRole("alertdialog"));
   await revoke("Claude");
   await page.getByText(apiKeys.none, { exact: true }).waitFor();
 
-  for (let made = 0; made < MOST; made++) {
+  // Revoked elsewhere a moment before: the same as revoked here.
+  const last = await make("Last");
+  await expect(page.getByText(apiKeys.revoked, { exact: true })).toHaveCount(0);
+  await revokeElsewhere();
+  await revoke("Last");
+  await expect(shown).toHaveCount(0);
+  expect(await leftovers(page)).not.toContain(last);
+
+  const kept = await make("Kept");
+  for (let made = 1; made < MOST; made++) {
     const data = { name: `Key ${made}`, kind: "read" };
     const answer = await page.request.post("/api/me/api-keys", { data });
     expect(answer.ok(), "a key made elsewhere").toBe(true);
@@ -126,4 +171,11 @@ test("API keys made, copied, used, revoked and one too many", async ({
   await typeSlowly(page, "One more");
   await page.keyboard.press("Enter");
   await page.getByText(apiKeys.tooMany, { exact: true }).waitFor();
+  // The last key's words are gone: they would speak of this one.
+  await expect(page.getByText(apiKeys.created, { exact: true })).toHaveCount(0);
+  // The refused one takes nothing away; a key revoked elsewhere goes.
+  await expect(shown).toHaveValue(kept);
+  await revokeElsewhere();
+  await comeBack(page);
+  await expect(shown).toHaveCount(0);
 });
