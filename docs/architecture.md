@@ -957,7 +957,7 @@ the person is done with it, makes another, the key is revoked (here or
 elsewhere) or the page is left; the list is kept without it. A read of the
 list that started before the key was made is dropped, or it would hide the
 key. The list is read again however the call ends, unless the session is gone:
-when the answer got lost, the key may exist. When the session ends, a key on
+when the answer got lost, the key may exist, and the form says so. When the session ends, a key on
 screen or on its way waits behind sign-in like anything typed, for the same
 person only.
 

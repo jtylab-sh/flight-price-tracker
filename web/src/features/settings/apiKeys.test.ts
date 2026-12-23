@@ -8,6 +8,7 @@ import {
   createApiKey,
   createProblem,
   mcpAddress,
+  type ApiKey,
 } from "./apiKeys";
 
 afterEach(() => {
@@ -26,9 +27,11 @@ describe("createApiKey", () => {
     const leave = screen.subscribe(() => undefined);
     const made = await screen.mutate({ name: "Claude", kind: "read" });
     expect(made.key).toBe("fpt_secret");
-    expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
-      isInvalidated: true,
-      data: [{ id: 1 }],
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
+        isInvalidated: true,
+        data: [{ id: 1 }],
+      });
     });
     const listed = queryClient.getQueryData(apiKeysQuery.queryKey);
     expect(JSON.stringify(listed)).not.toContain("fpt_secret");
@@ -41,6 +44,21 @@ describe("createApiKey", () => {
     leave();
   });
 
+  it("lists a key once that the list had before the answer came", async () => {
+    vi.spyOn(api, "POST").mockResolvedValue({
+      data: { id: 1, key: "fpt_secret" },
+      response: new Response(null, { status: 201 }),
+    });
+    queryClient.setQueryData(apiKeysQuery.queryKey, [
+      { id: 1 },
+      { id: 2 },
+    ] as ApiKey[]);
+    const screen = new MutationObserver(queryClient, createApiKey(vi.fn()));
+    await screen.mutate({ name: "Claude", kind: "read" });
+    const listed = queryClient.getQueryData(apiKeysQuery.queryKey);
+    expect(listed?.map(({ id }) => id)).toEqual([2, 1]);
+  });
+
   it("reads the list again after a lost answer: the key may exist", async () => {
     vi.spyOn(api, "POST").mockRejectedValue(new TypeError("connection lost"));
     queryClient.setQueryData(apiKeysQuery.queryKey, []);
@@ -48,8 +66,10 @@ describe("createApiKey", () => {
     await expect(
       screen.mutate({ name: "Claude", kind: "read" }),
     ).rejects.toThrow("connection lost");
-    expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
-      isInvalidated: true,
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
+        isInvalidated: true,
+      });
     });
   });
 });
@@ -89,11 +109,11 @@ describe("what an agent needs", () => {
 });
 
 describe("createProblem", () => {
-  it("tells one key too many from any other failure", () => {
+  it("tells one key too many and a lost answer from any other failure", () => {
     const refused = (code?: string) =>
       new ApiError(409, { status: 409, title: "", detail: "", code } as never);
     expect(createProblem(refused("too_many_api_keys"))).toBe("tooMany");
     expect(createProblem(refused())).toBe("failed");
-    expect(createProblem(new TypeError("offline"))).toBe("failed");
+    expect(createProblem(new TypeError("offline"))).toBe("unanswered");
   });
 });

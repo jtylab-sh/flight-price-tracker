@@ -11,9 +11,10 @@ const MOST = 20;
 
 test.use({
   storageState: SIGNED_OUT,
-  // One key too many, a key revoked twice, and a session that ends.
+  // One key too many, a key revoked twice, a session that ends, and an
+  // answer that gets lost.
   expected: [
-    /^(4(01|09) POST \/api\/me\/api-keys|404 DELETE \/api\/me\/api-keys\/\d+|401 GET .+)$/,
+    /^(4(01|09) POST \/api\/me\/api-keys|404 DELETE \/api\/me\/api-keys\/\d+|401 GET .+|no answer POST \/api\/me\/api-keys: .+)$/,
   ],
 });
 
@@ -239,6 +240,33 @@ test("a key made before the list has come stays on screen", async ({
   await page
     .getByRole("list", { name: apiKeys.title })
     .getByText("Early", { exact: true })
+    .waitFor();
+});
+
+test("a key whose answer gets lost before the list has come", async ({
+  page,
+  admin,
+}) => {
+  const address = "/api/me/api-keys";
+  await admin.guest(page);
+  const list = await lateRead(page, address);
+  await page.route(`**${address}`, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+    await route.abort();
+  });
+  await page.goto("/settings");
+  await list.asked;
+  await page.getByLabel(apiKeys.name, { exact: true }).click();
+  await typeSlowly(page, "Lost");
+  await page.keyboard.press("Enter");
+  await page.getByText(apiKeys.unanswered).waitFor();
+
+  // The key exists: listed, to revoke, and said to be beyond showing.
+  await answer(page, list, address);
+  await page
+    .getByRole("list", { name: apiKeys.title })
+    .getByText("Lost", { exact: true })
     .waitFor();
 });
 

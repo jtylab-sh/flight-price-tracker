@@ -92,7 +92,7 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
         />
         {problem && (
           <FormError>
-            {problem === "tooMany" ? t(problem) : problems(problem)}
+            {problem === "failed" ? problems(problem) : t(problem)}
           </FormError>
         )}
         <div>

@@ -597,6 +597,7 @@
     "copied": "Copiato.",
     "failed": "Non è stato possibile copiare. Seleziona il testo e copialo tu.",
     "done": "Fatto",
+    "unanswered": "Non è arrivata una risposta. Se ora la chiave è nell'elenco, revocala e creane un'altra: non può più essere mostrata.",
     "tooMany": "Hai già tutte le chiavi possibili. Revocane una.",
     "revoke": "Revoca",
     "revokeLabel": "Revoca {name}",

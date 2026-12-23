@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
 import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
 import { Form } from "../../../../ui/Form";
@@ -13,6 +12,7 @@ import {
   useRenamePasskey,
   type Passkey,
 } from "../../passkeys";
+import { useDateTexts } from "../../useDateTexts";
 import { useNameText } from "../../useNameText";
 import styles from "./index.module.css";
 
@@ -75,7 +75,7 @@ function RenameForm({
 /** One passkey: its name, when it was added and last used, rename and remove. */
 export function PasskeyRow({ item, onChange }: Props) {
   const t = useTranslations("passkeys");
-  const format = useFormat();
+  const dates = useDateTexts(item);
   const remove = useRemovePasskey(item.id, () => {
     onChange("removed");
   });
@@ -97,16 +97,10 @@ export function PasskeyRow({ item, onChange }: Props) {
         }}
       />
     );
-  const date = (at: string) => format.date(new Date(at));
   return (
     <Row
       title={item.name}
-      details={[
-        t("addedOn", { date: date(item.createdAt) }),
-        item.lastUsedAt
-          ? t("lastUsed", { date: date(item.lastUsedAt) })
-          : t("neverUsed"),
-      ]}
+      details={dates}
       actions={
         <>
           <Button

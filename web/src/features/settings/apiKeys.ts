@@ -5,7 +5,14 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { ApiError, api, isNotFound, unwrap, type Schemas } from "../../api";
+import {
+  ApiError,
+  api,
+  isNotFound,
+  isUnanswered,
+  unwrap,
+  type Schemas,
+} from "../../api";
 
 export type ApiKey = Schemas["ApiKey"];
 
@@ -24,6 +31,8 @@ export const apiKeysQuery = queryOptions({
  */
 const readAgain = async (client: QueryClient, error: Error | null) => {
   if (error instanceof ApiError && error.status === 401) return;
+  // The first read, still on its way, would not be asked again.
+  await client.cancelQueries(apiKeysQuery);
   await client.invalidateQueries(apiKeysQuery);
 };
 
@@ -53,7 +62,12 @@ export const createApiKey = (
       // Listed at once: a key missing from the list is one that is gone.
       client.setQueryData(
         apiKeysQuery.queryKey,
-        (keys) => keys && [...keys, { id, name, kind, createdAt, lastUsedAt }],
+        (keys) =>
+          keys && [
+            // Read again meanwhile, the list may have it already.
+            ...keys.filter((key) => key.id !== id),
+            { id, name, kind, createdAt, lastUsedAt },
+          ],
       );
       onMade(created);
     },
@@ -62,11 +76,16 @@ export const createApiKey = (
     },
   });
 
-/** Why no key was made: the account has all it may have, or anything else. */
+/**
+ * Why no key is shown: the account has all it may have, the answer was lost
+ * and the key may exist, or anything else.
+ */
 export const createProblem = (error: Error) =>
   error instanceof ApiError && error.problem?.code === "too_many_api_keys"
     ? "tooMany"
-    : "failed";
+    : isUnanswered(error)
+      ? "unanswered"
+      : "failed";
 
 /** `onSuccess` is the mutation's: the row's own callbacks go with it. */
 export function useRevokeApiKey(id: number, onSuccess: () => void) {
