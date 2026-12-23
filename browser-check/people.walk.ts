@@ -46,6 +46,9 @@ async function comeBackToFewer(page: Page, rows: Locator, left: number) {
   await expect(rows.locator(":focus")).toHaveCount(0);
 }
 
+// Revoke pressed on an invite that was gone already.
+test.use({ expected: [/^404 DELETE \/api\/invites\/\d+$/] });
+
 test("invites made, used elsewhere and revoked, and a person removed", async ({
   page,
   admin,
@@ -86,24 +89,32 @@ test("invites made, used elsewhere and revoked, and a person removed", async ({
     return { id, token };
   };
   const ids = [];
-  for (let made = 0; made < 4; made++) ids.push((await invite()).id);
+  for (let made = 0; made < 5; made++) ids.push((await invite()).id);
 
   // Someone joins while the admin is away, right after the link was copied.
   const guest = await playwright.request.newContext({ baseURL: baseURL! });
   const username = await admin.join(guest, await invite());
   await guest.dispose();
-  await comeBackToFewer(page, rows, 4);
+  await comeBackToFewer(page, rows, 5);
   await expect(link).toHaveCount(0);
 
   // The same on a page nobody has touched, and with the focus on the very
   // button that goes.
   await page.reload();
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
   await admin.revoke(ids[0]!);
-  await comeBackToFewer(page, rows, 3);
+  await comeBackToFewer(page, rows, 4);
   await rows.first().getByRole("button").focus();
   await admin.revoke(ids[1]!);
-  await comeBackToFewer(page, rows, 2);
+  await comeBackToFewer(page, rows, 3);
+
+  // Gone elsewhere, and still listed here when its Revoke is pressed.
+  await admin.revoke(ids[2]!);
+  await rows.first().getByRole("button").focus();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(2);
+  await page.getByText(people.alreadyGone, { exact: true }).waitFor();
+  await expect(rows.first().getByRole("button")).toBeFocused();
 
   // Revoked here, by keyboard: the focus goes on to what is left.
   await rows.last().getByRole("button").focus();

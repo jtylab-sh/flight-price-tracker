@@ -24,13 +24,16 @@ export function tripsLoader() {
   return null;
 }
 
+// The forms' loaders ask again for what their form starts from, however
+// recent the cached answer is, and return when they did (see `useOpened`).
+
 export function newTripLoader() {
   start(
     queryClient.query(serverInfoQuery),
     queryClient.query(airportsQuery),
-    queryClient.query(notificationsQuery),
+    queryClient.query({ ...notificationsQuery, staleTime: 0 }),
   );
-  return null;
+  return Date.now();
 }
 
 export function tripLoader({ params }: LoaderFunctionArgs) {
@@ -44,10 +47,10 @@ export function editTripLoader({ params }: LoaderFunctionArgs) {
   const id = tripId(params.id);
   if (id !== null)
     start(
-      queryClient.query(tripQuery(id)),
+      queryClient.query({ ...tripQuery(id), staleTime: 0 }),
       queryClient.query(serverInfoQuery),
       queryClient.query(airportsQuery),
       queryClient.query(notificationsQuery),
     );
-  return null;
+  return Date.now();
 }

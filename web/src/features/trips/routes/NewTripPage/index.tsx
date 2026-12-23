@@ -9,11 +9,13 @@ import { newTripForm, tripStart } from "../../form";
 import { useCreateTrip } from "../../mutations";
 import { serverInfoQuery } from "../../queries";
 import { toNewTrip } from "../../trips";
+import { useOpened } from "../../useOpened";
 import { useSubmitProblems } from "../../useSubmitProblems";
 import styles from "./index.module.css";
 
 export function NewTripPage() {
   const t = useTranslations("tripForm");
+  const opened = useOpened();
   const server = useQuery(serverInfoQuery);
   const defaults = useQuery(notificationsQuery);
   const create = useCreateTrip();
@@ -23,9 +25,9 @@ export function NewTripPage() {
   return (
     <section className={styles.page} aria-labelledby="new-trip-title">
       <h1 id="new-trip-title">{t("addTitle")}</h1>
-      {/* The form starts from the defaults, or without them when they fail.
-          `isFetched` never turns false again, which would wipe what was typed. */}
-      {server.data && defaults.isFetched ? (
+      {/* The form also starts when the defaults could not be read. */}
+      {server.data &&
+      Math.max(defaults.dataUpdatedAt, defaults.errorUpdatedAt) >= opened ? (
         <TripForm
           initial={{ ...newTripForm(defaults.data), ...start?.trip }}
           alertsAvailable={defaults.data?.alertsAvailable ?? false}

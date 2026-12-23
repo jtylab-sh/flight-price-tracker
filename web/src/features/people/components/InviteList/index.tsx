@@ -6,23 +6,29 @@ import { Button } from "../../../../ui/Button";
 import { FormError } from "../../../../ui/FormError";
 import { Row, Rows } from "../../../../ui/Rows";
 import { Status } from "../../../../ui/Status";
-import { useRevokeInvite } from "../../mutations";
+import { useRevokeInvite, type InviteEnd } from "../../mutations";
 
 type Invite = Schemas["Invite"];
 
 const DATE_TIME = { dateStyle: "medium", timeStyle: "short" } as const;
 
+/** The invite the person ended last, and how it went. */
+interface Ended {
+  id: number;
+  how: InviteEnd;
+}
+
 interface RowProps {
   invite: Invite;
   /** Null as a revoke starts, so that the same words are announced again. */
-  setRevoked: (id: number | null) => void;
+  setEnded: (ended: Ended | null) => void;
 }
 
-function InviteRow({ invite, setRevoked }: RowProps) {
+function InviteRow({ invite, setEnded }: RowProps) {
   const t = useTranslations("people");
   const format = useFormat();
-  const revoke = useRevokeInvite(invite.id, () => {
-    setRevoked(invite.id);
+  const revoke = useRevokeInvite(invite.id, (how) => {
+    setEnded({ id: invite.id, how });
   });
   const made = format.date(new Date(invite.createdAt), DATE_TIME);
   return (
@@ -40,7 +46,7 @@ function InviteRow({ invite, setRevoked }: RowProps) {
             aria-label={t("revokeInvite", { date: made })}
             isPending={revoke.isPending}
             onPress={() => {
-              setRevoked(null);
+              setEnded(null);
               revoke.mutate();
             }}
           >
@@ -62,21 +68,21 @@ export function InviteList({
   headingId: string;
 }) {
   const t = useTranslations("people");
-  const [revoked, setRevoked] = useState<number | null>(null);
+  const [ended, setEnded] = useState<Ended | null>(null);
   return (
     <>
       <Rows
         label={t("pending")}
         headingId={headingId}
         items={invites}
-        removed={revoked}
+        removed={ended?.id ?? null}
         empty={t("noInvites")}
       >
         {(invite) => (
-          <InviteRow key={invite.id} invite={invite} setRevoked={setRevoked} />
+          <InviteRow key={invite.id} invite={invite} setEnded={setEnded} />
         )}
       </Rows>
-      <Status>{revoked !== null && t("revoked")}</Status>
+      <Status>{ended && t(ended.how)}</Status>
     </>
   );
 }

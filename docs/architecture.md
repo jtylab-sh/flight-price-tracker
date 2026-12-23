@@ -638,10 +638,14 @@ Server data lives in TanStack Query, one module per resource. For trips,
 `features/trips/queries.ts` holds the query keys and the reads; route loaders
 start a page's reads while its code downloads, without waiting for them, so
 the page paints its skeleton or cached data at once. A trip opened from the
-list shows the list's entry until its own answer arrives. Writes stop reads
-in flight, then put the server's answer into both the list and the trip, so
-the two never disagree; a `404` (a trip deleted elsewhere) takes it out of
-both. Refusals (`4xx`) are never retried. While a trip's check is due the app
+list shows the list's entry until its own answer arrives. The trip forms
+keep what they start with, so Add trip and Edit trip wait for an answer
+newer than their opening (`useOpened`), never a cached one: Edit trip for
+the trip, Add trip for the notification defaults, or for their failure. A
+change made elsewhere while Edit trip is open is still replaced by its Save,
+which sends every field. Writes stop reads in flight, then put the server's
+answer into both the list and the trip, so the two never disagree; a `404`
+(a trip deleted elsewhere) takes it out of both. Refusals (`4xx`) are never retried. While a trip's check is due the app
 reads it again after 5 seconds, then less often the longer the check is late,
 up to once a minute; otherwise it reads it when its next check is due and
 when the window gets the focus back. Reads send the ETag of the last answer
@@ -807,7 +811,8 @@ field (`autocomplete="username webauthn"`). The server forgets a sign-in it
 started after 5 minutes, so the page renews that request every 4
 (`features/auth/keepOffering.ts`) and starts a new one after one failed: at
 once when a person had tried it, after half a minute when the browser refused
-to open it. The button takes it back before it opens its own prompt. Settings
+to open it or the server did not start it. The button takes it back before it
+opens its own prompt. Settings
 lists the account's passkeys in a chunk of its own, with adding (when the
 server and the browser can), renaming and removing, and says why when the
 server has no public HTTPS address. A browser refuses passkeys at any other
@@ -825,14 +830,19 @@ page's own origin, with a copy button where the clipboard works (a secure
 context), until the invite is used, revoked or followed by a new one, and
 the answer that holds the token is dropped when the page is left. In these
 lists (`ui/Rows`) the focus moves to the next row when the person removes one,
-or to the heading, and a status line (`ui/Status`) says what happened. A row
-that went for another reason leaves the focus alone.
+or to the heading, and a status line (`ui/Status`) says what happened, also
+when a revoked invite turns out to be gone already. A row that went for another reason
+leaves the focus alone.
 
 Signing out, or finding the session gone, goes to sign-in first and only
 then drops the account's cached answers (`leaveAccount` in
-`app/session/authStatus.ts`). Until someone signs in, no page reads anything
-(`enabled` in `app/queryClient.ts`): the one being left stays on screen for a
-moment and would ask again, signed out.
+`app/session/authStatus.ts`). A page on screen reads nothing once nobody is
+signed in (`enabled` in `app/queryClient.ts`): the one being left stays for a
+moment and would ask again, signed out. Route loaders are the exception: when
+the app is opened at a page's address, they start its reads beside the
+question who is signed in, so that a signed-in person does not wait for one
+after the other. Signed out, those few reads are answered `401` and sign-in
+opens.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,

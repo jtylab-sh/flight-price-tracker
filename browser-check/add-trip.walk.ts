@@ -4,10 +4,12 @@ import {
   arrowAround,
   choose,
   escapeList,
+  hold,
   typeSlowly,
   useEverything,
 } from "./hands.ts";
-import { en, test } from "./watch.ts";
+import { SIGNED_OUT, test } from "./guests.ts";
+import { en, expect } from "./watch.ts";
 
 const form = en.tripForm;
 const trip = en.trip;
@@ -175,4 +177,32 @@ test("add a trip, typed key by key, use its page, delete it", async ({
   await page.getByRole("button", { name: form.save }).click();
   await arrive(page, /^\/trips\/\d+$/, name);
   await useTripPage(page);
+});
+
+test.describe("on an account of its own", () => {
+  test.use({ storageState: SIGNED_OUT });
+
+  test("add a trip after its defaults changed elsewhere", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    const digest = page.getByRole("checkbox", { name: form.weeklyDigest });
+    await page.goto("/trips/new");
+    await expect(digest).toBeChecked();
+    await page.getByRole("link", { name: form.cancel, exact: true }).click();
+    await arrive(page, "/trips", en.trips.title);
+
+    const elsewhere = await page.request.put("/api/me/notifications", {
+      data: { weeklyDigest: false },
+    });
+    expect(elsewhere.ok()).toBe(true);
+    const defaults = await hold(page, "**/api/me/notifications");
+    await page.getByRole("link", { name: en.trips.add, exact: true }).click();
+    await arrive(page, "/trips/new", form.addTitle);
+    await defaults.asked;
+    await expect(digest).toHaveCount(0);
+    defaults.release();
+    await expect(digest).toBeChecked({ checked: false });
+  });
 });
