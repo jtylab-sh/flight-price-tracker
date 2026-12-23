@@ -10,7 +10,7 @@ use super::with_admin;
 use crate::{
     airports,
     auth::secret::sha256,
-    testing::{body_json, madeira, new_key, request, send, send_with_key, signed_in},
+    testing::{body_json, madeira, new_key, request, scalar, send, send_with_key, signed_in},
 };
 
 const KEYS: &str = "/api/me/api-keys";
@@ -73,10 +73,7 @@ async fn last_use_is_written_once_an_hour() {
             .await
             .unwrap();
         status_of(&app, "GET", "/api/trips", &key).await;
-        let idle: i64 = sqlx::query_scalar("SELECT unixepoch() - last_used_at FROM api_keys")
-            .fetch_one(&db)
-            .await
-            .unwrap();
+        let idle = scalar(&db, "SELECT unixepoch() - last_used_at FROM api_keys").await;
         assert_eq!(idle < 60, written, "{secs_ago}");
     }
 }

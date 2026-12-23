@@ -6,11 +6,11 @@ use sqlx::SqlitePool;
 use time::macros::datetime;
 use wiremock::MockServer;
 
-use super::{Schedule, run};
+use super::Schedule;
 use crate::{
     alerts::{Notifier, apprise::SendError, store},
     db,
-    testing::{SECRET_URL, apprise, notifier},
+    testing::{SECRET_URL, apprise, notifier, run},
 };
 
 const HOUR: i64 = 3600;
@@ -44,7 +44,7 @@ async fn ada_with_a_trip() -> SqlitePool {
         VALUES (1, 1, 'MXP', 'FNC', '2027-02-05', '2027-02-10', 'FNC', 'MXP', 14200, 'EUR',
             'travelpayouts', 0, 0)",
     ] {
-        sqlx::query(sql).execute(&db).await.unwrap();
+        run(&db, sql).await;
     }
     for (age, price) in [(8 * DAY, 15_400), (DAY, 14_000)] {
         sqlx::query(
@@ -67,7 +67,9 @@ async fn messages(apprise: &MockServer) -> Vec<Value> {
 }
 
 async fn run_at(db: &SqlitePool, notifier: &Notifier, now: i64) -> i64 {
-    run(db, notifier, &Schedule::default(), now).await.unwrap()
+    super::run(db, notifier, &Schedule::default(), now)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -133,9 +135,9 @@ async fn nothing_goes_out_without_an_active_trip_with_the_digest_on() {
             "UPDATE users SET apprise_urls = 'x'",
         ),
     ] {
-        sqlx::query(change).execute(&db).await.unwrap();
+        run(&db, change).await;
         run_at(&db, &notifier, monday()).await;
-        sqlx::query(undo).execute(&db).await.unwrap();
+        run(&db, undo).await;
     }
     assert!(messages(&apprise).await.is_empty());
     // The day is not over: the trip is active again, so it goes out.
@@ -159,13 +161,10 @@ async fn the_digest_lists_only_the_trips_with_it_on() {
         VALUES (1, 'Oslo', 'round_trip', 'MXP', 'OSL', '2027-02-01', '2027-03-01', 5, 7,
             'EUR', FALSE)",
     ] {
-        sqlx::query(sql).execute(&db).await.unwrap();
+        run(&db, sql).await;
     }
     run_at(&db, &notifier(&apprise), monday()).await;
-    sqlx::query("UPDATE trips SET weekly_digest = NOT weekly_digest")
-        .execute(&db)
-        .await
-        .unwrap();
+    run(&db, "UPDATE trips SET weekly_digest = NOT weekly_digest").await;
     run_at(&db, &notifier(&apprise), monday() + 7 * DAY).await;
     let bodies: Vec<_> = messages(&apprise)
         .await

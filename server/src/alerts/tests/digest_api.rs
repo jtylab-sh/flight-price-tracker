@@ -2,7 +2,7 @@ use axum::http::{StatusCode, header};
 use serde_json::{Value, json};
 
 use super::{SETTINGS, TEST, ada, answer};
-use crate::testing::{SECRET_URL, apprise, send};
+use crate::testing::{SECRET_URL, apprise, run, scalar, send};
 
 const DIGEST: &str = "/api/me/notifications/digest";
 
@@ -53,15 +53,14 @@ async fn the_digest_is_sent_now_under_the_test_limit_and_not_recorded() {
     assert_eq!(empty["code"], "no_active_trips");
     assert!(apprise.received_requests().await.unwrap().is_empty());
 
-    sqlx::query(
+    run(
+        &db,
         "INSERT INTO trips (user_id, trip_type, origins, destinations, earliest_departure,
             latest_return, min_stay_days, max_stay_days, currency)
         VALUES (1, 'round_trip', 'MXP', 'FNC', date('now', '+30 days'), date('now', '+60 days'),
             5, 7, 'EUR')",
     )
-    .execute(&db)
-    .await
-    .unwrap();
+    .await;
     let sent = send(&app, "POST", DIGEST, &ada, Value::Null).await;
     let delivered = json!({ "delivered": true, "error": null });
     assert_eq!(answer(sent, StatusCode::OK).await, delivered);
@@ -77,9 +76,6 @@ async fn the_digest_is_sent_now_under_the_test_limit_and_not_recorded() {
         let again = answer(again, StatusCode::TOO_MANY_REQUESTS).await;
         assert_eq!(again["code"], "test_sent_recently");
     }
-    let recorded: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM digests")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let recorded = scalar(&db, "SELECT COUNT(*) FROM digests").await;
     assert_eq!(recorded, 0);
 }
