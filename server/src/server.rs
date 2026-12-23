@@ -1,15 +1,17 @@
-use std::{net::Ipv4Addr, time::Duration};
+use std::{io, net::Ipv4Addr, time::Duration};
 
+use axum::Router;
 use tokio::{
     net::TcpListener,
     signal::unix::{SignalKind, signal},
     sync::watch,
+    time::sleep,
 };
 use tracing::{info, warn};
 
 use crate::{
     airports,
-    alerts::Notifier,
+    alerts::{self, Notifier},
     checker,
     config::Config,
     db,
@@ -21,8 +23,12 @@ use crate::{
     trips::TripSettings,
 };
 
-/// Runs the HTTP server and the price checker until SIGTERM or Ctrl-C, then
-/// lets open requests finish and stops the checker and the safety list refresh.
+/// How long open requests may take to finish once the server stops. Docker
+/// kills a container 10 seconds after asking it to stop. Short in tests.
+const GRACE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
+
+/// Runs the HTTP server and the background tasks until SIGTERM or Ctrl-C,
+/// then stops the tasks and gives open requests `GRACE` to finish.
 pub async fn serve(config: &Config) -> Result<(), BoxError> {
     let schedule = config.digest.schedule()?;
     let airports = airports::init()?;
@@ -72,36 +78,82 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
             Some(safety_lists::spawn(db.clone(), every, stop.subscribe())?)
         }
     };
+    let sender = state
+        .notifier
+        .clone()
+        .map(|notifier| alerts::spawn(notifier, &state, stop.subscribe()));
     let app = http::app(state, &config.web_dist);
     let mut terminate = signal(SignalKind::terminate())?;
-    let shutdown = async move {
+    let stopping = stop.subscribe();
+    tokio::spawn(async move {
         tokio::select! {
             _ = terminate.recv() => {}
             _ = tokio::signal::ctrl_c() => {}
         }
         info!("shutting down");
-        // The checker may be gone already; then there is nothing to stop.
+        // Every task may be gone already; then there is nothing to stop.
         let _ = stop.send(true);
-    };
+    });
 
     info!(port = config.port, "listening");
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown)
-        .await?;
-    for task in checker.into_iter().chain(refresh) {
+    answer(listener, app, stopping).await?;
+    for task in checker.into_iter().chain(sender).chain(refresh) {
         task.await?;
     }
     db.close().await;
     Ok(())
 }
 
+/// Answers requests until `stopping` changes, then gives the open ones
+/// `GRACE` to finish: one that waits for a slow service, or a connection
+/// that never sends the rest of its request, must not keep the server up.
+async fn answer(
+    listener: TcpListener,
+    app: Router,
+    mut stopping: watch::Receiver<bool>,
+) -> io::Result<()> {
+    let mut stopped = stopping.clone();
+    let shutdown = async move {
+        let _ = stopped.changed().await;
+    };
+    let server = axum::serve(listener, app).with_graceful_shutdown(shutdown);
+    let overdue = async {
+        let _ = stopping.changed().await;
+        sleep(GRACE).await;
+    };
+    tokio::select! {
+        served = server.into_future() => served,
+        () = overdue => {
+            warn!("open requests cut short");
+            Ok(())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use clap::Parser;
-    use tokio::time::timeout;
+    use tokio::{io::AsyncWriteExt, net::TcpStream, time::timeout};
 
     use super::*;
     use crate::testing::TempDb;
+
+    #[tokio::test]
+    async fn a_request_that_never_ends_does_not_keep_the_server_up() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let mut half_sent = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        half_sent.write_all(b"GET / HTTP/1.1\r\n").await.unwrap();
+        let (stop, stopping) = watch::channel(false);
+        let stopped = async {
+            sleep(Duration::from_millis(100)).await;
+            stop.send(true).unwrap();
+        };
+        let answering = timeout(GRACE * 3, answer(listener, Router::new(), stopping));
+        let (answered, ()) = tokio::join!(answering, stopped);
+        answered.unwrap().unwrap();
+    }
 
     /// Why a server on `port` and the database in `file` does not start.
     async fn refused(port: u16, file: &TempDb) -> String {

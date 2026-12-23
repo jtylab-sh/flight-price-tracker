@@ -6,14 +6,15 @@
 //! fresh (an hour), so the same airport, month, currency and direct choice
 //! is asked once whoever asks: identical searches at the same time wait for
 //! the first one's call, and get its failure when it failed. At most
-//! `CALLS_AT_ONCE` calls run at once for the whole server. A held source is
-//! not asked, and a source that asks to wait or blocks us is held, for the
-//! checker too.
+//! `CALLS_AT_ONCE` calls run at once for the whole server, and an account
+//! causes `CALLS_PER_HOUR` at most: that also bounds what the cache keeps,
+//! since an answer is forgotten after an hour. A held source is not asked,
+//! and a source that asks to wait or blocks us is held, for the checker too.
 
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, PoisonError},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use sqlx::SqlitePool;
@@ -27,7 +28,7 @@ use super::{
 };
 use crate::{
     airports, dates,
-    error::{AppError, BoxError},
+    error::{AppError, BoxError, Refusal},
     money::Currency,
 };
 
@@ -35,10 +36,17 @@ const SOURCE: Source = Source::Travelpayouts;
 /// Explore's calls in flight, for every request together: a signed-in
 /// script cannot spend the shared token's 600 calls a minute.
 const CALLS_AT_ONCE: usize = 2;
+/// Calls one account's searches cause in an hour, at most: a year of months
+/// from the most airports a search takes.
+const CALLS_PER_HOUR: u32 = 12 * 12;
+const HOUR: Duration = Duration::from_secs(3600);
 
 pub struct Explorer {
     travelpayouts: travelpayouts::Travelpayouts,
     calls: Semaphore,
+    /// When each account's hour began, and its calls since. In memory: a
+    /// restart forgets it.
+    spent: Mutex<HashMap<i64, (Instant, u32)>>,
     /// One lock per cache key being asked, with the failure of the last
     /// call while searches wait for it.
     asking: Mutex<HashMap<String, Arc<KeyLock<Option<Failure>>>>>,
@@ -49,15 +57,18 @@ impl Explorer {
         Ok(Self {
             travelpayouts: travelpayouts::Travelpayouts::new(token, base_url)?,
             calls: Semaphore::new(CALLS_AT_ONCE),
+            spent: Mutex::default(),
             asking: Mutex::default(),
         })
     }
 
     /// Round trips from `origin` leaving in `month`, any destination and
-    /// stay, as the source gave them: the caller checks and filters them.
+    /// stay, as the source gave them: the caller checks and filters them. A
+    /// call to the source counts for `user_id`.
     pub async fn round_trips(
         &self,
         db: &SqlitePool,
+        user_id: i64,
         origin: &str,
         month: Date,
         currency: Currency,
@@ -87,6 +98,11 @@ impl Explorer {
             .acquire()
             .await
             .map_err(|error| AppError::Internal(error.into()))?;
+        self.spend(user_id, Instant::now())
+            .map_err(|retry_after| AppError::TooSoon {
+                reason: Refusal::ExploreCallsUsed,
+                retry_after,
+            })?;
         // Counted with the checker's calls; the source has no cap to take.
         let _ = usage::reserve(db, SOURCE, None, dates::today()).await?;
         let answer = match self.travelpayouts.get(&request).await.and_then(checked) {
@@ -108,6 +124,21 @@ impl Explorer {
         let fresh_for = travelpayouts::CAPABILITIES.fresh_for;
         cache::store(db, key, &answer, fresh_for).await?;
         Ok(answer.quotes)
+    }
+
+    /// Takes one of the account's calls of this hour, or says how long until
+    /// the next hour begins.
+    fn spend(&self, user_id: i64, now: Instant) -> Result<(), Duration> {
+        let mut spent = self.spent.lock().unwrap_or_else(PoisonError::into_inner);
+        let (since, calls) = spent.entry(user_id).or_insert((now, 0));
+        if now >= *since + HOUR {
+            (*since, *calls) = (now, 0);
+        }
+        if *calls == CALLS_PER_HOUR {
+            return Err(*since + HOUR - now);
+        }
+        *calls += 1;
+        Ok(())
     }
 
     /// The lock of `key`; locks nobody holds or waits for are dropped.
@@ -173,4 +204,21 @@ pub fn checked_quote(mut quote: Quote) -> Option<Quote> {
     quote.destination.make_ascii_uppercase();
     let known = airports::is_known(&quote.origin) && airports::is_known(&quote.destination);
     known.then_some(quote)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_accounts_calls_come_back_when_its_hour_is_over() {
+        let unused = Url::parse("http://unused.invalid").unwrap();
+        let explorer = Explorer::new("token", &unused).unwrap();
+        let (start, minute) = (Instant::now(), Duration::from_secs(60));
+        for _ in 0..CALLS_PER_HOUR {
+            explorer.spend(1, start).unwrap();
+        }
+        assert_eq!(explorer.spend(1, start + HOUR - minute), Err(minute));
+        assert_eq!(explorer.spend(1, start + HOUR), Ok(()));
+    }
 }

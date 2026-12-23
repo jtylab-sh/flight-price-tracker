@@ -86,7 +86,10 @@ pub fn read(
     let entries = match answer.data {
         Value::Object(entries) => entries.into_values().collect(),
         Value::Array(entries) => entries,
-        _ => Vec::new(),
+        _ => {
+            let detail = "travelpayouts answered without data";
+            return Err(FetchError::new(CheckFailure::BadAnswer, detail));
+        }
     };
     // Ok for a round trip, Err for a one-way fare.
     let read = readable(SOURCE, entries, |entry: Value| {
