@@ -183,6 +183,9 @@ the same for every source:
   a request failed, retries included, each one is sent only once until the
   source answers again: a source that hangs costs the first trip its two
   minutes and each later one about 30 seconds.
+- **Idle connections** (`http.rs`): a connection without calls for 4 seconds
+  is not used again. A source closes an idle one when it likes, and a call
+  sent at that moment gets no answer; Explore and SerpApi do not retry it.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
