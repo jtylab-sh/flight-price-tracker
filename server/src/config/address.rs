@@ -45,14 +45,28 @@ pub fn public_url(value: &str) -> Result<OptionalUrl, String> {
     if value.trim().is_empty() {
         return Ok(OptionalUrl(None));
     }
-    let mut url = web_address(value).ok_or(
-        "write the whole address people open, with http:// or https:// in front, such as \
-        https://flights.example.com, or remove it",
-    )?;
+    let mut url = web_address(value).ok_or_else(|| what_to_write(value))?;
     url.set_query(None);
     // They refuse only an address without a host.
     let _ = (url.set_username(""), url.set_password(None));
     Ok(OptionalUrl(Some(url)))
+}
+
+/// Why `value` is refused as `PUBLIC_URL`, and what to write instead. What
+/// is before an `@` is not repeated: it can hold a password.
+fn what_to_write(value: &str) -> String {
+    let (shown, address) = match value.rsplit_once('@') {
+        Some((_, address)) => (format!("...@{address}"), address),
+        None => (value.to_owned(), value),
+    };
+    let address = address.trim_matches(['"', '\'', ' ']);
+    let host = address.split_once("//").map_or(address, |(_, host)| host);
+    let instead = if web_address(&format!("http://{host}")).is_some() {
+        format!("http://{host} or https://{host}, as the browser shows it")
+    } else {
+        "the address people open, such as https://flights.example.com".to_owned()
+    };
+    format!("{shown:?} is not a whole web address: write {instead}, or remove PUBLIC_URL")
 }
 
 fn web_address(value: &str) -> Option<Url> {
@@ -60,7 +74,7 @@ fn web_address(value: &str) -> Option<Url> {
     (matches!(url.scheme(), "http" | "https") && url.has_host()).then_some(url)
 }
 
-/// Reads an address. Unlike clap's own, its error does not repeat the
+/// Reads an address. Unlike clap's own, its error does not repeat the whole
 /// value, which can hold a password.
 #[derive(Clone)]
 pub struct Address<T>(pub fn(&str) -> Result<T, String>);

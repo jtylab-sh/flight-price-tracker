@@ -8,9 +8,9 @@ same name, for example `--log-level debug`.
 | Variable | Default | What it does |
 |---|---|---|
 | `PORT` | `8080` | Port the HTTP server listens on. A server whose port is taken stops at start, before it checks anything. |
-| `DATABASE_URL` | `sqlite:///data/fpt.db` | SQLite database: `sqlite://` and the path of its file. The file is created if missing (`new database` in the log, with its path: look there when your trips seem gone), its folder is not. One server at a time: a second one on the same database would search and send every alert twice, so it stops at start ([the lock file](#the-lock-file)). Before 1.0 a database from a version with another schema is not upgraded: the server stops at start, naming the file; delete it and set the app up again. |
+| `DATABASE_URL` | `sqlite:///data/fpt.db` | SQLite database: `sqlite://` and the path of its file. The file is created if missing (`new database` in the log, with its path: look there when your trips seem gone), its folder is not. One server at a time: a second one on the same database would search and send every alert twice, so it stops at start ([the lock file](#the-lock-file)). In a container, mount the folder of the file, not only the file. Before 1.0 a database from a version with another schema is not upgraded: the server stops at start, naming the file; delete it and set the app up again. |
 | `WEB_DIST` | `/app/web` | Folder of the built web app. Without an `index.html` there, only the API is served and a warning is logged. |
-| `LOG_LEVEL` | `info` | Log filter: `error`, `warn`, `info`, `debug`, `trace` or `off`, optionally per module, for example `info,tower_http=debug` to log every request. The name of a module alone (`info,tower_http`) means everything it logs. A value the server does not understand never stops it: it runs with `info` and the log says `LOG_LEVEL not understood`, with the value and the ones it takes. Three things show at every level, `off` too: that line, the setup code of a server without accounts (nobody could create the first account without it) and why a server stopped or could not start. The passkey library's own logs stay off at every level, since they would show challenges and credentials, and so do the MCP library's, since a client could fill the log with them. |
+| `LOG_LEVEL` | `info` | Log filter: `error`, `warn`, `info`, `debug`, `trace` or `off`, optionally per module, for example `info,tower_http=debug` to log every request. The name of a module alone (`info,tower_http`) means everything it logs. A value the server does not understand never stops it: it runs with `info` and the log says `LOG_LEVEL not understood`, with the value and the ones it takes. Four things show at every level, `off` too: that line, the setup code of a server without accounts (nobody could create the first account without it), the warning that the database [could not be locked](#the-lock-file), and why a server stopped or could not start. The passkey library's own logs stay off at every level, since they would show challenges and credentials, and so do the MCP library's, since a client could fill the log with them. |
 | `LOG_FORMAT` | `pretty` (`json` in the image) | `pretty` for people, `json` for log collectors. |
 | `PUBLIC_URL` | none | The address people open, for example `https://flights.example.com`. Needed when a reverse proxy rewrites the `Host` header: requests from this origin then still pass the cross-origin check. It starts with `http://` or `https://`; [what else it can hold](#public_url). Empty is the same as not set. Alerts end with a link to the trip page when it is set (it has the Book button), else with the booking link. Passkeys need it to be `https` with a host name (`http://localhost` too, for development): its host is the passkeys' relying party, so they work only at that host, and a new host name stops the passkeys made for the old one. Without it, or over plain HTTP elsewhere, passkeys are off and passwords still work. The address agents connect to (`mcpUrl` in `GET /api/server`) is made from it; [MCP](api.md#mcp) works without it too. |
 | `APPRISE_URL` | none (`http://apprise:8000` in `compose.yaml`) | Where the [Apprise API](https://github.com/caronc/apprise-api) is, the service that sends alerts. Unset or empty: no alerts are sent, a warning is logged and Settings says so. Same URL rules as `TRAVELPAYOUTS_BASE_URL`. |
@@ -47,7 +47,7 @@ right.
 
 | The log says | What to do |
 |---|---|
-| `error: PUBLIC_URL: write the whole address people open, with http:// or https:// in front, such as https://flights.example.com, or remove it` | Do that ([examples](#public_url)). The value is not shown, since it can hold a password. |
+| `error: PUBLIC_URL: "nas.local:8080" is not a whole web address: write http://nas.local:8080 or https://nas.local:8080, as the browser shows it, or remove PUBLIC_URL` | Do that ([examples](#public_url)). A name and password in the value show as `...`. |
 | `error: APPRISE_URL: expected an address that starts with http:// or https://, without a query or credentials`, or the same with a `..._BASE_URL` | Correct the setting it names, for example `http://apprise:8000`. |
 | `another server is running on the database /data/fpt.db: stop it first, or give this one a DATABASE_URL of its own` | Two servers use the same database, for example one started by hand beside the container. Stop one of them. |
 | `cannot listen on port 8080` | Another program, or another copy of the server, has the port. Stop it or change `PORT`. |
@@ -62,7 +62,7 @@ right.
 | `https://ada@flights.example.com`, also with a password | Works; the name and the password are left out, so no message shows them. When a proxy asks for them, the browser asks you after you open a link. |
 | Empty | The same as not set. |
 | `flights.example.com` | The server stops. Write `https://flights.example.com`. |
-| `localhost:8080`, `flights.example.com:443` | The server stops. Write `http://localhost:8080`, `https://flights.example.com`. |
+| `nas.local:8080`, `flights.example.com:443` | The server stops. Write `http://nas.local:8080`, `https://flights.example.com`. |
 | `ftp://flights.example.com` | The server stops. Write `https://` or `http://`, as the browser shows it. |
 
 #### The lock file
@@ -76,8 +76,14 @@ start on the same database.
 A file that another user made, such as a run as `root`, works too when the
 server can read it. When it cannot, or the file system has no locks, the
 server starts and the log says `cannot lock the database, run only one server
-on it`. If another user made the file, stop every server, delete it and start
+on it`, whatever `LOG_LEVEL` is. If another user made the file, stop every server, delete it and start
 again.
+
+In a container, mount the folder that holds the database, as `compose.yaml`
+does with `/data`, never only the database file. With only the file mounted,
+each container has a lock file of its own: two servers then run on the same
+database, **without a warning**. SQLite needs the folder too, for the files it
+keeps next to the database.
 
 ## Price checks
 

@@ -30,10 +30,7 @@ fn the_app_and_apprise_need_a_web_address_or_none() {
         assert!(read(option, "https://flights.example.com").is_ok());
         for bad in ["localhost:8080", "flights.example.com:443", "ftp://x", "x"] {
             let error = read(option, bad).unwrap_err();
-            assert!(
-                error.contains("http:// or https://"),
-                "{option} {bad}: {error}"
-            );
+            assert!(error.contains("https://"), "{option} {bad}: {error}");
         }
     }
 }
@@ -50,6 +47,25 @@ fn the_app_address_loses_what_a_link_has_no_use_for() {
     ] {
         let url = read("--public-url", value).unwrap().public_url.0.unwrap();
         assert_eq!(url.as_str(), "https://flights.example.com/", "{value}");
+    }
+}
+
+#[test]
+fn a_refused_app_address_comes_with_what_to_write() {
+    let error = read("--public-url", "nas.local:8080").unwrap_err();
+    let expected = "error: PUBLIC_URL: \"nas.local:8080\" is not a whole web address: write \
+        http://nas.local:8080 or https://nas.local:8080, as the browser shows it, or remove \
+        PUBLIC_URL\n";
+    assert_eq!(error, expected);
+    for (value, instead) in [
+        ("ftp://nas.local", "write http://nas.local or"),
+        ("\"https://nas.local\"", "write http://nas.local or"),
+        ("ada:pw@nas.local", "write http://nas.local or"),
+        ("https://nas local", "such as https://flights.example.com"),
+    ] {
+        let error = read("--public-url", value).unwrap_err();
+        assert!(error.contains(instead), "{value}: {error}");
+        assert!(!error.contains("pw"), "{error}");
     }
 }
 

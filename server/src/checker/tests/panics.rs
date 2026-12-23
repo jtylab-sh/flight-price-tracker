@@ -3,8 +3,11 @@ use std::time::Duration;
 use url::Url;
 
 use super::{checker, meanwhile::source, scalar};
-use crate::providers::{
-    Answer, BoxFuture, Capabilities, DatePair, FetchError, Provider, Query, Request, Source,
+use crate::{
+    checker::ERROR_SLEEP,
+    providers::{
+        Answer, BoxFuture, Capabilities, DatePair, FetchError, Provider, Query, Request, Source,
+    },
 };
 
 /// A source with a bug: every call panics.
@@ -79,4 +82,15 @@ async fn a_check_that_cannot_be_saved_lets_the_other_trips_go_on() {
     assert_eq!(scalar(&db, failed).await, 1);
     let price = "SELECT lowest_price FROM trips WHERE id = 2";
     assert_eq!(scalar(&db, price).await, 14_200);
+}
+
+#[tokio::test]
+async fn the_checker_rests_when_not_even_the_failure_can_be_saved() {
+    let (mut checker, db) = checker(Box::new(source(true))).await;
+    let refused = "CREATE TRIGGER refused BEFORE UPDATE ON trips
+        BEGIN SELECT RAISE(ABORT, 'refused'); END";
+    sqlx::query(refused).execute(&db).await.unwrap();
+
+    // The trip stays due: without the rest it would be asked for again at once.
+    assert_eq!(checker.step().await, ERROR_SLEEP);
 }

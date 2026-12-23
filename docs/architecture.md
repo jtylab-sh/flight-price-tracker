@@ -30,8 +30,8 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   take no lock.
 - **Config**: one clap struct (`config.rs`) read from the environment.
 - **Logs**: `tracing`, set up once in `telemetry.rs`, written to stderr.
-  What an operator cannot do without (the first-run setup code, why the
-  server stopped) is logged for the target `telemetry::ALWAYS`, which no
+  What an operator cannot do without (the first-run setup code, a database
+  that could not be locked, why the server stopped) is logged for the target `telemetry::ALWAYS`, which no
   `LOG_LEVEL` hides. A `LOG_LEVEL` it does not understand is `info`, and says
   so.
 - **Errors**: one `AppError` type, answered as `application/problem+json`,
