@@ -31,10 +31,15 @@ export function guard(area: Area) {
     if (target === null || (area === "sign-in" && search === ELSEWHERE))
       return null;
     // Not after Back or a reload: signing out reloads, and either may bring
-    // up the address of the person before.
-    // The router refuses an address that starts with two slashes.
-    if (target === "/sign-in" && opening?.type === "navigate")
-      linked = pathname.replace(/^\/+/, "/") + search;
+    // up the address of the person before. The router refuses an address that
+    // starts with two slashes.
+    const address = pathname.replace(/^\/+/, "/");
+    if (
+      target === "/sign-in" &&
+      address !== "/" &&
+      opening?.type === "navigate"
+    )
+      linked = address + search;
     return redirect(target);
   };
 }

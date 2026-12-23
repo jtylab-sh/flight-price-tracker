@@ -6,6 +6,7 @@ import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { useNow } from "../../../../lib/now";
 import { GlobeLayout } from "../../../../ui/GlobeLayout";
 import { LoadError } from "../../../../ui/LoadError";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { useAirports } from "../../../airports/useAirports";
 import { serverInfoQuery } from "../../../trips/queries";
 import { DestinationList, rowId } from "../../components/DestinationList";
@@ -49,7 +50,7 @@ export function ExplorePage() {
       labelledBy="explore-title"
       header={
         <>
-          <h1 id="explore-title">{t("title")}</h1>
+          <PageTitle id="explore-title">{t("title")}</PageTitle>
           {/* In the header: on a phone the search comes before the globe. */}
           {server.data && explore && (
             <ExploreForm

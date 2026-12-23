@@ -36,6 +36,11 @@ const page = (load: () => Promise<ComponentType>) => ({
   lazy: { Component: () => loadPage(load) },
 });
 
+// The router gives a key to every page it goes to, and `ScrollRestoration`
+// keeps a page's place under it. Pages opened by their address would share
+// one, and start where another was left; a reload keeps the entry and its key.
+if (!history.state) history.replaceState({ key: String(Date.now()) }, "");
+
 // The guards and the shell are not lazy: they decide and draw the first
 // paint. The error page is not lazy either: it must still render when a
 // chunk fails to download.

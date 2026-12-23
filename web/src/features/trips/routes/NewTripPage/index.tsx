@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 import { useTranslations } from "use-intl";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { LoadError } from "../../../../ui/LoadError";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { TripForm } from "../../components/TripForm";
 import { notificationsQuery } from "../../../settings/queries";
 import { newTripForm, tripStart } from "../../form";
@@ -22,7 +23,7 @@ export function NewTripPage() {
   const start = tripStart(useLocation().state);
   return (
     <section className={styles.page} aria-labelledby="new-trip-title">
-      <h1 id="new-trip-title">{t("addTitle")}</h1>
+      <PageTitle id="new-trip-title">{t("addTitle")}</PageTitle>
       {/* The form starts from the defaults, or without them when they fail.
           `isFetched` never turns false again, which would wipe what was typed. */}
       {server.data && defaults.isFetched ? (

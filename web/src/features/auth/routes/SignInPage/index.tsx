@@ -18,7 +18,7 @@ import {
   checkFilled,
   checkPassword,
   formText,
-  submitProblem,
+  signInProblem,
 } from "../../validation";
 
 /**
@@ -77,7 +77,7 @@ export function SignInPage({ ended = false }) {
         />
         {signIn.isError && (
           <FormError>
-            {problemText(submitProblem(signIn.error, "wrongCredentials")) ?? ""}
+            {problemText(signInProblem(signIn.error)) ?? ""}
           </FormError>
         )}
         <Button type="submit" isPending={signIn.isPending}>

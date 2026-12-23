@@ -182,10 +182,10 @@ is why it is off until you turn it on.
 
 **SerpApi** searches cost money, so the server spends them deliberately:
 
-- Every search the server sends is counted, in the database, per UTC day.
-  SerpApi's documentation says failed searches are not billed, so a search
-  SerpApi reports as failed (an HTTP error, or `"status": "Error"`) is given
-  back; this is not confirmed (see below).
+- Every search the server sends is counted, in the database, per UTC day,
+  also one that fails or never reaches SerpApi. SerpApi's documentation says
+  failed searches are not billed, but this is not confirmed (see below). So a
+  wrong key, or an outage at SerpApi, also uses up searches of the month.
 - The month never goes over `SERPAPI_MONTHLY_SEARCHES`, and a day never over
   its share: what the days before left of the month, divided by the days
   left, rounded up (250 a month is 9 on 1 January). A quiet day leaves more
@@ -210,10 +210,11 @@ is why it is off until you turn it on.
   sources and earlier checks found, each covering every origin and
   destination of the trip at once.
 - A check never sends the same search twice, however it failed. A failed
-  search that was counted ends SerpApi's part of that check. A 429
-  holds it for a day: SerpApi answers it when the plan's searches are used
-  up, and also over its hourly limit, so a 429 of the hourly kind also
-  waits a day.
+  search ends SerpApi's part of that check, unless SerpApi refused that one
+  search only: the check's other searches are then still sent. A 429 holds
+  SerpApi for a day: it answers that when the plan's searches are used up,
+  and also over its hourly limit, so a 429 of the hourly kind also waits a
+  day.
 - A capped source is skipped, and the trip's other sources answer.
 
 Example, Milan (MXP, LIN, BGY) to Madeira (FNC), 1 January to 28 March,

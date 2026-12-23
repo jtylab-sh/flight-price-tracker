@@ -88,11 +88,18 @@ describe("the address", () => {
     });
   });
 
+  it("moves on to the current month when its own has just ended", () => {
+    expect(read("month=2026-11")).toEqual({
+      values: { month: "2026-12" },
+      bad: false,
+    });
+  });
+
   it("reports parts it cannot use and keeps the rest", () => {
     for (const query of [
       "from=MXP,MALPENSA",
       `from=${Array.from({ length: 13 }, (_, i) => `A${String.fromCharCode(65 + i)}A`).join(",")}`,
-      "month=2026-11",
+      "month=2026-10",
       "month=2028-01",
       "month=feb",
       "stay=7-5",

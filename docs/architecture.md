@@ -166,11 +166,11 @@ the same for every source:
   in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
   on; the source stops on a failure that hits every request (source down,
   rate limited, token refused, blocked) and, for a source with a quota, on
-  any failure that was counted, since it may have been billed. Each source's
-  result is its cheapest quote per route and departure day, and a report
-  (`SourceCheck`): answered with how many prices, skipped (monthly cap,
-  daily share, trip interval, currency) or failed (the failure kind, and
-  the hold when the source is held).
+  any other failure unless its answer says the call was not billed
+  (`FetchError::free`). Each source's result is its cheapest quote per route
+  and departure day, and a report (`SourceCheck`): answered with how many
+  prices, skipped (monthly cap, daily share, trip interval, currency) or
+  failed (the failure kind, and the hold when the source is held).
 - **Holds** (`holds.rs`, table `source_holds`): a source is held for the
   whole server, and not called until the hold ends, when it asks to wait
   longer than a minute (`Retry-After`, a day at most), when it refuses us
@@ -201,8 +201,9 @@ the same for every source:
   left of the monthly cap, divided by the days left in the month, rounded
   up, so the month's calls last the month. SQLite runs one write at a time,
   so two checks, or a check and a restarted server, can never both take the
-  last call. A failure the source says it did not bill (`FetchError::free`)
-  gives the call back. Rows older than the previous month are deleted.
+  last call. A failed call counts too, whatever the source says about
+  billing it, and so does one that never reached the source: at worst a cap
+  is reached early. Rows older than the previous month are deleted.
 - **Turns**: a source with a quota is asked for a trip at most once per
   trip interval, counted from when it was last asked (`trip_sources.tried_at`,
   answered or not, kept across edits). When the trips using it times its
@@ -234,9 +235,9 @@ checks.
   search); with them, a search per date pair (3 at most) covering every
   origin and destination. The key is added to the sent URL only, never to
   the cache key, an error detail or a log. SerpApi's documentation says
-  failed searches (`"status": "Error"`, or an HTTP error) are not billed, so
-  their call is given back. A 429 holds it for a day (the plan's searches,
-  or the hour's, are used up). Its prices are kept 12
+  failed searches (`"status": "Error"`, or an HTTP error) are not billed;
+  this is not confirmed, so they count like the others. A 429 holds it for a
+  day (the plan's searches, or the hour's, are used up). Its prices are kept 12
   hours longer than its trip interval, so they last until its next check.
   Written from SerpApi's public documentation, not yet run against the real
   service: what is not confirmed is listed in
@@ -706,6 +707,14 @@ page's data and code, the trips', while the guard asks who it is; signed out,
 the server refuses them. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
+A page's heading (`ui/PageTitle`) also names its tab and its place in the
+history. After a navigation the focus moves to the page (`app/shell/Shell`),
+as it does when the button that was pressed goes away with a failed read
+(`ui/LoadError`) or a deleted trip. A new page starts at its top, and back
+returns to where one was (React Router's `ScrollRestoration`, which keeps
+each place under the key of its history entry: `app/router.tsx` gives one to
+a page opened by its address).
+
 The app starts from three files (`codeSplitting` in `vite.config.ts`): the
 entry, `vendor` with the libraries, and `app` with our own code. MapLibre is
 a file of its own, `maplibre`. The trip form, the chart, Explore and the
@@ -762,7 +771,9 @@ read and written with React Router's search params), so back and forward
 step through searches and a search can be bookmarked; a part that is
 missing takes its default (the most recent trip's airports, next month,
 5 to 7 days, any price) and a part that cannot be used (a month that is
-over, a stay out of range) also does, with a note saying so. Answers are
+over, a stay out of range) also does, with a note saying so. Only the month
+that has just ended becomes the current one, without a note: the page may
+have been open since. Answers are
 cached by TanStack Query by their search for ten minutes (the server
 reuses Travelpayouts' for an hour); a new search keeps the last results
 on screen, dimmed, until its own arrive. The number fields search once

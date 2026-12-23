@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { useNavigate } from "react-router";
 import { ApiError, api, isUnanswered, unwrap, type Schemas } from "../../api";
 import { useLanguage } from "../i18n/useLanguage";
+import { focusPageState } from "../shell/Shell";
 import { authStatusQuery, type User } from "./authStatus";
 import { linkedPage } from "./guard";
 import { changeSession, setSignedIn, startOver, tabs } from "./watch";
@@ -25,7 +26,8 @@ export function useEnterApp() {
     }
     setSignedIn(user);
     setLanguage(user.locale);
-    if (!owner) void navigate(linkedPage(), { replace: true });
+    if (!owner)
+      void navigate(linkedPage(), { replace: true, state: focusPageState });
   };
 }
 

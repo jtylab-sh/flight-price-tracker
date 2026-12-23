@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FieldError,
   Label,
@@ -30,6 +30,8 @@ import styles from "./index.module.css";
 
 const APPRISE_URLS_DOCS =
   "https://github.com/caronc/apprise/wiki#notification-services";
+
+const TITLE_ID = "notifications-title";
 
 /** Whether the server sends alerts, the last failure, the saved URLs masked. */
 function CurrentUrls({ settings }: { settings: NotificationSettings }) {
@@ -92,6 +94,13 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
   const [text, setText] = useState("");
   const saveFailure = save.error && t(failureOutcome(save.error));
   const testText = lastTest(test.error, test.data);
+  // "Remove all" goes with the URLs: the focus goes to the heading, unless
+  // the person has moved on.
+  const removed = save.isSuccess && save.variables.length === 0;
+  useEffect(() => {
+    if (removed && document.activeElement === document.body)
+      document.getElementById(TITLE_ID)?.focus();
+  }, [removed]);
   return (
     <Form
       onSubmit={(event) => {
@@ -172,8 +181,10 @@ export function NotificationsSection() {
     );
   } else body = <Skeleton className={styles.skeleton} />;
   return (
-    <section className={styles.section} aria-labelledby="notifications-title">
-      <h2 id="notifications-title">{t("title")}</h2>
+    <section className={styles.section} aria-labelledby={TITLE_ID}>
+      <h2 id={TITLE_ID} tabIndex={-1}>
+        {t("title")}
+      </h2>
       {body}
     </section>
   );
