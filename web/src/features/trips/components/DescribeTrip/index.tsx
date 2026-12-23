@@ -19,12 +19,10 @@ interface Props {
   /** The longest text the server reads. */
   maxLength: number;
   isDisabled: boolean;
-  onRead: (draft: Schemas["TripDraft"]) => void;
 }
 
 /** A trip in the person's own words, read by a model to fill in the form. */
-export function DescribeTrip(props: Props) {
-  const { reading, maxLength, isDisabled, onRead } = props;
+export function DescribeTrip({ reading, maxLength, isDisabled }: Props) {
   const t = useTranslations("describeTrip");
   const problems = useTranslations("tripForm.problems");
   const failure = useFailure(reading);
@@ -53,7 +51,7 @@ export function DescribeTrip(props: Props) {
         setIsMissing(length === 0);
         if (length === 0 || problem)
           event.currentTarget.querySelector("textarea")?.focus();
-        else reading.mutate(text, { onSuccess: onRead });
+        else reading.mutate(text);
       }}
     >
       <h2 id="describe-title" className={styles.title}>

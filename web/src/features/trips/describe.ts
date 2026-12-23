@@ -9,8 +9,6 @@ export const useDescribeTrip = () =>
   useMutation({
     mutationFn: (text: string) =>
       unwrap(api.POST("/api/describe-trip", { body: { text } })),
-    // Offline it fails at once: sent later by itself, nobody asked for it.
-    networkMode: "always",
   });
 
 /** Whether a text said anything about a trip. */

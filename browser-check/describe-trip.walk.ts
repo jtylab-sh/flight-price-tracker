@@ -3,8 +3,15 @@
 // out from the day the server told it.
 import type { Page } from "@playwright/test";
 import { EXAMPLE, FAILS, UNCLEAR } from "../screenshots/fake-model.ts";
-import { SIGNED_OUT, test } from "./guests.ts";
-import { announced, arrive, hold, navigate, typeSlowly } from "./hands.ts";
+import { signIn, SIGNED_OUT, test } from "./guests.ts";
+import {
+  announced,
+  arrive,
+  comeBack,
+  hold,
+  navigate,
+  typeSlowly,
+} from "./hands.ts";
 import { answer, button, read } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
@@ -127,7 +134,7 @@ test("what a text leaves out shows at once, and goes with the next text", async 
 });
 
 test.describe("a text that is not read", () => {
-  test.use({ expected: [/^(503|429) POST \/api\/describe-trip$/] });
+  test.use({ expected: [/^(503|429|no answer) POST \/api\/describe-trip/] });
 
   test("leaves the form and the text as they are", async ({ page, admin }) => {
     await admin.guest(page);
@@ -167,6 +174,18 @@ test.describe("a text that is not read", () => {
     await fill(page).click();
     const limit = describeTrip.limit.replace("{time}", "in 2 hours");
     await page.getByText(limit, { exact: true }).waitFor();
+    await isKept(EXAMPLE);
+
+    // Offline it says so at once, and sends nothing later by itself.
+    await page.context().setOffline(true);
+    await fill(page).click();
+    await page
+      .getByText(`${describeTrip.failed} ${en.errors.offline}`)
+      .waitFor();
+    const { sent } = calls;
+    await page.context().setOffline(false);
+    await page.waitForTimeout(1_000);
+    expect(calls.sent).toBe(sent);
     await isKept(EXAMPLE);
 
     await announced(page, () => fill(page).click(), describeTrip.done);
@@ -222,5 +241,57 @@ test.describe("a save the server refuses", () => {
     await navigate(page, en, "trips");
     await answer(page, late, READ);
     await expect(page).toHaveURL(/\/trips$/);
+  });
+});
+
+test.describe("a session that ends", () => {
+  test.use({ expected: [/^401 /] });
+
+  test("a text and its trip are there for the same person only", async ({
+    page,
+    admin,
+  }) => {
+    const other = await admin.guest(page);
+    const username = await admin.guest(page);
+    await page.clock.install();
+    await open(page);
+    // Old enough to be read again, which finds the session gone.
+    await page.clock.runFor("00:31");
+    let release = () => {};
+    const late = new Promise<void>((resolve) => (release = resolve));
+    let arrived = () => {};
+    const isRead = new Promise<void>((resolve) => (arrived = resolve));
+    await page.route(
+      `**${READ}`,
+      async (route) => {
+        const response = await route.fetch();
+        arrived();
+        await late;
+        await route.fulfill({ response });
+      },
+      { times: 1 },
+    );
+    await box(page).fill(EXAMPLE);
+    await fill(page).click();
+    await isRead;
+    await page.context().clearCookies();
+    await comeBack(page);
+    await page.getByText(en.auth.sessionEnded).waitFor();
+    // The answer comes while sign-in hides the page.
+    await answer(page, { release }, READ);
+    await signIn(page, username);
+    await chip(page, "FNC").waitFor();
+    await page.getByText(describeTrip.done, { exact: true }).waitFor();
+    await expect(box(page)).toHaveValue(EXAMPLE);
+
+    await page.context().clearCookies();
+    await fill(page).click();
+    await page.getByText(en.auth.sessionEnded).waitFor();
+    await signIn(page, other);
+    await arrive(page, "/trips", en.trips.title);
+    await page.locator('main a[href="/trips/new"]').first().click();
+    await arrive(page, "/trips/new", form.addTitle);
+    await expect(box(page)).toHaveValue("");
+    await expect(chip(page, "FNC")).toHaveCount(0);
   });
 });

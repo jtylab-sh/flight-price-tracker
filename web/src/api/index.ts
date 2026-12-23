@@ -5,10 +5,23 @@ export type Schemas = components["schemas"];
 export type Problem = Schemas["Problem"];
 
 /**
+ * How long an answer may take: the server gives Explore's source, and the
+ * model that reads a trip, 20 seconds.
+ */
+const TIMEOUT_MS = 25_000;
+
+/**
  * The one API client: typed from docs/openapi.json, cookies included. Wrap
  * every call in `unwrap` so all failures take the same path.
  */
-export const api = createClient<paths>({ credentials: "include" });
+export const api = createClient<paths>({
+  credentials: "include",
+  // The browser keeps no answer: on Back, or in a tab it restores, it would
+  // show what it stored without asking, also to the next person.
+  cache: "no-store",
+  fetch: (request) =>
+    fetch(request, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+});
 
 /**
  * Any answer that is not a success. `problem` is the server's JSON problem;
@@ -31,6 +44,13 @@ export class ApiError extends Error {
     this.retryAfter = retryAfter;
   }
 }
+
+/**
+ * Whether the server may have done what was asked all the same: no answer
+ * came, or one that is not its own, as from a proxy that gave up on it.
+ */
+export const isUnanswered = (error: unknown) =>
+  !(error instanceof ApiError && error.problem);
 
 /** Whether a call failed because the thing does not exist (or is not yours). */
 export function isNotFound(error: unknown): boolean {

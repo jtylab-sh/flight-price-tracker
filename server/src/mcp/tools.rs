@@ -168,7 +168,7 @@ pub async fn call(
         }
         "create_trip" => {
             let trip = read(arguments)?;
-            Ok(brief(&service::create(state, user_id, trip).await?))
+            Ok(brief(&service::create(state, user_id, trip, None).await?))
         }
         "change_trip" => {
             let ChangedTrip { trip_id, changes } = read(arguments)?;

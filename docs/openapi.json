@@ -2759,6 +2759,20 @@
         ],
         "summary": "Adds a trip. It is checked right away if the account has an immediate\ncheck left this hour, otherwise one interval later.",
         "operationId": "create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Any text of up to 64 characters. The same request sent again with it within an hour, as after a lost answer, gets the trip the first one made",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
