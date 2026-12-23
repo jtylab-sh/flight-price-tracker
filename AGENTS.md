@@ -36,9 +36,8 @@ notifies you through Apprise when a new lowest price shows up.
 1. Branch from `main`, open a pull request. The PR title is a Conventional
    Commit (`feat: ...`, `fix: ...`, `chore: ...`); PRs are squash merged and
    the title becomes the commit, which drives the changelog.
-2. CI must be green. Branch protection is not available on this plan while
-   the repository is private, so this is a rule we follow, not one GitHub
-   enforces yet.
+2. CI must be green. Branch protection on `main` is not set up yet, so this
+   is a rule we follow, not one GitHub enforces.
 3. Every PR gets an adversarial review before merge. Nothing is pushed
    straight to `main`.
 4. A PR that changes behaviour, configuration, setup or an endpoint updates
@@ -56,8 +55,8 @@ notifies you through Apprise when a new lowest price shows up.
 
 ## Before 1.0: no upgrade path
 
-Until 1.0 nobody but the owner runs the app, so nothing is kept only so that
-an older build's data keeps working:
+Until 1.0 the app is early and its databases are not upgraded (the README
+says so), so nothing is kept only so that an older build's data keeps working:
 
 - Change the schema in place (`server/migrations/0001_schema.sql`); never add
   a migration. ANY edit of that file, a comment or whitespace included,

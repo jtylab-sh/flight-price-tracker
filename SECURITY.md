@@ -4,6 +4,25 @@ Please report vulnerabilities privately through GitHub: on the repository's
 **Security** tab, choose **Report a vulnerability**. Do not open a public
 issue.
 
+## Accounts
+
+- The first account is the admin, made with a one-time code from the
+  server's log. Nobody can sign up: every other account comes from an invite
+  the admin makes, and is a plain user.
+- An invite link works once, within 7 days, for **whoever makes an account
+  with it first**: send it privately, and revoke one that went astray.
+- Each account sees only its own trips, alerts, notification URLs, passkeys
+  and API keys, and the app does not show them to the admin either. Whoever
+  runs the server can still read all of it in the database file.
+- The price sources' budgets are shared: every account's trips spend the same
+  monthly searches.
+- Passwords are stored as Argon2id hashes; session tokens, invite tokens and
+  API keys as SHA-256; of a passkey, only the public part. The database file
+  alone signs nobody in, but it holds the trips and the notification URLs.
+- Removing an account deletes everything that is its own and signs it out
+  everywhere. `fpt reset-password` signs an account out everywhere and
+  removes its passkeys and API keys.
+
 ## Price source keys
 
 `TRAVELPAYOUTS_TOKEN` travels in a request header and `SERPAPI_KEY` as a
@@ -40,10 +59,10 @@ finds elsewhere. Give it a read key unless it should change trips.
 
 Alerts are sent by the Apprise API next to the app. Each account's
 notification URLs tell Apprise where to connect: an ntfy server, an SMTP
-host, a Discord webhook. Whoever can change them can make Apprise send
-requests from inside your network to a host and port they choose, with a
-message they partly control. That is fine for the one admin account this
-version has; keep it in mind before giving others an account.
+host, a Discord webhook. Every account can set its own, invited ones
+included, and so can make Apprise send requests from inside your network to
+a host and port they choose, with a message they partly control. Invite only
+people you trust with that. An API key cannot change them.
 
 Mitigations in place:
 
@@ -70,5 +89,6 @@ What can still show where:
   brings the targets back into `docker compose logs apprise`; Apprise hides
   passwords and most tokens there, but a topic or a path is the secret
   itself for some services.
-- **The services themselves** see the messages: route, dates, prices and,
-  with `PUBLIC_URL`, the address of this server.
+- **The services themselves** see the messages: the trip's name, route,
+  dates, prices, passengers and airlines and, with `PUBLIC_URL`, the address
+  of this server.
