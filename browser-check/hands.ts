@@ -131,8 +131,8 @@ export async function comeBack(page: Page) {
   });
 }
 
-// A select's name is its value, then its label.
-const selectOf = (page: Page, label: string) =>
+/** A select. Its name is its value, then its label. */
+export const selectOf = (page: Page, label: string) =>
   page.getByRole("button", { name: new RegExp(`${label}$`) });
 
 /**
