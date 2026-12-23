@@ -43,7 +43,10 @@ export function useExploreSearch(server: Schemas["ServerInfo"] | undefined) {
       : null;
   const search = searched && { ...searched, ...values };
   const write = async (next: ExploreSearch) => {
-    await navigate({ search: `?${writeSearch(next).toString()}` });
+    await navigate(
+      { search: `?${writeSearch(next).toString()}` },
+      { preventScrollReset: true },
+    );
   };
   /** Searches the changes still waiting, if any. */
   const flush = async () => {

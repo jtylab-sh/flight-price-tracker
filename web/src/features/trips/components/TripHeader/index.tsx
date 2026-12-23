@@ -3,6 +3,7 @@ import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Icon } from "../../../../ui/Icon";
 import { arrowBack } from "../../../../ui/icons";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { notifyOff } from "../../notify";
 import type { Trip, TripStatus } from "../../trips";
 import { useFilterSummary } from "../../useFilterSummary";
@@ -34,7 +35,7 @@ export function TripHeader({ trip, status, defaultInterval }: Props) {
         {t("back")}
       </Link>
       <div className={styles.title}>
-        <h1 id="trip-title">{trip.name ?? route}</h1>
+        <PageTitle id="trip-title">{trip.name ?? route}</PageTitle>
         <TripState status={status} />
       </div>
       <ul className={styles.facts}>

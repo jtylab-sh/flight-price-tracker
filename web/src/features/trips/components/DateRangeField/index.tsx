@@ -1,5 +1,11 @@
 import { parseDate } from "@internationalized/date";
-import { Component, lazy, Suspense, type ReactNode } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
 import {
   Button,
   DateInput,
@@ -11,6 +17,7 @@ import {
   Label,
   Text,
 } from "react-aria-components";
+import { flushSync } from "react-dom";
 import { useTranslations } from "use-intl";
 import { Icon } from "../../../../ui/Icon";
 import { arrowForward, calendarMonth } from "../../../../ui/icons";
@@ -55,6 +62,17 @@ interface Props {
 }
 
 /**
+ * The last digit of a year moves the focus on, and the field left corrects
+ * a day that does not exist (February 30th) from what it last rendered: so
+ * that digit is rendered first, or the year would lose it. Only on the way
+ * to another part: opening the calendar takes the focus in an effect, where
+ * React cannot render at once.
+ */
+const renderTyped = ({ relatedTarget }: FocusEvent) => {
+  if (relatedTarget?.role === "spinbutton") flushSync(() => undefined);
+};
+
+/**
  * A first and a last day, typed or picked on a calendar. Its code loads
  * with the trip form; the calendar's when it is about to open.
  */
@@ -77,7 +95,7 @@ export function DateRangeField(props: Props) {
       validationBehavior="aria"
     >
       <Label className={styles.label}>{props.label}</Label>
-      <Group className={styles.group}>
+      <Group className={styles.group} onBlurCapture={renderTyped}>
         <DateInput slot="start" className={styles.input}>
           {(segment) => (
             <DateSegment segment={segment} className={styles.segment} />

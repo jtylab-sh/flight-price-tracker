@@ -10,6 +10,7 @@ import { Button } from "../../../../ui/Button";
 import { ButtonLink } from "../../../../ui/ButtonLink";
 import { Icon } from "../../../../ui/Icon";
 import { group } from "../../../../ui/icons";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { Select } from "../../../../ui/Select";
 import { BlockedAirlinesSection } from "../../components/BlockedAirlinesSection";
 import { LazySection } from "../../components/LazySection";
@@ -98,7 +99,7 @@ export function SettingsPage() {
   const saveLocale = useSaveLocale();
   return (
     <section className={styles.page} aria-labelledby="settings-title">
-      <h1 id="settings-title">{t("settings.title")}</h1>
+      <PageTitle id="settings-title">{t("settings.title")}</PageTitle>
       <Select
         label={t("theme.label")}
         items={THEME_PREFERENCES.map((id) => ({ id, label: t(`theme.${id}`) }))}

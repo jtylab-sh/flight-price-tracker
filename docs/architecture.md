@@ -702,6 +702,14 @@ page's data and code, the trips', while the guard asks who it is; signed out,
 the server refuses them. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
+A page's heading (`ui/PageTitle`) also names its tab and its place in the
+history. After a navigation the focus moves to the page (`app/shell/Shell`),
+as it does when the button that was pressed goes away with a failed read
+(`ui/LoadError`) or a deleted trip. A new page starts at its top, and back
+returns to where one was (React Router's `ScrollRestoration`, which keeps
+each place under the key of its history entry: `app/router.tsx` gives one to
+a page opened by its address).
+
 The app starts from three files (`codeSplitting` in `vite.config.ts`): the
 entry, `vendor` with the libraries, and `app` with our own code. MapLibre is
 a file of its own, `maplibre`. The trip form, the chart, Explore and the
@@ -758,7 +766,9 @@ read and written with React Router's search params), so back and forward
 step through searches and a search can be bookmarked; a part that is
 missing takes its default (the most recent trip's airports, next month,
 5 to 7 days, any price) and a part that cannot be used (a month that is
-over, a stay out of range) also does, with a note saying so. Answers are
+over, a stay out of range) also does, with a note saying so. Only the month
+that has just ended becomes the current one, without a note: the page may
+have been open since. Answers are
 cached by TanStack Query by their search for ten minutes (the server
 reuses Travelpayouts' for an hour); a new search keeps the last results
 on screen, dimmed, until its own arrive. The number fields search once

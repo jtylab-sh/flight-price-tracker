@@ -314,16 +314,22 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   closed with Escape, a chip removed; "Use my location" refused and allowed;
   each kind of trip; days typed and picked on the calendar; saved. Then the
   trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
-  Opened once more without the notification defaults, which are refused.
+  Opened once more without the notification defaults, which are refused,
+  and without the airport list: Try again.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
-  city, its edit form, saved.
+  city, its edit form, saved. Then a long list that fails once: Try again,
+  its last trip, back to the same place, "Skip to content" on another page,
+  a page opened by its address. Then a trip's Check now refused and accepted,
+  and Pause after the trip was deleted elsewhere.
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track
-  this trip", and Cancel back to Explore. An airport typed while the trips,
-  refused at first, are read again.
+  this trip", and Cancel back to Explore; the price source down for a while,
+  Try again. An airport typed while the trips, refused at first, are read
+  again.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
   switch, dark, Italian and back. Then someone who is not the admin: sent
   from People to Settings, a notification address saved after an empty one
-  was refused, the passkeys part failing to download, Reload, sign out.
+  was refused and then removed, the passkeys part failing to download,
+  Reload, its list failing, Try again, sign out.
 - `invite.walk.ts`: an invite the server refuses, then two others opened in
   the same tab, a reload, the last one used to make an account; an invite
   opened by someone signed in, who goes to Trips, then signs out to use it.
@@ -369,7 +375,7 @@ Not covered:
 - a request that never answers, unless a step waits for what it brings;
 - the setup page (only its redirect once there is an account) and a wrong
   password;
-- removing notification addresses, "Send a test" and "Send it now";
+- "Send a test" and "Send it now";
 - a passkey in Firefox: Playwright has no device that answers there, so
   that walk goes as far as the browser's own prompt;
 - pointing at, clicking or turning the globe. It is drawn on an empty map:
