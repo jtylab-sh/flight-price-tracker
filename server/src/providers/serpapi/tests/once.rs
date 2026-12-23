@@ -1,4 +1,5 @@
-//! Searches cost money: a check never sends one twice, whatever became of it.
+//! Searches cost money: a check never sends one twice, and each one sent
+//! counts against the caps, whatever became of it.
 
 use std::{collections::HashSet, time::Duration};
 
@@ -31,11 +32,15 @@ async fn a_lost_search_is_not_sent_again() {
 }
 
 #[tokio::test]
-async fn a_failed_search_is_not_sent_again_and_does_not_count_against_the_caps() {
-    // A refused search (400) is that search's alone: the check's other one is sent.
-    for (status, searches) in [(500, 1), (502, 1), (503, 1), (429, 1), (401, 1), (400, 2)] {
+async fn a_failed_search_is_not_sent_again_and_counts_against_the_caps() {
+    let error = r#"{"search_metadata": {"status": "Error"}}"#;
+    // A refused search (400, or 200 with that error) is that search's alone:
+    // the check's other one is sent.
+    let single = [500, 502, 503, 429, 401].map(|status| (status, 1));
+    for (status, searches) in single.into_iter().chain([(400, 2), (200, 2)]) {
         let server = MockServer::start().await;
         let failed = ResponseTemplate::new(status).insert_header("retry-after", "0");
+        let failed = failed.set_body_string(error);
         let search = Mock::given(method("GET")).respond_with(failed);
         search.mount(&server).await;
         let (mut engine, db) = engine(vec![Box::new(provider(&server.uri()))]).await;
@@ -50,6 +55,6 @@ async fn a_failed_search_is_not_sent_again_and_does_not_count_against_the_caps()
             "{status}"
         );
         let used = usage::used(&db, dates::today()).await.unwrap();
-        assert_eq!(used[&Source::Serpapi], usage::Used::default(), "{status}");
+        assert_eq!(used[&Source::Serpapi].today, checked.calls, "{status}");
     }
 }
