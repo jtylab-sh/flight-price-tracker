@@ -4,6 +4,8 @@ import { api, unwrap, type Schemas } from "../../api";
 export type AuthStatus = Schemas["AuthStatus"] & {
   /** The server no longer takes the session: `user` has to sign in again. */
   ended?: boolean;
+  /** `user` is signing out. */
+  leaving?: boolean;
 };
 export type User = Schemas["User"];
 

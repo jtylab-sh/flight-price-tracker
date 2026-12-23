@@ -9,6 +9,7 @@ import { useTranslations } from "use-intl";
 import { loadSignInPage } from "../../routeModules";
 import { useSessionEnded } from "../../session/authStatus";
 import { Navigation } from "../Navigation";
+import { ShellSkeleton } from "../ShellSkeleton";
 import { TopBar } from "../TopBar";
 import styles from "./index.module.css";
 
@@ -35,18 +36,19 @@ export function Shell() {
   const { pathname } = location;
   const navigationType = useNavigationType();
   const ended = useSessionEnded();
-  // Coming back from sign-in counts as a navigation too.
   const shown = ended ? "" : pathname;
   const lastShown = useRef(shown);
 
   // After a navigation, keyboard and screen reader users land on the new page.
   // Redirects (REPLACE) and the first render keep focus where it is, unless
   // the navigation asks for it (`focusPageState`), as after saving a form.
+  // Coming back from a sign-in in the page's place always moves it.
   const asked = hasFocusRequest(location.state as unknown);
   useEffect(() => {
     if (lastShown.current === shown) return;
+    const isBack = lastShown.current === "";
     lastShown.current = shown;
-    if (navigationType !== NavigationType.Replace || asked)
+    if (navigationType !== NavigationType.Replace || asked || isBack)
       main.current?.focus();
   }, [shown, navigationType, asked]);
 
@@ -65,7 +67,7 @@ export function Shell() {
         </div>
       </Activity>
       {ended && (
-        <Suspense>
+        <Suspense fallback={<ShellSkeleton />}>
           <SignInPage ended />
         </Suspense>
       )}

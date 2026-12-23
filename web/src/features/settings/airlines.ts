@@ -30,7 +30,7 @@ export const blockedAirlinesQuery = queryOptions({
  */
 export const airlinesQuery = queryOptions({
   queryKey: ["airlines"],
-  queryFn: () => unwrap(api.GET("/api/airlines")),
+  queryFn: () => unwrap(api.GET("/api/airlines", { cache: "default" })),
   staleTime: Infinity,
   gcTime: Infinity,
 });

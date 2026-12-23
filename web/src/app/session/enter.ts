@@ -4,19 +4,11 @@ import { useNavigate } from "react-router";
 import { ApiError, api, isUnanswered, unwrap, type Schemas } from "../../api";
 import { useLanguage } from "../i18n/useLanguage";
 import { authStatusQuery, type User } from "./authStatus";
-import { setSignedIn, startOver, tabs } from "./watch";
+import { linkedPage } from "./guard";
+import { changeSession, setSignedIn, startOver, tabs } from "./watch";
 
 // The ways into an account. Apart from the way out (`session.ts`), so that
 // Settings does not download them.
-
-/**
- * The page asked for before signing in, `/trips` for none. A link can say
- * anything here, so only plain paths of the app count.
- */
-export function nextPage(search: string): string {
-  const next = new URLSearchParams(search).get("next") ?? "";
-  return /^(\/[\w-]+)+(\?.*)?$/.test(next) ? next : "/trips";
-}
 
 /** Remembers the account, takes its language and opens the app. */
 export function useEnterApp() {
@@ -33,8 +25,7 @@ export function useEnterApp() {
     }
     setSignedIn(user);
     setLanguage(user.locale);
-    if (!owner)
-      void navigate(nextPage(window.location.search), { replace: true });
+    if (!owner) void navigate(linkedPage(), { replace: true });
   };
 }
 
@@ -73,18 +64,14 @@ export function useAcceptInvite() {
 
 export function useSetup() {
   const enterApp = useEnterApp();
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: Schemas["NewAccount"]) =>
       unwrap(api.POST("/api/auth/setup", { body })),
     onSuccess: enterApp,
     // Setup was done meanwhile: the page says so and sign-in opens up.
     onError: (error) => {
-      if (!(error instanceof ApiError) || error.status !== 409) return;
-      queryClient.setQueryData(
-        authStatusQuery.queryKey,
-        (status) => status && { ...status, setupRequired: false },
-      );
+      if (error instanceof ApiError && error.status === 409)
+        changeSession({ setupRequired: false });
     },
   });
 }

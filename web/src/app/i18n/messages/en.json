@@ -153,7 +153,6 @@
       "passengersOutOfRange": "Use 1 to {max, number} passengers.",
       "stopsNotAChoice": "Pick one of the stop choices offered.",
       "too_many_trips": "You have as many trips as this server allows ({max}). Delete one to add another.",
-      "unanswered": "The server did not answer. The trip may be saved: look in Trips before you try again.",
       "generic": "Something went wrong. Try again."
     },
     "loadFailed": "The form could not be loaded.",
@@ -461,7 +460,7 @@
     "account": "Account",
     "signedInAs": "Signed in as {username}",
     "signOut": "Sign out",
-    "signOutFailed": "You are still signed in. Try again.",
+    "signOutFailed": "You may still be signed in. Try again.",
     "signedOutElsewhere": "Signed out in another tab.",
     "sessionEnded": "Your session ended. Sign in again to go on where you were.",
     "problems": {

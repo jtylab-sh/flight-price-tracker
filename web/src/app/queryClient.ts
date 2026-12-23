@@ -20,10 +20,12 @@ export const queryClient: QueryClient = new QueryClient({
       networkMode: "always",
       refetchOnReconnect: true,
       retry: retryRead,
-      // Signed out, a page asks for nothing: the one being left stays on
+      // Signed out or on the way out, a page asks for nothing: it stays on
       // screen for a moment, and its parts may still be arriving.
-      enabled: () =>
-        queryClient.getQueryData(authStatusQuery.queryKey)?.user !== null,
+      enabled: () => {
+        const status = queryClient.getQueryData(authStatusQuery.queryKey);
+        return status?.user !== null && !status?.leaving;
+      },
     },
   },
 });

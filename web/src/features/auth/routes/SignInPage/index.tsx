@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslations } from "use-intl";
 import {
   browserHasPasskeys,
@@ -6,6 +6,7 @@ import {
   useUser,
 } from "../../../../app/session/authStatus";
 import { useSignIn } from "../../../../app/session/enter";
+import { ELSEWHERE } from "../../../../app/session/watch";
 import { Button } from "../../../../ui/Button";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
@@ -22,13 +23,13 @@ import {
 
 /**
  * Sign-in, also in place of a page whose session ended (`ended`). With
- * `?elsewhere` it first says what another tab did: signed out, or signed
+ * `ELSEWHERE` it first says what another tab did: signed out, or signed
  * someone in, whose account this tab opens only when asked.
  */
 export function SignInPage({ ended = false }) {
   const t = useTranslations("auth");
   const tErrors = useTranslations("errors");
-  const elsewhere = useSearchParams()[0].has("elsewhere") && !ended;
+  const elsewhere = useLocation().search === ELSEWHERE && !ended;
   const user = useUser();
   const problemText = useProblemText();
   const signIn = useSignIn();

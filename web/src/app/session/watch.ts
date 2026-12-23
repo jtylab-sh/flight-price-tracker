@@ -1,11 +1,22 @@
 import { api } from "../../api";
 import { queryClient } from "../queryClient";
-import { authStatusQuery, type User } from "./authStatus";
+import { authStatusQuery, type AuthStatus, type User } from "./authStatus";
 
 // The session belongs to the browser, not to a tab: it can end, or become
 // another account's, while a page is open. Here a page finds out.
 
 const session = () => queryClient.getQueryData(authStatusQuery.queryKey);
+
+/** Changes what the page knows of its session. */
+export function changeSession(change: Partial<AuthStatus>): void {
+  queryClient.setQueryData(
+    authStatusQuery.queryKey,
+    (status) => status && { ...status, ...change },
+  );
+}
+
+/** Asks the sign-in page to say what another tab did. */
+export const ELSEWHERE = "?elsewhere";
 
 /** The other tabs, told who is signed in now, or that nobody is. */
 export const tabs = new BroadcastChannel("session");
@@ -23,11 +34,7 @@ export function startOver(address: string): void {
 /** Remembers who signed in; the page they had open goes on where it was. */
 export function setSignedIn(user: User): void {
   const back = session()?.user;
-  queryClient.setQueryData(authStatusQuery.queryKey, (status) => ({
-    setupRequired: false,
-    user,
-    passkeys: status?.passkeys ?? false,
-  }));
+  changeSession({ setupRequired: false, user, ended: false });
   if (back) void queryClient.invalidateQueries();
 }
 
@@ -37,10 +44,10 @@ function hear(user: User | null, go: (to: string) => void): void {
   // Still loading: its answer will say.
   if (!status) return;
   const mine = status.user;
-  if (mine && mine.id !== user?.id) startOver("/sign-in?elsewhere");
+  if (mine && mine.id !== user?.id) startOver(`/sign-in${ELSEWHERE}`);
   else if (user) {
     setSignedIn(user);
-    if (!mine) go("?elsewhere");
+    if (!mine) go(ELSEWHERE);
   }
 }
 
@@ -75,11 +82,8 @@ export function watchSession(go: (to: string) => void): void {
       if (user) request.headers.set("x-account-id", String(user.id));
     },
     onResponse({ response, schemaPath }) {
-      if (!endsSession(response.status, schemaPath)) return;
-      queryClient.setQueryData(
-        authStatusQuery.queryKey,
-        (status) => status && { ...status, ended: true },
-      );
+      if (endsSession(response.status, schemaPath))
+        changeSession({ ended: true });
     },
   });
 }

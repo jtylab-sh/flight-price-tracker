@@ -153,7 +153,6 @@
       "passengersOutOfRange": "Usa da 1 a {max, number} passeggeri.",
       "stopsNotAChoice": "Scegli una delle opzioni di scali offerte.",
       "too_many_trips": "Hai già tutti i viaggi che questo server consente ({max}). Eliminane uno per aggiungerne un altro.",
-      "unanswered": "Il server non ha risposto. Il viaggio potrebbe essere salvato: guarda in Viaggi prima di riprovare.",
       "generic": "Qualcosa non ha funzionato. Riprova."
     },
     "loadFailed": "Non è stato possibile caricare il modulo.",
@@ -461,7 +460,7 @@
     "account": "Account",
     "signedInAs": "Accesso effettuato come {username}",
     "signOut": "Esci",
-    "signOutFailed": "Non sei uscito. Riprova.",
+    "signOutFailed": "Potresti non essere uscito. Riprova.",
     "signedOutElsewhere": "Uscita fatta in un'altra scheda.",
     "sessionEnded": "La sessione è terminata. Accedi di nuovo per riprendere da dove eri.",
     "problems": {
