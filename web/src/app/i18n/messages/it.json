@@ -422,6 +422,8 @@
     "body": "Ricarica la pagina per riprovare.",
     "reload": "Ricarica",
     "loadError": "Non è stato possibile caricare questi dati.",
+    "refreshFailed": "Aggiornamento non riuscito: questi dati potrebbero essere vecchi.",
+    "offline": "Sei offline.",
     "notFoundTitle": "Pagina non trovata",
     "notFoundBody": "A questo indirizzo non c'è nulla.",
     "backToTrips": "Vai ai viaggi"
@@ -461,6 +463,9 @@
     "account": "Account",
     "signedInAs": "Accesso effettuato come {username}",
     "signOut": "Esci",
+    "signOutFailed": "Potresti non essere uscito. Riprova.",
+    "signedOutElsewhere": "Uscita fatta in un'altra scheda.",
+    "sessionEnded": "La sessione è terminata. Accedi di nuovo per riprendere da dove eri.",
     "problems": {
       "required": "Compila questo campo.",
       "usernameTooLong": "Usa al massimo {max} caratteri.",

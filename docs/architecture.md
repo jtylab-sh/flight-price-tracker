@@ -723,8 +723,12 @@ the two never disagree; a `404` (a trip deleted elsewhere) takes it out of
 both. Refusals (`4xx`) are never retried. While a trip's check is due the app
 reads it again after 5 seconds, then less often the longer the check is late,
 up to once a minute; otherwise it reads it when its next check is due and
-when the window gets the focus back. Reads send the ETag of the last answer
-and get 304 when nothing changed. Like every other address, `/` asks for its
+when the window gets the focus back. The browser keeps no
+answer (`cache: "no-store"` in `src/api`): on Back, or in a tab it restores,
+it would show what it stored without asking, also to the next person. So the
+app's own reads are always answered whole. Only the list of airlines, the same
+for everyone, is kept for its day.
+Like every other address, `/` asks for its
 page's data and code, the trips', while the guard asks who it is; signed out,
 the server refuses them. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
@@ -961,15 +965,39 @@ or to the heading, and a status line (`ui/Status`) says what happened, also
 when a revoked invite turns out to be gone already. A row that went for
 another reason leaves the focus alone.
 
-Signing out, or finding the session gone, goes to sign-in first and only
-then drops the account's cached answers (`leaveAccount` in
-`app/session/authStatus.ts`). A page on screen reads nothing once nobody is
-signed in (`enabled` in `app/queryClient.ts`): the one being left stays for a
-moment and would ask again, signed out. Route loaders are the exception: when
-the app is opened at a page's address, they start its reads beside the
-question who is signed in, so that a signed-in person does not wait for one
-after the other. Signed out, those few reads are answered `401` and sign-in
-opens.
+The session belongs to the browser, so another tab can change it while a
+page is open (`app/session/watch.ts`). A tab where someone signs in or out
+tells the others (`BroadcastChannel`), and each page names the account it
+shows in an `x-account-id` header on every call, which the server refuses
+with `401` when someone else is signed in: no page reads or changes another
+person's things, even when no tab told it. A page never asks again who is
+signed in (`staleTime: "static"`): it would forget whose answers it holds. Signing out, here or in another
+tab, and a change of account open a new page (`startOver`), so nothing of the
+earlier person stays: no cached answer, no save still running, nothing typed.
+While someone signs out, the page reads nothing new.
+The sign-in page then says that another tab signed out, or who signed in
+there. Until someone signs in, no page reads anything (`enabled` in
+`app/queryClient.ts`). Route loaders are the exception: when the app is
+opened at a page's address, they start its reads beside the question who is
+signed in, so that a signed-in person does not wait for one after the other.
+Signed out, those few reads are answered `401` and sign-in opens. A session that ends while a page is open (a `401`)
+puts sign-in in place of the page, with the reason, and keeps the page behind
+it, hidden (`Activity` in `app/shell/Shell`): the same person signs in and
+goes on with what they had typed, anyone else gets a new page. A save answered
+meanwhile leads on once the same person is back. A link opened
+signed out opens after sign-in (`linkedPage` in `app/session/guard.ts`). An
+address reached with Back or a reload does not: it may be the last person's.
+
+Calls that fail: the client (`src/api`) gives up on an answer after 25
+seconds, except when notifications are sent, which may take longer. Offline,
+a call fails at once and is never sent later, and every error adds that the
+device is offline (`ui/FormError`). A read that fails keeps what was on
+screen; Trips and Explore also say that it could not be refreshed. When a
+save gets no answer the server may have done it all the same. So Add trip
+sends a key (`Idempotency-Key`), the same one when an unchanged form is saved
+again, and the server answers with the trip it made (`MadeTrips`, in memory
+for an hour; a restart forgets it). A trip deleted since is made again. An invite tried again signs in to the
+account the first try made.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html`, for every other path, is asked for again on every load

@@ -2,6 +2,7 @@ mod at_once;
 mod filters;
 mod limits;
 mod notify;
+mod repeats;
 mod sources;
 mod types;
 

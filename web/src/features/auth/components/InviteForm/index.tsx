@@ -1,7 +1,7 @@
 import { useTranslations } from "use-intl";
 import { ApiError } from "../../../../api";
 import { useLanguage } from "../../../../app/i18n/useLanguage";
-import { useAcceptInvite } from "../../../../app/session/session";
+import { useAcceptInvite } from "../../../../app/session/enter";
 import { Button } from "../../../../ui/Button";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";

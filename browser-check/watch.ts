@@ -14,7 +14,7 @@ export { en, expect, it };
 const ERROR_TITLE = new RegExp(`${en.errors.title}|${it.errors.title}`);
 /** What `LanguageProvider` logs for a text with a missing value. */
 const BROKEN_TEXT = "message format failed";
-/** A request the browser gave up because the page was left. */
+/** A request the browser gave up because the page was left, also as logged. */
 const CANCELLED = /ERR_ABORTED|NS_BINDING_ABORTED/;
 
 /** A stack's first frames: enough to find the code, short enough to read. */
@@ -65,6 +65,7 @@ function watch(page: Page, origin: string, lines: string[]) {
     if (!isError && !text.startsWith(BROKEN_TEXT)) return;
     pending.push(
       describe(message).then((described) => {
+        if (CANCELLED.test(described)) return;
         lines.push(`console ${message.type()} at ${page.url()}: ${described}`);
       }),
     );
@@ -88,7 +89,10 @@ function watch(page: Page, origin: string, lines: string[]) {
  * refused, fails or loses its connection, and the app's error screen.
  */
 export const test = base.extend<{ expected: RegExp[]; watched: void }>({
-  /** Refusals the walk's steps are meant to get, as `404 GET /api/...`. */
+  /**
+   * Refusals the walk's steps are meant to get, as `404 GET /api/...`. Never
+   * a list of two: Playwright takes that for a value and its options.
+   */
   expected: [[], { option: true }],
   watched: [
     async ({ page, baseURL, expected }, use) => {

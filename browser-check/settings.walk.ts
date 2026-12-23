@@ -6,6 +6,7 @@ import {
   choose,
   navigate,
   pressOnce,
+  pressSignOut,
   typeSlowly,
   useEverything,
 } from "./hands.ts";
@@ -105,7 +106,7 @@ test.describe("someone who is not the admin", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("main")).toBeFocused();
     await page.getByLabel(en.passkeys.name, { exact: true }).waitFor();
-    await page.getByRole("button", { name: en.auth.signOut }).click();
+    await pressSignOut(page);
     await arrive(page, "/sign-in", en.auth.signInTitle);
   });
 });
