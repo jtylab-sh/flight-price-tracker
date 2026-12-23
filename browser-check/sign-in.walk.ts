@@ -19,7 +19,10 @@ test("sign in and out", async ({ page }) => {
   await typeSlowly(page, process.env.FPT_PASSWORD ?? "");
   await page.keyboard.press("Enter");
   await page.waitForURL("**/trips");
-  await expect(page.locator("main")).toBeFocused();
+  const main = page.locator("main");
+  await expect(main).toBeFocused();
+  // After a key, the browser marks what has the focus: not a whole page.
+  await expect(main).toHaveCSS("outline-style", "none");
 
   // By address, not by name: the account's language may be either while
   // another walk switches it.
