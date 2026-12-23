@@ -28,10 +28,15 @@ use crate::{
 
 /// The app with Explore asking `source` (None: no Travelpayouts), and Ada signed in.
 pub(super) async fn ada(source: Option<&MockServer>) -> (Router, SqlitePool, String) {
+    ada_at(source.map(MockServer::uri)).await
+}
+
+/// The same, with the source at this address.
+pub(super) async fn ada_at(source: Option<String>) -> (Router, SqlitePool, String) {
     airports::init().unwrap();
     let db = db::connect("sqlite::memory:").await.unwrap();
-    let explorer = source.map(|server| {
-        let base_url = Url::parse(&server.uri()).unwrap();
+    let explorer = source.map(|address| {
+        let base_url = Url::parse(&address).unwrap();
         Explorer::new("test-token", &base_url).unwrap()
     });
     let state = AppState::new(db.clone(), None)
