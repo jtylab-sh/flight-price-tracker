@@ -874,9 +874,13 @@ page, about 21 KB for Trips and 112 KB for somebody who opens Trips, a trip,
 its form, Settings and Explore. That is the cost of `app`; it exists because
 one file compresses better than the many small ones the bundler makes by
 default, which makes the first visit smaller. `vendor` and `maplibre` hold
-only libraries and import nothing of ours, so they stay cached until a
-library changes. `pnpm check:release` fails when a one-line change in our
-code renames them.
+only the parts of the libraries that our code uses and import nothing of
+ours, so they stay cached until a library changes or our code uses another
+part of one. After a release that renames `vendor`, people download more than
+they would without these files: about 132 KB for Trips (96 without) and
+261 KB for all five pages (144 without). After one that changes a line of our
+own code, Trips takes less: 21 KB (66 without). `pnpm check:release` fails
+when a one-line change in our code renames the libraries' files.
 
 ## Container image
 
