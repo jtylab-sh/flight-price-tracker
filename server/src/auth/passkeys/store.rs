@@ -62,8 +62,9 @@ pub async fn list(db: &SqlitePool, user_id: i64) -> Result<Vec<PasskeyInfo>, App
 /// The account's WebAuthn user handle.
 pub async fn handle(db: &SqlitePool, user_id: i64) -> Result<Uuid, AppError> {
     let handle = sqlx::query_scalar!("SELECT passkey_handle FROM users WHERE id = ?1", user_id)
-        .fetch_one(db)
-        .await?;
+        .fetch_optional(db)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
     Uuid::from_slice(&handle).map_err(|error| AppError::Internal(error.into()))
 }
 
@@ -96,7 +97,8 @@ pub async fn add(
         credential,
     )
     .fetch_optional(db)
-    .await?;
+    .await
+    .map_err(AppError::of_account)?;
     Ok(row.map(|row| PasskeyInfo::new(row.id, row.name, row.created_at, None)))
 }
 

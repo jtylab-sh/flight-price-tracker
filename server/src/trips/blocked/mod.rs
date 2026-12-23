@@ -25,6 +25,7 @@ use crate::{
     airlines,
     auth::current_user::CurrentUser,
     dates,
+    db::begin_write,
     error::{AppError, Problem, SessionProblems, WriteProblems},
     http::{JsonBody, etag},
     safety_lists::{self, SafetyListId},
@@ -211,12 +212,15 @@ pub async fn replace_blocked(
     JsonBody(body): JsonBody<NewBlockedAirlines>,
 ) -> Result<Json<BlockedAirlines>, AppError> {
     let lists = safety_lists::load(&state.db).await?;
-    let stored = choice::load(&state.db, user.id).await?;
+    // What is left out stays, also next to another change at the same moment.
+    let mut transaction = begin_write(&state.db).await?;
+    let stored = choice::load(&mut *transaction, user.id).await?;
     let choice = Choice::chosen(body.airlines.as_deref(), body.safety_lists, &stored)?;
     if choice != stored {
         let left_out = choice.left_out(&lists);
         let restart = left_out != stored.left_out(&lists);
-        let restarted = choice::save(&state.db, user.id, &choice, restart).await?;
+        let restarted = choice::save(&mut transaction, user.id, &choice, restart).await?;
+        transaction.commit().await?;
         info!(
             airlines = left_out.len(),
             trips = restarted,

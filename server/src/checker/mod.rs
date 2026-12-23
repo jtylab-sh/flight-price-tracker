@@ -174,7 +174,7 @@ impl Checker {
             keep: self.settings.cheapest_options,
             today,
             now,
-            next_check_at: schedule::after_success(now, self.interval(trip), schedule::random()),
+            default_interval_minutes: self.settings.default_interval_minutes,
             alerts: self.notifier.is_some(),
         };
         let saved = save::quotes(&self.db, trip, &checked, &check).await?;
@@ -206,15 +206,9 @@ impl Checker {
         failure: CheckFailure,
         checked: &Checked,
     ) -> Result<(), sqlx::Error> {
+        let default_interval = self.settings.default_interval_minutes;
         let now = dates::now();
-        let failures = trip.failures.saturating_add(1);
-        let next = schedule::after_failure(now, failures, self.interval(trip), schedule::random());
-        save::failure(&self.db, trip, checked, failure, (now, next)).await
-    }
-
-    fn interval(&self, trip: &DueTrip) -> u32 {
-        trip.check_interval_minutes
-            .unwrap_or(self.settings.default_interval_minutes)
+        save::failure(&self.db, trip, checked, failure, now, default_interval).await
     }
 }
 

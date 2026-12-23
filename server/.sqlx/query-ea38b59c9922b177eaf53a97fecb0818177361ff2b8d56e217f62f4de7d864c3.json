@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT t.id AS \"id!\", t.user_id AS \"user_id!\", t.trip_type AS \"trip_type!: TripType\",\n            t.origins AS \"origins!\", t.destinations AS \"destinations!\",\n            t.return_origins AS \"return_origins!\",\n            t.return_destinations AS \"return_destinations!\", t.earliest_departure AS \"earliest_departure!: Date\",\n            t.latest_return AS \"latest_return!: Date\", t.min_stay_days AS \"min_stay_days!: u16\",\n            t.max_stay_days AS \"max_stay_days!: u16\", t.currency AS \"currency!: Currency\",\n            t.check_interval_minutes AS \"check_interval_minutes?: u32\",\n            t.max_stops AS \"max_stops?: u8\", t.max_travel_minutes AS \"max_travel_minutes?: u32\",\n            t.departure_weekdays AS \"departure_weekdays!: u8\",\n            t.return_weekdays AS \"return_weekdays!: u8\", t.passengers AS \"passengers!: u8\",\n            u.blocked_airlines AS \"blocked_airlines?\",\n            (SELECT group_concat(json_extract(j.value, '$.code'))\n                FROM safety_lists s, json_each(s.airlines) j\n                WHERE instr(',' || u.safety_lists || ',', ',' || s.id || ',') > 0\n            ) AS \"listed_airlines?: String\",\n            t.search_revision AS \"search_revision!\", t.failures AS \"failures!: u32\",\n            t.next_check_at AS \"next_check_at!\"\n        FROM trips t JOIN users u ON u.id = t.user_id\n        WHERE NOT t.paused AND date(t.latest_return, -t.min_stay_days || ' days') >= date('now')\n        ORDER BY t.next_check_at, t.id LIMIT 1",
+  "query": "SELECT t.id AS \"id!\", t.user_id AS \"user_id!\", t.trip_type AS \"trip_type!: TripType\",\n            t.origins AS \"origins!\", t.destinations AS \"destinations!\",\n            t.return_origins AS \"return_origins!\",\n            t.return_destinations AS \"return_destinations!\", t.earliest_departure AS \"earliest_departure!: Date\",\n            t.latest_return AS \"latest_return!: Date\", t.min_stay_days AS \"min_stay_days!: u16\",\n            t.max_stay_days AS \"max_stay_days!: u16\", t.currency AS \"currency!: Currency\",\n            t.max_stops AS \"max_stops?: u8\", t.max_travel_minutes AS \"max_travel_minutes?: u32\",\n            t.departure_weekdays AS \"departure_weekdays!: u8\",\n            t.return_weekdays AS \"return_weekdays!: u8\", t.passengers AS \"passengers!: u8\",\n            u.blocked_airlines AS \"blocked_airlines?\",\n            (SELECT group_concat(json_extract(j.value, '$.code'))\n                FROM safety_lists s, json_each(s.airlines) j\n                WHERE instr(',' || u.safety_lists || ',', ',' || s.id || ',') > 0\n            ) AS \"listed_airlines?: String\",\n            t.search_revision AS \"search_revision!\", t.failures AS \"failures!: u32\",\n            t.next_check_at AS \"next_check_at!\"\n        FROM trips t JOIN users u ON u.id = t.user_id\n        WHERE NOT t.paused AND date(t.latest_return, -t.min_stay_days || ' days') >= date('now')\n        ORDER BY t.next_check_at, t.id LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -136,19 +136,8 @@
         }
       },
       {
-        "name": "check_interval_minutes?: u32",
-        "ordinal": 12,
-        "type_info": "Integer",
-        "origin": {
-          "Table": {
-            "table": "trips",
-            "name": "check_interval_minutes"
-          }
-        }
-      },
-      {
         "name": "max_stops?: u8",
-        "ordinal": 13,
+        "ordinal": 12,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -159,7 +148,7 @@
       },
       {
         "name": "max_travel_minutes?: u32",
-        "ordinal": 14,
+        "ordinal": 13,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -170,7 +159,7 @@
       },
       {
         "name": "departure_weekdays!: u8",
-        "ordinal": 15,
+        "ordinal": 14,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -181,7 +170,7 @@
       },
       {
         "name": "return_weekdays!: u8",
-        "ordinal": 16,
+        "ordinal": 15,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -192,7 +181,7 @@
       },
       {
         "name": "passengers!: u8",
-        "ordinal": 17,
+        "ordinal": 16,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -203,7 +192,7 @@
       },
       {
         "name": "blocked_airlines?",
-        "ordinal": 18,
+        "ordinal": 17,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -214,13 +203,13 @@
       },
       {
         "name": "listed_airlines?: String",
-        "ordinal": 19,
+        "ordinal": 18,
         "type_info": "Text",
         "origin": "Expression"
       },
       {
         "name": "search_revision!",
-        "ordinal": 20,
+        "ordinal": 19,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -231,7 +220,7 @@
       },
       {
         "name": "failures!: u32",
-        "ordinal": 21,
+        "ordinal": 20,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -242,7 +231,7 @@
       },
       {
         "name": "next_check_at!",
-        "ordinal": 22,
+        "ordinal": 21,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -270,7 +259,6 @@
       false,
       true,
       true,
-      true,
       false,
       false,
       false,
@@ -281,5 +269,5 @@
       false
     ]
   },
-  "hash": "e7073c09308489b598c8dfa8f6947e59f7384bddfe21966e47ba3040adcaf0ec"
+  "hash": "ea38b59c9922b177eaf53a97fecb0818177361ff2b8d56e217f62f4de7d864c3"
 }

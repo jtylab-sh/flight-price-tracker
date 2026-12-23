@@ -4,7 +4,7 @@ use sqlx::SqlitePool;
 use time::Date;
 
 use super::{List, Listed, SafetyListId, seed as bundled};
-use crate::{dates, error::BoxError, trips};
+use crate::{dates, db::begin_write, error::BoxError, trips};
 
 /// A list as stored, with how its refreshes went.
 #[derive(Debug, Clone, PartialEq)]
@@ -114,7 +114,7 @@ pub async fn replace(
 ) -> Result<usize, BoxError> {
     let key = id.key();
     let airlines = serde_json::to_string(&list.airlines)?;
-    let mut transaction = db.begin().await?;
+    let mut transaction = begin_write(db).await?;
     let was = sqlx::query_scalar!("SELECT airlines FROM safety_lists WHERE id = ?1", key)
         .fetch_optional(&mut *transaction)
         .await?;

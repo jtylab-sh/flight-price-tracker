@@ -2759,7 +2759,7 @@
         "tags": [
           "trips"
         ],
-        "summary": "Checks the trip as soon as the checker is free, instead of at its next\ncheck. It takes one of the account's immediate checks of this hour.",
+        "summary": "Checks the trip as soon as the checker is free, instead of at its next\ncheck. It takes one of the account's immediate checks of this hour, or\nnone when the trip is due already (waiting for the checker, or being\nchecked).",
         "operationId": "check_now",
         "parameters": [
           {

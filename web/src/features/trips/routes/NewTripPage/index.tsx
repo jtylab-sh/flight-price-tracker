@@ -23,8 +23,9 @@ export function NewTripPage() {
   return (
     <section className={styles.page} aria-labelledby="new-trip-title">
       <h1 id="new-trip-title">{t("addTitle")}</h1>
-      {/* The defaults are not waited for: without them, the server applies them. */}
-      {server.data ? (
+      {/* The form starts from the defaults, or without them when they fail.
+          `isFetched` never turns false again, which would wipe what was typed. */}
+      {server.data && defaults.isFetched ? (
         <TripForm
           initial={{ ...newTripForm(defaults.data), ...start?.trip }}
           alertsAvailable={defaults.data?.alertsAvailable ?? false}

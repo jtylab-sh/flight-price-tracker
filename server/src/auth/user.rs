@@ -171,7 +171,7 @@ pub async fn find_by_username(
 }
 
 pub async fn set_locale(db: &SqlitePool, user_id: i64, locale: Locale) -> Result<User, AppError> {
-    Ok(sqlx::query_as!(
+    let changed = sqlx::query_as!(
         User,
         r#"UPDATE users SET locale = ?1 WHERE id = ?2
         RETURNING id AS "id!", username AS "username!", is_admin AS "is_admin!: bool",
@@ -179,8 +179,8 @@ pub async fn set_locale(db: &SqlitePool, user_id: i64, locale: Locale) -> Result
         locale,
         user_id,
     )
-    .fetch_one(db)
-    .await?)
+    .fetch_optional(db);
+    changed.await?.ok_or(AppError::Unauthorized)
 }
 
 /// Replaces the password, ends the account's sessions and removes its

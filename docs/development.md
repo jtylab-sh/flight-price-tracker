@@ -310,11 +310,11 @@ fake price sources of the screenshots, seeds it with `scripts/seed.ts` and
 runs the walks in `browser-check/`. Each walk runs in Firefox and in
 Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
 
-- `add-trip.walk.ts`: Add trip filled in key by key; airports picked by
-  mouse and by keyboard, a list closed with Escape, a chip removed; "Use my
-  location" refused and allowed; each kind of trip; days typed and picked on
-  the calendar; saved. Then the trip's page: Check now, Pause, Resume, Delete
-  cancelled and confirmed.
+- `add-trip.walk.ts`: Add trip, its notification defaults answered last,
+  filled in key by key; airports picked by mouse and by keyboard, a list
+  closed with Escape, a chip removed; "Use my location" refused and allowed;
+  each kind of trip; days typed and picked on the calendar; saved. Then the
+  trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
   city, its edit form, saved.
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track

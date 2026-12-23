@@ -3,20 +3,24 @@
 
 use std::time::Duration;
 
-use sqlx::SqlitePool;
+use sqlx::SqliteConnection;
 
 use super::IMMEDIATE_CHECKS_PER_HOUR;
 use crate::dates;
 
 /// Moves the trip's next check to now, unless it is already due.
-pub async fn check_soon(db: &SqlitePool, user_id: i64, id: i64) -> Result<(), sqlx::Error> {
+pub async fn check_soon(
+    connection: &mut SqliteConnection,
+    user_id: i64,
+    id: i64,
+) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "UPDATE trips SET next_check_at = MIN(next_check_at, unixepoch())
         WHERE user_id = ?1 AND id = ?2",
         user_id,
         id,
     )
-    .execute(db)
+    .execute(connection)
     .await?;
     Ok(())
 }
@@ -24,11 +28,11 @@ pub async fn check_soon(db: &SqlitePool, user_id: i64, id: i64) -> Result<(), sq
 /// Takes one of the user's immediate checks of the last hour, or says how
 /// long until one is free again.
 pub async fn take_immediate_check(
-    db: &SqlitePool,
+    connection: &mut SqliteConnection,
     user_id: i64,
 ) -> Result<Result<(), Duration>, sqlx::Error> {
     sqlx::query!("DELETE FROM immediate_checks WHERE requested_at <= unixepoch() - 3600")
-        .execute(db)
+        .execute(&mut *connection)
         .await?;
     let taken = sqlx::query!(
         "INSERT INTO immediate_checks (user_id, requested_at) SELECT ?1, unixepoch()
@@ -36,7 +40,7 @@ pub async fn take_immediate_check(
         user_id,
         IMMEDIATE_CHECKS_PER_HOUR,
     )
-    .execute(db)
+    .execute(&mut *connection)
     .await?;
     if taken.rows_affected() == 1 {
         return Ok(Ok(()));
@@ -45,7 +49,7 @@ pub async fn take_immediate_check(
         r#"SELECT MIN(requested_at) AS "oldest?: i64" FROM immediate_checks WHERE user_id = ?1"#,
         user_id,
     )
-    .fetch_one(db)
+    .fetch_one(connection)
     .await?;
     let wait = oldest.map_or(1, |oldest| oldest + 3600 - dates::now());
     Ok(Err(Duration::from_secs(wait.max(1).unsigned_abs())))

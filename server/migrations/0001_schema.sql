@@ -76,8 +76,10 @@ CREATE INDEX passkeys_user_id ON passkeys (user_id);
 
 -- Trips to watch: round trips, one-way trips and open jaws (out from A to B,
 -- back from C to D). Airports are IATA codes joined by commas.
+-- AUTOINCREMENT, so the id of a deleted trip is never given to another: a
+-- check still running for it, or an old link to it, finds nothing.
 CREATE TABLE trips (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     name TEXT,
     trip_type TEXT NOT NULL CHECK (trip_type IN ('round_trip', 'one_way', 'open_jaw')),
@@ -241,9 +243,10 @@ CREATE INDEX immediate_checks_user ON immediate_checks (user_id, requested_at);
 -- alert and never makes two; it replaces the trip's undelivered ones, and a
 -- new search deletes them. The checker then delivers it to each URL on its
 -- own, retrying with a backoff. The option is copied: the message shows what
--- the check found.
+-- the check found. Ids are never given again, here and in digests, so a slow
+-- delivery cannot mark a newer message as sent.
 CREATE TABLE alerts (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     trip_id INTEGER NOT NULL REFERENCES trips (id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     -- first_price: the first check that found a price since the search
@@ -353,7 +356,7 @@ CREATE INDEX trip_sources_user_id ON trip_sources (user_id);
 -- (same columns, same retries). A row counts as the week's digest whatever
 -- became of it, so no week gets two.
 CREATE TABLE digests (
-    id INTEGER PRIMARY KEY,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     -- The weekday and hour it was for.
     due_at INTEGER NOT NULL,

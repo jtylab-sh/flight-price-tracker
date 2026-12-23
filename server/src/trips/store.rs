@@ -1,18 +1,20 @@
 //! Trip queries. Every one is scoped to the user who owns the trip.
 
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 use time::Date;
 
 use super::{MAX_TRIPS, restart::start_over, row::StoredTrip, validate::ValidTrip};
 use crate::{
     alerts,
+    db::begin_write,
+    error::AppError,
     money::Currency,
     providers::{CheckFailure, Source, TripType},
 };
 
 /// The user's trips, oldest first; with `id`, only that one.
 pub async fn trips(
-    db: &SqlitePool,
+    db: impl SqliteExecutor<'_>,
     user_id: i64,
     id: Option<i64>,
 ) -> Result<Vec<StoredTrip>, sqlx::Error> {
@@ -100,17 +102,22 @@ pub async fn insert(
     Ok((inserted.rows_affected() == 1).then(|| inserted.last_insert_rowid()))
 }
 
-/// Saves a changed trip; false if the user has no such trip. A new search
+/// Changes the user's trip to what `change` makes of the stored one, unless
+/// it refuses. Both in one transaction: every column is written, so another
+/// change between the read and the write would be undone. A new search
 /// starts over (`start_over`) and its lowest price is forgotten, and its
-/// first price is announced again. Alerts turned off drop the one waiting. A shorter interval brings the next check
-/// closer; nothing else moves it.
+/// first price is announced again. Alerts turned off drop the one waiting.
+/// A shorter interval brings the next check closer; nothing else moves it.
 pub async fn update(
     db: &SqlitePool,
     user_id: i64,
     id: i64,
-    trip: &ValidTrip,
-    interval_minutes: u32,
-) -> Result<bool, sqlx::Error> {
+    default_interval_minutes: u32,
+    change: impl FnOnce(StoredTrip) -> Result<ValidTrip, AppError>,
+) -> Result<ValidTrip, AppError> {
+    let mut transaction = begin_write(db).await?;
+    let stored = trips(&mut *transaction, user_id, Some(id)).await?.pop();
+    let trip = change(stored.ok_or(AppError::NotFound)?)?;
     let (new_search, search) = (trip.new_search, &trip.search);
     let (origins, destinations) = (search.origins.join(","), search.destinations.join(","));
     let way_back = (
@@ -118,11 +125,11 @@ pub async fn update(
         search.return_destinations.join(","),
     );
     let sources = trip.sources.as_deref().map(Source::join);
-    let interval_secs = i64::from(interval_minutes) * 60;
+    let interval = trip.check_interval_minutes;
+    let interval_secs = i64::from(interval.unwrap_or(default_interval_minutes)) * 60;
     let filters = &search.filters;
     let (out_days, back_days) = (filters.departure_weekdays.0, filters.return_weekdays.0);
-    let mut transaction = db.begin().await?;
-    let updated = sqlx::query!(
+    sqlx::query!(
         "UPDATE trips SET name = ?3, origins = ?4, destinations = ?5, earliest_departure = ?6,
             latest_return = ?7, min_stay_days = ?8, max_stay_days = ?9, currency = ?10,
             check_interval_minutes = ?11, paused = ?12, sources = ?14, max_stops = ?15,
@@ -142,7 +149,7 @@ pub async fn update(
         search.min_stay_days,
         search.max_stay_days,
         search.currency,
-        trip.check_interval_minutes,
+        interval,
         trip.paused,
         interval_secs,
         sources,
@@ -159,10 +166,6 @@ pub async fn update(
     )
     .execute(&mut *transaction)
     .await?;
-    if updated.rows_affected() == 0 {
-        transaction.rollback().await?;
-        return Ok(false);
-    }
     if new_search {
         start_over(&mut transaction, id, false).await?;
     }
@@ -170,7 +173,7 @@ pub async fn update(
         alerts::drop_pending(&mut transaction, id).await?;
     }
     transaction.commit().await?;
-    Ok(true)
+    Ok(trip)
 }
 
 /// False if the user has no such trip. Its prices go with it.

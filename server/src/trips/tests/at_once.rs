@@ -1,0 +1,115 @@
+//! Requests for one trip at the same moment, or one right after the other.
+
+use std::time::Duration;
+
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+use sqlx::SqlitePool;
+
+use super::{ada, ada_at, create, madeira};
+use crate::{
+    db,
+    testing::{TempDb, body_json, send},
+};
+
+#[tokio::test]
+async fn changes_at_the_same_moment_are_both_kept() {
+    let file = TempDb::new("changes");
+    let (app, _, ada) = ada_at(&file.url(), true).await;
+    let trip = create(&app, &ada, madeira()).await;
+    for (round, origin) in ["MXP", "LIN", "BGY"].iter().cycle().take(20).enumerate() {
+        let name = json!({ "name": format!("Madeira {round}") });
+        let origins = json!({ "origins": [origin] });
+        let (renamed, moved) = tokio::join!(
+            send(&app, "PATCH", &trip, &ada, name.clone()),
+            send(&app, "PATCH", &trip, &ada, origins.clone()),
+        );
+        assert_eq!(renamed.status(), StatusCode::OK);
+        assert_eq!(moved.status(), StatusCode::OK);
+        let read = body_json(send(&app, "GET", &trip, &ada, Value::Null).await).await;
+        assert_eq!(read["trip"]["name"], name["name"], "round {round}");
+        assert_eq!(read["trip"]["origins"], origins["origins"], "round {round}");
+    }
+}
+
+#[tokio::test]
+async fn blocked_airlines_and_safety_lists_changed_at_the_same_moment_are_both_kept() {
+    let file = TempDb::new("blocked");
+    let (app, _, ada) = ada_at(&file.url(), true).await;
+    let path = "/api/me/blocked-airlines";
+    for (round, code) in ["FR", "W4"].iter().cycle().take(20).enumerate() {
+        let on = round % 2 == 0;
+        let airlines = json!({ "airlines": [code] });
+        let lists = json!({ "safetyLists": if on { vec!["eu"] } else { vec![] } });
+        let (blocked, listed) = tokio::join!(
+            send(&app, "PUT", path, &ada, airlines),
+            send(&app, "PUT", path, &ada, lists),
+        );
+        assert_eq!(blocked.status(), StatusCode::OK);
+        assert_eq!(listed.status(), StatusCode::OK);
+        let read = body_json(send(&app, "GET", path, &ada, Value::Null).await).await;
+        assert_eq!(read["airlines"][0]["code"], *code, "round {round}");
+        assert_eq!(read["safetyLists"][0]["on"], on, "round {round}");
+    }
+}
+
+/// The immediate checks the account took.
+async fn taken(db: &SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM immediate_checks")
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn check_now_costs_nothing_on_a_trip_that_is_due() {
+    let file = TempDb::new("presses");
+    let (app, db, ada) = ada_at(&file.url(), true).await;
+    // Adding the trip takes one check and makes it due; it stays due until
+    // its check is saved.
+    let trip = create(&app, &ada, madeira()).await;
+    let check = format!("{trip}/check");
+    let press = || send(&app, "POST", &check, &ada, Value::Null);
+    for _ in 0..12 {
+        assert_eq!(press().await.status(), StatusCode::ACCEPTED);
+    }
+    assert_eq!(taken(&db).await, 1);
+
+    let planned = "UPDATE trips SET next_check_at = unixepoch() + 21600";
+    sqlx::query(planned).execute(&db).await.unwrap();
+    let (one, two) = tokio::join!(press(), press());
+    assert_eq!(one.status(), StatusCode::ACCEPTED);
+    assert_eq!(two.status(), StatusCode::ACCEPTED);
+    assert_eq!(taken(&db).await, 2, "two presses at once, one check");
+}
+
+#[tokio::test]
+async fn check_now_while_the_check_is_being_saved_costs_nothing() {
+    let file = TempDb::new("save");
+    let (app, db, ada) = ada_at(&file.url(), true).await;
+    let trip = create(&app, &ada, madeira()).await;
+    let check = format!("{trip}/check");
+    let mut save = db::begin_write(&db).await.unwrap();
+    let saved = "UPDATE trips SET last_checked_at = unixepoch(),
+        next_check_at = unixepoch() + 21600";
+    sqlx::query(saved).execute(&mut *save).await.unwrap();
+    let finish = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        save.commit().await.unwrap();
+    };
+    let (pressed, ()) = tokio::join!(send(&app, "POST", &check, &ada, Value::Null), finish);
+    assert_eq!(pressed.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(body_json(pressed).await["code"], "checked_recently");
+    assert_eq!(taken(&db).await, 1, "only the new trip's");
+}
+
+#[tokio::test]
+async fn a_new_trip_of_an_account_removed_meanwhile_answers_401() {
+    let (app, db, ada) = ada(true).await;
+    // Gone once the trip was saved, before its immediate check is counted.
+    let gone = "CREATE TRIGGER gone BEFORE INSERT ON immediate_checks
+        BEGIN DELETE FROM users WHERE id = NEW.user_id; END";
+    sqlx::query(gone).execute(&db).await.unwrap();
+    let created = send(&app, "POST", "/api/trips", &ada, madeira()).await;
+    assert_eq!(created.status(), StatusCode::UNAUTHORIZED);
+}

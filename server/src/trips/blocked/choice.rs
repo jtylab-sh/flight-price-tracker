@@ -1,6 +1,6 @@
 //! The airlines an account never wants, as chosen and as stored.
 
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqliteExecutor};
 
 use crate::{
     airlines,
@@ -41,7 +41,7 @@ impl Choice {
     }
 }
 
-pub async fn load(db: &SqlitePool, user_id: i64) -> Result<Choice, sqlx::Error> {
+pub async fn load(db: impl SqliteExecutor<'_>, user_id: i64) -> Result<Choice, sqlx::Error> {
     let row = sqlx::query!(
         r#"SELECT blocked_airlines AS "airlines?", safety_lists AS "lists?"
         FROM users WHERE id = ?1"#,
@@ -57,24 +57,23 @@ pub async fn load(db: &SqlitePool, user_id: i64) -> Result<Choice, sqlx::Error> 
 }
 
 /// Saves the choice and, with `restart`, restarts the account's trips that
-/// are not over (the checker's `next_due` rule), in one transaction: how
-/// many restarted.
+/// are not over (the checker's `next_due` rule): how many restarted.
+/// `connection` is the transaction the stored choice was read in.
 pub async fn save(
-    db: &SqlitePool,
+    connection: &mut SqliteConnection,
     user_id: i64,
     choice: &Choice,
     restart: bool,
 ) -> Result<usize, sqlx::Error> {
     let airlines = (!choice.airlines.is_empty()).then(|| choice.airlines.join(","));
     let lists = safety_lists::joined(&choice.lists);
-    let mut transaction = db.begin().await?;
     sqlx::query!(
         "UPDATE users SET blocked_airlines = ?2, safety_lists = ?3 WHERE id = ?1",
         user_id,
         airlines,
         lists,
     )
-    .execute(&mut *transaction)
+    .execute(&mut *connection)
     .await?;
     let mut restarted = Vec::new();
     if restart {
@@ -86,13 +85,12 @@ pub async fn save(
             RETURNING id AS "id!""#,
             user_id,
         )
-        .fetch_all(&mut *transaction)
+        .fetch_all(&mut *connection)
         .await?;
     }
     for id in &restarted {
-        restart::start_over(&mut transaction, *id, true).await?;
+        restart::start_over(connection, *id, true).await?;
     }
-    transaction.commit().await?;
     Ok(restarted.len())
 }
 

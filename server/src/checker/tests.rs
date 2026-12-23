@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::LazyLock, time::Duration};
 
 use serde_json::json;
 use sqlx::SqlitePool;
@@ -15,6 +15,7 @@ use crate::{
 use sources::found;
 
 mod blocked;
+mod meanwhile;
 mod new_lows;
 mod panics;
 mod sources;
@@ -53,15 +54,22 @@ async fn scalar(db: &SqlitePool, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
 }
 
+/// `days` from the day the tests started: midnight may fall inside a test.
 fn day(days: i64) -> Date {
-    dates::add_days(dates::today(), days).unwrap()
+    static TODAY: LazyLock<Date> = LazyLock::new(dates::today);
+    dates::add_days(*TODAY, days).unwrap()
 }
 
 /// A checker on `provider`, and one trip from Malpensa to Madeira a month
 /// from now, due.
 async fn checker(provider: Box<dyn Provider>) -> (Checker, SqlitePool) {
+    checker_at("sqlite::memory:", provider).await
+}
+
+/// The same with the database at `url`.
+async fn checker_at(url: &str, provider: Box<dyn Provider>) -> (Checker, SqlitePool) {
     airports::init().unwrap();
-    let db = db::connect("sqlite::memory:").await.unwrap();
+    let db = db::connect(url).await.unwrap();
     sqlx::query("INSERT INTO users (username, password_hash, locale) VALUES ('ada', 'x', 'en')")
         .execute(&db)
         .await
@@ -123,28 +131,6 @@ async fn a_failed_check_keeps_the_old_prices_and_backs_off() {
     assert!(checker.step().await > Duration::from_secs(800));
 }
 
-#[tokio::test]
-async fn a_check_of_a_search_that_changed_meanwhile_is_dropped() {
-    let server = MockServer::start().await;
-    let (_, db) = checker(travelpayouts(&server.uri())).await;
-    let trip = save::next_due(&db).await.unwrap().unwrap();
-    sqlx::query("UPDATE trips SET search_revision = search_revision + 1")
-        .execute(&db)
-        .await
-        .unwrap();
-
-    let saved = save::quotes(&db, &trip, &found(&[]), &check_at(day(0), 0)).await;
-    assert_eq!(saved.unwrap(), None);
-    assert_eq!(
-        scalar(
-            &db,
-            "SELECT COUNT(*) FROM trips WHERE last_checked_at IS NULL"
-        )
-        .await,
-        1
-    );
-}
-
 /// A Travelpayouts quote from Malpensa, leaving and back `out` and `back`
 /// days from today, kept 48 hours.
 fn quote(out: i64, back: i64, price: i64, observed_at: i64) -> Quote {
@@ -163,7 +149,7 @@ pub fn check_at(today: Date, now: i64) -> save::Check {
         keep: 3,
         today,
         now,
-        next_check_at: 0,
+        default_interval_minutes: 0,
         alerts: true,
     }
 }

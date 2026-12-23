@@ -25,6 +25,7 @@ use super::{
 use crate::{
     auth::current_user::CurrentUser,
     dates,
+    db::begin_write,
     error::{AppError, Problem, Refusal, SessionProblems},
     http::{Id, etag},
     money::Currency,
@@ -88,7 +89,9 @@ pub struct ServerInfo {
 }
 
 /// Checks the trip as soon as the checker is free, instead of at its next
-/// check. It takes one of the account's immediate checks of this hour.
+/// check. It takes one of the account's immediate checks of this hour, or
+/// none when the trip is due already (waiting for the checker, or being
+/// checked).
 #[utoipa::path(
     post,
     path = "/api/trips/{id}/check",
@@ -109,16 +112,19 @@ pub async fn check_now(
     CurrentUser(user): CurrentUser,
     Id(id): Id,
 ) -> Result<(StatusCode, Json<TripDetail>), AppError> {
-    let trip = stored(&state.db, user.id, id).await?;
+    let mut transaction = begin_write(&state.db).await?;
+    let trip = stored(&mut *transaction, user.id, id).await?;
     refuse(&state, &trip)?;
-    if let Err(retry_after) = immediate::take_immediate_check(&state.db, user.id).await? {
-        let reason = Refusal::HourlyChecksUsed;
-        return Err(AppError::TooSoon {
-            reason,
+    // One that is due already is waiting for the checker, or being checked.
+    if trip.next_check_at > dates::now() {
+        let taken = immediate::take_immediate_check(&mut transaction, user.id).await?;
+        taken.map_err(|retry_after| AppError::TooSoon {
+            reason: Refusal::HourlyChecksUsed,
             retry_after,
-        });
+        })?;
+        immediate::check_soon(&mut transaction, user.id, id).await?;
     }
-    immediate::check_soon(&state.db, user.id, id).await?;
+    transaction.commit().await?;
     state.checker.notify_one();
     Ok((
         StatusCode::ACCEPTED,

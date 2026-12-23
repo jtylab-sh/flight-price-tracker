@@ -4,7 +4,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::Response,
 };
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool};
 use tracing::info;
 
 use super::{
@@ -102,7 +102,9 @@ pub async fn create(
 ) -> Result<(StatusCode, Json<TripDetail>), AppError> {
     let trip = validate::check(trip, state.trips.default_currency, None, dates::today())?;
     state.trips.refuse_unpriced(trip.search.trip_type, None)?;
-    let interval = interval(&state, &trip);
+    let interval = trip
+        .check_interval_minutes
+        .unwrap_or(state.trips.default_interval_minutes);
     let id = store::insert(&state.db, user.id, &trip, interval)
         .await?
         .ok_or(AppError::Conflict(Refusal::TooManyTrips))?;
@@ -139,25 +141,22 @@ pub async fn update(
     Id(id): Id,
     JsonBody(changes): JsonBody<TripChanges>,
 ) -> Result<Json<TripDetail>, AppError> {
-    let row = stored(&state.db, user.id, id).await?;
-    let over = row.is_over();
-    let current = row.into_trip(None, false);
-    let search = current.search();
-    let changed = changes.apply(&current);
-    let trip = validate::check(
-        changed,
-        state.trips.default_currency,
-        Some(&search),
-        dates::today(),
-    )?;
-    let was = Some(current.trip_type);
-    state.trips.refuse_unpriced(trip.search.trip_type, was)?;
-    if over && current.paused && !trip.paused && !trip.new_search {
-        return Err(AppError::Conflict(Refusal::TripOver));
-    }
-    if !store::update(&state.db, user.id, id, &trip, interval(&state, &trip)).await? {
-        return Err(AppError::NotFound);
-    }
+    let settings = &state.trips;
+    let change = |row: StoredTrip| {
+        let over = row.is_over();
+        let current = row.into_trip(None, false);
+        let search = current.search();
+        let changed = changes.apply(&current);
+        let currency = settings.default_currency;
+        let trip = validate::check(changed, currency, Some(&search), dates::today())?;
+        settings.refuse_unpriced(trip.search.trip_type, Some(current.trip_type))?;
+        if over && current.paused && !trip.paused && !trip.new_search {
+            return Err(AppError::Conflict(Refusal::TripOver));
+        }
+        Ok(trip)
+    };
+    let default_interval = settings.default_interval_minutes;
+    let trip = store::update(&state.db, user.id, id, default_interval, change).await?;
     check_new_search(&state, user.id, id, &trip).await?;
     Ok(Json(detail(&state, user.id, id).await?))
 }
@@ -188,11 +187,6 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn interval(state: &AppState, trip: &ValidTrip) -> u32 {
-    trip.check_interval_minutes
-        .unwrap_or(state.trips.default_interval_minutes)
-}
-
 /// Checks a new search right away if the user has an immediate check left
 /// this hour; otherwise it waits for its schedule. Then wakes the checker,
 /// since any change may bring the trip's next check closer.
@@ -203,8 +197,9 @@ async fn check_new_search(
     trip: &ValidTrip,
 ) -> Result<(), AppError> {
     let priced = state.trips.prices(trip.search.trip_type);
-    if trip.new_search && may_check_now(state, user_id, priced).await? {
-        immediate::check_soon(&state.db, user_id, id).await?;
+    let mut connection = state.db.acquire().await?;
+    if trip.new_search && may_check_now(&mut connection, user_id, priced).await? {
+        immediate::check_soon(&mut connection, user_id, id).await?;
     }
     state.checker.notify_one();
     Ok(())
@@ -212,17 +207,26 @@ async fn check_new_search(
 
 /// Takes one of the user's immediate checks, if one is left. Without a
 /// price source for the trip nothing is spent: it is due once one is.
-async fn may_check_now(state: &AppState, user_id: i64, priced: bool) -> Result<bool, AppError> {
+async fn may_check_now(
+    connection: &mut SqliteConnection,
+    user_id: i64,
+    priced: bool,
+) -> Result<bool, AppError> {
     if !priced {
         return Ok(true);
     }
-    Ok(immediate::take_immediate_check(&state.db, user_id)
-        .await?
+    Ok(immediate::take_immediate_check(connection, user_id)
+        .await
+        .map_err(AppError::of_account)?
         .is_ok())
 }
 
 /// The user's trip, or 404: another user's trip does not exist for them.
-pub async fn stored(db: &SqlitePool, user_id: i64, id: i64) -> Result<StoredTrip, AppError> {
+pub async fn stored(
+    db: impl SqliteExecutor<'_>,
+    user_id: i64,
+    id: i64,
+) -> Result<StoredTrip, AppError> {
     store::trips(db, user_id, Some(id))
         .await?
         .pop()

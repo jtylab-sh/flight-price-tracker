@@ -1,3 +1,4 @@
+mod at_once;
 mod filters;
 mod limits;
 mod notify;
@@ -26,8 +27,13 @@ use crate::{
 
 /// The app, with or without a price source, and Ada signed in.
 async fn ada(price_source: bool) -> (Router, SqlitePool, String) {
+    ada_at("sqlite::memory:", price_source).await
+}
+
+/// The same with the database at `url`.
+async fn ada_at(url: &str, price_source: bool) -> (Router, SqlitePool, String) {
     airports::init().unwrap();
-    let db = db::connect("sqlite::memory:").await.unwrap();
+    let db = db::connect(url).await.unwrap();
     let settings = TripSettings {
         price_source,
         open_jaw_source: price_source,

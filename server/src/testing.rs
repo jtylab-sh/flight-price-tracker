@@ -1,5 +1,11 @@
 //! Helpers for tests that go through the HTTP app or send alerts.
 
+use std::{
+    cell::RefCell,
+    io,
+    sync::{Arc, Mutex, Once},
+};
+
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -9,6 +15,7 @@ use axum::{
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use tower::ServiceExt;
+use tracing_subscriber::EnvFilter;
 use url::Url;
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers};
 
@@ -52,6 +59,80 @@ pub async fn signed_in(app: &Router, db: &SqlitePool, username: &str) -> String 
     let credentials = json!({ "username": username, "password": PASSWORD });
     let response = send(app, "POST", "/api/auth/login", "", credentials).await;
     session_cookie(&response)
+}
+
+/// A database file, for tests that need what an in-memory one does not have
+/// (a reopen, connections that lock each other as on a server). Removed with
+/// its -wal and -shm when the test ends, passed or failed.
+pub struct TempDb(pub String);
+
+impl TempDb {
+    /// `name` keeps the files of tests that run together apart.
+    pub fn new(name: &str) -> Self {
+        let file = format!("fpt-{name}-{}.db", std::process::id());
+        Self(std::env::temp_dir().join(file).display().to_string())
+    }
+
+    pub fn url(&self) -> String {
+        format!("sqlite://{}", self.0)
+    }
+}
+
+impl Drop for TempDb {
+    fn drop(&mut self) {
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", self.0));
+        }
+    }
+}
+
+/// Everything the server logs on the capturing test's thread.
+#[derive(Clone, Default)]
+pub struct Log(Arc<Mutex<Vec<u8>>>);
+
+thread_local! {
+    static CAPTURE: RefCell<Option<Log>> = const { RefCell::new(None) };
+}
+
+/// Writes into this thread's `Log`, if it captures; elsewhere nowhere.
+struct ThreadLog;
+
+impl io::Write for ThreadLog {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        CAPTURE.with_borrow(|log| {
+            if let Some(log) = log {
+                log.0.lock().unwrap().extend_from_slice(bytes);
+            }
+        });
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Log {
+    /// Captures this thread's log lines. A global subscriber, because a
+    /// scoped one misses lines that tests on other threads met first.
+    pub fn capture() -> Self {
+        static GLOBAL: Once = Once::new();
+        GLOBAL.call_once(|| {
+            let subscriber = tracing_subscriber::fmt()
+                .with_env_filter(EnvFilter::new("fpt=trace"))
+                .with_ansi(false)
+                .with_writer(|| ThreadLog)
+                .finish();
+            tracing::subscriber::set_global_default(subscriber).unwrap();
+        });
+        let log = Self::default();
+        CAPTURE.set(Some(log.clone()));
+        log
+    }
+
+    pub fn text(&self) -> String {
+        String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
+    }
 }
 
 /// A notification URL that must never show up in an answer or a log.

@@ -9,6 +9,8 @@ use serde::Serialize;
 use utoipa::{IntoResponses, ToSchema};
 
 mod codes;
+#[cfg(test)]
+mod tests;
 
 pub use codes::{Field, Refusal, Rule, Violation};
 
@@ -129,6 +131,16 @@ pub enum WriteProblems {
 }
 
 impl AppError {
+    /// For saving a row whose only reference is to the request's account:
+    /// without it, the admin removed the account during the request, and its
+    /// session with it.
+    pub fn of_account(error: sqlx::Error) -> Self {
+        match &error {
+            sqlx::Error::Database(cause) if cause.is_foreign_key_violation() => Self::Unauthorized,
+            _ => Self::Database(error),
+        }
+    }
+
     fn status(&self) -> StatusCode {
         match self {
             Self::NotFound => StatusCode::NOT_FOUND,

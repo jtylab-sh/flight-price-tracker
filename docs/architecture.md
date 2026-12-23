@@ -37,7 +37,10 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   account). Every table of an account's things has `user_id` with
   `ON DELETE CASCADE`, so removing an account (`auth/users.rs`) takes all of
   it, sessions included, in one statement that also refuses the last admin;
-  ids are `AUTOINCREMENT`, never given again. Usernames are ASCII letters,
+  ids are `AUTOINCREMENT`, never given again. A sign-in or a change
+  that misses its account's row, because the admin removed the account
+  meanwhile, answers 401 (`AppError::of_account`); any other database error
+  is a logged 500. Usernames are ASCII letters,
   digits, dots, underscores and hyphens, starting and ending with a letter
   or digit, unique without regard to case (`COLLATE NOCASE`), so no two
   look alike. The throttle keeps one count per
@@ -73,12 +76,15 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   counting against anyone: only a signature checked against one of the
   account's passkeys counts.
 - **Trips** (`trips/`): the trips API, its validation and queries. Every
-  query takes the user id, and another user's trip answers 404. Reads send a
-  weak ETag (`http/etag.rs`) and answer `304` to `If-None-Match`.
+  query takes the user id, and another user's trip answers 404. An edit reads
+  the trip and saves it in one transaction, so two edits of different fields
+  at the same moment are both kept. Reads send a weak ETag (`http/etag.rs`)
+  and answer `304` to `If-None-Match`.
 - **Price sources** (`providers/`): see below.
 - **Limits** (`trips/`): at most 50 trips per account, a new search must
   start within 365 days, and 10 immediate checks (Check now, a new trip, a
-  changed search) per account and hour, counted in `immediate_checks`. These
+  changed search) per account and hour, counted in `immediate_checks`. Check
+  now on a trip that is due already, or being checked, takes none. These
   bound the calls one account can cause. `GET /api/server` returns them with
   the validation limits, so the web app never hard-codes them.
 - **Price checker** (`checker/`): see below.
@@ -368,7 +374,9 @@ trip compares its own filters.
   changes (its own list or a safety list turned on or off; blocking an
   airline a list already leaves out changes nothing), every trip
   of the account that is not over restarts, in one transaction, with the reset of a
-  new search (`store::start_over`). Unpaused trips are due at once through
+  new search (`store::start_over`). The stored choice is read in it too, so
+  the list and the safety lists changed at the same moment are both kept.
+  Unpaused trips are due at once through
   the checker's schedule; the account's immediate checks ("Check now") are
   not spent. It is quiet: `trips.quiet_restart` is set on trips that had a
   price, and the first price after it records no alert (later lows do). The
@@ -464,7 +472,9 @@ source sees one caller; requests never check prices themselves.
 - **Changes during a check**: each trip has a search revision, bumped when its
   airports, dates, stay, currency or filters change, or its owner's blocked
   airlines do. A check whose trip changed or was
-  deleted meanwhile is not saved.
+  deleted meanwhile is not saved. Trip ids are never given again
+  (`AUTOINCREMENT`), so a check cannot save into a newer trip. An interval
+  changed meanwhile already plans the next check.
 - **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
   cut short is not saved and runs again at the next start.
 - **Time**: trip dates are calendar dates without a time zone; the checker

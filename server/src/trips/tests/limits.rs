@@ -67,10 +67,14 @@ async fn immediate_checks_are_limited_per_account_and_hour() {
     // Adding the trip takes the first of ten.
     let trip = create(&app, &ada, madeira()).await;
     let check = format!("{trip}/check");
+    // As if checked meanwhile: a trip that is due costs nothing.
+    let in_six_hours = "UPDATE trips SET next_check_at = unixepoch() + 21600";
     for _ in 1..10 {
+        sqlx::query(in_six_hours).execute(&db).await.unwrap();
         let queued = send(&app, "POST", &check, &ada, Value::Null).await;
         assert_eq!(queued.status(), StatusCode::ACCEPTED);
     }
+    sqlx::query(in_six_hours).execute(&db).await.unwrap();
     let used = send(&app, "POST", &check, &ada, Value::Null).await;
     let retry_after = used.headers()[header::RETRY_AFTER].to_str().unwrap();
     let retry_after: u32 = retry_after.parse().unwrap();
@@ -81,8 +85,6 @@ async fn immediate_checks_are_limited_per_account_and_hour() {
     );
 
     // A new search beyond them is saved, and waits for its schedule.
-    let in_six_hours = "UPDATE trips SET next_check_at = unixepoch() + 21600";
-    sqlx::query(in_six_hours).execute(&db).await.unwrap();
     let shorter = send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": 6 })).await;
     assert_eq!(body_json(shorter).await["trip"]["status"], "pending");
     let wait: i64 = sqlx::query_scalar("SELECT next_check_at - unixepoch() FROM trips")

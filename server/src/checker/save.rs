@@ -5,9 +5,10 @@ use sqlx::{SqliteConnection, SqlitePool};
 use time::Date;
 
 pub use super::due::{DueTrip, next_due};
-use super::{options, sources};
+use super::{options, schedule, sources};
 use crate::{
     alerts::{self, AlertKind},
+    db::begin_write,
     providers::{CheckFailure, Checked},
 };
 
@@ -20,7 +21,8 @@ pub struct Check {
     pub keep: u16,
     pub today: Date,
     pub now: i64,
-    pub next_check_at: i64,
+    /// For a trip without an interval of its own.
+    pub default_interval_minutes: u32,
     /// Whether a new lowest price records an alert: false without Apprise.
     pub alerts: bool,
 }
@@ -54,10 +56,12 @@ pub async fn quotes(
         keep,
         today,
         now,
-        next_check_at,
+        default_interval_minutes,
         alerts: record_alerts,
     } = check;
-    let mut transaction = db.begin().await?;
+    let mut transaction = begin_write(db).await?;
+    let interval = interval(&mut transaction, trip.id, default_interval_minutes).await?;
+    let next_check_at = schedule::after_success(now, interval, schedule::random());
     let before = sqlx::query!(
         r#"UPDATE trips
         SET last_checked_at = ?3, last_error = NULL, failures = 0, next_check_at = ?4
@@ -98,17 +102,20 @@ pub async fn quotes(
     }))
 }
 
-/// Records a failed check and what each source did. The trip's options
-/// stay: they are the last prices known.
+/// Records a failed check and what each source did; the next try backs off.
+/// The trip's options stay: they are the last prices known.
 pub async fn failure(
     db: &SqlitePool,
     trip: &DueTrip,
     checked: &Checked,
     failure: CheckFailure,
-    times: (i64, i64),
+    now: i64,
+    default_interval_minutes: u32,
 ) -> Result<(), sqlx::Error> {
-    let (now, next_check_at) = times;
-    let mut transaction = db.begin().await?;
+    let mut transaction = begin_write(db).await?;
+    let interval = interval(&mut transaction, trip.id, default_interval_minutes).await?;
+    let failures = trip.failures.saturating_add(1);
+    let next_check_at = schedule::after_failure(now, failures, interval, schedule::random());
     sources::record(&mut transaction, trip, checked, now).await?;
     sqlx::query!(
         "UPDATE trips SET last_checked_at = ?3, last_error = ?4, failures = failures + 1,
@@ -123,6 +130,22 @@ pub async fn failure(
     .execute(&mut *transaction)
     .await?;
     transaction.commit().await
+}
+
+/// The trip's check interval as it is now, not as it was when the check
+/// began: its owner may have changed it meanwhile.
+async fn interval(
+    connection: &mut SqliteConnection,
+    trip_id: i64,
+    default_minutes: u32,
+) -> Result<u32, sqlx::Error> {
+    let own = sqlx::query_scalar!(
+        r#"SELECT check_interval_minutes AS "minutes?: u32" FROM trips WHERE id = ?1"#,
+        trip_id,
+    )
+    .fetch_optional(connection)
+    .await?;
+    Ok(own.flatten().unwrap_or(default_minutes))
 }
 
 /// One point per check, only the newest kept; the lowest price follows, and

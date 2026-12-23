@@ -1,8 +1,11 @@
 use std::{str::FromStr, time::Duration};
 
 use sqlx::{
+    Sqlite, Transaction,
     migrate::MigrateError,
-    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqliteSynchronous},
+    sqlite::{
+        SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteSynchronous,
+    },
 };
 
 use crate::{error::BoxError, safety_lists};
@@ -19,7 +22,13 @@ pub async fn connect(url: &str) -> Result<SqlitePool, BoxError> {
         .foreign_keys(true)
         .busy_timeout(Duration::from_secs(5));
     let file = options.get_filename().display().to_string();
-    let pool = SqlitePool::connect_with(options).await?;
+    let mut pool = SqlitePoolOptions::new();
+    if url == "sqlite::memory:" {
+        // For tests. Several connections would share a cache, whose locks
+        // fail instead of waiting.
+        pool = pool.max_connections(1);
+    }
+    let pool = pool.connect_with(options).await?;
     match sqlx::migrate!().run(&pool).await {
         Err(MigrateError::VersionMissing(_) | MigrateError::VersionMismatch(_)) => {
             return Err(format!(
@@ -35,9 +44,16 @@ pub async fn connect(url: &str) -> Result<SqlitePool, BoxError> {
     Ok(pool)
 }
 
+/// A transaction for writing what depends on what it reads: it takes the
+/// write lock at its start, so nobody changes a row between the two.
+pub async fn begin_write(db: &SqlitePool) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
+    db.begin_with("BEGIN IMMEDIATE").await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::TempDb;
 
     async fn edit(url: &str, sql: &'static str) {
         let db = SqlitePool::connect(url).await.unwrap();
@@ -45,23 +61,10 @@ mod tests {
         db.close().await;
     }
 
-    /// A database file removed with its -wal and -shm when the test ends,
-    /// passed or failed.
-    struct TempDb(String);
-
-    impl Drop for TempDb {
-        fn drop(&mut self) {
-            for suffix in ["", "-wal", "-shm"] {
-                let _ = std::fs::remove_file(format!("{}{suffix}", self.0));
-            }
-        }
-    }
-
     #[tokio::test]
     async fn a_database_from_another_schema_is_refused_and_kept() {
-        let path = std::env::temp_dir().join(format!("fpt-db-{}.db", std::process::id()));
-        let file = TempDb(path.display().to_string());
-        let url = format!("sqlite://{}", file.0);
+        let file = TempDb::new("schema");
+        let url = file.url();
         connect(&url).await.unwrap().close().await;
         // The schema edited in place, then a database from 0.3.0 or older.
         for sql in [
@@ -72,7 +75,7 @@ mod tests {
             let error = connect(&url).await.unwrap_err().to_string();
             assert!(error.contains(&file.0), "{error}");
             assert!(error.contains("scripts/seed.ts"), "{error}");
-            assert!(path.exists());
+            assert!(std::fs::exists(&file.0).unwrap());
         }
     }
 }

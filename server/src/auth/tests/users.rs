@@ -1,13 +1,17 @@
-use axum::http::StatusCode;
+use std::convert::Infallible;
+
+use axum::{body::Body, http::StatusCode};
+use futures_util::stream;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, SqlitePool};
+use tower::ServiceExt;
 
-use super::with_admin;
+use super::{log_in, with_admin};
 use crate::{
     airports,
     auth::{password, user},
     dates,
-    testing::{PASSWORD, body_json, send, session_cookie, signed_in},
+    testing::{PASSWORD, body_json, request, send, session_cookie, signed_in},
 };
 
 /// The tables with a `user_id` column: everything that belongs to an account.
@@ -104,6 +108,30 @@ async fn removing_an_account_takes_everything_of_it_and_nothing_else() {
     assert_eq!(accounts.as_array().unwrap().len(), 1);
     assert_eq!(accounts[0]["username"], "Ada");
     assert_eq!(accounts[0]["isAdmin"], true);
+}
+
+#[tokio::test]
+async fn an_account_removed_during_its_request_is_signed_out() {
+    let (app, db, _) = with_admin(None).await;
+    let bob = signed_in(&app, &db, "bob").await;
+    // Signing in: gone once his password was checked, before the session.
+    let gone = "CREATE TRIGGER gone BEFORE INSERT ON sessions
+        BEGIN DELETE FROM users WHERE id = NEW.user_id; END";
+    sqlx::query(gone).execute(&db).await.unwrap();
+    let login = log_in(&app, "bob", PASSWORD).await;
+    assert_eq!(login.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(body_json(login).await["detail"], "sign in first");
+
+    // Changing his language: gone between the check of his session and the
+    // end of the body.
+    let body = stream::once(async move {
+        let gone = "DELETE FROM users WHERE username = 'bob'";
+        sqlx::query(gone).execute(&db).await.unwrap();
+        Ok::<_, Infallible>(json!({ "locale": "it" }).to_string())
+    });
+    let change = request("PATCH", "/api/me", &bob).body(Body::from_stream(body));
+    let answer = app.oneshot(change.unwrap()).await.unwrap();
+    assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]

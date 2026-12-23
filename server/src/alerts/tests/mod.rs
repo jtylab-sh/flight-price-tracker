@@ -3,12 +3,7 @@ mod digest_api;
 mod messages;
 mod money;
 
-use std::{
-    cell::RefCell,
-    io,
-    path::Path,
-    sync::{Arc, Mutex, Once},
-};
+use std::path::Path;
 
 use axum::{
     Router,
@@ -17,7 +12,6 @@ use axum::{
 };
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
-use tracing_subscriber::EnvFilter;
 use wiremock::MockServer;
 
 use super::{deliver, urls};
@@ -25,7 +19,7 @@ use crate::{
     db,
     http::app,
     state::AppState,
-    testing::{SECRET_URL, apprise, body_json, notifier, send, signed_in},
+    testing::{Log, SECRET_URL, apprise, body_json, notifier, send, signed_in},
 };
 
 /// The part of `SECRET_URL` that is the secret.
@@ -153,55 +147,6 @@ async fn new_urls_or_a_delivered_test_clear_the_last_failure() {
         assert_eq!(read["maskedUrls"], json!([urls::mask(SECRET_URL)]));
     }
     assert_eq!(apprise.received_requests().await.unwrap().len(), 1);
-}
-
-/// Everything the server logs on the capturing test's thread.
-#[derive(Clone, Default)]
-struct Log(Arc<Mutex<Vec<u8>>>);
-
-thread_local! {
-    static CAPTURE: RefCell<Option<Log>> = const { RefCell::new(None) };
-}
-
-/// Writes into this thread's `Log`, if it captures; elsewhere nowhere.
-struct ThreadLog;
-
-impl io::Write for ThreadLog {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        CAPTURE.with_borrow(|log| {
-            if let Some(log) = log {
-                log.0.lock().unwrap().extend_from_slice(bytes);
-            }
-        });
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl Log {
-    /// Captures this thread's log lines. A global subscriber, because a
-    /// scoped one misses lines that tests on other threads met first.
-    fn capture() -> Self {
-        static GLOBAL: Once = Once::new();
-        GLOBAL.call_once(|| {
-            let subscriber = tracing_subscriber::fmt()
-                .with_env_filter(EnvFilter::new("fpt=trace"))
-                .with_ansi(false)
-                .with_writer(|| ThreadLog)
-                .finish();
-            tracing::subscriber::set_global_default(subscriber).unwrap();
-        });
-        let log = Self::default();
-        CAPTURE.set(Some(log.clone()));
-        log
-    }
-
-    fn text(&self) -> String {
-        String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
-    }
 }
 
 /// A trip and a first price alert for it, due now.

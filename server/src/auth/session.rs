@@ -30,7 +30,8 @@ pub async fn create(connection: &mut SqliteConnection, user_id: i64) -> Result<S
         IDLE_TIMEOUT_SECS,
     )
     .execute(&mut *connection)
-    .await?;
+    .await
+    .map_err(AppError::of_account)?;
     Ok(token)
 }
 

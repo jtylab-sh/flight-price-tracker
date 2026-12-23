@@ -105,6 +105,16 @@ test.use({ expected: [/^429 POST \/api\/trips\/\d+\/check$/] });
 test("add a trip, typed key by key, use its page, delete it", async ({
   page,
 }) => {
+  // The last answer to arrive: the form has to wait for it, or it starts
+  // without its Notifications group, which `useEverything` looks for.
+  await page.route(
+    "**/api/me/notifications",
+    async (route) => {
+      await page.waitForTimeout(1000);
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.goto("/trips/new");
   await arrive(page, "/trips/new", form.addTitle);
   await leaveFrom(page);
