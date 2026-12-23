@@ -363,11 +363,12 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   trip is filled in, then the same person signs in, and then someone else;
   a save answered after the session ended;
   signing out and in as someone else in a second tab during a slow save, and
-  a change of account that no tab tells about; signing out while a save and a
-  part of Settings are late; the same and the next person after a sign-out whose
-  answer got lost, and going back to the last one's pages, in the app and past
-  another site; that the browser keeps no answer. Not covered: a tab that the
-  browser restores when it starts.
+  while the first tab still loads, and a change of account that no tab tells
+  about; signing out while a save and a part of Settings are late; the same
+  and the next person after a sign-out whose answer got lost, and going back
+  to the last one's pages, in the app and past another site; that the browser
+  keeps no answer. Not covered: a tab that the browser restores when it
+  starts, and Back to a page it kept whole in memory (below).
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose
@@ -412,7 +413,16 @@ Not covered:
   seconds after which the app gives up on a server that does not answer;
 - what a page looks like or says, beyond its heading. The
   [screenshots](#screenshots) are for that;
-- Safari, and a real phone: the phone size is a small window with touch.
+- Safari, and a real phone: the phone size is a small window with touch;
+- Back to a page that the browser kept whole in memory (its back/forward
+  cache): Playwright starts both browsers without it. By hand, in a browser
+  as people use it: open a trip, type another site's address in the same
+  tab, have an admin remove the account from another browser, and go Back.
+  Sign-in must take the trip's place at once. With the session still there,
+  a half filled form must come back as it was. A script can do it with the
+  full Chromium (`channel: "chromium"`) and `ignoreDefaultArgs:
+  ["--disable-back-forward-cache"]`; the headless shell that CI installs
+  keeps no page.
 
 The walks type a few keys, pause, then type more, because that is when
 lists change while they are open: whole values pasted at once (Playwright's

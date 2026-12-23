@@ -41,8 +41,17 @@ export function setSignedIn(user: User): void {
 /** What another tab's news means for this one, which `go` can move. */
 function hear(user: User | null, go: (to: string) => void): void {
   const status = session();
-  // Still loading: its answer will say.
-  if (!status) return;
+  // Still loading: what it has read by now may be the last person's, so the
+  // news waits for the answer of who is signed in, and counts then.
+  if (!status) {
+    queryClient.query(authStatusQuery).then(
+      () => {
+        hear(user, go);
+      },
+      () => undefined,
+    );
+    return;
+  }
   const mine = status.user;
   if (mine && mine.id !== user?.id) startOver(`/sign-in${ELSEWHERE}`);
   else if (user) {
@@ -76,6 +85,11 @@ export function watchSession(go: (to: string) => void): void {
   tabs.onmessage = ({ data }: MessageEvent<User | null>) => {
     hear(data, go);
   };
+  // Back to a page the browser kept whole: it missed what happened meanwhile.
+  // Its reads are refused when the session is not its own any more.
+  window.addEventListener("pageshow", ({ persisted }) => {
+    if (persisted) void queryClient.invalidateQueries();
+  });
   api.use({
     onRequest({ request }) {
       const user = session()?.user;

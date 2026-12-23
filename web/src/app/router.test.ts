@@ -8,6 +8,7 @@ vi.mock("react-router", async (importOriginal) => ({
   createBrowserRouter: (routes: RouteObject[]) => ({ routes }),
 }));
 vi.stubGlobal("history", { state: {} });
+vi.stubGlobal("window", new EventTarget());
 const { router } = await import("./router");
 
 /** The full path of every route that shows a page or redirects. */

@@ -162,6 +162,31 @@ test("another account signs in in another tab", async ({ page, admin }) => {
   await navigate(page, en, "settings");
 });
 
+test("the next person signs in while another tab loads", async ({
+  page,
+  admin,
+}) => {
+  const other = await admin.guest(page);
+  await admin.guest(page);
+  await addTrip(page, "Not for others");
+  const tab = await page.context().newPage();
+  await tab.goto("/settings");
+
+  // The trips come before the answer of who is signed in.
+  const status = await hold(page, "**/api/auth/status");
+  const read = page.waitForResponse("**/api/trips");
+  await page.goto("/trips", { waitUntil: "commit" });
+  await status.asked;
+  await (await read).finished();
+  await signOut(tab);
+  await signIn(tab, other);
+  await arrive(tab, "/trips", en.trips.title);
+  status.release();
+  await says(page, other).waitFor();
+  await page.getByRole("link", { name: en.errors.backToTrips }).click();
+  await page.getByText(en.trips.emptyTitle).waitFor();
+});
+
 test("signing out while a save and a part of Settings are late", async ({
   page,
   admin,
