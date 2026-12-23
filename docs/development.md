@@ -337,12 +337,12 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
 - `pages.walk.ts`: every signed-in page in Italian, a page that does not
   exist and a trip that does not exist; then the app opened at `/`, which
   must ask for the trips before the server has said who it is.
-- `sign-in.walk.ts`: signed out, sign-in typed in, sign out, and the app
-  opened at `/` again, which must ask for no trips.
+- `sign-in.walk.ts`: signed out, sign-in typed in, sign out.
 - `release.walk.ts`: a tab left open across a release: a page whose code is
   gone from the server, pointed at while a name is typed in Add trip, then
   opened with one full load; a page whose code stays missing, which shows the
-  error page after one full load, and its Reload.
+  error page after one full load, and its Reload; a save on a slow line, which
+  must arrive before the full load.
 
 On Add trip, Edit trip, Explore and Settings the walk calls
 `useEverything` (`hands.ts`). It types into every field in sight, ticks a

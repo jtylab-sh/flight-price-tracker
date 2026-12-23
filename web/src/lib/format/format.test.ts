@@ -150,11 +150,43 @@ describe("kept formatters", () => {
     expect(made).toHaveBeenCalledTimes(2);
   });
 
-  it("follows a device that changes time zone", () => {
-    // Trip days are local midnights: the old zone would name the day before.
-    process.env.TZ = "Europe/Rome";
-    expect(formatDate("en", new Date(2027, 0, 28))).toBe("Jan 28, 2027");
-    process.env.TZ = "Asia/Tokyo";
-    expect(formatDate("en", new Date(2027, 0, 28))).toBe("Jan 28, 2027");
+  it("follows a device that changes time zone", async () => {
+    // Some of these agree with another in winter or in summer only.
+    const zones =
+      "Africa/Tunis Europe/Rome Europe/London Africa/Lagos Atlantic/Reykjavik Asia/Tokyo Australia/Brisbane Australia/Sydney America/New_York";
+    const options: Intl.DateTimeFormatOptions[] = [
+      { dateStyle: "medium", timeStyle: "short" },
+      // A day of the server's, the same everywhere.
+      { dateStyle: "medium", timeZone: "UTC" },
+    ];
+    for (const from of zones.split(" "))
+      for (const to of zones.split(" ")) {
+        // As when the app is opened in one zone and the device then moves.
+        vi.resetModules();
+        const format = await import(".");
+        const texts = () =>
+          [0, 6].flatMap((month) => {
+            // Trip days are local midnights.
+            const [start, end] = [
+              new Date(2027, month, 1),
+              new Date(2027, month + 1, 1),
+            ];
+            return options.map((one) => {
+              const fresh = new Intl.DateTimeFormat("en", one);
+              return [
+                [fresh.format(start), fresh.formatRange(start, end)],
+                [
+                  format.formatDate("en", start, one),
+                  format.formatDateRange("en", start, end, one),
+                ],
+              ];
+            });
+          });
+        process.env.TZ = from;
+        texts();
+        process.env.TZ = to;
+        for (const [fresh, kept] of texts())
+          expect(kept, `${from} to ${to}`).toEqual(fresh);
+      }
   });
 });

@@ -1,5 +1,5 @@
 import { arrive, typeSlowly } from "./hands.ts";
-import { en, expect, it, test } from "./watch.ts";
+import { en, it, test } from "./watch.ts";
 
 // Its own session: signing out ends only this one.
 test.use({
@@ -26,13 +26,4 @@ test("sign in and out", async ({ page }) => {
   const signOut = new RegExp(`^(${en.auth.signOut}|${it.auth.signOut})$`);
   await page.getByRole("button", { name: signOut }).click();
   await page.waitForURL("**/sign-in");
-
-  // Nobody is signed in any more, so opening the app asks for no trips.
-  const asked: string[] = [];
-  page.on("request", (request) => asked.push(new URL(request.url()).pathname));
-  await page.goto("/");
-  await page.waitForURL("**/sign-in");
-  await page.locator("input[type=password]").waitFor();
-  expect(asked).toContain("/api/auth/status");
-  expect(asked).not.toContain("/api/trips");
 });

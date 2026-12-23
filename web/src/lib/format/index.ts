@@ -7,20 +7,35 @@ const made = new Map<string, unknown>();
 
 /**
  * The formatter for a locale and options, made once: making one costs far
- * more than using it. A date formatter stays in the time zone it was made in,
- * so a device that changes zone gets new ones.
+ * more than using it.
  */
 function kept<Options, Formatter>(
   Kind: new (locale: string, options: Options) => Formatter,
   locale: string,
   options: Options,
 ): Formatter {
-  const zone = new Date().getTimezoneOffset();
-  const key = [Kind.name, locale, zone, JSON.stringify(options)].join();
-  const formatter = (made.get(key) as Formatter) ?? new Kind(locale, options);
+  const key = [Kind.name, locale, JSON.stringify(options)].join();
+  const known = made.get(key) as Formatter | undefined;
+  if (known) return known;
+  const formatter = new Kind(locale, options);
   made.set(key, formatter);
   return formatter;
 }
+
+/**
+ * A kept date formatter. Left to itself it would stay in the time zone the
+ * device was in when it was made, so it is always given one: without one in
+ * the options, UTC, which then reads the device's clock (`clock`).
+ */
+const dateFormat = (locale: string, options: Intl.DateTimeFormatOptions) =>
+  kept(Intl.DateTimeFormat, locale, {
+    ...options,
+    timeZone: options.timeZone ?? "UTC",
+  });
+
+/** The instant, or when UTC shows what the device's clock showed at it. */
+const clock = (date: Date, { timeZone }: Intl.DateTimeFormatOptions) =>
+  date.getTime() - (timeZone ? 0 : date.getTimezoneOffset() * 60_000);
 
 /**
  * Formats a price kept as an integer in minor units (cents for EUR). Whole
@@ -52,7 +67,7 @@ export function formatDate(
   date: Date,
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
 ): string {
-  return kept(Intl.DateTimeFormat, locale, options).format(date);
+  return dateFormat(locale, options).format(clock(date, options));
 }
 
 export function formatDateRange(
@@ -61,7 +76,10 @@ export function formatDateRange(
   end: Date,
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
 ): string {
-  return kept(Intl.DateTimeFormat, locale, options).formatRange(start, end);
+  return dateFormat(locale, options).formatRange(
+    clock(start, options),
+    clock(end, options),
+  );
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -164,9 +182,7 @@ export function formatWeekday(
 ): string {
   // 1 January 2024 was a Monday.
   const day = new Date(Date.UTC(2024, 0, 1 + index));
-  return kept(Intl.DateTimeFormat, locale, { weekday, timeZone: "UTC" }).format(
-    day,
-  );
+  return formatDate(locale, day, { weekday, timeZone: "UTC" });
 }
 
 /** The time of day of an instant, "8:00 AM" or "8:00", in the reader's time zone by default. */
@@ -175,11 +191,11 @@ export function formatTime(
   at: Date,
   timeZone?: string,
 ): string {
-  return kept(Intl.DateTimeFormat, locale, {
+  return formatDate(locale, at, {
     hour: "numeric",
     minute: "2-digit",
     timeZone,
-  }).format(at);
+  });
 }
 
 /** The text with its first letter upper case, as the locale writes it. */

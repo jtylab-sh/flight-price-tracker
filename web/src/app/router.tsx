@@ -26,7 +26,7 @@ import {
   loadTripsPage,
 } from "./routeModules";
 import { handleExpiredSessions } from "./session/expiry";
-import { guard, wasSignedIn } from "./session/guard";
+import { guard } from "./session/guard";
 import { RouteError } from "./shell/RouteError";
 import { Shell } from "./shell/Shell";
 import { ShellSkeleton } from "./shell/ShellSkeleton";
@@ -73,10 +73,8 @@ export const router = createBrowserRouter([
                 loader: () => {
                   // While the guards ask who it is, not after. They send
                   // someone signed in to the trips, anyone else to sign-in.
-                  if (wasSignedIn()) {
-                    tripsLoader();
-                    start(loadTripsPage());
-                  }
+                  tripsLoader();
+                  start(loadTripsPage());
                   return guard("sign-in")();
                 },
               },

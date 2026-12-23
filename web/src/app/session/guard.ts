@@ -1,12 +1,6 @@
 import { redirect } from "react-router";
-import { readSetting, writeSetting } from "../../lib/storage";
 import { queryClient } from "../queryClient";
 import { authStatusQuery, type AuthStatus } from "./authStatus";
-
-const SIGNED_IN_KEY = "fpt.signedIn";
-
-/** Whether someone was signed in here when last asked; the server decides. */
-export const wasSignedIn = () => readSetting(SIGNED_IN_KEY) === "true";
 
 /** The three kinds of route: first-run setup, sign-in, and the app itself. */
 export type Area = "setup" | "sign-in" | "app";
@@ -22,7 +16,6 @@ export function redirectFor(status: AuthStatus, area: Area): string | null {
 export function guard(area: Area) {
   return async () => {
     const status = await queryClient.query(authStatusQuery);
-    writeSetting(SIGNED_IN_KEY, String(status.user !== null));
     const target = redirectFor(status, area);
     return target === null ? null : redirect(target);
   };
