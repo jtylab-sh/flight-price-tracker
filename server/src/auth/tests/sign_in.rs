@@ -8,8 +8,8 @@ use tokio::time;
 
 use super::{account, fresh, log_in, with_admin};
 use crate::{
-    auth::{password, reset::set_password},
-    testing::{PASSWORD, body_json, send},
+    auth::{password, reset::set_password, reset_password},
+    testing::{PASSWORD, TempDb, body_json, send},
 };
 
 #[tokio::test]
@@ -54,6 +54,14 @@ async fn a_reset_password_works_at_once() {
     let old = log_in(&app, "ada", PASSWORD).await;
     assert_eq!(old.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(log_in(&app, "ada", new).await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_reset_with_a_mistyped_address_makes_no_database() {
+    let file = TempDb::new("reset-mistyped");
+    let error = reset_password(&file.url(), "ada").await.unwrap_err();
+    assert!(error.to_string().contains(&file.0), "{error}");
+    assert!(!std::fs::exists(&file.0).unwrap());
 }
 
 #[tokio::test]
