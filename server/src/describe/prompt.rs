@@ -11,7 +11,7 @@ Answer only from the text. What it does not say is null or an empty list. Vague 
 tripType: "round_trip" out and back; "one_way" when they do not come back; "open_jaw" when the way back leaves from another city than they flew to, or lands in another city than they left from.
 
 Places: origins and destinations; for an open jaw also returnOrigins, where the way back leaves from, and returnDestinations, where it lands. These two are empty for the other types.
-- name: a city or an island by its name in English, never an airport the person did not name. An airport they named or typed as a code: its three-letter code.
+- name: a city or an island by its name in English ("Washington", not "Washington DC"), never an airport the person did not name. An airport they named or typed as a code: its three-letter code.
 - country: the two-letter ISO code of its country. Null for an airport code, and when the name can well mean places in several countries and the text does not say which (San José).
 - A region or a country without an airport of that name (Sicily, Spain): up to 4 of its main airport cities, each as a place of its own.
 

@@ -4,7 +4,10 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::{describe::prompt, testing::body_json};
+use crate::{
+    describe::{answer::Answer, prompt},
+    testing::body_json,
+};
 
 /// The draft when the model reads `trip`.
 async fn draft(trip: &Value) -> Value {
@@ -63,6 +66,24 @@ fn the_schema_asks_for_what_the_server_reads() {
     }
 }
 
+#[test]
+fn the_server_reads_every_value_the_schema_allows() {
+    let schema = prompt::schema();
+    let types = &schema["properties"]["tripType"]["anyOf"][0]["enum"];
+    let weekdays = &schema["$defs"]["weekday"]["enum"];
+    let types = types.as_array().unwrap().iter();
+    let weekdays = weekdays.as_array().unwrap().iter();
+    let answers: Vec<Value> = types
+        .map(|value| json!({ "tripType": value }))
+        .chain(weekdays.map(|day| json!({ "departureWeekdays": [day], "returnWeekdays": [day] })))
+        .collect();
+    assert_eq!(answers.len(), 3 + 7);
+    for values in answers {
+        let answer = serde_json::from_value::<Answer>(trip(values.clone()));
+        assert!(answer.is_ok(), "{values}");
+    }
+}
+
 #[tokio::test]
 async fn the_last_thing_the_model_wrote_is_its_answer() {
     let mut answer = wrote(&nothing().to_string());
@@ -104,7 +125,8 @@ async fn places_without_clear_airports_are_named() {
 #[tokio::test]
 async fn odd_answers_are_tamed() {
     let long = "Atlantis ".repeat(1200);
-    let many = vec![place("Milan", None); 5000];
+    let mut many = vec![place("Milan", None); 12];
+    many.push(place("Past the cap", None));
     let draft = draft(&trip(json!({
         "tripType": "One_Way",
         "origins": [place(&long, None), place("Rome\u{0}\n\u{1b}[2J<b>", None)],

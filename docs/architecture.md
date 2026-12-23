@@ -318,9 +318,9 @@ for them to check and save. Off without `DESCRIBE_API_KEY`.
   negative number makes it unusable. The model names places, and
   `airports::of_place` finds their airports in our own table: in the country
   when one is given, whole words only, the best match, the biggest ones (Milan
-  is Bergamo, Linate and Malpensa). A name that fits several countries is answered in
-  `notFound`. The trip's rules are not looked at: the form shows what breaks
-  one, and `POST /api/trips` checks a draft as any trip.
+  is Bergamo, Linate and Malpensa). A name that fits several countries is
+  answered in `notFound`. The trip's rules are not looked at: the form shows
+  what breaks one, and `POST /api/trips` checks a draft as any trip.
 - **The [limits](configuration.md#describe-your-trip)**: per person with the
   limiter Explore uses (`limiter.rs`), then per month in `source_usage` as
   `describe`, which is no source, so `usage::used` leaves it out.
