@@ -332,6 +332,17 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   from People to Settings, a notification address saved after an empty one
   was refused and then removed, the passkeys part failing to download,
   Reload, its list failing, Try again, sign out.
+- `saves.walk.ts`: the same account changed on another device meanwhile.
+  Settings: airlines, safety lists and choices changed on both sides, reads
+  that arrive after a save; blank notification addresses refused, an
+  address typed while another is saved, a passkey's name sent twice. Edit
+  trip, opened from an old copy and changed elsewhere again while open: all
+  edits kept, numbers out of range and an airport nobody picked said on
+  Save, changes that do not fit together, a refusal no field can show.
+- `leaving.walk.ts`: pages left while an edit, a deletion or a new trip is
+  being saved, and from one trip straight to another; Enter held down on Add
+  trip and on Edit trip; Explore: a long list in a low window, and a search
+  left behind.
 - `invite.walk.ts`: an invite the server refuses, then two others opened in
   the same tab, a reload, the last one used to make an account; an invite
   opened by someone signed in, who goes to Trips, then signs out to use it.

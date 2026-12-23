@@ -23,7 +23,7 @@ import styles from "./index.module.css";
 
 export function TripPage() {
   const id = tripId(useParams().id);
-  return id === null ? <TripNotFound /> : <TripLoader id={id} />;
+  return id === null ? <TripNotFound /> : <TripLoader key={id} id={id} />;
 }
 
 function TripLoader({ id }: { id: number }) {

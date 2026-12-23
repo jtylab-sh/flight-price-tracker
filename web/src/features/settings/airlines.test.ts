@@ -83,11 +83,10 @@ describe("shownLists", () => {
 
   it("shows the saved choice, unless a save under way changes the lists", () => {
     expect(on()).toEqual([false]);
-    expect(on({ airlines: ["FR"] })).toEqual([false]);
-    expect(on({ safetyLists: ["eu"] })).toEqual([true]);
-    expect(shownLists([{ ...eu, on: true }], { safetyLists: [] })[0]?.on).toBe(
-      false,
-    );
+    expect(on({ airlines: { add: ["FR"] } })).toEqual([false]);
+    expect(on({ safetyLists: { add: ["eu"] } })).toEqual([true]);
+    const off = { safetyLists: { remove: ["eu" as const] } };
+    expect(shownLists([{ ...eu, on: true }], off)[0]?.on).toBe(false);
   });
 });
 
