@@ -6,7 +6,7 @@ import en from "../web/src/app/i18n/messages/en.json" with { type: "json" };
 import it from "../web/src/app/i18n/messages/it.json" with { type: "json" };
 import type { Language } from "../web/src/app/i18n/language.ts";
 import type { components } from "../web/src/api/schema.d.ts";
-import { MADEIRA } from "../scripts/demo.ts";
+import { LISBON, LISBON_PORTO, MADEIRA, TOKYO_OSAKA } from "../scripts/demo.ts";
 
 type NewTrip = components["schemas"]["NewTrip"];
 
@@ -145,11 +145,11 @@ export async function addTrip(page: Page, trip?: NewTrip) {
   return Number(new URL(page.url()).pathname.split("/").at(-1));
 }
 
-export type SavedTrip = components["schemas"]["Trip"];
+type SavedTrip = components["schemas"]["Trip"];
 
 /**
- * Waits until the first check of trip `id` is done and returns the trip;
- * with `priced`, until it has found prices.
+ * Waits until the first check of trip `id` is done; with `priced`, until it
+ * has found prices.
  */
 export async function waitForCheck(page: Page, id: number, priced = true) {
   for (let second = 0; second < 90; second++) {
@@ -158,10 +158,25 @@ export async function waitForCheck(page: Page, id: number, priced = true) {
     if (trip.lastError) {
       throw new Error(`The first check of trip ${id} failed: ${trip.lastError}`);
     }
-    if (priced ? trip.best : trip.lastCheckedAt) return trip;
+    if (priced ? trip.best : trip.lastCheckedAt) return;
     await setTimeout(1000);
   }
   throw new Error(`Trip ${id}: no ${priced ? "prices" : "check"} in 90 seconds`);
+}
+
+/**
+ * Adds the trips of the `all-types` shots through Add trip and waits for
+ * their first checks: the one-way (id 2), the open jaw (3) and the open jaw
+ * that finds only its way out (4). Returns their ids.
+ */
+export async function addTripTypes(page: Page) {
+  const oneWay = await addTrip(page, LISBON);
+  const openJaw = await addTrip(page, LISBON_PORTO);
+  const outOnly = await addTrip(page, TOKYO_OSAKA);
+  await waitForCheck(page, oneWay);
+  await waitForCheck(page, openJaw);
+  await waitForCheck(page, outOnly, false);
+  return [oneWay, openJaw, outOnly];
 }
 
 /**

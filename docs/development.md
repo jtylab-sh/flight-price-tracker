@@ -83,7 +83,8 @@ fresh server (or signs in), saves the addresses in `FPT_NOTIFICATION_URLS`
 account does not have by name, their dates counted from today. A trip of
 a type no source of the server prices (the open jaw, with only SerpApi
 configured) is skipped with a line saying so; any other refusal stops it.
-Running it again changes nothing. It is for development and demo servers.
+Running it again adds nothing; it saves the addresses again, which clears
+their last failure. It is for development and demo servers.
 The trips are in `scripts/demo.ts`; the screenshots add the same Madeira,
 one-way and open jaw trips. For
 prices without a real source, run
@@ -542,63 +543,32 @@ trip, id 1, through the Add trip page, with filters: at most 1 stop, up to
 passengers), `all-types` (after it also adds, through the same page, the
 one-way to Lisbon, id 2, the open jaw out to Lisbon and back from Porto,
 id 3, and the open jaw out to Tokyo and back from Osaka, id 4, which finds
-only its way out; all three are in `scripts/demo.ts`), `held` (after the
-Explore check below: the fake Travelpayouts has asked to wait an hour, so
-the server holds it for every later search and check), then, once a second
-person has joined ([Accounts and passkeys](#accounts-and-passkeys)),
-`invited` (signed out, with one pending invite), `accounts` (as the admin)
-and `guest` (as the second person). A shot can also `prepare` the page
+only its way out; all three are in `scripts/demo.ts`), `held` (the fake
+Travelpayouts asks to wait an hour, so the server holds it for every later
+search and check), then, once a second person, `guest`, has joined by
+invite and signed in with a passkey (`screenshots/people.ts`), `invited`
+(signed out, with one pending invite), `accounts` (as the admin) and
+`guest` (as the second person). A shot can also `prepare` the page
 before the picture, in the language of each variant, as `trip-new` does to
 fill in the form, and `scrollTo` names a heading (in the variant's
 language) to bring to the top of the picture, for a lower part of a page,
 as `trip-sources` does; a form section's legend works too
 (`trip-new-sources`). `block` lists URL patterns the page cannot reach,
 for that shot only: `trips-offline` blocks the map host to show the Trips
-page without its map. `screenshots/globe.ts` holds what the globe shots do
-(`trips-hover` points at a trip to light up its arcs; `trips-arc-click`
-clicks the arc at the globe's centre and fails the run unless the trip
-opens), and `screenshots/explore.ts` what the Explore shots do
-(`explore-chosen` chooses the cheapest destination). Before the `all-types`
-pictures, the capture checks that the trips made through the form show the
-right legs (`screenshots/types.ts`): the one-way is a one-way without a
-stay and its page shows no way back; the open jaw's best price comes back
-from Porto as two tickets, its page shows the way back from OPO and a link
-for each ticket; the Tokyo trip has no price and its page says it found
-the way out, nothing back yet. The run fails otherwise. After those pictures,
-the capture checks that Explore turns a destination into a trip: it opens
-Explore with its defaults (the Madeira trip's airports, next month, 5 to 7
-days) and direct only, chooses the cheapest destination, follows "Track
-this trip", checks that Add trip has its airports and that destination,
-saves, and checks the new trip: airports, destination, window
-(next month's first day to its last plus 7 days), 5 to 7 days and at most
-0 stops. The run fails otherwise, and the log names the destination.
+page without its map.
+
+The capture takes pictures; what the app does is checked by the tests and
+the [browser check](#browser-check). One thing is checked here, as the walks
+have no real map: after the `with-trip` pictures the capture clicks the
+globe's centre, and the run fails unless the trip opens.
 
 The page must have an `h1`. The capture fails if the app redirects away
 from `path`, if it shows its error screen, and on any error in the browser's
-console, in a picture or in one of the checks (`screenshots/errors.ts`;
+console, in a picture or between them (`screenshots/errors.ts`;
 only the map host's are left out). A screen that is meant to cause one names
 it in `expectedErrors`, as `invite-used` does. The `web` workflow typechecks the
 script on pull requests; run the screenshot workflow on the branch to see
 the pictures.
-
-### Accounts and passkeys
-
-After every trip picture, the capture checks the roadmap's "done when" of
-v0.6 (`screenshots/people.ts`): the admin makes two invites on the people
-screen and reads their links, then a second person, `guest`, in a browser
-with a virtual passkey authenticator (Chrome's `WebAuthn` DevTools
-domain), opens the first link, checks that the token left the address,
-creates the account, adds a passkey in Settings, signs out, signs in with
-"Sign in with a passkey" and checks, in the page and through the API, that
-it is the guest and sees none of the admin's trips (`GET /api/trips/1`
-answers `404`), that `/settings/people` sends it to Settings, and that
-Settings shows it neither People nor Price sources. Any step that breaks
-fails the run. In that browser the username field's passkey suggestion is
-turned off, since only a person picking it would finish it, so the button
-is what signs in. The second invite stays pending for the `invite` and people pictures; `invite-used`
-submits the guest's used one. `settings-passkeys-off` changes the
-server's `passkeys` to false in the browser's copy of
-`GET /api/auth/status`, as this run's server has passkeys on.
 
 ### Prices in the pictures
 
@@ -608,15 +578,15 @@ price sources that the job starts on the runner and points the server at
 a fake token and key: no real source is ever called. The same days always
 get the same answers, in the shapes of the real ones:
 
-- Travelpayouts: for round trips, the real sample in `screenshots/fixtures/`
-  moved to the asked route and days. For one-way fares (`prices_for_dates`
+- Travelpayouts: for round trips, the real sample of the server's tests
+  (`server/tests/fixtures/travelpayouts/grouped_prices.json`) moved to the asked route and days. For one-way fares (`prices_for_dates`
   with `one_way=true`), the routes of the one-way and open-jaw trips as the
   real cache had them in December 2026: Bergamo to Lisbon from 26 EUR and
   Porto to Bergamo from 27 EUR (Ryanair), five days apart, the other Milan
   airports dearer, a few fares from Malpensa to Tokyo and none from Osaka.
   For Explore (`prices_for_dates`
   without a destination), three fares to each of 65 destinations from
-  `fixtures/explore-destinations.json` (the cheapest per destination of a
+  `screenshots/fixtures/explore-destinations.json` (the cheapest per destination of a
   real answer from Malpensa), on days, stays and prices that depend on the
   asked airport and month, a few destinations missing from each airport;
   from Fiumicino (FCO) it fails (500), for `explore-failing`, and from

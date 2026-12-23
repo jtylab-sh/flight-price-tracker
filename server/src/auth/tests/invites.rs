@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use super::{status, with_admin};
 use crate::{
     auth::secret::sha256,
-    testing::{PASSWORD, body_json, send, session_cookie},
+    testing::{PASSWORD, body_json, scalar, send, session_cookie},
 };
 
 /// A new invite of the admin: its id and token.
@@ -87,10 +87,7 @@ async fn expired_and_revoked_invites_open_nothing() {
         let response = accept(&app, &token, "bob").await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
-    let accounts: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let accounts = scalar(&db, "SELECT COUNT(*) FROM users").await;
     assert_eq!(accounts, 1);
 }
 
