@@ -1,6 +1,6 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { test } from "./guests.ts";
-import { arrive, comeBack, navigate } from "./hands.ts";
+import { announced, arrive, comeBack, navigate } from "./hands.ts";
 import { en, expect } from "./watch.ts";
 
 const { people } = en;
@@ -129,4 +129,48 @@ test("invites made, used elsewhere and revoked, and a person removed", async ({
     .getByText(people.userRemoved.replace("{username}", username))
     .waitFor();
   await expect(page.locator("section :focus")).toHaveCount(1);
+});
+
+test.describe("an invite that is already gone", () => {
+  // One pattern: Playwright takes a list of two for a value and its options.
+  test.use({ expected: [/^(404 DELETE|403 GET) \/api\/invites(\/\d+)?$/] });
+
+  test("its Revoke says so and keeps the focus", async ({ page, admin }) => {
+    const gone = await admin.invite();
+    await admin.invite();
+    await showOwnInvites(page, admin.invites);
+    // It goes elsewhere just before the press reaches the server: whatever
+    // the page read until then still lists it.
+    let revokes = 0;
+    await page.route(`**/api/invites/${gone.id}`, async (route) => {
+      revokes += 1;
+      await admin.revoke(gone.id);
+      await route.continue();
+    });
+    await page.goto("/settings/people");
+    const rows = page
+      .getByRole("list", { name: people.pending })
+      .getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+
+    // The list cannot be read again at first, so the row stays a moment.
+    const refuse = (route: Route) => route.fulfill({ status: 403 });
+    await page.route("**/api/invites", refuse);
+    const revoke = rows.first().getByRole("button");
+    await revoke.focus();
+    await announced(
+      page,
+      () => page.keyboard.press("Enter"),
+      people.alreadyGone,
+    );
+    await expect(revoke).not.toHaveAttribute("data-pending");
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByText(people.revokeFailed)).toHaveCount(0);
+
+    await page.unroute("**/api/invites", refuse);
+    await comeBack(page);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.getByRole("button")).toBeFocused();
+    expect(revokes).toBe(1);
+  });
 });

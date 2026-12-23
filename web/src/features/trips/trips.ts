@@ -1,4 +1,4 @@
-import { ApiError, type Schemas } from "../../api";
+import type { Schemas } from "../../api";
 import type { TripFormValues } from "./form";
 import { forType } from "./tripTypes";
 
@@ -127,9 +127,4 @@ export function toNewTrip(form: TripFormValues): Schemas["NewTrip"] {
     passengers: values.passengers ?? 1,
     ...values.notify,
   };
-}
-
-/** Whether a read failed because the trip does not exist (or is not yours). */
-export function isNotFound(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 404;
 }

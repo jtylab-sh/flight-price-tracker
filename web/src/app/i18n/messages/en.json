@@ -546,7 +546,7 @@
     "remove": "Remove",
     "removeUser": "Remove {username}",
     "removeTitle": "Remove {username}?",
-    "removeBody": "Everything of theirs goes with the account: trips, price history, alerts, settings and passkeys. They are signed out at once.",
+    "removeBody": "Everything of theirs goes with the account: trips, price history, alerts, settings, passkeys and API keys. They are signed out at once.",
     "cancel": "Cancel",
     "lastAdmin": "The only admin cannot be removed.",
     "removeFailed": "The account could not be removed. Try again.",
@@ -569,6 +569,7 @@
     "revokeInvite": "Revoke the invite made {date}",
     "revokeFailed": "The invite could not be revoked. Try again.",
     "revoked": "Invite revoked.",
+    "alreadyGone": "This invite was already used, revoked or expired.",
     "retry": "Try again"
   }
 }
