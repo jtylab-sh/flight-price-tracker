@@ -97,7 +97,8 @@ jobs:
           curl -fsS http://localhost:8080/api/health
           echo
           curl -fsS -o /dev/null -D - http://localhost:8080/ | grep -i '^content-type: text/html'
-          docker cp fpt:/app/LICENSE "$RUNNER_TEMP/LICENSE" && cmp "$RUNNER_TEMP/LICENSE" LICENSE
+          docker cp fpt:/app/LICENSE "$RUNNER_TEMP/LICENSE"
+          cmp "$RUNNER_TEMP/LICENSE" LICENSE
           docker image ls fpt:test
 
       # Runs the README's commands, each only while the README has that exact
