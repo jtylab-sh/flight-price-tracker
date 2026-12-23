@@ -31,7 +31,7 @@ const entry = keys.find((key) => manifest[key].isEntry);
 // The trip form carries React Aria's date range picker, combo box and
 // number fields; the calendar of the date range is a chunk of its own,
 // loaded when its popover opens. What Explore shares with it (the picker, the
-// stay fields, the fare row) comes as chunks of their own (105.5 KB in
+// stay fields, the fare row) comes as chunks of their own (105.4 KB in
 // December 2026). Every other lazy module gets 60 KB.
 const formRoutes = [
   "src/features/trips/routes/NewTripPage/index.tsx",
