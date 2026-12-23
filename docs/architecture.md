@@ -256,10 +256,10 @@ changed format, like any unreadable answer.
   when that call failed (kept only while searches wait, never a hold). The
   answer carries an ETag.
 - **Apart from the checker**: Explore calls from the request, with its own
-  client and no pacing, so it never waits for a check or delays
-  one. At most two Explore calls run at once for the whole server, so a
-  script cannot spend the shared token's 600 calls a minute. Its calls are
-  counted in `source_usage` with the checker's (Travelpayouts has no cap).
+  client and no pacing, so it never waits for a check or delays one. At
+  most two Explore calls run at once for the whole server, so a script
+  cannot spend the shared token's 600 calls a minute. Its calls are counted
+  in `source_usage` with the checker's (Travelpayouts has no cap).
 - **Limit**: an account's searches cause 144 calls an hour at most (a year
   of months from 12 airports), counted in memory from its first call; then
   a search that needs a call answers `429 explore_calls_used` with

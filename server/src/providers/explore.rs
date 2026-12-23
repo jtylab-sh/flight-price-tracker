@@ -111,7 +111,7 @@ impl Explorer {
         let _ = usage::reserve(db, SOURCE, None, dates::today()).await?;
         let asked = Instant::now();
         let mut answer = self.travelpayouts.get(&request).await;
-        // No connection, or an answer that ended early: often gone at once.
+        // No connection, or an answer that ended early: a second try often works.
         let lost = matches!(&answer, Err(error) if error.failure == CheckFailure::Unreachable);
         if lost && asked.elapsed() < RETRY_WITHIN && self.spend(user_id, Instant::now()).is_ok() {
             let _ = usage::reserve(db, SOURCE, None, dates::today()).await?;
@@ -230,18 +230,4 @@ pub fn checked_quote(mut quote: Quote) -> Option<Quote> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_accounts_calls_come_back_when_its_hour_is_over() {
-        let unused = Url::parse("http://unused.invalid").unwrap();
-        let explorer = Explorer::new("token", &unused).unwrap();
-        let (start, minute) = (Instant::now(), Duration::from_secs(60));
-        for _ in 0..CALLS_PER_HOUR {
-            explorer.spend(1, start).unwrap();
-        }
-        assert_eq!(explorer.spend(1, start + HOUR - minute), Err(minute));
-        assert_eq!(explorer.spend(1, start + HOUR), Ok(()));
-    }
-}
+mod tests;
