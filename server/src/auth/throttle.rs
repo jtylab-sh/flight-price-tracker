@@ -33,7 +33,8 @@ pub fn passkey(user_id: i64) -> String {
 
 /// Slows password guessing per username (and wrong setup codes, API keys and
 /// passkey signatures under their own keys), in memory: a restart forgets it.
-/// Keyed by username, not by address, because behind a reverse proxy every
+/// Keyed by username (an account's by its stored password, so a new password
+/// starts a new count), not by address, because behind a reverse proxy every
 /// request comes from the proxy's address. The cost: someone who keeps
 /// guessing delays the owner's sign-in while they do (sessions already open
 /// keep working), at most 15 minutes past their last guess.

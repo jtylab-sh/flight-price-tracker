@@ -20,10 +20,16 @@ use tracing::debug;
 use super::{CAPABILITIES, SOURCE};
 use crate::{
     money::Currency,
-    providers::{self, CheckFailure, FetchError, Leg, Quote, answer::readable, http},
+    providers::{
+        self, CheckFailure, FetchError, Leg, Quote,
+        answer::{airline_code, flight_number, readable},
+        http,
+    },
 };
 
 const BOOKING_SITE: &str = "https://www.aviasales.com";
+/// Longer than any link seen (about 200 characters); it is stored.
+const MAX_LINK: usize = 2048;
 
 #[derive(Deserialize)]
 struct Answer {
@@ -112,7 +118,7 @@ pub fn read(
 fn leg(entry: &Entry, currency: Currency, observed_at: i64) -> Option<Leg> {
     // Parsed in its own offset: `date()` is the local date.
     let departure = OffsetDateTime::parse(entry.departure_at.as_deref()?, &Rfc3339).ok()?;
-    let airline = entry.airline.clone();
+    let airline = entry.airline.as_deref().and_then(airline_code);
     let flight_number = entry
         .flight_number
         .clone()
@@ -140,7 +146,7 @@ fn leg(entry: &Entry, currency: Currency, observed_at: i64) -> Option<Leg> {
         booking_url: entry
             .link
             .as_ref()
-            .filter(|link| link.starts_with('/'))
+            .filter(|link| link.starts_with('/') && link.len() <= MAX_LINK)
             .map(|link| format!("{BOOKING_SITE}{link}")),
     })
 }
@@ -207,12 +213,12 @@ fn designator(airline: Option<&str>, number: Value) -> Option<String> {
         Value::Number(number) => number.to_string(),
         _ => return None,
     };
-    match airline {
+    flight_number(match airline {
         Some(airline) if number.bytes().all(|byte| byte.is_ascii_digit()) => {
-            Some(format!("{airline}{number}"))
+            format!("{airline}{number}")
         }
-        _ => Some(number),
-    }
+        _ => number,
+    })
 }
 
 fn stale_after_secs() -> i64 {

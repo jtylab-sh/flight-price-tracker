@@ -95,7 +95,7 @@ These are the commands CI runs.
 | Where | Commands |
 |---|---|
 | `server/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `cargo deny check` |
-| `web/` | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:measure && pnpm size` |
+| `web/` | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:measure && pnpm size`, `pnpm check:release` |
 | `browser-check/` | `pnpm typecheck`, `pnpm walk` (needs a running, seeded server: see [Browser check](#browser-check)) |
 
 The web commands first run `pnpm gen:api`, which writes the API types to
@@ -275,8 +275,8 @@ pinned by commit, and each job gets only the permissions it needs.
 | Workflow | Runs when | What it does |
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
-| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/*.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets. |
-| `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`). `main`: also `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
+| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/*.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets, and that a one-line change leaves the libraries' files as they are (`web/build/checkRelease.ts`). |
+| `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`), or the quick start does (`README.md`, `compose.yaml`, `.env.example`). `main`: what the build depends on, `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry login and checks that it starts healthy read-only, logs the setup code, serves the API and the web app, then runs the README's quick start with it through Compose (a step fails when the README no longer has the command it runs). Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
 | `browser-check` | `web/`, `server/`, `data/`, `scripts/`, `browser-check/`, the fake price sources, `screenshots/map-host.ts` or `docs/openapi.json` changes | Walks the app in Firefox and Chromium, see [Browser check](#browser-check). |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |

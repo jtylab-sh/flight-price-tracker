@@ -145,6 +145,7 @@
       "out_of_range": "Usa da 1 a {max} giorni.",
       "shorter_than_min": "La durata massima non può essere inferiore alla minima.",
       "stay_longer_than_window": "La durata minima non sta nel periodo.",
+      "no_dates": "Nessuna data di questo periodo va bene per questi giorni della settimana e la durata del viaggio.",
       "in_the_past": "In questo periodo nessun viaggio della durata minima può partire da oggi in poi.",
       "too_far_ahead": "Il periodo può iniziare al massimo tra {max} giorni.",
       "not_for_trip_type": "Questo tipo di viaggio non prevede questo campo.",
