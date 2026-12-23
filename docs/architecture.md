@@ -24,9 +24,18 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   `server/migrations/0001_schema.sql`, embedded in the binary and applied to
   a new database. Before 1.0 it is edited in place: a database made from
   another version of it is refused at startup with its file name, never
-  changed or deleted.
+  changed or deleted. `server.rs` takes the port and then a lock
+  (`db::lock`, on a file next to the database) before anything else starts:
+  a second server on the same database would check every trip and send every
+  alert twice, so it stops there. The system frees the lock when the process
+  ends, also when it is killed. The commands that run beside the server
+  take no lock.
 - **Config**: one clap struct (`config.rs`) read from the environment.
 - **Logs**: `tracing`, set up once in `telemetry.rs`, written to stderr.
+  What an operator cannot do without (the first-run setup code, a database
+  that could not be locked, why the server stopped) is logged for the target `telemetry::ALWAYS`, which no
+  `LOG_LEVEL` hides. A `LOG_LEVEL` it does not understand is `info`, and says
+  so.
 - **Errors**: one `AppError` type, answered as `application/problem+json`,
   with stable codes for the web app to word (`error/codes.rs`).
 - **Accounts** (`auth/`): argon2id passwords, sessions in SQLite (only a
@@ -45,10 +54,16 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   is a logged 500. Usernames are ASCII letters,
   digits, dots, underscores and hyphens, starting and ending with a letter
   or digit, unique without regard to case (`COLLATE NOCASE`), so no two
-  look alike. The throttle keeps one count per
-  username, one per account for failed passkey signatures, one for wrong
-  setup codes and one for wrong API keys; its own keys start with a control character, so no username
-  meets them. Invites are not throttled: their tokens cannot be guessed, and
+  look alike. A password is checked only in one of two turns
+  (`auth/password.rs`), and the attempt counts as failed from the moment it
+  has its turn until the password proves right. So guesses sent together
+  cannot slip past the count, right passwords sent together do not add up,
+  and a sign-in answered `503` (no turn in 5 seconds) costs nothing. The
+  throttle keeps one count per username, for an account under its stored
+  password hash, so `fpt reset-password`, another process, starts a new
+  one; one per account for failed passkey signatures, one for wrong setup
+  codes and one for wrong API keys; its own keys start with a control
+  character, so no username meets them. Invites are not throttled: their tokens cannot be guessed, and
   a shared count would let anyone hold back a real invitee. Refusals anyone
   can cause without an account (a made-up invite, an unknown ceremony or
   passkey) are logged at `debug`, so they cannot fill the log. Removing a
@@ -119,7 +134,11 @@ Each source implements the `Provider` trait: its capabilities (the gap
 between calls, how long an answer stays fresh, how long its prices stay
 valid, its caps), `plan` (a query, and the date pairs found promising so far,
 become requests, each with a stable cache key) and `fetch` (one request,
-answered as round trip quotes or one-way legs). The `Engine` owns the rest,
+answered as round trip quotes or one-way legs). Text from a source is
+kept only in the shape it must have (`providers/answer.rs`): an airline is a
+code of two letters or digits, a flight number 3 to 8. Anything else is
+dropped, not the price; an airline dropped is unknown, so the price is left
+out once any airline is blocked. The `Engine` owns the rest,
 the same for every source:
 
 - **Order** (`engine.rs`): a check asks the trip's sources
@@ -239,9 +258,7 @@ direct when asked, that pass the account's blocked airlines and safety lists
 cheapest per destination airport: at the same price the earlier departure,
 then the code. Each answer is checked before it is cached (`providers/explore.rs`):
 both airports of a fare upper case and in `data/airports.json` (or the fare
-is dropped), and an airline code, flight number or booking link of the
-wrong shape dropped (an airline dropped is unknown: left out once any
-airline is blocked); an answer with fares but none kept is refused as a
+is dropped); an answer with fares but none kept is refused as a
 changed format, like any unreadable answer.
 
 - **What the prices are**: Travelpayouts' cached fares, found by Aviasales
@@ -507,12 +524,17 @@ source sees one caller; requests never check prices themselves.
 - **Failure**: the options stay, the error kind is recorded on the trip, and
   the next try is 15 minutes later, doubling with each failure in a row up to
   the interval. A panic inside a check is caught, logged as an error and
-  recorded as an `internal` failure; the checker goes on.
+  recorded as an `internal` failure; the checker goes on. So is a check
+  that the database refuses to save. The trips after it get their turn at
+  once.
 - **Changes during a check**: each trip has a search revision, bumped when its
   airports, dates, stay, currency or filters change, or its owner's blocked
-  airlines do. A check whose trip changed or was
-  deleted meanwhile is not saved. Trip ids are never given again
-  (`AUTOINCREMENT`), so a check cannot save into a newer trip. An interval
+  airlines do. A check whose trip changed or was deleted meanwhile is not
+  saved and sends nothing. A trip paused meanwhile keeps the prices, which
+  may have cost a search, but no alert is sent for them, also not after it is
+  resumed: they are on the trip, and the next alert is for a lower price.
+  Trip ids are never given again (`AUTOINCREMENT`), so a check cannot save
+  into a newer trip. An interval
   changed meanwhile already plans the next check.
 - **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
   cut short is not saved and runs again at the next start. Open requests get
@@ -581,7 +603,8 @@ source sees one caller; requests never check prices themselves.
 - **Notification URLs** are stored in `users.apprise_urls`, one per line,
   never logged and only answered masked (scheme and 6 hex digits of the
   hash). `alerts/urls.rs` checks their shape,
-  caps them at 10 and refuses the generic webhook schemes.
+  keeps each once (one with a slash at its end is the same one), caps them
+  at 10 and refuses the generic webhook schemes.
 
 ### What each trip sends
 
