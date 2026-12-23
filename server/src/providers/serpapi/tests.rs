@@ -218,7 +218,8 @@ async fn the_key_never_shows_in_an_error() {
     let closed = provider("http://127.0.0.1:1/");
     let search = &closed.plan(&madeira(), &[])[0];
     let error = closed.fetch(search).await.unwrap_err();
-    assert_eq!(error.failure, CheckFailure::Unreachable);
+    let lost = (error.failure, error.free);
+    assert_eq!(lost, (CheckFailure::Unreachable, false), "may be billed");
     let error = shown(error);
     assert!(!error.contains(KEY), "{error}");
 }

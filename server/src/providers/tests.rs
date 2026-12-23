@@ -23,17 +23,21 @@ pub(super) async fn engine(providers: Vec<Box<dyn Provider>>) -> (Engine, Sqlite
     (Engine::new(providers, db.clone()), db)
 }
 
-/// A check of `query` with the server's default sources, for a trip that
-/// knows nothing yet.
-pub(super) async fn check(engine: &mut Engine, query: &Query) -> Checked {
-    let ask = Ask {
-        query,
+/// `query` asked of the server's default sources, for a trip that knows
+/// nothing yet.
+pub(super) fn new_trip(query: &Query) -> Ask {
+    Ask {
+        query: query.clone(),
         chosen: None,
-        known: &[],
-        last_tried: &HashMap::new(),
-        last_skipped: &HashMap::new(),
-    };
-    engine.check(&ask).await.unwrap()
+        known: Vec::new(),
+        last_tried: HashMap::new(),
+        last_skipped: HashMap::new(),
+    }
+}
+
+/// Its check.
+pub(super) async fn check(engine: &mut Engine, query: &Query) -> Checked {
+    engine.check(&new_trip(query)).await.unwrap()
 }
 
 fn sample() -> ResponseTemplate {

@@ -11,7 +11,7 @@ use super::*;
 use crate::providers::{
     Ask, Cause, CheckFailure, SkipReason, SourceCheck,
     testing::{madeira, one_way, ryanair},
-    tests::{check, engine},
+    tests::{check, engine, new_trip},
 };
 
 /// Malpensa to Madeira and back, February 2027, first fortnight (captured
@@ -181,13 +181,9 @@ async fn a_currency_ryanair_lacks_is_no_data_and_not_asked_again() {
     assert_eq!(checked.report, std::slice::from_ref(&skipped));
     assert_eq!((checked.calls, checked.failure()), (1, None));
     // The trip's next check remembers it: no request.
-    let last_skipped = HashMap::from([(Source::Ryanair, SkipReason::Currency)]);
     let ask = Ask {
-        query: &dollars,
-        chosen: None,
-        known: &[],
-        last_tried: &HashMap::new(),
-        last_skipped: &last_skipped,
+        last_skipped: HashMap::from([(Source::Ryanair, SkipReason::Currency)]),
+        ..new_trip(&dollars)
     };
     let again = engine.check(&ask).await.unwrap();
     assert_eq!((again.report, again.calls), (vec![skipped], 0));
