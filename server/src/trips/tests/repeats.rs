@@ -6,8 +6,8 @@ use axum::{Router, body::Body, http::StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use super::{ada, madeira};
-use crate::testing::{body_json, request, send, signed_in};
+use super::{ada, ada_at, madeira};
+use crate::testing::{TempDb, body_json, request, send, signed_in};
 
 /// Adds the trip with a key; its id.
 async fn add(app: &Router, cookie: &str, trip: Value, key: &str) -> Value {
@@ -58,7 +58,10 @@ async fn a_deleted_trip_can_be_made_again() {
 
 #[tokio::test]
 async fn a_request_cut_short_anywhere_makes_one_trip() {
-    let (app, _, ada) = ada(false).await;
+    // A file, as on a server: a request cut short may close its connection,
+    // and an in-memory database would be gone with it.
+    let file = TempDb::new("cut-short");
+    let (app, _, ada) = ada_at(&file.url(), false).await;
     for tries in 1..40 {
         let key = tries.to_string();
         let mut request = Box::pin(add(&app, &ada, madeira(), &key));
