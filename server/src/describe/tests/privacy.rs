@@ -109,10 +109,17 @@ async fn the_log_has_neither_the_text_nor_the_answer_nor_the_key() {
         assert!(log.contains(outcome), "{log}");
         assert!(log.contains("readings_this_month=1"), "{log}");
         assert!(log.contains("describe your trip is on"), "{log}");
-        for secret in [
-            KEY, "Milan", "Madeira", "Atlantis", "MXP", "FNC", "2027", "Tuesday",
-        ] {
-            assert!(!log.contains(secret), "{secret}: {log}");
+        // Without the time each line starts with: one day it is a date below.
+        // A bare "2027" would also match a request id by chance.
+        let said = log
+            .lines()
+            .map(|line| line.split_once("Z ").map_or(line, |(_, said)| said));
+        let said = said.collect::<Vec<_>>().join("\n").to_lowercase();
+        let places = ["milan", "madeira", "atlantis", "mxp", "fnc"];
+        let dates = ["2027-01-12", "2027-02-23", "january", "february"];
+        let weekdays = ["tuesday", "thursday", "friday"];
+        for secret in [&[KEY], &places[..], &dates, &weekdays].concat() {
+            assert!(!said.contains(secret), "{secret}: {log}");
         }
     }
 }
