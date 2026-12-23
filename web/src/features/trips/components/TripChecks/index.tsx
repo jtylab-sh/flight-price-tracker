@@ -1,6 +1,6 @@
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
-import { useGoOn } from "../../../../app/useGoOn";
+import { useGoOn } from "../../../../app/shell/Shell";
 import { Button } from "../../../../ui/Button";
 import { ButtonLink } from "../../../../ui/ButtonLink";
 import { ConfirmDialog } from "../../../../ui/ConfirmDialog";

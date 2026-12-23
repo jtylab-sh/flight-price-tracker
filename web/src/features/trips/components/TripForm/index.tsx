@@ -56,6 +56,7 @@ export function TripForm(props: Props) {
     props.onSubmit,
     props.isEdit ?? false,
   );
+  const formError = props.formError ?? (form.isOutdated && t("refused"));
   return (
     <Form
       validationBehavior="aria"
@@ -78,7 +79,7 @@ export function TripForm(props: Props) {
         server={props.server}
         alertsAvailable={props.alertsAvailable}
       />
-      {props.formError && <FormError>{props.formError}</FormError>}
+      {formError && <FormError>{formError}</FormError>}
       {props.isEdit && changesFilters(form.values, form.start) && (
         <p className={styles.note}>{t("restarts")}</p>
       )}

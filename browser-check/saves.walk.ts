@@ -1,63 +1,27 @@
-// What a save changes, and where it leads: the same account changed on
-// another device meanwhile, and a person who does not wait for the answer.
-import type { Locator, Page } from "@playwright/test";
+// What a save changes, with the same account changed on another device
+// meanwhile.
 import { MADEIRA } from "../scripts/demo.ts";
 import { SIGNED_OUT, test } from "./guests.ts";
-import { arrive, choose, comeBack, hold, navigate } from "./hands.ts";
+import { arrive, comeBack, hold } from "./hands.ts";
+import {
+  SETTINGS,
+  addTrip,
+  answer,
+  button,
+  elsewhere,
+  lateRead,
+  read,
+  replace,
+} from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
-const { airlines, airports, explore, notifications, trip } = en;
+const { airlines, airports, notifications, trip } = en;
 const form = en.tripForm;
 
 const BLOCKED = "/api/me/blocked-airlines";
-const SETTINGS = "/api/me/notifications";
 const PASSKEY = "/api/me/passkeys/challenge";
 
 test.use({ storageState: SIGNED_OUT });
-
-const button = (page: Page, name: string | RegExp) =>
-  page.getByRole("button", { name, exact: true });
-
-/** A change made on another device of the account. */
-async function elsewhere(
-  page: Page,
-  method: "PUT" | "PATCH",
-  address: string,
-  data: object,
-) {
-  const answer = await page.request.fetch(address, { method, data });
-  expect(answer.ok(), `${method} ${address}`).toBe(true);
-}
-
-const read = async <T>(page: Page, address: string) =>
-  (await (await page.request.get(address)).json()) as T;
-
-/** A trip that is not checked, so that nothing reads it again by itself. */
-async function addTrip(page: Page) {
-  const added = await page.request.post("/api/trips", {
-    data: { ...MADEIRA, paused: true },
-  });
-  const { trip } = (await added.json()) as { trip: { id: number } };
-  return trip.id;
-}
-
-async function replace(field: Locator, text: string) {
-  await field.click();
-  await field.press("ControlOrMeta+a");
-  await field.pressSequentially(text);
-}
-
-/** Lets a held answer arrive, and the page do what it does with it. */
-async function answer(
-  page: Page,
-  held: { release: () => void },
-  address: string,
-) {
-  const answered = page.waitForResponse(`**${address}`);
-  held.release();
-  await answered;
-  await page.waitForTimeout(500);
-}
 
 test("airlines and choices changed on two devices are all kept", async ({
   page,
@@ -79,32 +43,32 @@ test("airlines and choices changed on two devices are all kept", async ({
   await button(page, "easyJet (U2)").click();
   await button(page, "Remove easyJet").waitFor();
   await button(page, "Remove Ryanair").waitFor();
-  const lists = page.getByRole("group", { name: airlines.lists });
-  await expect(lists.getByRole("checkbox")).toBeChecked();
+  const safety = page.getByRole("group", { name: airlines.lists });
+  await expect(safety.getByRole("checkbox")).toBeChecked();
   const defaults = page.getByRole("group", { name: notifications.defaults });
-  await defaults.getByText(notifications.newLow, { exact: true }).click();
+  const newLow = defaults.getByText(notifications.newLow, { exact: true });
+  await newLow.click();
   for (const box of await defaults.getByRole("checkbox").all())
     await expect(box).not.toBeChecked();
   const saved = await read<object>(page, SETTINGS);
   expect(saved).toMatchObject({ newLowAlerts: false, weeklyDigest: false });
 
-  // A read answered before a change arrives after it.
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  await page.route(`**${BLOCKED}`, async (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    const response = await route.fetch();
-    await released;
-    await route.fulfill({ response });
-  });
+  // Reads answered before a change arrive after it.
+  const lists = await lateRead(page, BLOCKED);
+  const choices = await lateRead(page, SETTINGS);
   await page.clock.runFor("00:31");
-  const asked = page.waitForRequest(`**${BLOCKED}`);
   await comeBack(page);
-  await asked;
+  await lists.asked;
+  await choices.asked;
+  await elsewhere(page, "PUT", BLOCKED, { airlines: { add: ["W4"] } });
   await button(page, "Remove Ryanair").click();
-  await button(page, "Remove Ryanair").waitFor({ state: "hidden" });
-  await answer(page, { release }, BLOCKED);
+  await button(page, "Remove Wizz Air Malta").waitFor();
+  await newLow.click();
+  await expect(defaults.getByRole("checkbox").first()).toBeChecked();
+  await answer(page, lists, BLOCKED);
+  await answer(page, choices, SETTINGS);
   await expect(button(page, "Remove Ryanair")).toHaveCount(0);
+  await expect(defaults.getByRole("checkbox").first()).toBeChecked();
 });
 
 test.describe("one field sent once, with what is in it", () => {
@@ -191,15 +155,26 @@ test.describe("a trip edited on two devices", () => {
     await to.click();
     await to.pressSequentially("OPO");
     await to.press("Tab");
+    const people = page.getByLabel(en.filters.passengers, { exact: true });
+    await replace(people, "15");
     const save = button(page, form.save);
     await save.click();
     const { problems } = form;
     const tooLong = problems.out_of_range.replace("{max}", "30");
     await page.getByText(tooLong, { exact: true }).waitFor();
-    await page.getByText(airports.notPicked, { exact: true }).waitFor();
+    const tooMany = problems.passengersOutOfRange.replace("{max, number}", "9");
+    await page.getByText(tooMany, { exact: true }).waitFor();
+    const notPicked = page.getByText(airports.notPicked, { exact: true });
+    await notPicked.waitFor();
     await expect(longest).toHaveValue("300 days");
     await replace(longest, "6");
+    await replace(people, "3");
+    // Not said again while the next one is typed.
+    await replace(to, "Porto");
+    await expect(notPicked).toHaveCount(0);
+    await to.press("Tab");
     await save.click();
+    await notPicked.waitFor();
     await expect(to).toBeFocused();
     await to.press("Escape");
     await save.click();
@@ -210,6 +185,7 @@ test.describe("a trip edited on two devices", () => {
       destinations: MADEIRA.destinations,
       minStayDays: MADEIRA.minStayDays,
       maxStayDays: 6,
+      passengers: 3,
     });
 
     // Two changes that do not fit together: refused, and shown on reopening.
@@ -228,80 +204,4 @@ test.describe("a trip edited on two devices", () => {
     await expect(shortest).toHaveValue("2 days");
     await expect(longest).toHaveValue("3 days");
   });
-});
-
-test("a page left during a save stays left", async ({ page, admin }) => {
-  await admin.guest(page);
-  const id = await addTrip(page);
-  const address = `/api/trips/${id}`;
-
-  // An edit saved after the person went to Settings.
-  await page.goto(`/trips/${id}/edit`);
-  await page.getByLabel(form.name, { exact: true }).waitFor();
-  const edit = await hold(page, `**${address}`);
-  await button(page, form.save).click();
-  await edit.asked;
-  await navigate(page, en, "settings");
-  const urls = page.getByLabel(notifications.urls, { exact: true });
-  await urls.click();
-  await urls.pressSequentially("half typed");
-  await answer(page, edit, address);
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(urls).toHaveValue("half typed");
-
-  // A trip deleted while the next page's code is on its way.
-  await page.goto(`/trips/${id}`);
-  const code = await hold(page, /\/assets\/ExplorePage.*\.js$/);
-  await button(page, trip.delete).click();
-  const remove = await hold(page, `**${address}`);
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: trip.deleteConfirm })
-    .click();
-  await remove.asked;
-  await page.keyboard.press("Escape");
-  const nav = page.getByRole("navigation");
-  await nav.getByRole("link", { name: en.nav.explore, exact: true }).click();
-  await code.asked;
-  await answer(page, remove, address);
-  code.release();
-  await arrive(page, "/explore", explore.title);
-
-  // A list longer than the window scrolls to its end.
-  const size = page.viewportSize()!;
-  await page.setViewportSize({ width: size.width, height: 420 });
-  await choose(page, explore.month, 11);
-  await page.setViewportSize(size);
-
-  // A new trip saved after the person went back to Explore, with a default
-  // that changed elsewhere since the app read it.
-  await page.goto("/settings");
-  await urls.waitFor();
-  await elsewhere(page, "PUT", SETTINGS, { weeklyDigest: false });
-  await navigate(page, en, "explore");
-  await page.getByLabel(explore.from, { exact: true }).fill("MXP");
-  await page.getByRole("option").first().click();
-  await page.locator("section[aria-busy=false] li button").first().click();
-  await page.getByRole("link", { name: explore.track }).click();
-  await arrive(page, "/trips/new", form.addTitle);
-  const create = await hold(page, "**/api/trips");
-  await button(page, form.save).click();
-  await create.asked;
-  await navigate(page, en, "explore");
-  await answer(page, create, "/api/trips");
-  await expect(page).toHaveURL(/\/explore/);
-  const [added] = await read<object[]>(page, "/api/trips");
-  expect(added).toMatchObject({ newLowAlerts: true, weeklyDigest: false });
-
-  // A price typed, then another page: no search leads back to Explore.
-  await page.goto("/explore?from=MXP");
-  const price = page.getByLabel(explore.maxPrice, { exact: true });
-  await price.click();
-  await price.pressSequentially("300");
-  const list = await hold(page, /\/assets\/TripsPage.*\.js$/);
-  await nav.getByRole("link", { name: en.nav.trips, exact: true }).click();
-  await list.asked;
-  await page.waitForTimeout(1_000);
-  list.release();
-  await arrive(page, "/trips", en.trips.title);
 });

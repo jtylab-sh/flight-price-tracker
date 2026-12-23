@@ -673,20 +673,27 @@ come from one clock that ticks every half minute.
 A save changes only what the person changed, since the same account is open
 on other devices and in agents. The settings send the one box, airline or
 list that was pressed. Edit trip keeps the values it started with and sends
-what differs from them (`features/trips/tripChanges.ts`): a value the person
-did not touch is never written back, whether the form opened from an old
-copy in the cache or the trip changed later. A trip read again meanwhile
-does not move what is on screen. Add trip leaves the notification choices to
-the server's defaults unless one was pressed. Lists of airports, airlines
-and safety lists go as items to add and to remove, which the server puts
-into the list it has in the same transaction (`trips/list_change.rs`), for
-every client. When the changes of two sides do not fit together the server
-refuses the save by the trip's rules; the form says that the trip may have
-changed elsewhere, and the trip is read again, so that opening the form
-again shows it as it is. Saving the settings also stops reads in flight
-before the answer is stored.
+the fields that differ from them (`features/trips/tripChanges.ts`): a field
+the person did not touch is never written back, whether the form opened from
+an old copy in the cache or the trip changed later. The two ends of the
+travel window are one field. A trip read again meanwhile does not move what
+is on screen. Add trip leaves a notification choice to the server's default
+unless it was changed. Lists of airports, airlines and safety lists go as
+items to add and to remove, which the server puts into the list it has in
+the same transaction (`trips/list_change.rs`), for every client.
 
-After a save that opens another page, `app/useGoOn.ts` goes there only if
+Weekdays and price sources go whole: when two devices change the same one of
+these lists, the last save replaces the other. They are small fixed sets,
+and an empty one means any day or the usual sources, so removals from two
+sides could add up to a search nobody asked for.
+
+When the changes of two sides do not fit together the server refuses the
+save by the trip's rules. The trip is then read again, and once that shows
+that it changed elsewhere the form says so: opened again, it starts from the
+trip as it is. Saving the settings also stops reads in flight before the
+answer is stored.
+
+After a save that opens another page, `useGoOn` (beside the shell) goes there only if
 the person is still on the form's page and not on the way to another one: a
 late answer never takes them away from what they do next.
 

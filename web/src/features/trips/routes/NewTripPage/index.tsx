@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router";
 import { useTranslations } from "use-intl";
+import type { Schemas } from "../../../../api";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
-import { useGoOn } from "../../../../app/useGoOn";
+import { useGoOn } from "../../../../app/shell/Shell";
 import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { notificationsQuery } from "../../../settings/queries";
 import { newTripForm, tripStart } from "../../form";
 import { useCreateTrip } from "../../mutations";
+import { NOTIFY_KINDS } from "../../notify";
 import { serverInfoQuery } from "../../queries";
 import { toNewTrip } from "../../trips";
 import { useSubmitProblems } from "../../useSubmitProblems";
@@ -34,15 +36,18 @@ export function NewTripPage() {
           server={server.data}
           serverErrors={problems.fieldErrors}
           formError={problems.formError}
-          isPending={create.isPending}
+          // Also until the trip opens: Enter held down would add it again.
+          isPending={create.isPending || create.isSuccess}
           submitLabel={t("save")}
           cancelTo={start?.cancelTo ?? "/trips"}
           cancelBack={start !== null}
           onSubmit={(values, start) => {
-            // Not touched: the server's defaults, maybe newer than these.
-            const notify =
-              values.notify === start.notify ? null : values.notify;
-            create.mutate(toNewTrip({ ...values, notify }));
+            const trip: Schemas["NewTrip"] = toNewTrip(values);
+            // Not changed: the server's default, maybe newer than this one.
+            for (const kind of NOTIFY_KINDS)
+              if (values.notify?.[kind] === start.notify?.[kind])
+                trip[kind] = undefined;
+            create.mutate(trip);
           }}
         />
       ) : server.isError ? (

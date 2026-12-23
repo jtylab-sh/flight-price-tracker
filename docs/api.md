@@ -15,19 +15,19 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   lists every one in `errors`, each `{ "field": "latestReturn", "code":
   "in_the_past" }`; a `409` or `429` has a `code`, such as `trip_over` or
   `checked_recently`. A `429` says in `Retry-After` how many seconds to wait.
-- Request bodies refuse unknown fields (`422`), so a typo is never a change
-  that silently does nothing; `null` is refused on fields that cannot be
-  empty.
+- Request bodies refuse unknown fields (`422`), so a misspelt field is never
+  a change that silently does nothing; `null` is refused on fields that
+  cannot be empty.
 - A change says only what changes: a field left out stays as it is. The
   lists that several devices, scripts and agents may be changing at once (a
-  trip's `origins`, `destinations` and `returnOrigins`, the account's
-  `airlines` and `safetyLists`) also take only the items to add and to
-  remove, `{"add": ["BGY"], "remove": ["LIN"]}`, either one alone too: what
-  was added or removed elsewhere meanwhile stays. Adding what is there, or
-  removing what is not, changes nothing. A plain list replaces the whole
-  list. The other lists (`returnDestinations`, `sources`, the weekdays) are
-  always whole: empty, they mean something else than "none", such as any
-  day.
+  trip's `origins`, `destinations`, `returnOrigins` and
+  `returnDestinations`, the account's `airlines` and `safetyLists`) also
+  take only the items to add and to remove, `{"add": ["BGY"], "remove":
+  ["LIN"]}`, either one alone too: what was added or removed elsewhere
+  meanwhile stays. Adding what is there, or removing what is not (a wrong
+  code too), changes nothing and is no error. A plain list replaces the
+  whole list. Weekdays and `sources` are always whole lists: the last
+  change replaces one made elsewhere meanwhile.
 - Every response carries an `x-request-id` header. The same id is on the
   server's log lines for that request.
 - API responses are `Cache-Control: private`. Reads that can be large or
@@ -298,11 +298,11 @@ the three.
 - An **open jaw** goes out from an origin to a destination and comes back
   from one of `returnOrigins` to one of `returnDestinations`, for example
   out from Milan (MXP, BGY, LIN) to Lisbon (LIS) and back from Porto (OPO).
-  `returnDestinations` missing or empty means the trip's origins (and
-  follows them when they change). The way back cannot leave from an origin
-  or land at a destination, and its two lists cannot share an airport. The
-  stay counts like a round trip's. Other types have both lists empty, and
-  refuse them.
+  `returnDestinations` missing or empty, also once a change removes the
+  last one, means the trip's origins (and follows them when they change).
+  The way back cannot leave from an origin or land at a destination, and its
+  two lists cannot share an airport. The stay counts like a round trip's.
+  Other types have both lists empty, and refuse them.
 
 Each option has `returnDate`, `returnOrigin` and `returnDestination` (the way
 back; `null` for a one-way) and `returnTicket`. `returnTicket` is `null` when

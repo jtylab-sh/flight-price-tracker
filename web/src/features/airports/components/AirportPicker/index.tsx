@@ -18,8 +18,8 @@ interface Props {
   withLocation?: boolean;
   /** Why the picked airports are not accepted. */
   error?: string | null;
-  /** The form was sent: text left in the box is an error too. */
-  isSubmitted?: boolean;
+  /** Another object after each Save: text left in the box at one is an error too. */
+  submitted?: object | null;
 }
 
 /**
@@ -33,7 +33,7 @@ export function AirportPicker({
   description,
   withLocation = false,
   error = null,
-  isSubmitted = false,
+  submitted = null,
 }: Props) {
   const t = useTranslations("airports");
   const { data, isError, refetch } = useAirports();
@@ -51,7 +51,7 @@ export function AirportPicker({
         inputRef={input}
         description={description}
         error={error}
-        isSubmitted={isSubmitted}
+        submitted={submitted}
         onAdd={(code) => {
           add([code]);
         }}

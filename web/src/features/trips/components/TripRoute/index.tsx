@@ -41,7 +41,7 @@ export function TripRoute({ form, savedType, sources }: Props) {
       form.change({ [field]: codes });
     },
     error: form.errorOf(field),
-    isSubmitted: form.isSubmitted,
+    submitted: form.submitted,
   });
   return (
     <>

@@ -47,7 +47,33 @@ describe("tripChanges", () => {
     });
     expect(changes({ tripType: "open_jaw", returnOrigins: ["OPO"] })).toEqual({
       tripType: "open_jaw",
-      returnOrigins: { add: ["OPO"], remove: [] },
+      returnOrigins: ["OPO"],
+    });
+  });
+
+  it("changes where an open jaw lands from what it shows", () => {
+    const home = { ...start, tripType: "open_jaw", returnOrigins: ["OPO"] };
+    const landing = (from: string[], to: string[]) =>
+      tripChanges(
+        { ...(home as TripFormValues), returnDestinations: from },
+        { ...(home as TripFormValues), returnDestinations: to },
+      ).returnDestinations;
+    // None of its own: the origins, as the server has them.
+    expect(landing([], ["MXP", "LIN", "BGY"])).toEqual({
+      add: ["BGY"],
+      remove: [],
+    });
+    expect(landing(["TRN", "BGY"], ["BGY"])).toEqual({
+      add: [],
+      remove: ["TRN"],
+    });
+    expect(landing(["BGY"], [])).toEqual([]);
+  });
+
+  it("sends both ends of the window", () => {
+    expect(changes({ windowEnd: "2027-03-15" })).toEqual({
+      earliestDeparture: "2027-03-01",
+      latestReturn: "2027-03-15",
     });
   });
 });

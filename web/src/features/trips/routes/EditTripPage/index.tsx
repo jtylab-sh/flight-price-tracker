@@ -1,9 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useTranslations } from "use-intl";
-import { ApiError } from "../../../../api";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
-import { useGoOn } from "../../../../app/useGoOn";
+import { useGoOn } from "../../../../app/shell/Shell";
 import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { TripNotFound } from "../../components/TripNotFound";
@@ -27,11 +26,8 @@ function EditTrip({ id }: { id: number }) {
   const server = useQuery(serverInfoQuery);
   const notifications = useQuery(notificationsQuery);
   const update = useUpdateTrip(id);
-  const { error } = update;
-  // The form checks the same rules, so what it missed changed elsewhere.
-  const refused = error instanceof ApiError && error.status === 422;
   useGoOn(update.isSuccess && `/trips/${String(id)}`);
-  const problems = useSubmitProblems(error, server.data);
+  const problems = useSubmitProblems(update.error, server.data);
   if (isNotFound(trip.error)) return <TripNotFound />;
   const failed = trip.isError || server.isError;
   return (
@@ -44,8 +40,8 @@ function EditTrip({ id }: { id: number }) {
           alertsAvailable={notifications.data?.alertsAvailable ?? false}
           server={server.data}
           serverErrors={problems.fieldErrors}
-          formError={problems.formError ?? (refused ? t("refused") : null)}
-          isPending={update.isPending}
+          formError={problems.formError}
+          isPending={update.isPending || update.isSuccess}
           submitLabel={t("save")}
           cancelTo={`/trips/${String(id)}`}
           isEdit

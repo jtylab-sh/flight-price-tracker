@@ -132,5 +132,10 @@ async fn airports_added_and_removed_from_everywhere_are_all_kept() {
     assert_eq!(body_json(none).await["errors"], errors);
     let typo = json!({ "tripId": trip, "changes": { "origins": { "added": ["VCE"] } } });
     let typo = refused(&app, &key, "change_trip", typo).await;
-    assert!(typo.contains("changes.origins: expected a list"), "{typo}");
+    let said = "changes.origins.added: unknown field `added`, expected `add` or `remove`";
+    assert!(typo.contains(said), "{typo}");
+    let number = json!({ "tripId": trip, "changes": { "origins": ["MXP", 5] } });
+    let number = refused(&app, &key, "change_trip", number).await;
+    let said = "changes.origins[1]: invalid type: integer `5`, expected a string";
+    assert!(number.contains(said), "{number}");
 }

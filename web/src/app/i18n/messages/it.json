@@ -126,7 +126,7 @@
     "save": "Salva viaggio",
     "cancel": "Annulla",
     "restarts": "Salvando, la ricerca del viaggio riparte con i nuovi filtri: i prezzi trovati finora vengono cancellati.",
-    "refused": "Nel frattempo il viaggio potrebbe essere stato modificato altrove. Per vederlo com'è ora, annulla e modificalo di nuovo.",
+    "refused": "Nel frattempo il viaggio è stato modificato altrove. Per vederlo com'è ora, annulla e modificalo di nuovo.",
     "restartsType": "Salvandolo come un altro tipo di viaggio, la sua ricerca riparte: i prezzi e il loro andamento vengono cancellati.",
     "problems": {
       "required": "Compila questo campo.",

@@ -4,6 +4,7 @@ import { utcDay } from "../../../../lib/dates";
 import {
   checkTripForm,
   sameField,
+  sameValue,
   type TripField,
   type TripFormValues,
   type TripLimits,
@@ -65,9 +66,11 @@ export function useTripForm(
   return {
     start,
     values,
+    // A refused trip is read again: known once its new values are here.
+    isOutdated: isEdit && refused && !sameValue(start, initial),
     today,
     errorOf,
-    isSubmitted: submitted !== null,
+    submitted,
     change: (change: Partial<TripFormValues>) => {
       setTyped((current) => ({ ...current, ...change }));
     },
@@ -76,7 +79,8 @@ export function useTripForm(
       form.current = element;
       // Render the errors now, so the first invalid field can take the focus.
       flushSync(() => {
-        setSubmitted(values);
+        // A new object at every Save, also of the same values.
+        setSubmitted({ ...values });
       });
       if (Object.keys(problems).length > 0 || element.querySelector(UNPICKED)) {
         focusFirstInvalid(element);

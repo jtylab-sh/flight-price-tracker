@@ -3700,31 +3700,7 @@
             "description": "The whole new list."
           },
           {
-            "type": "object",
-            "properties": {
-              "add": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "description": "An official air safety list.",
-                  "enum": [
-                    "eu"
-                  ]
-                },
-                "description": "Added to the list, unless already in it."
-              },
-              "remove": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "description": "An official air safety list.",
-                  "enum": [
-                    "eu"
-                  ]
-                },
-                "description": "Removed from the list, if still in it."
-              }
-            }
+            "$ref": "#/components/schemas/ListItems_SafetyListId"
           }
         ],
         "description": "A change to a list: the whole new list, or only the items to add and to\nremove, which keeps what was changed elsewhere meanwhile."
@@ -3739,26 +3715,60 @@
             "description": "The whole new list."
           },
           {
-            "type": "object",
-            "properties": {
-              "add": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "Added to the list, unless already in it."
-              },
-              "remove": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "Removed from the list, if still in it."
-              }
-            }
+            "$ref": "#/components/schemas/ListItems_String"
           }
         ],
         "description": "A change to a list: the whole new list, or only the items to add and to\nremove, which keeps what was changed elsewhere meanwhile."
+      },
+      "ListItems_SafetyListId": {
+        "type": "object",
+        "description": "The items of a list to add and to remove; the others stay.",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "An official air safety list.",
+              "enum": [
+                "eu"
+              ]
+            },
+            "description": "Added to the list, unless already in it."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "An official air safety list.",
+              "enum": [
+                "eu"
+              ]
+            },
+            "description": "Removed from the list, if still in it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListItems_String": {
+        "type": "object",
+        "description": "The items of a list to add and to remove; the others stay.",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Added to the list, unless already in it."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Removed from the list, if still in it."
+          }
+        },
+        "additionalProperties": false
       },
       "Locale": {
         "type": "string",
@@ -5278,11 +5288,8 @@
             "type": "boolean"
           },
           "returnDestinations": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Empty: none, or the origins for an open jaw."
+            "$ref": "#/components/schemas/ListChange_String",
+            "description": "Empty, also once the last one is removed: none, or the origins for an\nopen jaw."
           },
           "returnOrigins": {
             "$ref": "#/components/schemas/ListChange_String",

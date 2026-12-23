@@ -126,7 +126,7 @@
     "save": "Save trip",
     "cancel": "Cancel",
     "restarts": "Saving starts this trip's search over with the new filters: the prices found so far are cleared.",
-    "refused": "The trip may have been changed elsewhere meanwhile. To see it as it is now, cancel and edit it again.",
+    "refused": "The trip was changed elsewhere meanwhile. To see it as it is now, cancel and edit it again.",
     "restartsType": "Saving it as another kind of trip starts its search over: its prices and price history are cleared.",
     "problems": {
       "required": "Fill in this field.",

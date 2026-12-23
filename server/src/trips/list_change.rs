@@ -1,28 +1,63 @@
 //! A change to a list that several devices, people's scripts and agents may
 //! be changing at once.
 
-use serde::Deserialize;
+use std::{fmt, marker::PhantomData};
+
+use serde::{
+    Deserialize, Deserializer,
+    de::{
+        MapAccess, SeqAccess, Visitor,
+        value::{MapAccessDeserializer, SeqAccessDeserializer},
+    },
+};
 use utoipa::ToSchema;
 
 /// A change to a list: the whole new list, or only the items to add and to
 /// remove, which keeps what was changed elsewhere meanwhile.
-#[derive(Debug, PartialEq, Deserialize, ToSchema)]
-#[serde(
-    untagged,
-    deny_unknown_fields,
-    expecting = "expected a list, or an object with `add` and `remove`"
-)]
+#[derive(Debug, PartialEq, ToSchema)]
+#[serde(untagged)]
 pub enum ListChange<T> {
     /// The whole new list.
     All(Vec<T>),
-    Items {
-        /// Added to the list, unless already in it.
-        #[serde(default = "Vec::new")]
-        add: Vec<T>,
-        /// Removed from the list, if still in it.
-        #[serde(default = "Vec::new")]
-        remove: Vec<T>,
-    },
+    Items(ListItems<T>),
+}
+
+/// The items of a list to add and to remove; the others stay.
+#[derive(Debug, PartialEq, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListItems<T> {
+    /// Added to the list, unless already in it.
+    #[serde(default = "Vec::new")]
+    add: Vec<T>,
+    /// Removed from the list, if still in it.
+    #[serde(default = "Vec::new")]
+    remove: Vec<T>,
+}
+
+/// By hand: serde would try one form after the other and lose what is wrong
+/// inside the one that was sent, such as its second item.
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for ListChange<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_any(EitherForm(PhantomData))
+    }
+}
+
+struct EitherForm<T>(PhantomData<T>);
+
+impl<'de, T: Deserialize<'de>> Visitor<'de> for EitherForm<T> {
+    type Value = ListChange<T>;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a list, or an object with `add` and `remove`")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, list: A) -> Result<Self::Value, A::Error> {
+        Vec::deserialize(SeqAccessDeserializer::new(list)).map(ListChange::All)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, items: A) -> Result<Self::Value, A::Error> {
+        ListItems::deserialize(MapAccessDeserializer::new(items)).map(ListChange::Items)
+    }
 }
 
 impl<T: Clone> ListChange<T> {
@@ -31,7 +66,7 @@ impl<T: Clone> ListChange<T> {
     pub fn apply(self, stored: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<T> {
         match self {
             Self::All(list) => list,
-            Self::Items { add, remove } => stored
+            Self::Items(ListItems { add, remove }) => stored
                 .iter()
                 .filter(|item| !remove.iter().any(|gone| same(item, gone)))
                 .cloned()
@@ -73,17 +108,27 @@ mod tests {
     }
 
     #[test]
-    fn typos_and_nulls_are_refused() {
-        for bad in [
-            json!({ "added": ["U2"] }),
-            json!({ "add": null }),
-            json!("FR"),
+    fn what_is_wrong_is_said() {
+        for (bad, said) in [
+            (
+                json!({ "added": ["U2"] }),
+                "unknown field `added`, expected `add` or `remove`",
+            ),
+            (
+                json!({ "add": null }),
+                "invalid type: null, expected a sequence",
+            ),
+            (
+                json!(["U2", 5]),
+                "invalid type: integer `5`, expected a string",
+            ),
+            (
+                json!("FR"),
+                "expected a list, or an object with `add` and `remove`",
+            ),
         ] {
             let refused = serde_json::from_value::<ListChange<String>>(bad).unwrap_err();
-            assert!(
-                refused.to_string().contains("`add` and `remove`"),
-                "{refused}"
-            );
+            assert!(refused.to_string().contains(said), "{refused}");
         }
     }
 }

@@ -28,8 +28,8 @@ interface Props {
   description?: string | undefined;
   /** Why the picked airports are not accepted, shown under the field. */
   error?: string | null;
-  /** The form was sent: text left here is an airport nobody picked. */
-  isSubmitted: boolean;
+  /** Another object after each Save: text left here at one is an airport nobody picked. */
+  submitted: object | null;
 }
 
 /** The text field of the picker: each pick adds an airport and clears it. */
@@ -41,11 +41,14 @@ export function AirportSearch({
   inputRef,
   description,
   error = null,
-  isSubmitted,
+  submitted,
 }: Props) {
   const t = useTranslations("airports");
   const [query, setQuery] = useState("");
-  const problem = isSubmitted && query !== "" ? t("notPicked") : error;
+  // Said on Save, and not while the text is typed again.
+  const [typedAfter, setTypedAfter] = useState(submitted);
+  const problem =
+    query !== "" && submitted !== typedAfter ? t("notPicked") : error;
   const results = data
     ? searchAirports(data.searchIndex, query, RESULTS + exclude.length)
         .filter(({ code }) => !exclude.includes(code))
@@ -57,7 +60,10 @@ export function AirportSearch({
       className={styles.search}
       items={results}
       inputValue={query}
-      onInputChange={setQuery}
+      onInputChange={(text) => {
+        setQuery(text);
+        setTypedAfter(submitted);
+      }}
       value={null}
       onChange={(code) => {
         // Null when the list closes without a pick: the text stays.

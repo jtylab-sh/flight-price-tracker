@@ -46,7 +46,7 @@ export interface TripFormValues extends TripFilters {
   sources: Schemas["Source"][] | null;
   /**
    * What the trip sends. Null for a new trip whose account defaults did not
-   * load or were not touched: left out of the request, the server applies them.
+   * load: left out of the request, the server applies them.
    */
   notify: NotifyChoices | null;
 }

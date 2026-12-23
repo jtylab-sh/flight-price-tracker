@@ -122,9 +122,13 @@ async fn a_search_changed_while_it_is_checked_costs_a_check_or_waits() {
         assert!(wait().await <= 0);
     }
     assert_eq!(taken(&db).await, 10);
-    // Another name costs nothing and leaves the check due.
-    send(&app, "PATCH", &trip, &ada, json!({ "name": "Funchal" })).await;
-    assert!(wait().await <= 0);
+    // Another name costs nothing and leaves the check due; so do airports
+    // added that are there and removed that are not.
+    let same = json!({ "add": ["lin"], "remove": ["TRN"] });
+    for change in [json!({ "name": "Funchal" }), json!({ "origins": same })] {
+        send(&app, "PATCH", &trip, &ada, change).await;
+        assert!(wait().await <= 0);
+    }
 
     send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": 5 })).await;
     let wait = wait().await;

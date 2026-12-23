@@ -108,10 +108,11 @@ pub struct TripChanges {
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = ListChange<String>)]
     pub return_origins: Option<ListChange<String>>,
-    /// Empty: none, or the origins for an open jaw.
+    /// Empty, also once the last one is removed: none, or the origins for an
+    /// open jaw.
     #[serde(default, deserialize_with = "not_null")]
-    #[schema(value_type = Vec<String>)]
-    pub return_destinations: Option<Vec<String>>,
+    #[schema(value_type = ListChange<String>)]
+    pub return_destinations: Option<ListChange<String>>,
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = Date)]
     pub earliest_departure: Option<Date>,
@@ -204,14 +205,11 @@ impl TripChanges {
             origins: codes(self.origins, &trip.origins),
             destinations: codes(self.destinations, &trip.destinations),
             return_origins: codes(self.return_origins, &trip.return_origins),
-            return_destinations: self.return_destinations.unwrap_or_else(|| {
+            return_destinations: match self.return_destinations {
                 // Empty: the origins, once the change is made.
-                if home {
-                    Vec::new()
-                } else {
-                    trip.return_destinations.clone()
-                }
-            }),
+                None if home => Vec::new(),
+                change => codes(change, &trip.return_destinations),
+            },
             earliest_departure: self.earliest_departure.unwrap_or(trip.earliest_departure),
             latest_return: self.latest_return.unwrap_or(trip.latest_return),
             min_stay_days: self.min_stay_days.unwrap_or(trip.min_stay_days),
