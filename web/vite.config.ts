@@ -1,4 +1,3 @@
-import optimizeLocales from "@react-aria/optimize-locales-plugin";
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -17,8 +16,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] }),
-    // React Aria ships strings for 30+ locales; keep the app's two.
-    optimizeLocales.vite({ locales: REACT_ARIA_LOCALES }),
     trimReactAria(REACT_ARIA_LOCALES),
     colorTokens(SEED_COLOR),
     svgPath(),
@@ -39,10 +36,19 @@ export default defineConfig(({ mode }) => ({
       output: {
         codeSplitting: {
           groups: [
-            // Everything the app needs to start, in one file. Without this,
-            // each part that a lazy page uses too gets a file of its own, and
-            // many small files compress worse than one. The entry stays out:
-            // Vite would drop its file, and size-limit starts from it.
+            // Libraries change with their versions, not with each release.
+            {
+              name: "vendor",
+              tags: ["$initial"],
+              test: /[\\/]node_modules[\\/]/,
+              priority: 1,
+            },
+            { name: "maplibre", test: /[\\/]maplibre-gl[\\/]/ },
+            // Our own code that the app needs to start, in one file. Without
+            // this, each part that a lazy page uses too gets a file of its
+            // own, and many small files compress worse than one. The entry
+            // stays out: Vite would drop its file, and size-limit starts
+            // from it.
             {
               name: "app",
               tags: ["$initial"],

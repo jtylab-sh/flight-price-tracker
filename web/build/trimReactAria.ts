@@ -1,11 +1,14 @@
 import type { Plugin } from "vite";
 
-const DICTIONARY =
+export const DICTIONARY =
   /[\\/]react-(aria|stately|aria-components)[\\/].*[\\/]intlStrings\.mjs$/;
-const CREATE_CALENDAR =
+export const CREATE_CALENDAR =
   /[\\/]@internationalized[\\/]date[\\/].*[\\/]createCalendar\.mjs$/;
 
-/** A dictionary without the entries of other locales. */
+/**
+ * A dictionary without the entries of other locales. Nothing imports their
+ * texts then, and the bundler drops them.
+ */
 export function keepLocales(code: string, locales: readonly string[]): string {
   return code.replace(
     /^ *"([a-z]{2}-[A-Z]{2})": .*\n/gm,
@@ -19,9 +22,8 @@ export const createCalendar = () => new GregorianCalendar();
 `;
 
 /**
- * Leaves out what React Aria never uses in the app's languages: calendars
- * other than the Gregorian one, and in every dictionary the keys of the
- * locales that `optimizeLocales` has emptied.
+ * Leaves out what React Aria never uses in the app's languages: its texts in
+ * 32 other locales, and the calendars other than the Gregorian one.
  */
 export function trimReactAria(locales: readonly string[]): Plugin {
   return {
