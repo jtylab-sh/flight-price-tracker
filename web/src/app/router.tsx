@@ -1,6 +1,8 @@
 import type { ComponentType } from "react";
 import { createBrowserRouter, redirect } from "react-router";
+import { inviteLoader } from "../features/auth/invite";
 import { exploreLoader } from "../features/explore/loaders";
+import { peopleLoader } from "../features/people/loaders";
 import { settingsLoader } from "../features/settings/loaders";
 import {
   editTripLoader,
@@ -11,8 +13,10 @@ import {
 import {
   loadEditTripPage,
   loadExplorePage,
+  loadInvitePage,
   loadNewTripPage,
   loadNotFoundPage,
+  loadPeoplePage,
   loadSettingsPage,
   loadSetupPage,
   loadSignInPage,
@@ -49,6 +53,11 @@ export const router = createBrowserRouter([
         path: "sign-in",
         loader: guard("sign-in"),
         ...page(async () => (await loadSignInPage()).SignInPage),
+      },
+      {
+        path: "invite",
+        loader: inviteLoader,
+        ...page(async () => (await loadInvitePage()).InvitePage),
       },
       {
         Component: Shell,
@@ -94,6 +103,11 @@ export const router = createBrowserRouter([
                 path: "settings",
                 loader: settingsLoader,
                 ...page(async () => (await loadSettingsPage()).SettingsPage),
+              },
+              {
+                path: "settings/people",
+                loader: peopleLoader,
+                ...page(async () => (await loadPeoplePage()).PeoplePage),
               },
               {
                 path: "*",

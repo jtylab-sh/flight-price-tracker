@@ -25,7 +25,7 @@ export async function signIn(page: Page) {
   await page.goto("/sign-in");
   await page.getByLabel(text.username, { exact: true }).fill(ACCOUNT.username);
   await page.getByLabel(text.password, { exact: true }).fill(ACCOUNT.password);
-  await page.getByRole("button", { name: text.signIn }).click();
+  await page.getByRole("button", { name: text.signIn, exact: true }).click();
   await page.waitForURL("**/trips");
 }
 

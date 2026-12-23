@@ -4,7 +4,9 @@ import {
   checkNewPassword,
   checkRepeat,
   checkUsername,
+  passkeyProblem,
   submitProblem,
+  usernameRefusal,
 } from "./validation";
 
 describe("account checks", () => {
@@ -34,6 +36,7 @@ describe("account checks", () => {
   it("need the repeated password to match", () => {
     expect(checkRepeat("abc", "abd")).toBe("passwordsDiffer");
     expect(checkRepeat("abc", "abc")).toBeNull();
+    expect(checkRepeat("", "")).toBe("required");
   });
 });
 
@@ -47,5 +50,48 @@ describe("submitProblem", () => {
     expect(problem(new ApiError(503, undefined))).toBe("busy");
     expect(problem(new ApiError(500, undefined))).toBe("generic");
     expect(problem(new TypeError("offline"))).toBe("generic");
+  });
+});
+
+describe("usernameRefusal", () => {
+  const refused = (problem: object) =>
+    usernameRefusal(
+      new ApiError(422, { status: 422, title: "", detail: "", ...problem }),
+    );
+
+  it("puts the server's username rules on the field", () => {
+    const rule = (code: string) =>
+      refused({ errors: [{ field: "username", code }] });
+    expect(rule("required")).toBe("required");
+    expect(rule("too_long")).toBe("usernameTooLong");
+    expect(rule("not_allowed_characters")).toBe("usernameCharacters");
+    expect(rule("punctuation_at_ends")).toBe("usernameEnds");
+  });
+
+  it("says a taken username is taken", () => {
+    expect(refused({ status: 409, code: "username_taken" })).toBe(
+      "usernameTaken",
+    );
+  });
+
+  it("leaves anything else to the form", () => {
+    expect(refused({ errors: [{ field: "name", code: "too_long" }] })).toBe(
+      null,
+    );
+    expect(usernameRefusal(new ApiError(401, undefined))).toBeNull();
+    expect(usernameRefusal(new TypeError("offline"))).toBeNull();
+  });
+});
+
+describe("passkeyProblem", () => {
+  it("tells apart only what the server tells apart", () => {
+    expect(passkeyProblem(new ApiError(401, undefined))).toBe("passkeyFailed");
+    expect(passkeyProblem(new ApiError(429, undefined))).toBe("throttled");
+    const off = { status: 409, title: "", detail: "", code: "passkeys_off" };
+    expect(passkeyProblem(new ApiError(409, off as never))).toBe("passkeysOff");
+    expect(passkeyProblem(new TypeError("offline"))).toBe("generic");
+    expect(passkeyProblem(new DOMException("", "SecurityError"))).toBe(
+      "passkeyAddress",
+    );
   });
 });

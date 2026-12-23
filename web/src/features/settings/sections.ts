@@ -1,0 +1,16 @@
+/** A part of the Settings page. */
+export type Section =
+  "notifications" | "airlines" | "passkeys" | "sources" | "people" | "account";
+
+/**
+ * The parts of Settings, in order. Everyone's own settings for everyone;
+ * the server's (its price sources and their use, and the people on it)
+ * only for the admin, who runs it.
+ */
+export const settingsSections = (isAdmin: boolean): Section[] => [
+  "notifications",
+  "airlines",
+  "passkeys",
+  ...(isAdmin ? (["sources", "people"] as const) : []),
+  "account",
+];

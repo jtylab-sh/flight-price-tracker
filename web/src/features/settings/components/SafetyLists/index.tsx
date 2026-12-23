@@ -1,5 +1,6 @@
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
+import { useUser } from "../../../../app/session/authStatus";
 import { Checkboxes } from "../../../../ui/Checkboxes";
 import { listHint, type SafetyList } from "../../airlines";
 import styles from "./index.module.css";
@@ -13,15 +14,16 @@ interface Props {
 
 /**
  * One box per official safety list, with its date, how many of its
- * airlines it leaves out and when the server last read it, then a link to
- * each official page. Nothing without lists.
+ * airlines it leaves out and, for the admin, when the server last read it,
+ * then a link to each official page. Nothing without lists.
  */
 export function SafetyLists({ lists, isPending, onChange }: Props) {
   const t = useTranslations("airlines");
   const format = useFormat();
+  const isAdmin = useUser()?.isAdmin ?? false;
   if (lists.length === 0) return null;
   const hint = (list: SafetyList) =>
-    listHint(list)
+    listHint(list, isAdmin)
       .map(({ date, ...part }) =>
         t(part.key, {
           ...part,

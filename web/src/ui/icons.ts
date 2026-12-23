@@ -31,3 +31,6 @@ export { default as settingsFill } from "@material-symbols/svg-400/rounded/setti
 export { default as travelExplore } from "@material-symbols/svg-400/rounded/travel_explore.svg?path";
 export { default as travelExploreFill } from "@material-symbols/svg-400/rounded/travel_explore-fill.svg?path";
 export { default as sync } from "@material-symbols/svg-400/rounded/sync.svg?path";
+export { default as contentCopy } from "@material-symbols/svg-400/rounded/content_copy.svg?path";
+export { default as group } from "@material-symbols/svg-400/rounded/group.svg?path";
+export { default as passkey } from "@material-symbols/svg-400/rounded/passkey.svg?path";

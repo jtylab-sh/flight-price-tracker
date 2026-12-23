@@ -1,4 +1,5 @@
-import { ApiError } from "../../api";
+import { ApiError, type Schemas } from "../../api";
+import { isWrongAddress } from "../../lib/passkeyErrors";
 
 // The server's account rules (server/src/auth/user.rs). Checked here first so
 // people see the message before sending anything.
@@ -14,9 +15,13 @@ export type Problem =
   | "passwordTooShort"
   | "passwordTooLong"
   | "passwordsDiffer"
+  | "usernameTaken"
   | "wrongCredentials"
   | "wrongSetupCode"
   | "alreadySetUp"
+  | "passkeyFailed"
+  | "passkeysOff"
+  | "passkeyAddress"
   | "throttled"
   | "busy"
   | "generic";
@@ -52,6 +57,7 @@ export function checkNewPassword(value: string): Problem | null {
 }
 
 export function checkRepeat(value: string, password: string): Problem | null {
+  if (!value) return "required";
   return value === password ? null : "passwordsDiffer";
 }
 
@@ -69,6 +75,35 @@ export function submitProblem(error: unknown, unauthorized: Problem): Problem {
   if (!(error instanceof ApiError)) return "generic";
   if (error.status === 401) return unauthorized;
   return BY_STATUS[error.status] ?? "generic";
+}
+
+const USERNAME_RULES: Partial<Record<Schemas["Rule"], Problem>> = {
+  required: "required",
+  too_long: "usernameTooLong",
+  not_allowed_characters: "usernameCharacters",
+  punctuation_at_ends: "usernameEnds",
+};
+
+/** The server's word on a username it refused (taken, or against its rules), shown on the field. */
+export function usernameRefusal(error: unknown): Problem | null {
+  if (!(error instanceof ApiError)) return null;
+  if (error.problem?.code === "username_taken") return "usernameTaken";
+  const rule = error.problem?.errors?.find(
+    ({ field }) => field === "username",
+  )?.code;
+  return rule ? (USERNAME_RULES[rule] ?? "usernameCharacters") : null;
+}
+
+/**
+ * What to tell the user about a failed passkey sign-in: the server answers
+ * every failure of the passkey itself with the same 401, so that is all
+ * the page can say.
+ */
+export function passkeyProblem(error: unknown): Problem {
+  if (isWrongAddress(error)) return "passkeyAddress";
+  if (error instanceof ApiError && error.problem?.code === "passkeys_off")
+    return "passkeysOff";
+  return submitProblem(error, "passkeyFailed");
 }
 
 /** A text field's value from submitted form data. */

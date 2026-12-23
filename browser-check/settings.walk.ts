@@ -1,12 +1,14 @@
 import type { Page } from "@playwright/test";
+import { SIGNED_OUT, test } from "./guests.ts";
 import {
   arrive,
   choose,
   navigate,
+  pressOnce,
   typeSlowly,
   useEverything,
 } from "./hands.ts";
-import { en, it, test } from "./watch.ts";
+import { en, expect, it } from "./watch.ts";
 
 const { airlines, notifications } = en;
 
@@ -34,7 +36,7 @@ test("settings, both themes and languages", async ({ page }) => {
   await page.goto("/trips");
   await navigate(page, en, "settings");
   await useEverything(page, {
-    fields: [notifications.urls, airlines.search],
+    fields: [notifications.urls, airlines.search, en.passkeys.name],
     boxes: [notifications.defaults, airlines.lists],
     selects: [en.theme.label, en.language.label],
   });
@@ -50,4 +52,41 @@ test("settings, both themes and languages", async ({ page }) => {
   await choose(page, it.theme.label, it.theme.system);
   await choose(page, it.language.label, en.language.en);
   await arrive(page, "/settings", en.settings.title);
+});
+
+test.describe("someone who is not the admin", () => {
+  test.use({
+    storageState: SIGNED_OUT,
+    // The part whose code does not come.
+    expected: [/PasskeysSection|section failed/],
+  });
+
+  test("has their own settings, also when a part does not load", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    await page.goto("/settings/people");
+    await arrive(page, "/settings", en.settings.title);
+
+    const save = page.getByRole("button", { name: notifications.save });
+    await save.click();
+    await page.getByText(notifications.required).waitFor();
+    const address = page.getByLabel(notifications.urls, { exact: true });
+    await address.click();
+    await typeSlowly(page, "ntfy://127.0.0.1/walk");
+    await expect(address).toHaveValue("ntfy://127.0.0.1/walk");
+    await pressOnce(save, "top");
+    await page.getByText(notifications.saved, { exact: true }).waitFor();
+
+    const code = /\/assets\/PasskeysSection.*\.js$/;
+    await page.route(code, (route) => route.abort());
+    await page.reload();
+    await page.getByText(en.errors.loadError).waitFor();
+    await page.unroute(code);
+    await page.getByRole("button", { name: en.errors.reload }).click();
+    await page.getByLabel(en.passkeys.name, { exact: true }).waitFor();
+    await page.getByRole("button", { name: en.auth.signOut }).click();
+    await arrive(page, "/sign-in", en.auth.signInTitle);
+  });
 });

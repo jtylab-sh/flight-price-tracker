@@ -1,0 +1,8 @@
+.failed {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.failed h2 {
+  font: var(--md-sys-typescale-title-large);
+}

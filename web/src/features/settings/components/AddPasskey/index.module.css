@@ -1,0 +1,15 @@
+/* The name and its button side by side, the button below on phones. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.row > :first-child {
+  flex: 1 1 16rem;
+}
+
+.row > button {
+  margin-top: var(--space-2);
+}

@@ -320,7 +320,20 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track
   this trip", and Cancel back to Explore.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
-  switch, dark, Italian and back.
+  switch, dark, Italian and back. Then someone who is not the admin: sent
+  from People to Settings, a notification address saved after an empty one
+  was refused, the passkeys part failing to download, Reload, sign out.
+- `invite.walk.ts`: an invite the server refuses, then two others opened in
+  the same tab, a reload, the last one used to make an account; an invite
+  opened by someone signed in, who goes to Trips, then signs out to use it.
+- `passkeys.walk.ts`: a passkey added, renamed and removed in Settings;
+  signing out while the sign-in page is slow to come; signing in with the
+  button and with the browser's suggestion; the suggestion kept open for
+  minutes and made again after a closed prompt, one at a time, none once
+  signed in.
+- `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
+  page is open (the focus stays away from the next one's Revoke), revoked by
+  keyboard; an account removed, after Cancel.
 - `pages.walk.ts`: every signed-in page in Italian, a page that does not
   exist and a trip that does not exist.
 - `sign-in.walk.ts`: signed out, sign-in typed in, sign out.
@@ -348,8 +361,9 @@ Not covered:
 - a request that never answers, unless a step waits for what it brings;
 - the setup page (only its redirect once there is an account) and a wrong
   password;
-- saving or removing notification addresses, "Send a test" and "Send it
-  now";
+- removing notification addresses, "Send a test" and "Send it now";
+- a passkey in Firefox: Playwright has no device that answers there, so
+  that walk goes as far as the browser's own prompt;
 - pointing at, clicking or turning the globe. It is drawn on an empty map:
   answers for the map host come from `browser-check/map.ts`, not from the
   internet;
@@ -389,7 +403,8 @@ playwright install chromium firefox && pnpm walk` in `browser-check/`
 which any `pnpm` command of [Checks](#checks) in `web/` writes. Without
 `APPRISE_URL` on the server the notification choices do not show, and the
 walks that use them fail: set it to an address where nothing listens, as
-the workflow does.
+the workflow does. Passkeys need `PUBLIC_URL` set to the address the walks
+open, `http://localhost:8080`.
 
 ### Adding to the walks
 
@@ -411,16 +426,10 @@ A new page needs two things:
 A walk that has to be signed out, or someone else, starts with
 `test.use({ storageState: { cookies: [], origins: [] } })`, as
 `sign-in.walk.ts` does. Walks run side by side on one account, so a walk
-changes only what it made itself, or puts back what it changed.
-
-Passkeys are off in the check: the server offers them only when
-`PUBLIC_URL` is set. To walk them, add `PUBLIC_URL: http://localhost:8080`,
-the address the walks open, to the "Start the server" step. Chromium can
-answer the passkey prompts itself: give the page a virtual authenticator
-with the `WebAuthn.enable` and `WebAuthn.addVirtualAuthenticator` commands
-of a DevTools session (`page.context().newCDPSession(page)`). Playwright
-has no such session for Firefox, so there a walk can go only as far as the
-prompt.
+changes only what it made itself, or puts back what it changed. For an
+account of its own, take `test` from `guests.ts`: `admin.guest(page)` signs
+the page in as a new account, `admin.invite()` makes an invite, and what a
+walk made is removed when it ends.
 
 ## Screenshots
 
@@ -432,9 +441,11 @@ creates the admin with the setup code from the server log, signs in, saves
 one notification URL, blocks two airlines and takes every shot in
 `screenshots/shots.ts`. The
 server gets an `APPRISE_URL` where nothing listens, so Settings shows alerts
-as on while no message leaves the runner. A run takes about a minute and a half;
-GitHub bills each job by started minute, so it costs 2 of the 2,000 monthly
-minutes.
+as on while no message leaves the runner, and `PUBLIC_URL` set to
+`http://localhost:8080`, the address the browser uses, so passkeys are on
+(localhost is a secure context). A run takes about 13 minutes; GitHub
+bills each job by started minute, so it costs about 14 of the 2,000
+monthly minutes.
 
 ```sh
 gh workflow run screenshots.yml                         # the web app on main, image edge
@@ -481,7 +492,8 @@ screen:
 ```
 
 `path` may carry a query, as `explore-nothing` does
-(`/explore?price=1`).
+(`/explore?price=1`). A fragment known only during the run, such as an
+invite's token, comes from `hash`, as in `invite`.
 
 `stage` says when it is taken: `first-run` (no account yet), `signed-out`,
 `signed-in` (no trips yet), `with-trip` (after the capture adds the Madeira
@@ -490,10 +502,12 @@ trip, id 1, through the Add trip page, with filters: at most 1 stop, up to
 passengers), `all-types` (after it also adds, through the same page, the
 one-way to Lisbon, id 2, the open jaw out to Lisbon and back from Porto,
 id 3, and the open jaw out to Tokyo and back from Osaka, id 4, which finds
-only its way out; all three are in `scripts/demo.ts`) or `held` (last,
-after the Explore check below: the fake
-Travelpayouts has asked to wait an hour, so the server holds it for every
-later search and check). A shot can also `prepare` the page
+only its way out; all three are in `scripts/demo.ts`), `held` (after the
+Explore check below: the fake Travelpayouts has asked to wait an hour, so
+the server holds it for every later search and check), then, once a second
+person has joined ([Accounts and passkeys](#accounts-and-passkeys)),
+`invited` (signed out, with one pending invite), `accounts` (as the admin)
+and `guest` (as the second person). A shot can also `prepare` the page
 before the picture, in the language of each variant, as `trip-new` does to
 fill in the form, and `scrollTo` names a heading (in the variant's
 language) to bring to the top of the picture, for a lower part of a page,
@@ -510,17 +524,43 @@ right legs (`screenshots/types.ts`): the one-way is a one-way without a
 stay and its page shows no way back; the open jaw's best price comes back
 from Porto as two tickets, its page shows the way back from OPO and a link
 for each ticket; the Tokyo trip has no price and its page says it found
-the way out, nothing back yet. The run fails otherwise. After every picture,
+the way out, nothing back yet. The run fails otherwise. After those pictures,
 the capture checks that Explore turns a destination into a trip: it opens
 Explore with its defaults (the Madeira trip's airports, next month, 5 to 7
 days) and direct only, chooses the cheapest destination, follows "Track
 this trip", checks that Add trip has its airports and that destination,
 saves, and checks the new trip: airports, destination, window
 (next month's first day to its last plus 7 days), 5 to 7 days and at most
-0 stops. The run fails otherwise, and the log names the destination. The page must have an `h1`, and the capture fails if
-the app redirects away from `path`. The `web` workflow typechecks the
+0 stops. The run fails otherwise, and the log names the destination.
+
+The page must have an `h1`. The capture fails if the app redirects away
+from `path`, if it shows its error screen, and on any error in the browser's
+console, in a picture or in one of the checks (`screenshots/errors.ts`;
+only the map host's are left out). A screen that is meant to cause one names
+it in `expectedErrors`, as `invite-used` does. The `web` workflow typechecks the
 script on pull requests; run the screenshot workflow on the branch to see
 the pictures.
+
+### Accounts and passkeys
+
+After every trip picture, the capture checks the roadmap's "done when" of
+v0.6 (`screenshots/people.ts`): the admin makes two invites on the people
+screen and reads their links, then a second person, `guest`, in a browser
+with a virtual passkey authenticator (Chrome's `WebAuthn` DevTools
+domain), opens the first link, checks that the token left the address,
+creates the account, adds a passkey in Settings, signs out, signs in with
+"Sign in with a passkey" and checks, in the page and through the API, that
+it is the guest and sees none of the admin's trips (`GET /api/trips/1`
+answers `404`), that `/settings/people` sends it to Settings, and that
+Settings shows it neither People nor Price sources. Any step that breaks
+fails the run. In that browser the username field's passkey suggestion is
+turned off, since only a person picking it would finish it, so the button
+is what signs in. The second invite stays pending for the `invite` and people pictures; `invite-used`
+submits the guest's used one. `settings-passkeys-off` changes the
+server's `passkeys` to false in the browser's copy of
+`GET /api/auth/status`, as this run's server has passkeys on.
+
+### Prices in the pictures
 
 Prices come from `screenshots/fake-sources.ts`, stand-ins for the three
 price sources that the job starts on the runner and points the server at
@@ -564,6 +604,8 @@ not answer with prices. Once the first check is done, the capture runs
 added: the page's clock stands still while the server's runs on, so it
 moves that check to the page's clock and adds four days of earlier checks
 for the chart, priced a little above the first.
+
+### README pictures
 
 Pictures for the README are committed by hand, from a downloaded
 `screenshots` artifact, to `docs/images/`, resized to keep them small (the

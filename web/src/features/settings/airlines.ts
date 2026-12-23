@@ -7,17 +7,21 @@ import { ApiError, api, unwrap, type Schemas } from "../../api";
 import { dayToDate } from "../../lib/dates";
 import { normalize } from "../airports/search";
 import { tripKeys } from "../trips/queries";
+import { STALE_MS } from "./queries";
 
 export type Airline = Schemas["Airline"];
 export type SafetyList = Schemas["SafetyList"];
 type Changes = Schemas["NewBlockedAirlines"];
 
-/** The account's blocked airlines. */
+/**
+ * The account's blocked airlines. Not in `queries.ts`: without this file
+ * the first load drops the airport search and TanStack's mutation code
+ * too, and the trip form, which needs both, goes over its own budget.
+ */
 export const blockedAirlinesQuery = queryOptions({
   queryKey: ["blocked-airlines"],
   queryFn: () => unwrap(api.GET("/api/me/blocked-airlines")),
-  // Long enough that the route loader's read is not repeated on mount.
-  staleTime: 30_000,
+  staleTime: STALE_MS,
 });
 
 /**
@@ -66,23 +70,23 @@ export type ListHint =
   | { key: "listChecked" | "listFailing"; date: Date };
 
 /**
- * What to say under a list: how many airlines it covers and its date, when
- * the server last read it, and since when it could not, if it could not.
+ * What to say under a list: how many airlines it covers and its date, then
+ * for the admin, who runs the server's refresh, when the server last read
+ * it and since when it could not, if it could not.
  */
-export const listHint = ({
-  airlines,
-  date,
-  checkedAt,
-  failingSince,
-}: SafetyList): ListHint[] => [
-  { key: "listCount", count: airlines, date: dayToDate(date) },
-  ...(checkedAt
-    ? [{ key: "listChecked" as const, date: new Date(checkedAt) }]
-    : []),
-  ...(failingSince
-    ? [{ key: "listFailing" as const, date: new Date(failingSince) }]
-    : []),
-];
+export function listHint(
+  { airlines, date, checkedAt, failingSince }: SafetyList,
+  isAdmin: boolean,
+): ListHint[] {
+  const hint: ListHint[] = [
+    { key: "listCount", count: airlines, date: dayToDate(date) },
+  ];
+  if (!isAdmin) return hint;
+  if (checkedAt) hint.push({ key: "listChecked", date: new Date(checkedAt) });
+  if (failingSince)
+    hint.push({ key: "listFailing", date: new Date(failingSince) });
+  return hint;
+}
 
 /** What a failed save means for the user. */
 export const saveFailure = (error: unknown) =>

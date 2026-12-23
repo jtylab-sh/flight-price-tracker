@@ -14,10 +14,12 @@ import {
   saveNotificationUrl,
   signIn,
 } from "./account.ts";
+import { failOnErrors, failOnErrorScreen, watchErrors } from "./errors.ts";
 import { shots, type Shot, type Stage } from "./shots.ts";
 import { NOW } from "../scripts/demo.ts";
 import { exploreToTrip } from "./explore.ts";
 import { mapFromMemory } from "./globe.ts";
+import { guestJoins, inviteGuest } from "./people.ts";
 import { addTrip, backdateChecks, waitForCheck } from "./trip.ts";
 import { addTripTypes } from "./types.ts";
 import {
@@ -36,12 +38,16 @@ const TRACES_DIR = process.env.TRACES_DIR ?? "traces";
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
-/** Runs `work` in a new browser context; when it fails, saves a Playwright trace named `label`. */
+/**
+ * Runs `work` in a new browser context and fails on any error in the page
+ * that `work` has not taken out of `errors`; when it fails, saves a
+ * Playwright trace named `label`.
+ */
 async function inContext<T>(
   browser: Browser,
   variant: Variant,
   label: string,
-  work: (page: Page, context: BrowserContext) => Promise<T>,
+  work: (page: Page, context: BrowserContext, errors: string[]) => Promise<T>,
   storageState?: StorageState,
 ): Promise<T> {
   const context = await browser.newContext({
@@ -53,13 +59,17 @@ async function inContext<T>(
   await mapFromMemory(context);
   await context.clock.setFixedTime(NOW);
   await context.addInitScript((entries) => {
+    if (window.origin === "null") return; // about:blank has no storage
     for (const [key, value] of Object.entries(entries)) {
       localStorage.setItem(key, value);
     }
   }, savedSettings(variant));
   await context.tracing.start({ screenshots: true, snapshots: true });
   try {
-    const result = await work(await context.newPage(), context);
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    const result = await work(page, context, errors);
+    failOnErrors(errors, label);
     await context.tracing.stop();
     return result;
   } catch (error) {
@@ -78,11 +88,21 @@ async function settle(page: Page) {
   });
 }
 
-async function take(page: Page, shot: Shot, variant: Variant) {
+async function take(
+  page: Page,
+  shot: Shot,
+  variant: Variant,
+  errors: string[],
+) {
+  const where = `${shot.name}.${variantName(variant)}`;
   for (const url of shot.block ?? []) {
     await page.route(url, (route) => route.abort());
   }
-  await page.goto(shot.path);
+  if (shot.hash) {
+    // A new document: from the same page, only the fragment would change.
+    await page.goto("about:blank");
+    await page.goto(`${shot.path}#${shot.hash()}`);
+  } else await page.goto(shot.path);
   await page.getByRole("heading", { level: 1 }).waitFor();
   await shot.prepare?.(page, variant.language);
   // Filling a form scrolls; every picture starts at the top of the page.
@@ -104,10 +124,10 @@ async function take(page: Page, shot: Shot, variant: Variant) {
   // placeholder.
   await page.locator('[data-globe="loading"]').waitFor({ state: "detached" });
   if ((await page.locator('[data-globe="failed"]').count()) > 0) {
-    console.warn(
-      `${shot.name}.${variantName(variant)}: the globe did not draw`,
-    );
+    console.warn(`${where}: the globe did not draw`);
   }
+  await failOnErrorScreen(page, variant.language, where);
+  failOnErrors(errors, where, shot.expectedErrors);
   const { pathname, search } = new URL(page.url());
   const landed = pathname + search;
   if (landed !== shot.path) {
@@ -144,9 +164,9 @@ async function captureStage(
       browser,
       variant,
       label,
-      async (page) => {
+      async (page, _context, errors) => {
         for (const shot of stageShots)
-          files.push(...(await take(page, shot, variant)));
+          files.push(...(await take(page, shot, variant, errors)));
       },
       storageState,
     );
@@ -211,6 +231,26 @@ async function main() {
       signedIn,
     );
     files.push(...(await captureStage(browser, "held", signedIn)));
+    // Last, as no trip picture shows the second account.
+    await inContext(
+      browser,
+      MAIN_VARIANT,
+      "invite-guest",
+      inviteGuest,
+      signedIn,
+    );
+    const guest = await inContext(
+      browser,
+      MAIN_VARIANT,
+      "guest-joins",
+      async (page, context) => {
+        await guestJoins(page, context);
+        return context.storageState();
+      },
+    );
+    files.push(...(await captureStage(browser, "invited")));
+    files.push(...(await captureStage(browser, "accounts", signedIn)));
+    files.push(...(await captureStage(browser, "guest", guest)));
     console.log(`${files.length} pictures in ${OUT_DIR}`);
   } finally {
     await browser.close();

@@ -4,7 +4,7 @@ import { useTranslations } from "use-intl";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
-import { notificationsQuery } from "../../../settings/notifications";
+import { notificationsQuery } from "../../../settings/queries";
 import { newTripForm, tripStart } from "../../form";
 import { useCreateTrip } from "../../mutations";
 import { serverInfoQuery } from "../../queries";

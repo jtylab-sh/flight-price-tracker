@@ -1,3 +1,4 @@
+import { lazy, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import { LANGUAGES } from "../../../../app/i18n/language";
 import { useLanguage } from "../../../../app/i18n/useLanguage";
@@ -6,11 +7,88 @@ import { useSaveLocale, useSignOut } from "../../../../app/session/session";
 import { THEME_PREFERENCES } from "../../../../app/theme/theme";
 import { useTheme } from "../../../../app/theme/useTheme";
 import { Button } from "../../../../ui/Button";
+import { ButtonLink } from "../../../../ui/ButtonLink";
+import { Icon } from "../../../../ui/Icon";
+import { group } from "../../../../ui/icons";
 import { Select } from "../../../../ui/Select";
-import { SourcesSection } from "../../../sources/components/SourcesSection";
 import { BlockedAirlinesSection } from "../../components/BlockedAirlinesSection";
+import { LazySection } from "../../components/LazySection";
 import { NotificationsSection } from "../../components/NotificationsSection";
+import { settingsSections, type Section } from "../../sections";
 import styles from "./index.module.css";
+
+// Loaded after the page, behind a skeleton of about their size: the
+// passkeys' code (WebAuthn included), and the price sources, which only the
+// admin sees.
+const PasskeysSection = lazy(async () => ({
+  default: (await import("../../components/PasskeysSection")).PasskeysSection,
+}));
+const SourcesSection = lazy(async () => ({
+  default: (await import("../../../sources/components/SourcesSection"))
+    .SourcesSection,
+}));
+
+function Passkeys() {
+  const t = useTranslations("passkeys");
+  return (
+    <LazySection title={t("title")} skeleton={styles.passkeysSkeleton}>
+      <PasskeysSection />
+    </LazySection>
+  );
+}
+
+function Sources() {
+  const t = useTranslations("sources");
+  return (
+    <LazySection title={t("title")} skeleton={styles.sourcesSkeleton}>
+      <SourcesSection />
+    </LazySection>
+  );
+}
+
+/** The admin's way to the people screen. */
+function People() {
+  const t = useTranslations("people");
+  return (
+    <section className={styles.account} aria-labelledby="people-link-title">
+      <h2 id="people-link-title">{t("title")}</h2>
+      <p>{t("settingsIntro")}</p>
+      <ButtonLink to="/settings/people" variant="tonal">
+        <Icon path={group} />
+        {t("manage")}
+      </ButtonLink>
+    </section>
+  );
+}
+
+function Account() {
+  const t = useTranslations("auth");
+  const user = useUser();
+  const signOut = useSignOut();
+  return (
+    <section className={styles.account} aria-labelledby="account-title">
+      <h2 id="account-title">{t("account")}</h2>
+      {user && <p>{t("signedInAs", { username: user.username })}</p>}
+      <Button
+        isPending={signOut.isPending}
+        onPress={() => {
+          signOut.mutate();
+        }}
+      >
+        {t("signOut")}
+      </Button>
+    </section>
+  );
+}
+
+const SECTIONS: Record<Section, ComponentType> = {
+  notifications: NotificationsSection,
+  airlines: BlockedAirlinesSection,
+  passkeys: Passkeys,
+  sources: Sources,
+  people: People,
+  account: Account,
+};
 
 export function SettingsPage() {
   const t = useTranslations();
@@ -18,7 +96,6 @@ export function SettingsPage() {
   const { language, setLanguage } = useLanguage();
   const user = useUser();
   const saveLocale = useSaveLocale();
-  const signOut = useSignOut();
   return (
     <section className={styles.page} aria-labelledby="settings-title">
       <h1 id="settings-title">{t("settings.title")}</h1>
@@ -37,21 +114,10 @@ export function SettingsPage() {
           saveLocale.mutate(next);
         }}
       />
-      <NotificationsSection />
-      <BlockedAirlinesSection />
-      <SourcesSection />
-      <section className={styles.account} aria-labelledby="account-title">
-        <h2 id="account-title">{t("auth.account")}</h2>
-        {user && <p>{t("auth.signedInAs", { username: user.username })}</p>}
-        <Button
-          isPending={signOut.isPending}
-          onPress={() => {
-            signOut.mutate();
-          }}
-        >
-          {t("auth.signOut")}
-        </Button>
-      </section>
+      {settingsSections(user?.isAdmin ?? false).map((section) => {
+        const Part = SECTIONS[section];
+        return <Part key={section} />;
+      })}
     </section>
   );
 }

@@ -1,20 +1,10 @@
-import {
-  queryOptions,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, unwrap, type Schemas } from "../../api";
 import type { NotifyChoices } from "../trips/notify";
+import { notificationsQuery } from "./queries";
 
 export type NotificationSettings = Schemas["NotificationSettings"];
 export type TestResult = Schemas["TestResult"];
-
-export const notificationsQuery = queryOptions({
-  queryKey: ["notifications"],
-  queryFn: () => unwrap(api.GET("/api/me/notifications")),
-  // Long enough that the route loader's read is not repeated on mount.
-  staleTime: 30_000,
-});
 
 type Changes = Schemas["NotificationChanges"];
 

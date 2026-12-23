@@ -59,6 +59,29 @@ export async function navigate(
   await arrive(page, `/${to}`, text[to].title);
 }
 
+/**
+ * One press near an edge of the button, as slow as a person's. It misses a
+ * button that moves away from under it, as when an error above it goes: up,
+ * or down where a longer hint takes the error's place.
+ */
+export async function pressOnce(
+  button: Locator,
+  edge: "top" | "bottom" = "bottom",
+) {
+  await button.scrollIntoViewIfNeeded();
+  const box = await button.boundingBox();
+  const y = edge === "top" ? 3 : box!.height - 3;
+  const position = { x: box!.width / 2, y };
+  await button.click({ position, delay: 100 });
+}
+
+/** Comes back to the tab, which makes the app read again what is on screen. */
+export async function comeBack(page: Page) {
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  });
+}
+
 // A select's name is its value, then its label.
 const selectOf = (page: Page, label: string) =>
   page.getByRole("button", { name: new RegExp(`${label}$`) });

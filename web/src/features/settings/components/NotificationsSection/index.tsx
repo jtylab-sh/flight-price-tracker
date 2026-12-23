@@ -19,12 +19,12 @@ import { useNow } from "../../../../lib/now";
 import {
   failureOutcome,
   lastTest,
-  notificationsQuery,
   parseUrls,
   useSaveUrls,
   useSendTest,
   type NotificationSettings,
 } from "../../notifications";
+import { notificationsQuery } from "../../queries";
 import { TripDefaults } from "../TripDefaults";
 import styles from "./index.module.css";
 

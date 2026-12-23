@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { queryClient } from "../../app/queryClient";
 import { airportsQuery } from "../airports/useAirports";
-import { notificationsQuery } from "../settings/notifications";
+import { notificationsQuery } from "../settings/queries";
 import { serverInfoQuery, tripQuery, tripsQuery } from "./queries";
 
 // Route loaders: they start a page's reads while its code downloads and

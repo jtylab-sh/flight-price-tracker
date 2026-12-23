@@ -7,7 +7,12 @@ import { useNavigate } from "react-router";
 import { ApiError, api, unwrap, type Schemas } from "../../api";
 import { logger } from "../../lib/logger";
 import { useLanguage } from "../i18n/useLanguage";
-import { authStatusQuery, forgetAccountData, type User } from "./authStatus";
+import {
+  authStatusQuery,
+  forgetAccountData,
+  leaveAccount,
+  type User,
+} from "./authStatus";
 
 /** Sets who is signed in, or nobody; whether passkeys work stays as it was. */
 function setUser(queryClient: QueryClient, user: User | null) {
@@ -19,7 +24,7 @@ function setUser(queryClient: QueryClient, user: User | null) {
 }
 
 /** Remembers the account, takes its language and opens the app. */
-function useEnterApp() {
+export function useEnterApp() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { setLanguage } = useLanguage();
@@ -40,6 +45,15 @@ export function useSignIn() {
   });
 }
 
+export function useAcceptInvite() {
+  const enterApp = useEnterApp();
+  return useMutation({
+    mutationFn: (body: Schemas["InvitedAccount"]) =>
+      unwrap(api.POST("/api/auth/accept-invite", { body })),
+    onSuccess: enterApp,
+  });
+}
+
 export function useSetup() {
   const enterApp = useEnterApp();
   const queryClient = useQueryClient();
@@ -55,16 +69,14 @@ export function useSetup() {
   });
 }
 
-export function useSignOut() {
+/** Signs out and goes to sign-in, or to `next`. */
+export function useSignOut(next = "/sign-in") {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
     mutationFn: () => unwrap(api.POST("/api/auth/logout")),
-    onSuccess: () => {
-      forgetAccountData(queryClient);
-      setUser(queryClient, null);
-      void navigate("/sign-in", { replace: true });
-    },
+    onSuccess: () =>
+      leaveAccount(queryClient, () => navigate(next, { replace: true })),
     onError: (error) => {
       logger.warn("sign-out failed", { error });
     },

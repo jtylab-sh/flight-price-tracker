@@ -13,4 +13,8 @@ export const loadSettingsPage = () =>
 export const loadSignInPage = () =>
   import("../features/auth/routes/SignInPage");
 export const loadSetupPage = () => import("../features/auth/routes/SetupPage");
+export const loadInvitePage = () =>
+  import("../features/auth/routes/InvitePage");
+export const loadPeoplePage = () =>
+  import("../features/people/routes/PeoplePage");
 export const loadNotFoundPage = () => import("./shell/NotFoundPage");

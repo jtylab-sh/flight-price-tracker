@@ -1,0 +1,4 @@
+/* Out of the layout while empty, not hidden: a hidden line is not announced. */
+.status:empty {
+  position: absolute;
+}

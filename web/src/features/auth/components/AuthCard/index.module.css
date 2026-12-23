@@ -24,6 +24,11 @@
   font: var(--md-sys-typescale-title-medium);
 }
 
+/* It takes the focus only to be read out: nothing to press there. */
+.title {
+  outline: none;
+}
+
 .intro {
   color: var(--md-sys-color-on-surface-variant);
 }

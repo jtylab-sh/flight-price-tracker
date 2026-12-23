@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { ApiError } from "../api";
+import { authStatusQuery } from "./session/authStatus";
 
 /** A refusal (4xx) will not change on retry; a failure (network, 5xx) may. */
 export function retryRead(failures: number, error: Error): boolean {
@@ -8,6 +9,14 @@ export function retryRead(failures: number, error: Error): boolean {
 }
 
 // One client for the app; query hooks live with their feature.
-export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: retryRead } },
+export const queryClient: QueryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: retryRead,
+      // Signed out, a page asks for nothing: the one being left stays on
+      // screen for a moment, and its parts may still be arriving.
+      enabled: () =>
+        queryClient.getQueryData(authStatusQuery.queryKey)?.user !== null,
+    },
+  },
 });

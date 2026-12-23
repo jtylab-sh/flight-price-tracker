@@ -1,0 +1,24 @@
+.section {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  width: min(40rem, 100%);
+}
+
+.section h2 {
+  font: var(--md-sys-typescale-title-large);
+}
+
+.section > form {
+  width: 100%;
+}
+
+.quiet {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* About the height of one passkey and the add form. */
+.skeleton {
+  width: min(40rem, 100%);
+  height: 4.5rem;
+}

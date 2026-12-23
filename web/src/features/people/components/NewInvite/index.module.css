@@ -1,0 +1,10 @@
+.newInvite {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  width: min(40rem, 100%);
+}
+
+.newInvite > :global(*) {
+  max-width: 100%;
+}

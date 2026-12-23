@@ -761,6 +761,61 @@ sources' `faresOut` and `faresBack`, when they agree; a trip no source
 prices says so, with what to do. On the globe an open jaw's way back is
 more arcs under the trip's id, so both ways light up and open together.
 
+Accounts on the screens. An invite link is `/invite#<token>`: the invite
+page's loader (`features/auth/invite.ts`) first moves the token from the
+fragment into memory, signed in or not, replaces the history entry with the
+bare `/invite` and loads that again, so the token does not stay in the
+address bar or the history, and is in no request but the accept call. A
+reload loses it, and the page then asks to open the link again. Someone
+signed in is told that the invite is for a new account and can sign out to
+use it. A second link opened in the same tab changes only the fragment, for
+which the router runs no loader, so the page asks for it. The server answers
+`401` to a wrong, used, expired or revoked invite alike, and the page says
+it does not work. The server's refusals of a username (`409 username_taken`,
+a `422` on `username`) show on the username field.
+
+Passkeys use the browser's own WebAuthn API: `lib/webauthn` converts the
+server's JSON options with
+`PublicKeyCredential.parseCreationOptionsFromJSON` and
+`parseRequestOptionsFromJSON` and answers with the credential's `toJSON()`,
+with a small base64url fallback for browsers without them, and treats a
+closed prompt as nothing happening. It is a chunk of its own that talks to
+no server, loaded when a passkey ceremony starts. The sign-in page shows
+"Sign in with a passkey" when `GET /api/auth/status` has `passkeys` and the
+browser has WebAuthn; where the browser supports conditional mediation, the
+page also starts a request with `mediation: "conditional"` (the server's
+options leave it out), so the browser suggests passkeys in the username
+field (`autocomplete="username webauthn"`). The server forgets a sign-in it
+started after 5 minutes, so the page renews that request every 4
+(`features/auth/keepOffering.ts`) and starts a new one after one failed: at
+once when a person had tried it, after half a minute when the browser refused
+to open it. The button takes it back before it opens its own prompt. Settings
+lists the account's passkeys in a chunk of its own, with adding (when the
+server and the browser can), renaming and removing, and says why when the
+server has no public HTTPS address. A browser refuses passkeys at any other
+address than `PUBLIC_URL`'s, and the page then says that.
+
+Settings shows the server's parts (the price sources and their use, the
+safety lists' refresh, the way to People) only to the admin
+(`features/settings/sections.ts`); the sources section is a chunk of its own
+for that reason. A chunk that does not download fails in its own section,
+not the page (`LazySection`). People (`/settings/people`,
+`features/people/`) is the admin's: a route loader sends anyone else to
+Settings. It lists the accounts, removes any but the admin's own after a
+confirmation, and makes invites: the link is shown once, built from the
+page's own origin, with a copy button where the clipboard works (a secure
+context), until the invite is used, revoked or followed by a new one, and
+the answer that holds the token is dropped when the page is left. In these
+lists (`ui/Rows`) the focus moves to the next row when the person removes one,
+or to the heading, and a status line (`ui/Status`) says what happened. A row
+that went for another reason leaves the focus alone.
+
+Signing out, or finding the session gone, goes to sign-in first and only
+then drops the account's cached answers (`leaveAccount` in
+`app/session/authStatus.ts`). Until someone signs in, no page reads anything
+(`enabled` in `app/queryClient.ts`): the one being left stays on screen for a
+moment and would ask again, signed out.
+
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,
 `Last-Modified`), so a new deploy shows up on the next page load.

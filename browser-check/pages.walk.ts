@@ -26,6 +26,9 @@ test("every page in Italian, and addresses that lead nowhere", async ({
   await page.locator("section[aria-busy=false]").waitFor();
   await navigate(page, it, "settings");
   await page.getByLabel(it.airlines.search, { exact: true }).waitFor();
+  await page.getByRole("link", { name: it.people.manage, exact: true }).click();
+  await arrive(page, "/settings/people", it.people.title);
+  await page.getByRole("list", { name: it.people.users }).waitFor();
   await navigate(page, it, "trips");
   await page.getByRole("link", { name: it.trips.add, exact: true }).click();
   await arrive(page, "/trips/new", tripForm.addTitle);

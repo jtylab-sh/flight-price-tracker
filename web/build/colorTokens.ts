@@ -16,7 +16,9 @@ export function colorRoles(seedHex: string): Map<string, [string, string]> {
   const light = new SchemeTonalSpot(seed, false, 0);
   const dark = new SchemeTonalSpot(seed, true, 0);
   const roles = new Map<string, [string, string]>();
-  for (const color of new MaterialDynamicColors().allColors) {
+  const colors = new MaterialDynamicColors();
+  // The library's list leaves out the scrim, the shade behind a dialog.
+  for (const color of [...colors.allColors, colors.scrim()]) {
     roles.set(color.name.replaceAll("_", "-"), [
       hexFromArgb(color.getArgb(light)),
       hexFromArgb(color.getArgb(dark)),

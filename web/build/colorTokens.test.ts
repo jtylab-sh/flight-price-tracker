@@ -23,6 +23,10 @@ describe("colour roles", () => {
     expect(roles.get("primary")?.[0]).toBe(SEED_COLOR);
   });
 
+  it("include the shade behind dialogs, black in both modes", () => {
+    expect(roles.get("scrim")).toEqual(["#000000", "#000000"]);
+  });
+
   it.each(PAIRS)(
     "%s on %s reaches AA (4.5:1) in both modes",
     (text, background) => {

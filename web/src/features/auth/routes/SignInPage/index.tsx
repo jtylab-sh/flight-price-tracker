@@ -1,10 +1,15 @@
 import { useTranslations } from "use-intl";
+import {
+  browserHasPasskeys,
+  usePasskeysOn,
+} from "../../../../app/session/authStatus";
 import { useSignIn } from "../../../../app/session/session";
 import { Button } from "../../../../ui/Button";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
 import { TextField } from "../../../../ui/TextField";
 import { AuthCard } from "../../components/AuthCard";
+import { PasskeySignIn } from "../../components/PasskeySignIn";
 import { useProblemText } from "../../useProblemText";
 import {
   checkFilled,
@@ -17,6 +22,7 @@ export function SignInPage() {
   const t = useTranslations("auth");
   const problemText = useProblemText();
   const signIn = useSignIn();
+  const passkeys = usePasskeysOn() && browserHasPasskeys();
   return (
     <AuthCard title={t("signInTitle")}>
       <Form
@@ -32,7 +38,7 @@ export function SignInPage() {
         <TextField
           name="username"
           label={t("username")}
-          autoComplete="username"
+          autoComplete="username webauthn"
           isRequired
           validate={(value) => problemText(checkFilled(value))}
         />
@@ -53,6 +59,7 @@ export function SignInPage() {
           {t("signIn")}
         </Button>
       </Form>
+      {passkeys && <PasskeySignIn />}
     </AuthCard>
   );
 }

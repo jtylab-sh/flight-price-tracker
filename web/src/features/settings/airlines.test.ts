@@ -101,14 +101,15 @@ describe("listHint", () => {
     failingSince: null,
     on: true,
   };
+  const read = {
+    ...eu,
+    checkedAt: "2026-12-15T08:00:00Z",
+    failingSince: "2026-12-22T08:00:00Z",
+  };
 
   it("says the count and date, then when it was read and since when it fails", () => {
-    expect(listHint(eu).map(({ key }) => key)).toEqual(["listCount"]);
-    const hint = listHint({
-      ...eu,
-      checkedAt: "2026-12-15T08:00:00Z",
-      failingSince: "2026-12-22T08:00:00Z",
-    });
+    expect(listHint(eu, true).map(({ key }) => key)).toEqual(["listCount"]);
+    const hint = listHint(read, true);
     expect(hint.map(({ key }) => key)).toEqual([
       "listCount",
       "listChecked",
@@ -117,5 +118,9 @@ describe("listHint", () => {
     expect(hint[0]).toMatchObject({ count: 53 });
     expect(hint[0]?.date.getDate()).toBe(11);
     expect(hint[2]?.date.toISOString()).toBe("2026-12-22T08:00:00.000Z");
+  });
+
+  it("leaves the server's refresh to the admin", () => {
+    expect(listHint(read, false).map(({ key }) => key)).toEqual(["listCount"]);
   });
 });

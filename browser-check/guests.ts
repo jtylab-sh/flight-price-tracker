@@ -1,0 +1,86 @@
+// Second accounts for the walks: made by invite through the API, each walk's
+// own, and removed when it ends.
+import type { APIRequestContext, Page } from "@playwright/test";
+import { expect, test as base } from "./watch.ts";
+
+/** The password of every account the walks make, in a throwaway database. */
+export const PASSWORD = "walker-guest"; // betterleaks:allow
+
+export const SIGNED_OUT = { cookies: [], origins: [] };
+
+interface Invite {
+  id: number;
+  token: string;
+}
+
+/** What the admin does elsewhere while the walk's page is open. */
+class Admin {
+  #api: APIRequestContext;
+  /** What this walk made: other walks run beside it on the same account. */
+  readonly invites = new Set<number>();
+  readonly #names: string[] = [];
+
+  constructor(api: APIRequestContext) {
+    this.#api = api;
+  }
+
+  /** A username nobody has, for an account this walk makes. */
+  newName(): string {
+    const { parallelIndex } = base.info();
+    const name = `walk${parallelIndex}-${Date.now().toString(36)}`;
+    this.#names.push(name);
+    return name;
+  }
+
+  async invite(): Promise<Invite> {
+    const answer = await this.#api.post("/api/invites");
+    expect(answer.ok(), "an invite made").toBe(true);
+    const invite = (await answer.json()) as Invite;
+    this.invites.add(invite.id);
+    return invite;
+  }
+
+  async revoke(id: number) {
+    await this.#api.delete(`/api/invites/${id}`);
+  }
+
+  /** Makes an account with an invite, signed in where `request` is. */
+  async join(request: APIRequestContext, { token }: { token: string }) {
+    const username = this.newName();
+    const answer = await request.post("/api/auth/accept-invite", {
+      data: { token, username, password: PASSWORD, locale: "en" },
+    });
+    expect(answer.ok(), "an account made").toBe(true);
+    return username;
+  }
+
+  /** The page's own session becomes that of a new account. */
+  async guest(page: Page) {
+    return this.join(page.request, await this.invite());
+  }
+
+  async tidy() {
+    for (const id of this.invites) await this.revoke(id);
+    const users = (await (await this.#api.get("/api/users")).json()) as {
+      id: number;
+      username: string;
+    }[];
+    for (const { id, username } of users) {
+      if (this.#names.includes(username))
+        await this.#api.delete(`/api/users/${id}`);
+    }
+  }
+}
+
+export const test = base.extend<{ admin: Admin }>({
+  admin: async ({ playwright, baseURL }, use) => {
+    const api = await playwright.request.newContext({
+      baseURL: baseURL!,
+      storageState: ".auth/state.json",
+    });
+    const admin = new Admin(api);
+    await use(admin);
+    await admin.tidy();
+    await api.dispose();
+  },
+});

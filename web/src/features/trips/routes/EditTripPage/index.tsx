@@ -6,7 +6,7 @@ import { focusPageState } from "../../../../app/shell/Shell";
 import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { TripNotFound } from "../../components/TripNotFound";
-import { notificationsQuery } from "../../../settings/notifications";
+import { notificationsQuery } from "../../../settings/queries";
 import { tripId } from "../../loaders";
 import { useUpdateTrip } from "../../mutations";
 import { serverInfoQuery, useTrip } from "../../queries";

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Dialog,
   DialogTrigger,
@@ -14,6 +15,8 @@ import styles from "./index.module.css";
 interface Props {
   /** The texts: the button, the dialog's title and body, its two actions. */
   label: string;
+  /** The button's name for screen readers when `label` alone is ambiguous, as in a list. */
+  accessibleLabel?: string;
   title: string;
   body: string;
   confirmLabel: string;
@@ -27,6 +30,7 @@ interface Props {
 /** A delete, after a confirmation that says what goes with it. */
 export function ConfirmDialog({
   label,
+  accessibleLabel,
   title,
   body,
   confirmLabel,
@@ -35,9 +39,15 @@ export function ConfirmDialog({
   error,
   onConfirm,
 }: Props) {
+  // A refusal belongs to the opening of the dialog it was given in.
+  const [asked, setAsked] = useState(false);
   return (
-    <DialogTrigger>
-      <Button variant="danger">
+    <DialogTrigger
+      onOpenChange={() => {
+        setAsked(isPending);
+      }}
+    >
+      <Button variant="danger" aria-label={accessibleLabel}>
         <Icon path={deleteIcon} />
         {label}
       </Button>
@@ -50,7 +60,7 @@ export function ConfirmDialog({
                   {title}
                 </Heading>
                 <p>{body}</p>
-                {error && <FormError>{error}</FormError>}
+                {asked && error && <FormError>{error}</FormError>}
                 <div className={styles.actions}>
                   <Button variant="text" onPress={close}>
                     {cancelLabel}
@@ -58,7 +68,10 @@ export function ConfirmDialog({
                   <Button
                     variant="danger"
                     isPending={isPending}
-                    onPress={onConfirm}
+                    onPress={() => {
+                      setAsked(true);
+                      onConfirm();
+                    }}
                   >
                     {confirmLabel}
                   </Button>

@@ -13,3 +13,15 @@
 .account h2 {
   font: var(--md-sys-typescale-title-large);
 }
+
+/* About the height of the passkeys section with one passkey. */
+.passkeysSkeleton {
+  width: min(40rem, 100%);
+  height: 15rem;
+}
+
+/* About the height of the price sources section with three sources. */
+.sourcesSkeleton {
+  width: min(40rem, 100%);
+  height: 18rem;
+}

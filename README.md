@@ -12,9 +12,8 @@ when; it watches the prices and notifies you when a new lowest price shows up.
 price checks from three sources (each trip can pick its own, and shows what
 each source did), history, alerts and a weekly summary are all there. The
 SerpApi source is written from SerpApi's public documentation and has not
-been run against the real service yet. Accounts for more people and
-passkeys are in the server's API; their screens come next, then access for
-AI agents.
+been run against the real service yet. More people can join by invite and
+sign in with passkeys; access for AI agents comes next.
 
 ## Features
 
@@ -66,8 +65,8 @@ AI agents.
   sign up. The admin invites people with a link that works once, for a week;
   each person sees only their own trips, alerts and settings, and everyone
   shares the server's source budgets. Sign in with a password or a passkey
-  (passkeys need `PUBLIC_URL` on https). Through the API for now; the
-  screens come next.
+  (passkeys need `PUBLIC_URL` on https). See
+  [People and passkeys](#people-and-passkeys).
 - **An open API**, described in [OpenAPI](docs/api.md).
 
 ## How it works
@@ -221,8 +220,8 @@ to the dates the others found cheapest.
 Every option on a trip says which source found it and how long ago. When
 the server has more than one source, the trip page lists what each one did
 in the last check (answered, skipped and why, held after errors, or
-failed), and Add and Edit trip let a trip ask only some of them. Settings
-shows each source, on or off and why, its limits, and for the admin the
+failed), and Add and Edit trip let a trip ask only some of them. The
+admin's Settings show each source, on or off and why, its limits, and the
 SerpApi searches used this month and today. Sources are turned on with
 environment variables only (see [Configuration](#configuration)).
 
@@ -236,6 +235,31 @@ environment variables only (see [Configuration](#configuration)).
     <img alt="Settings, Price sources: all three on, SerpApi with up to 5 searches a month and, for the admin, 1 of 5 used this month and 1 of 1 today" src="docs/images/settings-sources-light.png" width="500">
   </picture>
 </p>
+
+### People and passkeys
+
+Nobody can sign up: the admin opens Settings, People, and creates an
+invite. Its link is shown once, with a copy button, and works once, for
+a week; the person who opens it chooses a username and a password and
+lands on their own, empty Trips. Each account has its own trips, alerts,
+blocked airlines and settings. The price sources are the server's:
+everyone can choose among them for a trip, and only the admin sees how
+much of their budgets is used. Only the admin sees the accounts and the
+invites, and can revoke an invite or remove another account with
+everything of it.
+
+Anyone can add passkeys in Settings, to sign in with a fingerprint, a
+face or the screen lock instead of the password, from the "Sign in with
+a passkey" button or the browser's own suggestion in the username field.
+Removing a passkey signs out every other session of the account.
+Passkeys need `PUBLIC_URL` set to the app's `https` address (see
+[Configuration](#configuration)); without it, Settings says so and
+passwords work as before.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/people-dark.png">
+  <img alt="The People screen: the accounts demo, the admin, and guest, each with a Remove button; under Invites, a new invite link shown once with Copy invite link and when it stops working, and two pending invites, each with Revoke" src="docs/images/people-light.png" width="500">
+</picture>
 
 ## Quick start
 
