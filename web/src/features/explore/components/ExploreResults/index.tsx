@@ -59,7 +59,7 @@ export function ExploreResults({ server, search, results, children }: Props) {
         <p>{t("noOriginsBody")}</p>
       </ExploreMessage>
     );
-  if (results.isError) return <Failure results={results} />;
+  const failure = results.isError && <Failure results={results} />;
   if (results.isPending)
     return (
       <div className={styles.skeleton}>
@@ -68,13 +68,18 @@ export function ExploreResults({ server, search, results, children }: Props) {
         ))}
       </div>
     );
-  if (results.data.length === 0)
-    return (
-      <ExploreMessage icon={travelExplore} title={t("nothingTitle")}>
-        <p>{t("nothingBody")}</p>
-      </ExploreMessage>
-    );
-  return children;
+  return (
+    <>
+      {failure}
+      {results.data?.length === 0 ? (
+        <ExploreMessage icon={travelExplore} title={t("nothingTitle")}>
+          <p>{t("nothingBody")}</p>
+        </ExploreMessage>
+      ) : (
+        children
+      )}
+    </>
+  );
 }
 
 function Failure({ results }: { results: Props["results"] }) {
@@ -144,6 +149,7 @@ function Failure({ results }: { results: Props["results"] }) {
       message={t("loadFailed")}
       retryLabel={t("retry")}
       onRetry={retry}
+      stale={results.data !== undefined}
     />
   );
 }

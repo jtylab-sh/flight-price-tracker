@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { ApiError, unwrap } from ".";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError, isUnanswered, unwrap } from ".";
 
 const answer = (status: number, body: unknown, headers?: HeadersInit) =>
   Promise.resolve({
@@ -7,6 +7,43 @@ const answer = (status: number, body: unknown, headers?: HeadersInit) =>
     error: status < 300 ? undefined : body,
     response: new Response(null, { status, headers }),
   });
+
+describe("api", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("gives up on a server that never answers", async () => {
+    const limit = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockReturnValue(limit.signal);
+    vi.stubGlobal(
+      "fetch",
+      (_: Request, { signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener("abort", () => {
+            reject(signal.reason as Error);
+          });
+        }),
+    );
+    const read = unwrap(api.GET("/api/trips", { baseUrl: "http://localhost" }));
+    limit.abort(new DOMException("", "TimeoutError"));
+    await expect(read).rejects.toMatchObject({ name: "TimeoutError" });
+    // Longer than Explore's source may take on the server.
+    expect(timeout.mock.calls[0]?.[0]).toBeGreaterThan(20_000);
+  });
+});
+
+describe("isUnanswered", () => {
+  it("is anything but the server's own word", () => {
+    const problem = { title: "", status: 409, detail: "" };
+    expect(isUnanswered(new TypeError("Failed to fetch"))).toBe(true);
+    expect(isUnanswered(new ApiError(504, undefined))).toBe(true);
+    expect(isUnanswered(new ApiError(409, problem))).toBe(false);
+  });
+});
 
 describe("unwrap", () => {
   it("returns the data of a success", async () => {

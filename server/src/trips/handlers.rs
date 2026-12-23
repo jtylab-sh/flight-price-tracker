@@ -5,7 +5,7 @@ use axum::{
     response::Response,
 };
 use sqlx::SqlitePool;
-use tracing::info;
+use tracing::{Instrument, info};
 
 use super::{
     input::{NewTrip, TripChanges},
@@ -73,6 +73,7 @@ pub async fn read(
     path = "/api/trips",
     tag = "trips",
     security(("session" = [])),
+    params(("Idempotency-Key" = Option<String>, Header, description = "Any text of up to 64 characters. The same request sent again with it within an hour, as after a lost answer, gets the trip the first one made")),
     request_body = NewTrip,
     responses(
         (status = CREATED, description = "The new trip", body = TripDetail),
@@ -84,9 +85,20 @@ pub async fn read(
 pub async fn create(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
+    headers: HeaderMap,
     JsonBody(trip): JsonBody<NewTrip>,
 ) -> Result<(StatusCode, Json<TripDetail>), AppError> {
-    let created = service::create(&state, user.id, trip).await?;
+    let key = headers
+        .get("idempotency-key")
+        .and_then(|key| key.to_str().ok())
+        .filter(|key| key.len() <= 64)
+        .map(ToOwned::to_owned);
+    // A task of its own: a connection that closes cannot stop it between the
+    // trip and its key.
+    let create = async move { service::create(&state, user.id, trip, key).await };
+    let created = tokio::spawn(create.in_current_span())
+        .await
+        .map_err(|error| AppError::Internal(error.into()))??;
     Ok((StatusCode::CREATED, Json(created)))
 }
 

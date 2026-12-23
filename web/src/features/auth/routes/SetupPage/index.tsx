@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { useTranslations } from "use-intl";
 import { useLanguage } from "../../../../app/i18n/useLanguage";
-import { useSetup } from "../../../../app/session/session";
+import { useSetup } from "../../../../app/session/enter";
 import { Button } from "../../../../ui/Button";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";

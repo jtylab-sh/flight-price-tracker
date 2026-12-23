@@ -22,7 +22,7 @@ interface Props {
   confirmLabel: string;
   cancelLabel: string;
   isPending: boolean;
-  /** Why the last delete failed, shown in the dialog. */
+  /** Why the last delete failed: shown in the dialog, or beside the button once it is closed. */
   error: string | null;
   onConfirm: () => void;
 }
@@ -41,46 +41,53 @@ export function ConfirmDialog({
 }: Props) {
   // A refusal belongs to the opening of the dialog it was given in.
   const [asked, setAsked] = useState(false);
+  const [open, setOpen] = useState(false);
+  const failure = asked && error && <FormError>{error}</FormError>;
   return (
-    <DialogTrigger
-      onOpenChange={() => {
-        setAsked(isPending);
-      }}
-    >
-      <Button variant="danger" aria-label={accessibleLabel}>
-        <Icon path={deleteIcon} />
-        {label}
-      </Button>
-      <ModalOverlay className={styles.overlay} isDismissable>
-        <Modal className={styles.modal}>
-          <Dialog role="alertdialog" className={styles.dialog}>
-            {({ close }) => (
-              <>
-                <Heading slot="title" className={styles.title}>
-                  {title}
-                </Heading>
-                <p>{body}</p>
-                {asked && error && <FormError>{error}</FormError>}
-                <div className={styles.actions}>
-                  <Button variant="text" onPress={close}>
-                    {cancelLabel}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    isPending={isPending}
-                    onPress={() => {
-                      setAsked(true);
-                      onConfirm();
-                    }}
-                  >
-                    {confirmLabel}
-                  </Button>
-                </div>
-              </>
-            )}
-          </Dialog>
-        </Modal>
-      </ModalOverlay>
-    </DialogTrigger>
+    <>
+      <DialogTrigger
+        onOpenChange={(opens) => {
+          setOpen(opens);
+          // Closed on a request still running, its refusal is yet to come.
+          setAsked(opens ? isPending : asked && !error);
+        }}
+      >
+        <Button variant="danger" aria-label={accessibleLabel}>
+          <Icon path={deleteIcon} />
+          {label}
+        </Button>
+        <ModalOverlay className={styles.overlay} isDismissable>
+          <Modal className={styles.modal}>
+            <Dialog role="alertdialog" className={styles.dialog}>
+              {({ close }) => (
+                <>
+                  <Heading slot="title" className={styles.title}>
+                    {title}
+                  </Heading>
+                  <p>{body}</p>
+                  {failure}
+                  <div className={styles.actions}>
+                    <Button variant="text" onPress={close}>
+                      {cancelLabel}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      isPending={isPending}
+                      onPress={() => {
+                        setAsked(true);
+                        onConfirm();
+                      }}
+                    >
+                      {confirmLabel}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </Dialog>
+          </Modal>
+        </ModalOverlay>
+      </DialogTrigger>
+      {!open && failure}
+    </>
   );
 }
