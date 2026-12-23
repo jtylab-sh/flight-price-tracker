@@ -72,6 +72,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api", any(not_found))
         .route("/api/", any(not_found))
         .route("/api/{*rest}", any(not_found))
+        .method_not_allowed_fallback(async || AppError::MethodNotAllowed)
         .layer(from_fn_with_state(state.clone(), auth::admit_keys))
         // After the layer above: it takes keys only, and looks at them itself.
         .route(mcp::PATH, mcp::endpoint())

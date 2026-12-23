@@ -181,9 +181,7 @@ impl From<Failure> for AppError {
 
 /// An answer as it may be stored and go out (`readable`'s rule: entries
 /// but none readable is a changed format). Each fare's airports upper case
-/// and known, or it is dropped; an airline code, flight number or booking
-/// link of the wrong shape is dropped (an airline dropped is unknown: left
-/// out once any airline is blocked).
+/// and known, or it is dropped.
 fn checked(answer: Answer) -> Result<Answer, FetchError> {
     if answer.quotes.len() >= travelpayouts::ANYWHERE_LIMIT {
         let provider = SOURCE.as_str();
@@ -205,15 +203,6 @@ pub fn checked_quote(mut quote: Quote) -> Option<Quote> {
     quote.origin.make_ascii_uppercase();
     quote.destination.make_ascii_uppercase();
     let known = airports::is_known(&quote.origin) && airports::is_known(&quote.destination);
-    let code = |code: &String| code.len() == 2 && code.bytes().all(|b| b.is_ascii_alphanumeric());
-    let designator = |number: &String| {
-        (3..=8).contains(&number.len()) && number.bytes().all(|b| b.is_ascii_alphanumeric())
-    };
-    quote.airline = quote.airline.map(|airline| airline.to_ascii_uppercase());
-    quote.airline = quote.airline.filter(code);
-    quote.other_airlines.retain(code);
-    quote.flight_number = quote.flight_number.filter(designator);
-    quote.booking_url = quote.booking_url.filter(|url| Url::parse(url).is_ok());
     known.then_some(quote)
 }
 

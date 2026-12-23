@@ -57,7 +57,9 @@ pub fn url(state: &AppState) -> Option<String> {
 
 pub fn endpoint() -> MethodRouter<AppState> {
     let limit = TimeoutLayer::with_status_code(StatusCode::REQUEST_TIMEOUT, TIME_LIMIT);
-    post(serve).layer(limit)
+    post(serve)
+        .fallback(async || AppError::MethodNotAllowed)
+        .layer(limit)
 }
 
 /// Answers one MCP request. `Origin` was checked before, as for every
