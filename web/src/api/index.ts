@@ -49,6 +49,11 @@ export class ApiError extends Error {
 export const isUnanswered = (error: unknown) =>
   !(error instanceof ApiError && error.problem);
 
+/** Whether a call failed because the thing does not exist (or is not yours). */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
 /** Seconds from a `Retry-After` header; the server sends only seconds. */
 function retryAfter(response: Response): number | null {
   const seconds = Number(response.headers.get("Retry-After") ?? NaN);

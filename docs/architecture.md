@@ -14,7 +14,9 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 
 - **HTTP**: axum. `http::app` builds the whole router: the API from
   `http/api.rs`, the web app from `http/static_files.rs`, then the shared
-  layers (security headers, request id, tracing).
+  layers (security headers, request id, tracing). Connections send at once
+  (`TCP_NODELAY`, `server.rs`): a file's body is not held back until the
+  browser confirms its headers.
 - **API description**: handlers are annotated with utoipa. The same router
   produces the OpenAPI description, so it cannot drift from the code. It is
   committed as `docs/openapi.json`.
@@ -22,9 +24,18 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   `server/migrations/0001_schema.sql`, embedded in the binary and applied to
   a new database. Before 1.0 it is edited in place: a database made from
   another version of it is refused at startup with its file name, never
-  changed or deleted.
+  changed or deleted. `server.rs` takes the port and then a lock
+  (`db::lock`, on a file next to the database) before anything else starts:
+  a second server on the same database would check every trip and send every
+  alert twice, so it stops there. The system frees the lock when the process
+  ends, also when it is killed. The commands that run beside the server
+  take no lock.
 - **Config**: one clap struct (`config.rs`) read from the environment.
 - **Logs**: `tracing`, set up once in `telemetry.rs`, written to stderr.
+  What an operator cannot do without (the first-run setup code, a database
+  that could not be locked, why the server stopped) is logged for the target `telemetry::ALWAYS`, which no
+  `LOG_LEVEL` hides. A `LOG_LEVEL` it does not understand is `info`, and says
+  so.
 - **Errors**: one `AppError` type, answered as `application/problem+json`,
   with stable codes for the web app to word (`error/codes.rs`).
 - **Accounts** (`auth/`): argon2id passwords, sessions in SQLite (only a
@@ -43,10 +54,16 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   is a logged 500. Usernames are ASCII letters,
   digits, dots, underscores and hyphens, starting and ending with a letter
   or digit, unique without regard to case (`COLLATE NOCASE`), so no two
-  look alike. The throttle keeps one count per
-  username, one per account for failed passkey signatures, one for wrong
-  setup codes and one for wrong API keys; its own keys start with a control character, so no username
-  meets them. Invites are not throttled: their tokens cannot be guessed, and
+  look alike. A password is checked only in one of two turns
+  (`auth/password.rs`), and the attempt counts as failed from the moment it
+  has its turn until the password proves right. So guesses sent together
+  cannot slip past the count, right passwords sent together do not add up,
+  and a sign-in answered `503` (no turn in 5 seconds) costs nothing. The
+  throttle keeps one count per username, for an account under its stored
+  password hash, so `fpt reset-password`, another process, starts a new
+  one; one per account for failed passkey signatures, one for wrong setup
+  codes and one for wrong API keys; its own keys start with a control
+  character, so no username meets them. Invites are not throttled: their tokens cannot be guessed, and
   a shared count would let anyone hold back a real invitee. Refusals anyone
   can cause without an account (a made-up invite, an unknown ceremony or
   passkey) are logged at `debug`, so they cannot fill the log. Removing a
@@ -117,7 +134,11 @@ Each source implements the `Provider` trait: its capabilities (the gap
 between calls, how long an answer stays fresh, how long its prices stay
 valid, its caps), `plan` (a query, and the date pairs found promising so far,
 become requests, each with a stable cache key) and `fetch` (one request,
-answered as round trip quotes or one-way legs). The `Engine` owns the rest,
+answered as round trip quotes or one-way legs). Text from a source is
+kept only in the shape it must have (`providers/answer.rs`): an airline is a
+code of two letters or digits, a flight number 3 to 8. Anything else is
+dropped, not the price; an airline dropped is unknown, so the price is left
+out once any airline is blocked. The `Engine` owns the rest,
 the same for every source:
 
 - **Order** (`engine.rs`): a check asks the trip's sources
@@ -137,8 +158,9 @@ the same for every source:
   calls meanwhile), else for a day at most (a month not on sale yet)), pacing
   (`pacing.rs`: one call at a time, with a gap between them, and none before
   a short `Retry-After` the source sent, whichever trip it came from),
-  retries of rate limits and server errors, and filtering quotes to the
-  query's window and stay range.
+  retries of rate limits and server errors (never for a source with a
+  quota: a failed search may have been billed, so a check sends each one
+  once), and filtering quotes to the query's window and stay range.
   One-way legs become the trip type's options (`pairing.rs`): each one as
   it is for a one-way, else for each departure leg the cheapest return leg
   in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
@@ -164,6 +186,10 @@ the same for every source:
   a request failed, retries included, each one is sent only once until the
   source answers again: a source that hangs costs the first trip its two
   minutes and each later one about 30 seconds.
+- **Idle connections** (`http.rs`): a connection without calls for 4 seconds
+  is not used again. A source closes an idle one when it likes, and a call
+  sent at that moment gets no answer. Explore sends a call lost in its first
+  5 seconds again, once.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
@@ -234,9 +260,7 @@ direct when asked, that pass the account's blocked airlines and safety lists
 cheapest per destination airport: at the same price the earlier departure,
 then the code. Each answer is checked before it is cached (`providers/explore.rs`):
 both airports of a fare upper case and in `data/airports.json` (or the fare
-is dropped), and an airline code, flight number or booking link of the
-wrong shape dropped (an airline dropped is unknown: left out once any
-airline is blocked); an answer with fares but none kept is refused as a
+is dropped); an answer with fares but none kept is refused as a
 changed format, like any unreadable answer.
 
 - **What the prices are**: Travelpayouts' cached fares, found by Aviasales
@@ -252,10 +276,10 @@ changed format, like any unreadable answer.
   when that call failed (kept only while searches wait, never a hold). The
   answer carries an ETag.
 - **Apart from the checker**: Explore calls from the request, with its own
-  client and no pacing or retries, so it never waits for a check or delays
-  one. At most two Explore calls run at once for the whole server, so a
-  script cannot spend the shared token's 600 calls a minute. Its calls are
-  counted in `source_usage` with the checker's (Travelpayouts has no cap).
+  client and no pacing, so it never waits for a check or delays one. At
+  most two Explore calls run at once for the whole server, so a script
+  cannot spend the shared token's 600 calls a minute. Its calls are counted
+  in `source_usage` with the checker's (Travelpayouts has no cap).
 - **Limit**: an account's searches cause 144 calls an hour at most (a year
   of months from 12 airports), counted in memory from its first call; then
   a search that needs a call answers `429 explore_calls_used` with
@@ -502,12 +526,17 @@ source sees one caller; requests never check prices themselves.
 - **Failure**: the options stay, the error kind is recorded on the trip, and
   the next try is 15 minutes later, doubling with each failure in a row up to
   the interval. A panic inside a check is caught, logged as an error and
-  recorded as an `internal` failure; the checker goes on.
+  recorded as an `internal` failure; the checker goes on. So is a check
+  that the database refuses to save. The trips after it get their turn at
+  once.
 - **Changes during a check**: each trip has a search revision, bumped when its
   airports, dates, stay, currency or filters change, or its owner's blocked
-  airlines do. A check whose trip changed or was
-  deleted meanwhile is not saved. Trip ids are never given again
-  (`AUTOINCREMENT`), so a check cannot save into a newer trip. An interval
+  airlines do. A check whose trip changed or was deleted meanwhile is not
+  saved and sends nothing. A trip paused meanwhile keeps the prices, which
+  may have cost a search, but no alert is sent for them, also not after it is
+  resumed: they are on the trip, and the next alert is for a lower price.
+  Trip ids are never given again (`AUTOINCREMENT`), so a check cannot save
+  into a newer trip. An interval
   changed meanwhile already plans the next check.
 - **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
   cut short is not saved and runs again at the next start. Open requests get
@@ -576,7 +605,8 @@ source sees one caller; requests never check prices themselves.
 - **Notification URLs** are stored in `users.apprise_urls`, one per line,
   never logged and only answered masked (scheme and 6 hex digits of the
   hash). `alerts/urls.rs` checks their shape,
-  caps them at 10 and refuses the generic webhook schemes.
+  keeps each once (one with a slash at its end is the same one), caps them
+  at 10 and refuses the generic webhook schemes.
 
 ### What each trip sends
 
@@ -670,12 +700,21 @@ when the window gets the focus back. Every read asks the server
 (`cache: "no-cache"` in `src/api`), with the ETag of the last answer, and
 gets 304 when nothing changed: on Back a browser would otherwise show what it
 stored, also for the person before. Only the list of airlines, the same for
-everyone, is kept for its day. Relative times ("checked 5 minutes ago")
+everyone, is kept for its day.
+Like every other address, `/` asks for its
+page's data and code, the trips', while the guard asks who it is; signed out,
+the server refuses them. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
-The trip form, the chart, Explore and the airport list load only with the pages
-that use them, and the date range calendar only when its popover is about
-to open.
+The app starts from three files (`codeSplitting` in `vite.config.ts`): the
+entry, `vendor` with the libraries, and `app` with our own code. MapLibre is
+a file of its own, `maplibre`. The trip form, the chart, Explore and the
+airport list load only with the pages that use them, and the date range
+calendar only when its popover is about to open. `trimReactAria`
+(`web/build`) leaves out of React Aria the texts of the languages the app
+does not have and every calendar but the Gregorian one, so a new language
+goes into `REACT_ARIA_LOCALES` too, and one with another calendar needs that
+calendar back.
 
 The Trips page shows every trip as great-circle arcs on a globe
 (`ui/Globe`, MapLibre GL in globe projection) beside the list, or above it
@@ -832,11 +871,11 @@ field (`autocomplete="username webauthn"`). The server forgets a sign-in it
 started after 5 minutes, so the page renews that request every 4
 (`features/auth/keepOffering.ts`) and starts a new one after one failed: at
 once when a person had tried it, after half a minute when the browser refused
-to open it. The button takes it back before it opens its own prompt. Settings
-lists the account's passkeys in a chunk of its own, with adding (when the
-server and the browser can), renaming and removing, and says why when the
-server has no public HTTPS address. A browser refuses passkeys at any other
-address than `PUBLIC_URL`'s, and the page then says that.
+to open it or the server did not start it. The button takes it back before it
+opens its own prompt. Settings lists the account's passkeys in a chunk of its
+own, with adding (when the server and the browser can), renaming and removing,
+and says why when the server has no public HTTPS address. A browser refuses
+passkeys at any other address than `PUBLIC_URL`'s, and the page then says that.
 
 Settings shows the server's parts (the price sources and their use, the
 safety lists' refresh, the way to People) only to the admin
@@ -850,8 +889,9 @@ page's own origin, with a copy button where the clipboard works (a secure
 context), until the invite is used, revoked or followed by a new one, and
 the answer that holds the token is dropped when the page is left. In these
 lists (`ui/Rows`) the focus moves to the next row when the person removes one,
-or to the heading, and a status line (`ui/Status`) says what happened. A row
-that went for another reason leaves the focus alone.
+or to the heading, and a status line (`ui/Status`) says what happened, also
+when a revoked invite turns out to be gone already. A row that went for
+another reason leaves the focus alone.
 
 The session belongs to the browser, so another tab can change it while a
 page is open (`app/session/watch.ts`). A tab where someone signs in or out
@@ -864,7 +904,10 @@ earlier person stays: no cached answer, no save still running, nothing typed.
 While someone signs out, the page reads nothing new.
 The sign-in page then says that another tab signed out, or who signed in
 there. Until someone signs in, no page reads anything (`enabled` in
-`app/queryClient.ts`). A session that ends while a page is open (a `401`)
+`app/queryClient.ts`). Route loaders are the exception: when the app is
+opened at a page's address, they start its reads beside the question who is
+signed in, so that a signed-in person does not wait for one after the other.
+Signed out, those few reads are answered `401` and sign-in opens. A session that ends while a page is open (a `401`)
 puts sign-in in place of the page, with the reason, and keeps the page behind
 it, hidden (`Activity` in `app/shell/Shell`): the same person signs in and
 goes on with what they had typed, anyone else gets a new page. A link opened
@@ -883,8 +926,40 @@ for an hour; a restart forgets it). An invite tried again signs in to the
 account the first try made.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
-`index.html` and other paths are revalidated on every load (`no-cache`,
-`Last-Modified`), so a new deploy shows up on the next page load.
+`index.html`, for every other path, is asked for again on every load
+(`no-cache`) and sent whole, about 1 KB, so a new deploy shows up on the next
+page load. It carries no date: after going back to an older release a browser
+would be told that its newer page is still good. A tab left open across a
+release asks for page files the server no longer has; `app/loadPage.ts` then
+loads the wanted address in full, once, while the server answers and after
+any save still on its way (`shell/FullLoad`). What is typed in a form stays
+until the person leaves its page. A page that does not load right after a
+full load shows the error page, never another reload. Only pages are covered:
+a part inside one (the form's calendar, the passkeys and price sources in
+Settings, the other language) fails on its own, as when offline, until the
+page is loaded again.
+
+Formatters (`lib/format`) are made once per locale and options: making one
+costs far more than using it, and a trip's page formats a date and a price
+for every check it shows. A date formatter keeps the time zone it was made
+in, so they are made in UTC and given the device's clock time, which stays
+right when the device changes zone.
+
+After a release people download the files whose names changed. A file's name
+carries a hash of its content, which includes the names of the files it
+imports, so one change can rename many. `app` holds the names of all lazy
+pages, and they all import it: any change in our code renames `app` and every
+page, about 21 KB for Trips and 112 KB for somebody who opens Trips, a trip,
+its form, Settings and Explore. That is the cost of `app`; it exists because
+one file compresses better than the many small ones the bundler makes by
+default, which makes the first visit smaller. `vendor` and `maplibre` hold
+only the parts of the libraries that our code uses and import nothing of
+ours, so they stay cached until a library changes or our code uses another
+part of one. After a release that renames `vendor`, people download more than
+they would without these files: about 132 KB for Trips (96 without) and
+261 KB for all five pages (144 without). After one that changes a line of our
+own code, Trips takes less: 21 KB (66 without). `pnpm check:release` fails
+when a one-line change in our code renames the libraries' files.
 
 ## Container image
 

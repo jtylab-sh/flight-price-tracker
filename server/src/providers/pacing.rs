@@ -1,6 +1,7 @@
 //! Calls to one source: one at a time with a gap between them, each taken
-//! from the source's caps before it is sent, retried while the failure is
-//! temporary and the source's wait is short.
+//! from the source's caps before it is sent. A source without a quota is
+//! retried while the failure is temporary and its wait is short; a search that
+//! may cost money is never sent twice.
 
 use std::time::Duration;
 
@@ -78,8 +79,8 @@ impl Paced {
         self.provider.capabilities().limits.is_some()
     }
 
-    /// One request, retried while the failure is temporary and nothing was
-    /// billed for it. `calls` counts the calls sent.
+    /// One request, retried while the failure is temporary if the source has
+    /// no quota. `calls` counts the calls sent.
     pub async fn call(
         &mut self,
         db: &SqlitePool,
@@ -110,10 +111,11 @@ impl Paced {
             if error.free {
                 usage::refund(db, source, day).await?;
             }
-            // A failed call of a source with a quota may have been billed:
-            // its check stops there rather than spend more.
-            let billed = capabilities.limits.is_some() && !error.free;
-            if billed || self.failing || !retryable(&error, attempt) {
+            // A source with a quota may bill a failed call, even one its
+            // answer calls free: never sent again.
+            let capped = capabilities.limits.is_some();
+            let billed = capped && !error.free;
+            if capped || self.failing || !retryable(&error, attempt) {
                 return Err(self.stop(db, error, billed).await?);
             }
             let wait = retry_wait(attempt, error.retry_after);

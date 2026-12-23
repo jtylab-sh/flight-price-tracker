@@ -101,7 +101,7 @@ pub async fn signed_in(app: &Router, db: &SqlitePool, username: &str) -> String 
 
 /// A database file, for tests that need what an in-memory one does not have
 /// (a reopen, connections that lock each other as on a server). Removed with
-/// its -wal and -shm when the test ends, passed or failed.
+/// its -wal, -shm and .lock when the test ends, passed or failed.
 pub struct TempDb(pub String);
 
 impl TempDb {
@@ -118,7 +118,7 @@ impl TempDb {
 
 impl Drop for TempDb {
     fn drop(&mut self) {
-        for suffix in ["", "-wal", "-shm"] {
+        for suffix in ["", "-wal", "-shm", ".lock"] {
             let _ = std::fs::remove_file(format!("{}{suffix}", self.0));
         }
     }

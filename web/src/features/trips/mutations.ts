@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, unwrap, type Schemas } from "../../api";
+import { api, isNotFound, unwrap, type Schemas } from "../../api";
 import { dropFromList, stopReads, storeTrip, tripKeys } from "./queries";
-import { isNotFound } from "./trips";
 
 export const path = (id: number) => ({ params: { path: { id } } });
 

@@ -145,6 +145,7 @@
       "out_of_range": "Use 1 to {max} days.",
       "shorter_than_min": "The longest stay cannot be shorter than the shortest.",
       "stay_longer_than_window": "The shortest stay does not fit in the window.",
+      "no_dates": "No dates in this window fit these weekdays and the trip length.",
       "in_the_past": "No trip of the shortest stay can leave today or later in this window.",
       "too_far_ahead": "The window can start at most {max} days from today.",
       "not_for_trip_type": "This kind of trip does not take this field.",
@@ -550,7 +551,7 @@
     "remove": "Remove",
     "removeUser": "Remove {username}",
     "removeTitle": "Remove {username}?",
-    "removeBody": "Everything of theirs goes with the account: trips, price history, alerts, settings and passkeys. They are signed out at once.",
+    "removeBody": "Everything of theirs goes with the account: trips, price history, alerts, settings, passkeys and API keys. They are signed out at once.",
     "cancel": "Cancel",
     "lastAdmin": "The only admin cannot be removed.",
     "removeFailed": "The account could not be removed. Try again.",
@@ -573,6 +574,7 @@
     "revokeInvite": "Revoke the invite made {date}",
     "revokeFailed": "The invite could not be revoked. Try again.",
     "revoked": "Invite revoked.",
+    "alreadyGone": "This invite was already used, revoked or expired.",
     "retry": "Try again"
   }
 }

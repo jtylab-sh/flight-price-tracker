@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { SIGNED_OUT, test } from "./guests.ts";
 import {
+  announced,
   arrive,
   choose,
   navigate,
@@ -23,7 +24,11 @@ const AIRLINES: Record<string, [name: string, code: string]> = {
 
 async function blockAndUnblock(page: Page, name: string, code: string) {
   await page.getByLabel(airlines.search, { exact: true }).click();
-  await typeSlowly(page, name.slice(0, 2));
+  await announced(
+    page,
+    () => typeSlowly(page, name.slice(0, 2)),
+    /airlines? match/,
+  );
   await typeSlowly(page, name.slice(2));
   await page
     .getByRole("button", { name: `${name} (${code})`, exact: true })

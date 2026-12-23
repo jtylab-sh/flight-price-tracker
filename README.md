@@ -268,13 +268,29 @@ passwords work as before.
 
 ## Quick start
 
-You need Docker with Compose 2.24 or later. `compose.yaml` runs the image
-tag `edge`, the latest build of `main`; for a stable install, pin a version
-tag (`X.Y` or `X.Y.Z`) from the
-[releases](https://github.com/jtylab-sh/flight-price-tracker/releases).
+You need Git and Docker with Compose 2.24 or later. There is no public
+image to download yet, so for now you build it from the source; a published
+image will follow.
 
-1. Put [`compose.yaml`](compose.yaml) and [`.env.example`](.env.example) in a
-   folder and rename `.env.example` to `.env`.
+1. Get the source, build the image and make your settings file:
+
+   ```sh
+   git clone https://github.com/jtylab-sh/flight-price-tracker.git flights
+   cd flights
+   docker build -t ghcr.io/jtylab-sh/flight-price-tracker:edge .
+   cp .env.example .env
+   ```
+
+   Compose uses the image you just built, because the name and tag after
+   `-t` are exactly those on the `image:` line of `compose.yaml` and Compose
+   downloads an image only when this machine does not have it. So keep the
+   two the same, and do not run `docker compose pull` or
+   `docker compose up --pull always`: they ask for the image that is not
+   public and fail. The first build takes a while.
+
+   This builds the latest `main`; for a
+   [release](https://github.com/jtylab-sh/flight-price-tracker/releases),
+   run `git checkout vX.Y.Z` before `docker build`.
 2. Get a free API token from [Travelpayouts](https://www.travelpayouts.com/)
    (sign up, then Profile, API token) and set it in `.env`:
 
@@ -285,9 +301,7 @@ tag (`X.Y` or `X.Y.Z`) from the
    Without it the app runs, but no prices are checked. For Google Flights prices add
    `SERPAPI_KEY` and, if you like, `RYANAIR_ENABLED=true` (see
    [Where the prices come from](#where-the-prices-come-from)).
-3. While the repository is private, the image is too: log in with a GitHub
-   token that has the `read:packages` scope, `docker login ghcr.io`.
-4. Start it:
+3. Start it:
 
    ```sh
    docker compose up -d
@@ -295,14 +309,14 @@ tag (`X.Y` or `X.Y.Z`) from the
 
    This runs the app (a few MB of memory) and the Apprise API that sends the
    alerts (about 150 MB). Only the app publishes a port, 8080.
-5. Open http://localhost:8080 and create your account, the admin. It asks
+4. Open http://localhost:8080 and create your account, the admin. It asks
    for a one-time setup code that the server prints to its log:
 
    ```sh
    docker compose logs app | grep setup_code
    ```
 
-6. Add a trip. For alerts, open Settings and add one or more
+5. Add a trip. For alerts, open Settings and add one or more
    [Apprise URLs](https://github.com/caronc/apprise/wiki#notification-services),
    one per line, for example `ntfy://ntfy.sh/your-topic` or
    `mailto://user:password@example.com`, then send a test.
@@ -312,9 +326,15 @@ Set `PUBLIC_URL` to the address you open the app at (for example
 work (they need an https address with a host name, and stay tied to it);
 behind a reverse proxy that rewrites the `Host` header it is needed for
 sign-in too.
+If the app does not come up, `docker compose logs app` says which setting is
+wrong ([When the server does not start](docs/configuration.md#when-the-server-does-not-start)).
 Lost the password? `docker compose exec app /app/fpt reset-password <username>`
 prints a new one; it also signs the account out everywhere and removes its
 passkeys and API keys.
+
+To update, get the new source (`git pull`, or `git fetch` and `git checkout`
+of the new tag if you run a release), then run the same `docker build` and
+`docker compose up -d` again.
 
 Before 1.0 databases are not upgraded: when a new version changes the
 schema, the app stops at start, logs the database file and keeps

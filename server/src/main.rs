@@ -47,7 +47,7 @@ async fn main() -> Result<(), BoxError> {
     let code = match result {
         Ok(()) => 0,
         Err(error) => {
-            tracing::error!(error = %error, "exiting");
+            tracing::error!(target: telemetry::ALWAYS, error = %error, "exiting");
             1
         }
     };

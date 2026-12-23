@@ -1,6 +1,7 @@
 mod failures;
 mod http;
 mod limit;
+mod retry;
 
 use axum::{extract::Query, http::Uri};
 use serde_json::{Value, json};

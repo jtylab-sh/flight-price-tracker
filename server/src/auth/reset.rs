@@ -13,7 +13,7 @@ use crate::{
 /// lost. Sets a new password, ends every session of the account and
 /// removes its passkeys and API keys, so no one who took it over stays in.
 pub async fn reset_password(database_url: &str, username: &str) -> Result<(), BoxError> {
-    let db = db::connect(database_url).await?;
+    let db = db::connect_existing(database_url).await?;
     let generated = stdin().is_terminal();
     let password = if generated {
         random_hex::<10>()?
