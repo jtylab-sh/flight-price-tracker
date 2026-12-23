@@ -36,6 +36,22 @@ port mapping in `compose.yaml` too.
 
 Logs go to stderr.
 
+### When the server does not start
+
+A setting that cannot be right stops the server at start, before it checks a
+price or sends a message, instead of running with something quietly off.
+With Compose the container then keeps restarting: `docker compose logs app`
+shows the line, and `docker compose up -d` starts it again once `.env` is
+right.
+
+| The log says | What to do |
+|---|---|
+| `error: invalid value 'loud' for '--log-level <LOG_LEVEL>': expected error, warn, info, debug, trace or off, or levels by module such as info,tower_http=debug` | Set `LOG_LEVEL` to one of these, or remove it for `info`. |
+| `error: invalid value 'flights.example.com' for '--public-url <PUBLIC_URL>': expected an address that starts with http:// or https://, without a query or credentials` | Write the whole address, `https://flights.example.com`, or remove `PUBLIC_URL`. |
+| `another server is running on the database /data/fpt.db: stop it first, or give this one a DATABASE_URL of its own` | Two servers use the same database, for example one started by hand beside the container. Stop one of them. |
+| `cannot listen on port 8080` | Another program, or another copy of the server, has the port. Stop it or change `PORT`. |
+| `DATABASE_URL must name a SQLite file, such as sqlite:///data/fpt.db`, or `cannot open the database` with the file's name | Correct `DATABASE_URL`, or remove it in the container; the file's folder must exist and be writable. |
+
 ## Price checks
 
 With a price source set, the server checks each trip every

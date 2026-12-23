@@ -312,6 +312,8 @@ Set `PUBLIC_URL` to the address you open the app at (for example
 work (they need an https address with a host name, and stay tied to it);
 behind a reverse proxy that rewrites the `Host` header it is needed for
 sign-in too.
+If the app does not come up, `docker compose logs app` says which setting is
+wrong ([When the server does not start](docs/configuration.md#when-the-server-does-not-start)).
 Lost the password? `docker compose exec app /app/fpt reset-password <username>`
 prints a new one; it also signs the account out everywhere and removes its
 passkeys and API keys.
