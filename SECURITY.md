@@ -9,8 +9,8 @@ issue.
 - The first account is the admin, made with a one-time code from the
   server's log. Nobody can sign up: every other account comes from an invite
   the admin makes, and is a plain user.
-- An invite link works once, for 7 days, for **whoever opens it first**: send
-  it privately, and revoke one that went astray.
+- An invite link works once, within 7 days, for **whoever makes an account
+  with it first**: send it privately, and revoke one that went astray.
 - Each account sees only its own trips, alerts, notification URLs, passkeys
   and API keys, and the app does not show them to the admin either. Whoever
   runs the server can still read all of it in the database file.
