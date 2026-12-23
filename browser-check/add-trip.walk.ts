@@ -222,5 +222,7 @@ test.describe("the airport list does not load", () => {
     await expect(
       page.getByRole("combobox", { name: form.origins, exact: true }),
     ).toBeFocused();
+    // The page keeps asking: an answer may still be on its way.
+    await page.unrouteAll({ behavior: "wait" });
   });
 });
