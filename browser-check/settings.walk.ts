@@ -36,8 +36,13 @@ test("settings, both themes and languages", async ({ page }) => {
   await page.goto("/trips");
   await navigate(page, en, "settings");
   await useEverything(page, {
-    fields: [notifications.urls, airlines.search, en.passkeys.name],
-    boxes: [notifications.defaults, airlines.lists],
+    fields: [
+      notifications.urls,
+      airlines.search,
+      en.passkeys.name,
+      en.apiKeys.name,
+    ],
+    boxes: [notifications.defaults, airlines.lists, en.apiKeys.kind],
     selects: [en.theme.label, en.language.label],
   });
   await blockAndUnblock(page, ...AIRLINES[test.info().project.name]!);

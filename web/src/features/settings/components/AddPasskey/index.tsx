@@ -8,7 +8,7 @@ import { passkey } from "../../../../ui/icons";
 import { Status } from "../../../../ui/Status";
 import { TextField } from "../../../../ui/TextField";
 import { addProblem, useAddPasskey } from "../../passkeys";
-import { usePasskeyNameText } from "../../usePasskeyNameText";
+import { useNameText } from "../../useNameText";
 import styles from "./index.module.css";
 
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
 /** A name, then the browser's prompt to make the passkey. A closed prompt is no error. */
 export function AddPasskey({ onChange }: Props) {
   const t = useTranslations("passkeys");
-  const nameText = usePasskeyNameText();
+  const nameText = useNameText();
   const add = useAddPasskey();
   const [name, setName] = useState("");
   return (

@@ -42,8 +42,10 @@ Alerts are sent by the Apprise API next to the app. Each account's
 notification URLs tell Apprise where to connect: an ntfy server, an SMTP
 host, a Discord webhook. Whoever can change them can make Apprise send
 requests from inside your network to a host and port they choose, with a
-message they partly control. That is fine for the one admin account this
-version has; keep it in mind before giving others an account.
+message they partly control. Every person with an account sets their own, so
+everyone you invite can do this, not only the admin: through the named
+services that stay allowed (below), nothing limits which host or port.
+Invite only people you trust with that.
 
 Mitigations in place:
 

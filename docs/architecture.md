@@ -813,6 +813,13 @@ server and the browser can), renaming and removing, and says why when the
 server has no public HTTPS address. A browser refuses passkeys at any other
 address than `PUBLIC_URL`'s, and the page then says that.
 
+API keys (`features/settings/components/ApiKeysSection`) are a chunk of
+their own in Settings: the list, a form that makes one, and what an agent
+needs to connect (`mcpUrl`, or the page's own origin without it). A new
+key's secret is only in the answer that made it, which the section holds
+until the person is done with it, makes another, revokes it or leaves the
+page; the list is read again without it.
+
 Settings shows the server's parts (the price sources and their use, the
 safety lists' refresh, the way to People) only to the admin
 (`features/settings/sections.ts`); the sources section is a chunk of its own
@@ -825,7 +832,8 @@ page's own origin, with a copy button where the clipboard works (a secure
 context), until the invite is used, revoked or followed by a new one, and
 the answer that holds the token is dropped when the page is left. In these
 lists (`ui/Rows`) the focus moves to the next row when the person removes one,
-or to the heading, and a status line (`ui/Status`) says what happened. A row
+or to the heading (for API keys to the New key button, as a key's only
+button revokes it), and a status line (`ui/Status`) says what happened. A row
 that went for another reason leaves the focus alone.
 
 Signing out, or finding the session gone, goes to sign-in first and only

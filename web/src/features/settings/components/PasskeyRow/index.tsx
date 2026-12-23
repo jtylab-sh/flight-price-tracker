@@ -13,7 +13,7 @@ import {
   useRenamePasskey,
   type Passkey,
 } from "../../passkeys";
-import { usePasskeyNameText } from "../../usePasskeyNameText";
+import { useNameText } from "../../useNameText";
 import styles from "./index.module.css";
 
 interface Props {
@@ -28,7 +28,7 @@ function RenameForm({
   onDone,
 }: Props & { onDone: () => void }) {
   const t = useTranslations("passkeys");
-  const nameText = usePasskeyNameText();
+  const nameText = useNameText();
   const rename = useRenamePasskey(item.id);
   // The Rename button is gone: its field takes the focus.
   const input = useRef<HTMLInputElement>(null);

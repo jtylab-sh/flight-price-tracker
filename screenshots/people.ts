@@ -83,8 +83,8 @@ async function expectOwnTripsOnly(page: Page) {
 async function expectNoAdminScreens(page: Page) {
   await page.goto("/settings/people");
   await page.waitForURL("**/settings");
-  // The parts load on their own: the passkeys are the last one a guest has.
-  await page.getByLabel(en.passkeys.name, { exact: true }).waitFor();
+  // The parts load on their own: the API keys are the last one a guest has.
+  await page.getByLabel(en.apiKeys.name, { exact: true }).waitFor();
   for (const name of [en.people.title, en.sources.title]) {
     if ((await page.getByRole("heading", { name, exact: true }).count()) > 0)
       fail(`the guest's Settings shows "${name}"`);
@@ -212,4 +212,31 @@ export async function passkeysOff(page: Page) {
   });
   await page.reload();
   await page.getByRole("heading", { level: 1 }).waitFor();
+}
+
+/** Two API keys in the list, the same in every variant. */
+export async function showApiKeys(page: Page, language: Language) {
+  const path = "/api/me/api-keys";
+  const listed = (await (await page.request.get(path)).json()) as {
+    id: number;
+  }[];
+  for (const { id } of listed) await page.request.delete(`${path}/${id}`);
+  for (const data of [
+    { name: "Claude", kind: "change" },
+    { name: "Home dashboard", kind: "read" },
+  ])
+    await page.request.post(path, { data });
+  await page.reload();
+  await page
+    .getByRole("list", { name: CATALOGS[language].apiKeys.title })
+    .waitFor();
+}
+
+/** A third key made on the screen, shown this once. */
+export async function createShownApiKey(page: Page, language: Language) {
+  const apiKeys = CATALOGS[language].apiKeys;
+  await showApiKeys(page, language);
+  await page.getByLabel(apiKeys.name, { exact: true }).fill("Laptop");
+  await page.getByRole("button", { name: apiKeys.add, exact: true }).click();
+  await page.getByLabel(apiKeys.key, { exact: true }).waitFor();
 }

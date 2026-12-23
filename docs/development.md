@@ -331,6 +331,10 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   button and with the browser's suggestion; the suggestion kept open for
   minutes and made again after a closed prompt, one at a time, none once
   signed in.
+- `api-keys.walk.ts`: an API key made, copied, used and put away, another
+  revoked while it is shown, the first listed without its secret after a
+  reload and revoked by keyboard, the command for an agent copied, and one
+  key too many refused.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
   keyboard; an account removed, after Cancel.
@@ -558,7 +562,9 @@ turned off, since only a person picking it would finish it, so the button
 is what signs in. The second invite stays pending for the `invite` and people pictures; `invite-used`
 submits the guest's used one. `settings-passkeys-off` changes the
 server's `passkeys` to false in the browser's copy of
-`GET /api/auth/status`, as this run's server has passkeys on.
+`GET /api/auth/status`, as this run's server has passkeys on. Before each
+API keys picture the guest's keys are removed and two made again, so every
+picture shows the same ones.
 
 ### Prices in the pictures
 

@@ -59,9 +59,16 @@ against the real service yet.
   tracked trip in two clicks (see [Explore](#explore)).
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
-  SQLite file. The server talks only to the price sources you turn on, with
-  your own keys, and to Apprise. The globe's map comes from OpenFreeMap,
-  loaded by your browser (see [The map](#the-map)).
+  SQLite file. As installed, the server contacts one outside host by itself:
+  the European Commission's site (`transport.ec.europa.eu`), for the air
+  safety list, every 7 days (`SAFETY_LIST_REFRESH_DAYS=0` turns it off).
+  Price sources are contacted only once you turn them on:
+  `api.travelpayouts.com` (`TRAVELPAYOUTS_TOKEN`), `serpapi.com`
+  (`SERPAPI_KEY`) and `services-api.ryanair.com` (`RYANAIR_ENABLED=true`).
+  Alerts go to the Apprise sidecar, which contacts the services in people's
+  notification URLs (`APPRISE_URL=`, empty, turns alerts off). The globe's
+  map comes from OpenFreeMap, loaded by your browser (see
+  [The map](#the-map)).
 - **Accounts by invite**: the first account is the admin, and nobody can
   sign up. The admin invites people with a link that works once, for a week;
   each person sees only their own trips, alerts and settings, and everyone
@@ -263,7 +270,7 @@ passwords work as before.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/people-dark.png">
-  <img alt="The People screen: the accounts demo, the admin, and guest, each with a Remove button; under Invites, a new invite link shown once with Copy invite link and when it stops working, and two pending invites, each with Revoke" src="docs/images/people-light.png" width="500">
+  <img alt="The People screen: the accounts demo, the admin, and guest, which has a Remove button; under Invites, a new invite link shown once with Copy invite link and when it stops working, and two pending invites, each with Revoke" src="docs/images/people-light.png" width="500">
 </picture>
 
 ## Quick start
@@ -349,24 +356,12 @@ Claude, or any client that speaks MCP over HTTP, can work with your trips:
 "add a trip from Milan to Madeira, 5 to 7 days, any time in February, and
 tell me the best price". It acts as you, with a key you make for it.
 
-1. **Make a key.** Settings has no screen for this yet. Sign in to the app,
-   open the browser's developer tools (F12), and in the Console run this
-   (Chrome may ask you to type `allow pasting` first). Never do this with a
-   text you do not trust: what you paste there acts as you. This one sends a
-   single request, to your own server:
-
-   ```js
-   await (await fetch("/api/me/api-keys", {
-     method: "POST",
-     headers: { "content-type": "application/json" },
-     body: JSON.stringify({ name: "Claude", kind: "change" }),
-   })).json()
-   ```
-
-   The answer has the `key`, which starts with `fpt_`. It is shown only this
-   once: the server keeps a hash. `kind` is `"change"` for an agent that may
-   add, change and check trips, or `"read"` for one that may only look.
-2. **Connect.** For Claude Code, with your address and your key:
+1. **Make a key.** In Settings, API keys, give it a name and choose what it
+   may do: read trips and prices, or also add, change and check trips. The
+   key, which starts with `fpt_`, is shown only this once: the server keeps
+   a hash.
+2. **Connect.** The same section has the address and this command for Claude
+   Code, to copy; put your key in it:
 
    ```sh
    claude mcp add --transport http --scope user flights \
@@ -384,10 +379,14 @@ tell me the best price". It acts as you, with a key you make for it.
 An agent sees only your trips, and cannot delete one, read or change your
 notification addresses, or do anything an admin does, even with an admin's
 key. Treat a key like a password, and use https outside your own machine:
-over plain http anyone on the way can read it. To take one back, run
-`await (await fetch("/api/me/api-keys")).json()` in the same Console to find
-its `id`, then `await fetch("/api/me/api-keys/ID", { method: "DELETE" })`.
-What each kind may call: [docs/api.md](docs/api.md#api-keys).
+over plain http anyone on the way can read it. To take one back, press
+Revoke next to it in Settings: it stops working at once. What each kind may
+call: [docs/api.md](docs/api.md#api-keys).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-api-keys-dark.png">
+  <img alt="Settings, API keys: two keys, Claude, which reads, adds, changes and checks trips, and Home dashboard, which reads trips and prices, each with Revoke; the form for a new key; under Connect an agent, the MCP address and the command for Claude Code with Copy command" src="docs/images/settings-api-keys-light.png" width="500">
+</picture>
 
 ## Configuration
 

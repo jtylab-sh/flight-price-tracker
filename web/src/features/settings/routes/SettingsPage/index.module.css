@@ -20,6 +20,12 @@
   height: 15rem;
 }
 
+/* About the height of the API keys section with one key. */
+.apiKeysSkeleton {
+  width: min(40rem, 100%);
+  height: 40rem;
+}
+
 /* About the height of the price sources section with three sources. */
 .sourcesSkeleton {
   width: min(40rem, 100%);

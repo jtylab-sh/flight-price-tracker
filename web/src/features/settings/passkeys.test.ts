@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../api";
-import { addProblem, checkPasskeyName } from "./passkeys";
-
-describe("checkPasskeyName", () => {
-  it("follows the server: 1 to 64 characters, trimmed, no control characters", () => {
-    expect(checkPasskeyName("  ")).toBe("required");
-    expect(checkPasskeyName(" Phone ")).toBeNull();
-    expect(checkPasskeyName("🔑".repeat(64))).toBeNull();
-    expect(checkPasskeyName("a".repeat(65))).toBe("tooLong");
-    expect(checkPasskeyName("a\u0007b")).toBe("controlCharacters");
-    expect(checkPasskeyName("a\u0085b")).toBe("controlCharacters");
-  });
-});
+import { addProblem } from "./passkeys";
 
 describe("addProblem", () => {
   const refused = (status: number, code?: string) =>

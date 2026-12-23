@@ -8,6 +8,7 @@ import { THEME_PREFERENCES } from "../../../../app/theme/theme";
 import { useTheme } from "../../../../app/theme/useTheme";
 import { Button } from "../../../../ui/Button";
 import { ButtonLink } from "../../../../ui/ButtonLink";
+import { Checkboxes } from "../../../../ui/Checkboxes";
 import { Icon } from "../../../../ui/Icon";
 import { group } from "../../../../ui/icons";
 import { Select } from "../../../../ui/Select";
@@ -18,10 +19,13 @@ import { settingsSections, type Section } from "../../sections";
 import styles from "./index.module.css";
 
 // Loaded after the page, behind a skeleton of about their size: the
-// passkeys' code (WebAuthn included), and the price sources, which only the
-// admin sees.
+// passkeys' code (WebAuthn included), the API keys, and the price sources,
+// which only the admin sees.
 const PasskeysSection = lazy(async () => ({
   default: (await import("../../components/PasskeysSection")).PasskeysSection,
+}));
+const ApiKeysSection = lazy(async () => ({
+  default: (await import("../../components/ApiKeysSection")).ApiKeysSection,
 }));
 const SourcesSection = lazy(async () => ({
   default: (await import("../../../sources/components/SourcesSection"))
@@ -33,6 +37,15 @@ function Passkeys() {
   return (
     <LazySection title={t("title")} skeleton={styles.passkeysSkeleton}>
       <PasskeysSection />
+    </LazySection>
+  );
+}
+
+function ApiKeys() {
+  const t = useTranslations("apiKeys");
+  return (
+    <LazySection title={t("title")} skeleton={styles.apiKeysSkeleton}>
+      <ApiKeysSection Checkboxes={Checkboxes} />
     </LazySection>
   );
 }
@@ -85,6 +98,7 @@ const SECTIONS: Record<Section, ComponentType> = {
   notifications: NotificationsSection,
   airlines: BlockedAirlinesSection,
   passkeys: Passkeys,
+  apiKeys: ApiKeys,
   sources: Sources,
   people: People,
   account: Account,
