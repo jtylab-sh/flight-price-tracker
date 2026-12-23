@@ -685,12 +685,15 @@ the same transaction (`trips/list_change.rs`), for every client.
 Weekdays and price sources go whole: when two devices change the same one of
 these lists, the last save replaces the other. They are small fixed sets,
 and an empty one means any day or the usual sources, so removals from two
-sides could add up to a search nobody asked for.
+sides could add up to a search nobody asked for. The same can happen to the
+airports an open jaw lands at: when two devices each remove one of the last
+two, none is left, and the way back lands at the origins.
 
 When the changes of two sides do not fit together the server refuses the
 save by the trip's rules. The trip is then read again, and once that shows
 that it changed elsewhere the form says so: opened again, it starts from the
-trip as it is. Saving the settings also stops reads in flight before the
+trip as it is. A refusal that no field on screen can show is said above the
+buttons at once. Saving the settings also stops reads in flight before the
 answer is stored.
 
 After a save that opens another page, `useGoOn` (beside the shell) goes there only if

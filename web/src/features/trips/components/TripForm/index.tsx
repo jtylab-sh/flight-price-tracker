@@ -56,7 +56,9 @@ export function TripForm(props: Props) {
     props.onSubmit,
     props.isEdit ?? false,
   );
-  const formError = props.formError ?? (form.isOutdated && t("refused"));
+  const formError =
+    props.formError ??
+    (form.isOutdated ? t("refused") : form.isUntold && t("problems.generic"));
   return (
     <Form
       validationBehavior="aria"

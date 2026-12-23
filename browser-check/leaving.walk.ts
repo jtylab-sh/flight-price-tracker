@@ -24,6 +24,11 @@ test("a trip page left during a save stays left", async ({ page, admin }) => {
     await arrive(page, `/trips/${other}`, "Another trip");
   };
 
+  // Saved once by Enter held down.
+  await page.goto(`/trips/${id}/edit`);
+  expect(await holdEnter(page)).toBe(1);
+  await arrive(page, `/trips/${id}`, MADEIRA.name);
+
   // An edit saved after the person went to Settings.
   await page.goto(`/trips/${id}/edit`);
   const name = page.getByLabel(form.name, { exact: true });
@@ -70,6 +75,31 @@ test("a trip page left during a save stays left", async ({ page, admin }) => {
   await arrive(page, "/explore", explore.title);
 });
 
+/**
+ * Holds Enter down in the trip form, also while the trip's page is on its
+ * way after the save: how many saves that sent.
+ */
+async function holdEnter(page: Page) {
+  const code = await hold(page, /\/assets\/TripPage.*\.js$/);
+  let sent = 0;
+  page.on("request", (request) => {
+    if (/POST|PATCH/.test(request.method())) sent += 1;
+  });
+  await page.getByLabel(form.name, { exact: true }).click();
+  const saved = page.waitForResponse((response) =>
+    /POST|PATCH/.test(response.request().method()),
+  );
+  await page.keyboard.down("Enter");
+  await saved;
+  for (let repeat = 0; repeat < 10; repeat++) {
+    await page.keyboard.down("Enter");
+    await page.waitForTimeout(50);
+  }
+  await page.keyboard.up("Enter");
+  code.release();
+  return sent;
+}
+
 /** Deletes the trip on screen, the answer held, and closes the question. */
 async function startDelete(page: Page, address: string) {
   await button(page, trip.delete).click();
@@ -103,18 +133,7 @@ test("a new trip is added once, and does not call the person back", async ({
   await page.getByRole("option").first().click();
   await track();
   await page.getByText(form.newLowAlerts, { exact: true }).click();
-  // Enter held down, also while the trip's page is on its way.
-  const code = await hold(page, /\/assets\/TripPage.*\.js$/);
-  await page.getByLabel(form.name, { exact: true }).click();
-  const added = page.waitForResponse("**/api/trips");
-  await page.keyboard.down("Enter");
-  await added;
-  for (let repeat = 0; repeat < 10; repeat++) {
-    await page.keyboard.down("Enter");
-    await page.waitForTimeout(50);
-  }
-  await page.keyboard.up("Enter");
-  code.release();
+  expect(await holdEnter(page)).toBe(1);
   await page.waitForURL(/\/trips\/\d+$/);
   const trips = await read<object[]>(page, "/api/trips");
   expect(trips).toMatchObject([{ newLowAlerts: false, weeklyDigest: false }]);

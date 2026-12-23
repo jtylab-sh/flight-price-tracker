@@ -329,10 +329,11 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   address typed while another is saved, a passkey's name sent twice. Edit
   trip, opened from an old copy and changed elsewhere again while open: all
   edits kept, numbers out of range and an airport nobody picked said on
-  Save, changes that do not fit together.
+  Save, changes that do not fit together, a refusal no field can show.
 - `leaving.walk.ts`: pages left while an edit, a deletion or a new trip is
   being saved, and from one trip straight to another; Enter held down on Add
-  trip; Explore: a long list in a low window, and a search left behind.
+  trip and on Edit trip; Explore: a long list in a low window, and a search
+  left behind.
 - `invite.walk.ts`: an invite the server refuses, then two others opened in
   the same tab, a reload, the last one used to make an account; an invite
   opened by someone signed in, who goes to Trips, then signs out to use it.

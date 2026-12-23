@@ -53,19 +53,19 @@ export function useTripForm(
   };
 
   // A refusal from the server focuses its first field, as the form's own
-  // problems do: once per sent attempt, not again when only its words change.
-  const [sent, setSent] = useState(0);
-  const focusedFor = useRef(0);
+  // problems do: once per refusal (a new Save clears the last one), not
+  // again when only its words change.
   const refused = Object.keys(serverErrors).length > 0;
+  const [isUntold, setIsUntold] = useState(false);
   useEffect(() => {
-    if (!refused || focusedFor.current === sent) return;
-    focusedFor.current = sent;
-    focusFirstInvalid(form.current);
-  }, [refused, sent]);
+    if (refused) setIsUntold(!focusFirstInvalid(form.current));
+  }, [refused]);
 
   return {
     start,
     values,
+    // No field on screen could say what was refused.
+    isUntold: refused && isUntold,
     // A refused trip is read again: known once its new values are here.
     isOutdated: isEdit && refused && !sameValue(start, initial),
     today,
@@ -86,7 +86,6 @@ export function useTripForm(
         focusFirstInvalid(element);
         return;
       }
-      setSent((count) => count + 1);
       onSubmit(values, start);
     },
   };
@@ -97,9 +96,9 @@ const UNPICKED = '[role="combobox"]:not(:placeholder-shown)';
 
 /**
  * Focuses the first invalid field, opening the closed section it is in; a
- * radio group by its chosen button.
+ * radio group by its chosen button. False when there is none.
  */
-function focusFirstInvalid(form: HTMLFormElement | null) {
+function focusFirstInvalid(form: HTMLFormElement | null): boolean {
   const invalid = form?.querySelector<HTMLElement>('[aria-invalid="true"]');
   const field = invalid?.matches('[role="radiogroup"]')
     ? invalid.querySelector<HTMLElement>("input:checked")
@@ -107,4 +106,5 @@ function focusFirstInvalid(form: HTMLFormElement | null) {
   const section = field?.closest("details");
   if (section) section.open = true;
   field?.focus();
+  return field != null;
 }

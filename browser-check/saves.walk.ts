@@ -188,9 +188,33 @@ test.describe("a trip edited on two devices", () => {
       passengers: 3,
     });
 
-    // Two changes that do not fit together: refused, and shown on reopening.
+    // Refused with nothing changed elsewhere: only the field says why.
     await edit.click();
     await longest.waitFor();
+    const problem = {
+      status: 422,
+      detail: "refused by the walk",
+      errors: [{ field: "name", code: "control_characters" }],
+    };
+    await page.route(`**${address}`, (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 422, json: problem })
+        : route.fallback(),
+    );
+    const same = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(address) &&
+        response.request().method() === "GET",
+    );
+    await save.click();
+    await page.getByText(problems.control_characters).waitFor();
+    await same;
+    await page.waitForTimeout(500);
+    const refused = page.getByText(form.refused, { exact: true });
+    await expect(refused).toHaveCount(0);
+    await page.unroute(`**${address}`);
+
+    // Two changes that do not fit together: refused, and shown on reopening.
     await elsewhere(page, "PATCH", address, {
       minStayDays: 2,
       maxStayDays: 3,
@@ -198,10 +222,28 @@ test.describe("a trip edited on two devices", () => {
     const shortest = page.getByLabel(form.minDays, { exact: true });
     await replace(shortest, "6");
     await save.click();
-    await page.getByText(form.refused, { exact: true }).waitFor();
+    await refused.waitFor();
     await page.getByRole("link", { name: form.cancel, exact: true }).click();
     await edit.click();
     await expect(shortest).toHaveValue("2 days");
     await expect(longest).toHaveValue("3 days");
+
+    // Refused for a field that shows no error: said before the new trip is here.
+    await elsewhere(page, "PATCH", address, {
+      tripType: "one_way",
+      minStayDays: null,
+      maxStayDays: null,
+      returnWeekdays: [],
+    });
+    const back = page.getByRole("group", { name: en.filters.backOn });
+    await back.locator("label").first().click();
+    const late = await lateRead(page, address);
+    await save.click();
+    const generic = page.getByText(problems.generic, { exact: true });
+    await generic.waitFor();
+    await expect(refused).toHaveCount(0);
+    await answer(page, late, address);
+    await refused.waitFor();
+    await expect(generic).toHaveCount(0);
   });
 });
