@@ -288,8 +288,8 @@ a rule we follow, not one GitHub enforces.
 A newer push to a pull request cancels its older runs. Every push to `main`
 gets its own run.
 
-Images are built only in CI, never on a server. Build layers are cached in
-the GitHub Actions cache, written from `main` and releases only.
+The images this project publishes are built only in CI. Build layers are
+cached in the GitHub Actions cache, written from `main` and releases only.
 
 ### arm64
 
@@ -657,4 +657,6 @@ Still open:
 
 Earlier pull requests are not public. Commit titles up to `3b9910b` still end
 with their numbers, such as `(#48)`: those are not the pull requests or issues
-that have the same number here.
+that have the same number here. `3b9910b` itself ends in `(#49)` and is not
+in a release yet: if the next release pull request links that number in
+`CHANGELOG.md`, remove the number and its link before merging.

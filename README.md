@@ -281,9 +281,14 @@ image will follow.
    cp .env.example .env
    ```
 
-   The name after `-t` is the one `compose.yaml` runs, so Compose uses your
-   build and downloads nothing for it. The first build takes a while. This
-   builds the latest `main`; for a
+   Compose uses the image you just built, because the name and tag after
+   `-t` are exactly those on the `image:` line of `compose.yaml` and Compose
+   downloads an image only when this machine does not have it. So keep the
+   two the same, and do not run `docker compose pull` or
+   `docker compose up --pull always`: they ask for the image that is not
+   public and fail. The first build takes a while.
+
+   This builds the latest `main`; for a
    [release](https://github.com/jtylab-sh/flight-price-tracker/releases),
    run `git checkout vX.Y.Z` before `docker build`.
 2. Get a free API token from [Travelpayouts](https://www.travelpayouts.com/)
