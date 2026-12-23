@@ -38,4 +38,14 @@ test("every page in Italian, and addresses that lead nowhere", async ({
   await arrive(page, "/no-such-page", it.errors.notFoundTitle);
   await page.goto("/trips/999999");
   await arrive(page, "/trips/999999", it.trip.notFoundTitle);
+
+  // Someone who was signed in: the trips are asked for before the server
+  // has said who it is, whose answer waits for that here.
+  const trips = page.waitForRequest("**/api/trips");
+  await page.route("**/api/auth/status", async (route) => {
+    await trips;
+    await route.continue();
+  });
+  await page.goto("/");
+  await arrive(page, "/trips", it.trips.title);
 });

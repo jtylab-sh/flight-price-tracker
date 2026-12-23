@@ -14,7 +14,9 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 
 - **HTTP**: axum. `http::app` builds the whole router: the API from
   `http/api.rs`, the web app from `http/static_files.rs`, then the shared
-  layers (security headers, request id, tracing).
+  layers (security headers, request id, tracing). Connections send at once
+  (`TCP_NODELAY`, `server.rs`): a file's body is not held back until the
+  browser confirms its headers.
 - **API description**: handlers are annotated with utoipa. The same router
   produces the OpenAPI description, so it cannot drift from the code. It is
   committed as `docs/openapi.json`.
@@ -645,7 +647,10 @@ both. Refusals (`4xx`) are never retried. While a trip's check is due the app
 reads it again after 5 seconds, then less often the longer the check is late,
 up to once a minute; otherwise it reads it when its next check is due and
 when the window gets the focus back. Reads send the ETag of the last answer
-and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
+and get 304 when nothing changed. Opening the app at `/` asks for the trips
+and their page's code while the guard asks who it is, but only in a browser
+where someone was signed in when it last asked (`fpt.signedIn` in its
+storage, a hint: the server decides). Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
 The trip form, the chart, Explore and the airport list load only with the pages
@@ -835,8 +840,18 @@ then drops the account's cached answers (`leaveAccount` in
 moment and would ask again, signed out.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
-`index.html` and other paths are revalidated on every load (`no-cache`,
-`Last-Modified`), so a new deploy shows up on the next page load.
+`index.html`, for every other path, is asked for again on every load
+(`no-cache`) and sent whole, about 1 KB, so a new deploy shows up on the next
+page load. It carries no date: after going back to an older release a browser
+would be told that its newer page is still good. A tab left open across a
+release asks for page files the server no longer has; `app/loadPage.ts` then
+loads the wanted address in full, once, while the server answers. What is
+typed in a form stays until the person leaves its page. A page that does not
+load right after a full load shows the error page, never another reload.
+
+Formatters (`lib/format`) are made once per locale, options and time zone:
+making one costs far more than using it, and a trip's page formats a date and
+a price for every check it shows.
 
 ## Container image
 

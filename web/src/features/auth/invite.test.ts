@@ -31,6 +31,7 @@ function openTab(path: string) {
   });
   Object.defineProperty(tab, "location", { get: () => entries[at]?.url });
   vi.stubGlobal("window", tab);
+  vi.stubGlobal("localStorage", { setItem: vi.fn() });
   return {
     tab,
     addresses: () => entries.map(({ url }) => url.pathname + url.hash),

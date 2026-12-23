@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { createBrowserRouter, redirect } from "react-router";
+import { createBrowserRouter } from "react-router";
 import { inviteLoader } from "../features/auth/invite";
 import { exploreLoader } from "../features/explore/loaders";
 import { peopleLoader } from "../features/people/loaders";
@@ -7,9 +7,11 @@ import { settingsLoader } from "../features/settings/loaders";
 import {
   editTripLoader,
   newTripLoader,
+  start,
   tripLoader,
   tripsLoader,
 } from "../features/trips/loaders";
+import { loadPage } from "./loadPage";
 import {
   loadEditTripPage,
   loadExplorePage,
@@ -24,14 +26,14 @@ import {
   loadTripsPage,
 } from "./routeModules";
 import { handleExpiredSessions } from "./session/expiry";
-import { guard } from "./session/guard";
+import { guard, wasSignedIn } from "./session/guard";
 import { RouteError } from "./shell/RouteError";
 import { Shell } from "./shell/Shell";
 import { ShellSkeleton } from "./shell/ShellSkeleton";
 
 /** A lazy page: its code loads in parallel with the rest of the navigation. */
 const page = (load: () => Promise<ComponentType>) => ({
-  lazy: { Component: load },
+  lazy: { Component: () => loadPage(load) },
 });
 
 // The guards and the shell are not lazy: they decide and draw the first
@@ -66,7 +68,18 @@ export const router = createBrowserRouter([
           {
             ErrorBoundary: RouteError,
             children: [
-              { index: true, loader: () => redirect("/trips") },
+              {
+                index: true,
+                loader: () => {
+                  // While the guards ask who it is, not after. They send
+                  // someone signed in to the trips, anyone else to sign-in.
+                  if (wasSignedIn()) {
+                    tripsLoader();
+                    start(loadTripsPage());
+                  }
+                  return guard("sign-in")();
+                },
+              },
               {
                 path: "trips",
                 children: [

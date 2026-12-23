@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   capitalize,
   formatDate,
@@ -129,5 +129,32 @@ describe("formatTime", () => {
     expect(plain(formatTime("en", at, "UTC"))).toBe("7:00 AM");
     expect(plain(formatTime("en", at, "America/New_York"))).toBe("2:00 AM");
     expect(formatTime("it", at, "Europe/Rome")).toBe("8:00");
+  });
+});
+
+describe("kept formatters", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+
+  it("makes one per locale and options, not one per value", () => {
+    const made = vi.spyOn(Intl, "NumberFormat");
+    const prices = [100, 200, 300].map((minor) =>
+      formatPrice("en", minor, "CHF"),
+    );
+    expect(prices.map(plain)).toEqual(["CHF 1", "CHF 2", "CHF 3"]);
+    expect(plain(formatPrice("it", 100, "CHF"))).toBe("1 CHF");
+    expect(made).toHaveBeenCalledTimes(2);
+  });
+
+  it("follows a device that changes time zone", () => {
+    // Trip days are local midnights: the old zone would name the day before.
+    process.env.TZ = "Europe/Rome";
+    expect(formatDate("en", new Date(2027, 0, 28))).toBe("Jan 28, 2027");
+    process.env.TZ = "Asia/Tokyo";
+    expect(formatDate("en", new Date(2027, 0, 28))).toBe("Jan 28, 2027");
   });
 });
