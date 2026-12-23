@@ -80,6 +80,11 @@ async fn refusals_say_what_to_do() {
     let abroad = json!({ "query": "Milan, Italy" });
     let abroad = refused(&app, &key, "find_airports", abroad).await;
     assert!(abroad.contains("without its country"), "{abroad}");
+    let long = |length| json!({ "query": "z".repeat(length) });
+    let longest = refused(&app, &key, "find_airports", long(100)).await;
+    assert!(longest.contains("no airport found"), "{longest}");
+    let too_long = refused(&app, &key, "find_airports", long(101)).await;
+    assert!(too_long.contains("at most 100 characters"), "{too_long}");
     let nowhere = refused(&app, &key, "get_trip", json!({ "tripId": 99 })).await;
     assert!(nowhere.contains("list_trips"), "{nowhere}");
 

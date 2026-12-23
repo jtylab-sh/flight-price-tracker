@@ -5,6 +5,7 @@ use axum::http::StatusCode;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
+use tokio::task::spawn_blocking;
 use utoipa::ToSchema;
 
 use super::schema;
@@ -16,11 +17,15 @@ use crate::{
     trips::{INTERVAL_CHOICES, NewTrip, TripChanges, TripDetail, service},
 };
 
+/// Characters `find_airports` takes: the longest airport name has 90.
+const MAX_QUERY_LENGTH: usize = 100;
+
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 struct AirportQuery {
     /// A city, an airport's name or an IATA code, in English or Italian:
-    /// `Milan`, `Madeira`, `MXP`. One place at a time, no country.
+    /// `Milan`, `Madeira`, `MXP`. One place at a time, no country, at most
+    /// 100 characters.
     query: String,
 }
 
@@ -148,8 +153,17 @@ pub async fn call(
     match name {
         "find_airports" => {
             let AirportQuery { query } = read(arguments)?;
-            let found =
-                airports::search(&query).map_err(|error| AppError::Internal(error.into()))?;
+            if query.chars().count() > MAX_QUERY_LENGTH {
+                return Err(AppError::Invalid(
+                    "query: at most 100 characters, the name of one place",
+                ));
+            }
+            // It reads the whole airport file, too long for a thread that
+            // answers requests.
+            let found = spawn_blocking(move || airports::search(&query))
+                .await
+                .map_err(|error| AppError::Internal(error.into()))?
+                .map_err(|error| AppError::Internal(error.into()))?;
             if found.is_empty() {
                 return Err(AppError::Invalid(
                     "no airport found: ask for one place at a time and without its country \
