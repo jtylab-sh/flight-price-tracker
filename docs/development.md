@@ -83,7 +83,8 @@ fresh server (or signs in), saves the addresses in `FPT_NOTIFICATION_URLS`
 account does not have by name, their dates counted from today. A trip of
 a type no source of the server prices (the open jaw, with only SerpApi
 configured) is skipped with a line saying so; any other refusal stops it.
-Running it again changes nothing. It is for development and demo servers.
+Running it again adds nothing; it saves the addresses again, which clears
+their last failure. It is for development and demo servers.
 The trips are in `scripts/demo.ts`; the screenshots add the same Madeira,
 one-way and open jaw trips. For
 prices without a real source, run
@@ -577,15 +578,15 @@ price sources that the job starts on the runner and points the server at
 a fake token and key: no real source is ever called. The same days always
 get the same answers, in the shapes of the real ones:
 
-- Travelpayouts: for round trips, the real sample in `screenshots/fixtures/`
-  moved to the asked route and days. For one-way fares (`prices_for_dates`
+- Travelpayouts: for round trips, the real sample of the server's tests
+  (`server/tests/fixtures/travelpayouts/grouped_prices.json`) moved to the asked route and days. For one-way fares (`prices_for_dates`
   with `one_way=true`), the routes of the one-way and open-jaw trips as the
   real cache had them in December 2026: Bergamo to Lisbon from 26 EUR and
   Porto to Bergamo from 27 EUR (Ryanair), five days apart, the other Milan
   airports dearer, a few fares from Malpensa to Tokyo and none from Osaka.
   For Explore (`prices_for_dates`
   without a destination), three fares to each of 65 destinations from
-  `fixtures/explore-destinations.json` (the cheapest per destination of a
+  `screenshots/fixtures/explore-destinations.json` (the cheapest per destination of a
   real answer from Malpensa), on days, stays and prices that depend on the
   asked airport and month, a few destinations missing from each airport;
   from Fiumicino (FCO) it fails (500), for `explore-failing`, and from

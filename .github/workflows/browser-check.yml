@@ -168,7 +168,7 @@ jobs:
             sleep 1
           done
           curl -fsS -o /dev/null http://localhost:8080/api/health
-          code=$(jq -Rr 'fromjson? | .setup_code // .fields.setup_code // empty' "$RUNNER_TEMP/server.log" | tail -n 1)
+          code=$(jq -Rr 'fromjson? | .setup_code // empty' "$RUNNER_TEMP/server.log" | tail -n 1)
           [ -n "$code" ] || { echo "::error::No setup code in the server log"; exit 1; }
           echo "SETUP_CODE=$code" >> "$GITHUB_ENV"
 
