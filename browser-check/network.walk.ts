@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { addTrip, fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
-import { arrive, choose, comeBack, navigate } from "./hands.ts";
+import { arrive, choose, comeBack, hold, navigate } from "./hands.ts";
 import { en, expect, it } from "./watch.ts";
 
 const { auth, errors, tripForm } = en;
@@ -23,6 +23,9 @@ test("a refresh that fails, and changes that fail", async ({ page, admin }) => {
   await admin.guest(page);
   const id = await addTrip(page.request, "Stays");
   await page.clock.install();
+  // No globe: it loads its map workers at any time, also just as the line is
+  // cut, and says so in the console.
+  await page.route(/\/assets\/maplibre/, (route) => route.abort());
   await page.goto("/trips");
   const card = page.getByRole("link", { name: "Stays" });
   await card.waitFor();
@@ -37,8 +40,7 @@ test("a refresh that fails, and changes that fail", async ({ page, admin }) => {
   await press(page, en.trips.retry);
   await page.getByText(errors.refreshFailed).waitFor({ state: "hidden" });
 
-  // Offline too, until the line is back. The globe has all it needs by then.
-  await page.locator('[data-globe="ready"]').waitFor();
+  // Offline too, until the line is back.
   await page.clock.runFor("00:31");
   await page.context().setOffline(true);
   await comeBack(page);
@@ -94,14 +96,9 @@ test("a refresh that fails, and changes that fail", async ({ page, admin }) => {
 
 test("a sign-out that fails while Settings loads", async ({ page, admin }) => {
   await admin.guest(page);
-  let deliver = () => {};
-  const signingOut = new Promise<void>((resolve) => (deliver = resolve));
-  await page.route(/\/assets\/PasskeysSection.*\.js$/, async (route) => {
-    await signingOut;
-    await route.continue();
-  });
+  const code = await hold(page, /\/assets\/PasskeysSection.*\.js$/);
   await page.route("**/api/auth/logout", async (route) => {
-    deliver();
+    code.release();
     await page.getByRole("heading", { name: en.passkeys.title }).waitFor();
     await route.fulfill({ status: 500, json: {} });
   });

@@ -13,9 +13,9 @@ const TIMEOUT_MS = 25_000;
  */
 export const api = createClient<paths>({
   credentials: "include",
-  // Always ask the server, which answers 304 when nothing changed: on Back a
-  // browser would show what it stored, also for the person before.
-  cache: "no-cache",
+  // The browser keeps no answer: on Back, or in a tab it restores, it would
+  // show what it stored without asking, also to the next person.
+  cache: "no-store",
   fetch: (request) =>
     fetch(request, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
 });

@@ -344,8 +344,10 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   trip is filled in, then the same person signs in, and then someone else;
   signing out and in as someone else in a second tab during a slow save, and
   a change of account that no tab tells about; signing out while a save and a
-  part of Settings are late; the next person going back to the last one's
-  pages, in the app and past another site.
+  part of Settings are late; the next person after a sign-out whose answer
+  got lost, and going back to the last one's pages, in the app and past
+  another site; that the browser keeps no answer. Not covered: a tab that the
+  browser restores when it starts.
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose

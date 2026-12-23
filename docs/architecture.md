@@ -696,11 +696,11 @@ the two never disagree; a `404` (a trip deleted elsewhere) takes it out of
 both. Refusals (`4xx`) are never retried. While a trip's check is due the app
 reads it again after 5 seconds, then less often the longer the check is late,
 up to once a minute; otherwise it reads it when its next check is due and
-when the window gets the focus back. Every read asks the server
-(`cache: "no-cache"` in `src/api`), with the ETag of the last answer, and
-gets 304 when nothing changed: on Back a browser would otherwise show what it
-stored, also for the person before. Only the list of airlines, the same for
-everyone, is kept for its day.
+when the window gets the focus back. The browser keeps no
+answer (`cache: "no-store"` in `src/api`): on Back, or in a tab it restores,
+it would show what it stored without asking, also to the next person. So the
+app's own reads are always answered whole. Only the list of airlines, the same
+for everyone, is kept for its day.
 Like every other address, `/` asks for its
 page's data and code, the trips', while the guard asks who it is; signed out,
 the server refuses them. Relative times ("checked 5 minutes ago")
@@ -898,7 +898,8 @@ page is open (`app/session/watch.ts`). A tab where someone signs in or out
 tells the others (`BroadcastChannel`), and each page names the account it
 shows in an `x-account-id` header on every call, which the server refuses
 with `401` when someone else is signed in: no page reads or changes another
-person's things, even when no tab told it. Signing out, here or in another
+person's things, even when no tab told it. A page never asks again who is
+signed in (`staleTime: "static"`): it would forget whose answers it holds. Signing out, here or in another
 tab, and a change of account open a new page (`startOver`), so nothing of the
 earlier person stays: no cached answer, no save still running, nothing typed.
 While someone signs out, the page reads nothing new.
@@ -922,7 +923,7 @@ screen; Trips and Explore also say that it could not be refreshed. When a
 save gets no answer the server may have done it all the same. So Add trip
 sends a key (`Idempotency-Key`), the same one when an unchanged form is saved
 again, and the server answers with the trip it made (`MadeTrips`, in memory
-for an hour; a restart forgets it). An invite tried again signs in to the
+for an hour; a restart forgets it). A trip deleted since is made again. An invite tried again signs in to the
 account the first try made.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.

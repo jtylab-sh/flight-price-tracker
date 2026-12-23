@@ -13,8 +13,6 @@ export function useSignOut(next = "/sign-in") {
     },
     onSuccess: () => {
       tabs.postMessage(null);
-      // Until the new page is here, this one asks for nothing more.
-      changeSession({ user: null });
       startOver(next);
     },
     onError: (error) => {

@@ -15,15 +15,16 @@ export type User = Schemas["User"];
 /**
  * Whether the server needs its first account, and who is signed in. The
  * session is this query: it changes only through the actions in `session.ts`
- * and what `watch.ts` finds out.
+ * and what `watch.ts` finds out. "static" keeps it out of every re-read: the
+ * page would forget whose data it holds, and show it to who signs in next.
  */
 export const authStatusQuery = queryOptions({
   queryKey: ["auth", "status"],
   queryFn: (): Promise<AuthStatus> => unwrap(api.GET("/api/auth/status")),
-  staleTime: Infinity,
+  staleTime: "static",
 });
 
-/** The signed-in account; null only while signing out. */
+/** The signed-in account; null when signed out. */
 export function useUser(): User | null {
   return useQuery(authStatusQuery).data?.user ?? null;
 }

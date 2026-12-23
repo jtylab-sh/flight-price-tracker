@@ -1,14 +1,15 @@
 import type { Page, Route } from "@playwright/test";
 import { addTrip, fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
-import { arrive, navigate, pressSignOut } from "./hands.ts";
+import { arrive, hold, navigate, pressSignOut } from "./hands.ts";
 import { en, expect } from "./watch.ts";
 
 const { auth } = en;
 
 test.use({
   storageState: SIGNED_OUT,
-  // Sessions that end while their page is open, and someone else's trip.
-  expected: [/^(401 (GET|PATCH)|404 GET) \/api\//],
+  // Sessions that end while their page is open, someone else's trip, and the
+  // answer to a sign-out that gets lost.
+  expected: [/^(401 (GET|PATCH)|404 GET|no answer POST \/api\/auth\/logout)/],
 });
 
 const button = (page: Page, name: string) =>
@@ -33,15 +34,17 @@ const says = (page: Page, username: string) =>
 test("a session that ends while a form is filled in", async ({
   page,
   admin,
+  baseURL,
 }) => {
   const other = await admin.guest(page);
   const username = await admin.guest(page);
   const id = await addTrip(page.request, "Holiday");
   const name = page.getByLabel(en.tripForm.name, { exact: true });
 
-  // A link opened signed out leads to its page once signed in.
+  // A link opened signed out leads to its page once signed in, also one put
+  // together with a slash too many.
   await page.context().clearCookies();
-  await page.goto(`/trips/${id}/edit`);
+  await page.goto(`${baseURL}//trips/${id}/edit`);
   await arrive(page, "/sign-in", auth.signInTitle);
   await signIn(page, username);
   await arrive(page, `/trips/${id}/edit`, en.tripForm.editTitle);
@@ -149,15 +152,10 @@ test("signing out while a save and a part of Settings are late", async ({
   await sent;
 
   // The passkeys' code comes while the sign-out runs: it asks for nothing.
-  let deliver = () => {};
-  const signingOut = new Promise<void>((resolve) => (deliver = resolve));
-  await page.route(/\/assets\/PasskeysSection.*\.js$/, async (route) => {
-    await signingOut;
-    await route.continue();
-  });
+  const code = await hold(page, /\/assets\/PasskeysSection.*\.js$/);
   await page.route("**/api/auth/logout", async (route) => {
     const response = await route.fetch();
-    deliver();
+    code.release();
     await page.getByRole("heading", { name: en.passkeys.title }).waitFor();
     await route.fulfill({ response });
   });
@@ -176,6 +174,33 @@ test("signing out while a save and a part of Settings are late", async ({
   await page.getByText(en.trips.emptyTitle).waitFor();
   await navigate(page, en, "settings");
   await navigate(page, en, "trips");
+  await page.getByText(en.trips.emptyTitle).waitFor();
+});
+
+test("the next person after a sign-out whose answer got lost", async ({
+  page,
+  admin,
+}) => {
+  const other = await admin.guest(page);
+  await admin.guest(page);
+  await addTrip(page.request, "Not for others");
+  const trip = page.getByRole("link", { name: "Not for others" });
+  await page.goto("/trips");
+  await trip.waitFor();
+  await navigate(page, en, "settings");
+  await page.route("**/api/auth/logout", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await pressSignOut(page);
+  await page.getByText(auth.sessionEnded).waitFor();
+  // What is shown before the next person's own trips have come.
+  const trips = await hold(page, "**/api/trips");
+  await signIn(page, other);
+  await arrive(page, "/trips", en.trips.title);
+  await trips.asked;
+  await expect(trip).toHaveCount(0);
+  trips.release();
   await page.getByText(en.trips.emptyTitle).waitFor();
 });
 
@@ -216,9 +241,25 @@ test("the next person goes back past another site", async ({
   const id = await addTrip(page.request, "Not for others");
   const trip = `/trips/${id}`;
 
-  // Back opens the trip anew, and the browser has its answers from before.
   await page.goto(trip);
   await arrive(page, trip, "Not for others");
+  // The browser keeps none of it: a tab it restores later shows what it kept
+  // without asking the server, which no walk can do.
+  const kept = await page.evaluate(
+    async (addresses) => {
+      const found = addresses.map((address) =>
+        fetch(address, { cache: "only-if-cached", mode: "same-origin" }).then(
+          (answer) => (answer.ok ? [address] : []),
+          () => [],
+        ),
+      );
+      return (await Promise.all(found)).flat();
+    },
+    ["/api/auth/status", "/api/trips", `/api${trip}`, "/api/server"],
+  );
+  expect(kept).toEqual([]);
+
+  // Back opens the trip anew.
   await page.goto("about:blank");
   await page.goto("/settings");
   await signOut(page);
