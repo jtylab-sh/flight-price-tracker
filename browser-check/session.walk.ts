@@ -93,10 +93,11 @@ test("a save answered after the session ended", async ({ page, admin }) => {
   await page.clock.install();
   await page.goto(`/trips/${id}/edit`);
   await page.getByLabel(en.tripForm.name, { exact: true }).fill("After");
+  // Old enough to be read again, and before the save, which has a time limit.
+  await page.clock.runFor("00:31");
   await button(page, en.tripForm.save).click();
   await saved;
   await page.context().clearCookies();
-  await page.clock.runFor("00:31");
   await comeBack(page);
   await page.getByText(auth.sessionEnded).waitFor();
 
