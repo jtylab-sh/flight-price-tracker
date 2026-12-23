@@ -7,8 +7,9 @@ const MINUTE = 60_000;
 function openOffers() {
   const signals: AbortSignal[] = [];
   let end: (done: boolean) => void = () => undefined;
-  const offer = (signal: AbortSignal) => {
+  const offer = (signal: AbortSignal, asked: () => void) => {
     signals.push(signal);
+    asked();
     return new Promise<boolean>((resolve) => {
       end = resolve;
       signal.addEventListener("abort", () => {
@@ -63,6 +64,22 @@ describe("keepOffering", () => {
     await vi.advanceTimersByTimeAsync(MINUTE);
     expect(offer.mock.calls.length).toBeGreaterThan(1);
     expect(offer.mock.calls.length).toBeLessThan(5);
+    stop.abort();
+  });
+
+  it("waits as long when the server's call is slow and then fails", async () => {
+    const offer = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          setTimeout(() => {
+            resolve(false);
+          }, 1500);
+        }),
+    );
+    const stop = new AbortController();
+    void keepOffering(offer, stop.signal);
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(offer).toHaveBeenCalledTimes(2);
     stop.abort();
   });
 

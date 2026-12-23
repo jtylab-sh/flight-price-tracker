@@ -100,8 +100,8 @@ jobs:
     if: github.event_name != 'pull_request'
     strategy:
       matrix:
-        # Native runners only, never QEMU. arm64 is built for releases only, to
-        # spend fewer Actions minutes while the repo is private.
+        # Native runners only, never QEMU. arm64 is built for releases only;
+        # building it on main too is still to do (docs/development.md).
         include: ${{ fromJSON(inputs.version && '[{"arch":"amd64","runner":"ubuntu-24.04"},{"arch":"arm64","runner":"ubuntu-24.04-arm"}]' || '[{"arch":"amd64","runner":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45

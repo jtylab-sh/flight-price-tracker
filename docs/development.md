@@ -95,7 +95,7 @@ These are the commands CI runs.
 | Where | Commands |
 |---|---|
 | `server/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `cargo deny check` |
-| `web/` | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:measure && pnpm size` |
+| `web/` | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:measure && pnpm size`, `pnpm check:release` |
 | `browser-check/` | `pnpm typecheck`, `pnpm walk` (needs a running, seeded server: see [Browser check](#browser-check)) |
 
 The web commands first run `pnpm gen:api`, which writes the API types to
@@ -275,28 +275,27 @@ pinned by commit, and each job gets only the permissions it needs.
 | Workflow | Runs when | What it does |
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
-| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/pages.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets. |
+| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/*.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets, and that a one-line change leaves the libraries' files as they are (`web/build/checkRelease.ts`). |
 | `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`). `main`: also `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
 | `browser-check` | `web/`, `server/`, `data/`, `scripts/`, `browser-check/`, the fake price sources, `screenshots/map-host.ts` or `docs/openapi.json` changes | Walks the app in Firefox and Chromium, see [Browser check](#browser-check). |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |
 | `screenshots` | on demand | Pictures of every screen, see [Screenshots](#screenshots). |
 
-Branch protection is not available for private repositories on the free
-plan, so "CI green before merge" is a rule we follow, not one GitHub enforces
-yet.
+Branch protection on `main` is not set up yet, so "CI green before merge" is
+a rule we follow, not one GitHub enforces.
 
 A newer push to a pull request cancels its older runs. Every push to `main`
 gets its own run.
 
-Images are built only in CI, never on a server. Build layers are cached in
-the GitHub Actions cache, written from `main` and releases only.
+The images this project publishes are built only in CI. Build layers are
+cached in the GitHub Actions cache, written from `main` and releases only.
 
 ### arm64
 
 Releases are built for amd64 and arm64, each on a native runner (no
-emulation). Pull requests and `main` build amd64 only, to spend fewer Actions
-minutes while the repository is private. To build arm64 on `main` too, change
+emulation). Pull requests and `main` build amd64 only, for now
+([still open](#the-public-repository)). To build arm64 on `main` too, change
 the `include:` line of the `build` job in `.github/workflows/image.yml` to
 always use the two-runner list.
 
@@ -315,10 +314,12 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   closed with Escape, a chip removed; "Use my location" refused and allowed;
   each kind of trip; days typed and picked on the calendar; saved. Then the
   trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
+  Opened once more without the notification defaults, which are refused.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
   city, its edit form, saved.
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track
-  this trip", and Cancel back to Explore.
+  this trip", and Cancel back to Explore. An airport typed while the trips,
+  refused at first, are read again.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
   switch, dark, Italian and back. Then someone who is not the admin: sent
   from People to Settings, a notification address saved after an empty one
@@ -333,7 +334,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   signed in.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
-  keyboard; an account removed, after Cancel.
+  keyboard; an account removed, after Cancel. Revoke pressed on an invite
+  that was already gone.
 - `pages.walk.ts`: every signed-in page in Italian, a page that does not
   exist and a trip that does not exist; then the app opened at `/`, which
   must ask for the trips before the server has said who it is.
@@ -382,7 +384,7 @@ Not covered:
 The walks type a few keys, pause, then type more, because that is when
 lists change while they are open: whole values pasted at once (Playwright's
 `fill`, as the screenshots do) miss that kind of bug. The whole job takes
-about ten minutes.
+six to nine minutes.
 
 When a run fails, its page on GitHub lists each failed walk with its
 browser and size, the step it stopped at and what it saw, with an error's
@@ -439,8 +441,8 @@ walk made is removed when it ends.
 
 ## Screenshots
 
-No browser runs on the maintainer's machine, so the web app is seen through
-pictures taken in CI. The `screenshots` workflow runs only when started. It
+The web app is reviewed through pictures taken in CI, so nobody has to take
+them by hand. The `screenshots` workflow runs only when started. It
 builds the web app of a ref (`pnpm build`), serves it from a published
 server image (`ghcr.io/jtylab-sh/flight-price-tracker:<tag>`, no Rust build),
 creates the admin with the setup code from the server log, signs in, saves
@@ -449,9 +451,7 @@ one notification URL, blocks two airlines and takes every shot in
 server gets an `APPRISE_URL` where nothing listens, so Settings shows alerts
 as on while no message leaves the runner, and `PUBLIC_URL` set to
 `http://localhost:8080`, the address the browser uses, so passkeys are on
-(localhost is a secure context). A run takes about 13 minutes; GitHub
-bills each job by started minute, so it costs about 14 of the 2,000
-monthly minutes.
+(localhost is a secure context). A run takes about 13 minutes.
 
 ```sh
 gh workflow run screenshots.yml                         # the web app on main, image edge
@@ -648,11 +648,24 @@ The `node` and `cargo-chef` images get digest updates only, because their
 versions are also pinned in `web/.node-version` and
 `server/rust-toolchain.toml`: bump each pair together, by hand.
 
-## Before the repository goes public
+## The public repository
+
+Done:
+
+- The repository is public.
+- Private vulnerability reporting is on; `SECURITY.md` points to it.
+
+Still open:
 
 - Third-party license notices inside the image: cargo-about for the server,
-  the bundler's license output for the web app.
-- Turn on private vulnerability reporting (it exists only on public
-  repositories), which `SECURITY.md` points to.
+  the bundler's license output for the web app. The image on `ghcr.io` stays
+  private until they are in; until then people build it themselves
+  ([Quick start](../README.md#quick-start)).
 - Branch protection on `main` with the CI checks required.
 - arm64 on every image build.
+
+Earlier pull requests are not public. Commit titles up to `3b9910b` still end
+with their numbers, such as `(#48)`: those are not the pull requests or issues
+that have the same number here. `3b9910b` itself ends in `(#49)` and is not
+in a release yet: if the next release pull request links that number in
+`CHANGELOG.md`, remove the number and its link before merging.
