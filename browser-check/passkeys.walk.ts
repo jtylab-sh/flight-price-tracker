@@ -119,9 +119,9 @@ test("a passkey added, renamed, used to sign in and removed", async ({
   // pressed instead.
   await answer(false);
   await signOutSlowly(page);
-  await signInButton(page).waitFor();
-  await answer(true);
+  // Pressed before the device answers, or it would answer the suggestion.
   await signInButton(page).click();
+  await answer(true);
   await arrive(page, "/trips", en.trips.title);
 
   // The suggestion alone, which the device answers by itself.

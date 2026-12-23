@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { SIGNED_OUT, test } from "./guests.ts";
 import { comeBack, pressOnce, typeSlowly } from "./hands.ts";
+import { answer, lateRead } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
 const { apiKeys } = en;
@@ -215,4 +216,28 @@ test("API keys made, copied, used, revoked and one too many", async ({
   await revokeElsewhere();
   await comeBack(page);
   await expect(shown).toHaveCount(0);
+});
+
+test("a key made before the list has come stays on screen", async ({
+  page,
+  admin,
+}) => {
+  const address = "/api/me/api-keys";
+  await admin.guest(page);
+  const list = await lateRead(page, address);
+  await page.goto("/settings");
+  await list.asked;
+  await page.getByLabel(apiKeys.name, { exact: true }).click();
+  await typeSlowly(page, "Early");
+  await page.keyboard.press("Enter");
+  const shown = page.getByLabel(apiKeys.key, { exact: true });
+  await expect(shown).toBeFocused();
+
+  // The first answer, from before the key, must not hide it.
+  await answer(page, list, address);
+  await expect(shown).toHaveValue(/^fpt_/);
+  await page
+    .getByRole("list", { name: apiKeys.title })
+    .getByText("Early", { exact: true })
+    .waitFor();
 });

@@ -21,8 +21,10 @@ export const createApiKey = mutationOptions({
   mutationFn: (body: Schemas["NewApiKey"]) =>
     unwrap(api.POST("/api/me/api-keys", { body })),
   gcTime: 0,
-  onSuccess: (created, _asked, _before, { client }) => {
+  onSuccess: async (created, _asked, _before, { client }) => {
     const { id, name, kind, createdAt, lastUsedAt } = created;
+    // A read that started before the key was made would hide it.
+    await client.cancelQueries(apiKeysQuery);
     // Listed at once: a key missing from the list is one that is gone.
     client.setQueryData(
       apiKeysQuery.queryKey,

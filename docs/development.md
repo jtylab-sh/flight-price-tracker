@@ -354,7 +354,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   another revoked while it is shown, the first listed without its secret
   after a reload and revoked by keyboard, the command for an agent copied,
   one revoked here and elsewhere, and one key too many refused, with the key
-  on screen kept until it is revoked elsewhere.
+  on screen kept until it is revoked elsewhere. Then a key made before the
+  list has come, which must not hide it.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
   keyboard; an account removed, after Cancel. Revoke pressed on an invite
