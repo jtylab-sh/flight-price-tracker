@@ -5,7 +5,7 @@ use axum::{
     response::Response,
 };
 use sqlx::SqlitePool;
-use tracing::info;
+use tracing::{Instrument, info};
 
 use super::{
     input::{NewTrip, TripChanges},
@@ -93,7 +93,12 @@ pub async fn create(
         .and_then(|key| key.to_str().ok())
         .filter(|key| key.len() <= 64)
         .map(ToOwned::to_owned);
-    let created = service::create(&state, user.id, trip, key).await?;
+    // A task of its own: a connection that closes cannot stop it between the
+    // trip and its key.
+    let create = async move { service::create(&state, user.id, trip, key).await };
+    let created = tokio::spawn(create.in_current_span())
+        .await
+        .map_err(|error| AppError::Internal(error.into()))??;
     Ok((StatusCode::CREATED, Json(created)))
 }
 

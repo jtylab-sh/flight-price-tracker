@@ -71,7 +71,11 @@ pub async fn create(
     made.retain(|_, (_, at)| at.elapsed() < REMEMBERED);
     let key = key.map(|key| (user_id, key));
     if let Some((id, _)) = key.as_ref().and_then(|key| made.get(key)) {
-        return detail(state, user_id, *id).await;
+        match detail(state, user_id, *id).await {
+            // Deleted since: made again.
+            Err(AppError::NotFound) => {}
+            answer => return answer,
+        }
     }
     let trip = validate::check(trip, state.trips.default_currency, None, dates::today())?;
     state.trips.refuse_unpriced(trip.search.trip_type, None)?;
