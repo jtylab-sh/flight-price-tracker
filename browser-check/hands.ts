@@ -116,8 +116,11 @@ export async function announced(
 export async function hold(page: Page, url: string | RegExp) {
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
-  const asked = page.waitForRequest(url);
+  // Not `waitForRequest`, whose 10 seconds would start now.
+  let ask = () => {};
+  const asked = new Promise<void>((resolve) => (ask = resolve));
   await page.route(url, async (route) => {
+    ask();
     await released;
     await route.fallback();
   });

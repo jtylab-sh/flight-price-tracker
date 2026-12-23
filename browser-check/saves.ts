@@ -44,9 +44,12 @@ export async function lateRead(page: Page, address: string) {
   const released = new Promise<void>((resolve) => (release = resolve));
   const isRead = (request: Request) =>
     request.method() === "GET" && request.url().endsWith(address);
-  const asked = page.waitForRequest(isRead);
+  // Not `waitForRequest`, whose 10 seconds would start now.
+  let ask = () => {};
+  const asked = new Promise<void>((resolve) => (ask = resolve));
   await page.route(`**${address}`, async (route) => {
     if (!isRead(route.request())) return route.fallback();
+    ask();
     const response = await route.fetch();
     await released;
     await route.fulfill({ response });
