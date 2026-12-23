@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* accounts with invites and passkeys on the server ([#43](https://github.com/jtylab-sh/flight-price-tracker/issues/43)) ([743ba3b](https://github.com/jtylab-sh/flight-price-tracker/commit/743ba3be120ec8b7a1bc392e0520583745a2e06d))
+* accounts, invites and passkeys on the screens ([#45](https://github.com/jtylab-sh/flight-price-tracker/issues/45)) ([fda8673](https://github.com/jtylab-sh/flight-price-tracker/commit/fda86739644392883d2e1a8810c6d9bf252e7636))
+* API keys and an MCP server ([#47](https://github.com/jtylab-sh/flight-price-tracker/issues/47)) ([c3696eb](https://github.com/jtylab-sh/flight-price-tracker/commit/c3696ebe480434b6f58bfa247c1972f6d99645f5))
+
+
+### Bug Fixes
+
+* airport search crashed Add trip at the second typed letter ([#46](https://github.com/jtylab-sh/flight-price-tracker/issues/46)) ([e71b252](https://github.com/jtylab-sh/flight-price-tracker/commit/e71b252b2eedb88f3fa0fb5374758c67144d7acc))
+* trips, checks and accounts stay right when things happen at once ([#48](https://github.com/jtylab-sh/flight-price-tracker/issues/48)) ([39ae484](https://github.com/jtylab-sh/flight-price-tracker/commit/39ae484a2e760f7042c3f668c078f5dd60ea1a2e))
+
 ## [0.5.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
