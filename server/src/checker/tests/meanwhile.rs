@@ -22,9 +22,9 @@ use crate::{
 };
 
 /// A fake source whose first answer waits for what happens meanwhile.
-struct Slow {
-    fake: Fake,
-    meanwhile: Mutex<Option<BoxFuture<'static, ()>>>,
+pub(super) struct Slow {
+    pub fake: Fake,
+    pub meanwhile: Mutex<Option<BoxFuture<'static, ()>>>,
 }
 
 impl Provider for Slow {
@@ -52,7 +52,7 @@ impl Provider for Slow {
 }
 
 /// Malpensa to Madeira at 142, or a failure that is not tried again.
-fn source(answers: bool) -> Fake {
+pub(super) fn source(answers: bool) -> Fake {
     if answers {
         let found = vec![quote(31, 37, 14_200, dates::now())];
         Fake::answering(Source::Travelpayouts, found)
@@ -62,7 +62,7 @@ fn source(answers: bool) -> Fake {
 }
 
 /// Checks the trip that is due while `meanwhile` happens.
-async fn check(
+pub(super) async fn check(
     db: &SqlitePool,
     notifier: Notifier,
     fake: Fake,

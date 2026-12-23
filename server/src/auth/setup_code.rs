@@ -9,6 +9,9 @@ use super::{
 };
 use crate::error::AppError;
 
+/// The target of this module's log lines, which `LOG_LEVEL` never hides.
+pub const TARGET: &str = module_path!();
+
 /// A one-time code that proves whoever creates the first account can read
 /// the server's log. Without it, whoever reached a fresh install first (a
 /// scanner that found the new hostname in certificate logs, a page using DNS
@@ -35,7 +38,7 @@ impl SetupCode {
         *self.lock() = Some(sha256(&normalize(&code)));
         // The one secret this server logs, on purpose: the log is where only
         // the operator can read it, and it is useless once setup is done.
-        // `warn`, so it still shows with `LOG_LEVEL=warn`: the operator must act.
+        // `telemetry` shows it whatever `LOG_LEVEL` says: the operator must act.
         warn!(
             setup_code = %code,
             "no account yet, open the web app and create the admin with this setup code"

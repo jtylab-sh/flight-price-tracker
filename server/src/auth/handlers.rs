@@ -36,7 +36,7 @@ pub struct AuthStatus {
 /// The first account, an admin.
 // Not `Debug`, here and below, so a password cannot end up in a log.
 #[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewAccount {
     /// The one-time code the server logs at startup while it has no account.
     setup_code: String,
@@ -46,6 +46,7 @@ pub struct NewAccount {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Credentials {
     username: String,
     password: String,
@@ -143,11 +144,19 @@ pub async fn login(
     JsonBody(credentials): JsonBody<Credentials>,
 ) -> Result<SignedIn, AppError> {
     let username = user::check_username(&credentials.username)?;
+    // The attempt counts as failed until the password proves right, so it is
+    // made only once the password can be checked: a sign-in answered "busy"
+    // costs nothing, and right ones at the same moment do not add up.
+    let turn = password::turn().await?;
     let stored = user::find_by_username(&state.db, username).await?;
+    let hash = stored.as_ref().map(|stored| stored.password_hash.clone());
+    // An account's failures belong to its stored hash: a reset, done by
+    // another process, changes the hash and so ends the wait.
+    let count = hash.as_deref().unwrap_or(username);
     state
         .auth
         .throttle
-        .attempt(username, stored.is_some(), Instant::now())
+        .attempt(count, hash.is_some(), Instant::now())
         .map_err(|retry_after| {
             warn!(
                 retry_after_secs = retry_after.as_secs(),
@@ -155,14 +164,14 @@ pub async fn login(
             );
             AppError::Throttled { retry_after }
         })?;
-    let hash = stored.as_ref().map(|stored| stored.password_hash.clone());
-    let valid = password::verify(credentials.password, hash).await?;
+    let (valid, turn) = password::verify(turn, credentials.password, hash.clone()).await?;
     // The username is not logged: people sometimes type their password there.
     let Some(stored) = stored.filter(|_| valid) else {
         info!("sign-in failed");
         return Err(AppError::BadCredentials);
     };
-    state.auth.throttle.succeeded(username);
+    state.auth.throttle.succeeded(count);
+    drop(turn);
     info!(user_id = stored.user.id, "signed in");
     sign_in(&state, &headers, stored.user, StatusCode::OK).await
 }

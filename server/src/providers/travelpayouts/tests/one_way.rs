@@ -1,5 +1,6 @@
 //! One-way fares, for one-way trips and open jaws.
 
+use serde_json::json;
 use time::macros::date;
 
 use super::provider;
@@ -73,4 +74,31 @@ fn a_one_way_answer_is_fares_not_round_trips() {
     assert_eq!(as_round_trips.unwrap_err().failure, CheckFailure::BadAnswer);
     let as_one_way = answer::read(super::SAMPLE.as_bytes(), Currency::Eur, 9, true);
     assert_eq!(as_one_way.unwrap_err().failure, CheckFailure::BadAnswer);
+}
+
+#[test]
+fn text_that_is_no_code_or_link_is_not_kept() {
+    let fare = |airline: String, number: String, link: String| {
+        let entry = json!({
+            "origin_airport": "MXP", "destination_airport": "FNC", "price": 40,
+            "departure_at": "2027-02-16T08:00:00+01:00",
+            "airline": airline, "flight_number": number, "link": link,
+        });
+        let body = json!({ "success": true, "currency": "eur", "data": [entry] }).to_string();
+        let answer = answer::read(body.as_bytes(), Currency::Eur, 9, true).unwrap();
+        let leg = answer.legs.into_iter().next().unwrap();
+        (leg.airline, leg.flight_number, leg.booking_url)
+    };
+    let long = |text: &str| text.repeat(1500);
+    let nothing = (None, None, None);
+    let link = format!("/{}", long("ab"));
+    assert_eq!(fare(long("A"), long("1234"), link), nothing);
+    assert_eq!(
+        fare("<i>".into(), "<b>".into(), "//evil".repeat(400)),
+        nothing
+    );
+    let (airline, number, link) = fare("fr".into(), "2756".into(), "/search/x".into());
+    assert_eq!(airline.as_deref(), Some("FR"));
+    assert_eq!(number.as_deref(), Some("FR2756"));
+    assert!(link.unwrap().ends_with("aviasales.com/search/x"));
 }

@@ -3,7 +3,7 @@ use std::{fmt, path::PathBuf};
 use clap::{Parser, Subcommand, ValueEnum};
 use url::Url;
 
-use crate::{alerts::DigestConfig, money::Currency, safety_lists::SafetyListId, trips};
+use crate::{alerts::DigestConfig, money::Currency, safety_lists::SafetyListId, telemetry, trips};
 
 /// Self-hosted flight price tracker.
 ///
@@ -29,11 +29,17 @@ pub struct Config {
     /// Address people open the app at, for example `https://flights.example.com`.
     /// Requests from this origin pass the cross-origin check even when a
     /// reverse proxy rewrites the `Host` header.
-    #[arg(long, env)]
-    pub public_url: Option<Url>,
+    #[arg(
+        long,
+        env,
+        default_value = "",
+        hide_default_value = true,
+        value_parser = optional_http_url,
+    )]
+    pub public_url: OptionalUrl,
 
     /// Log filter, for example `info` or `info,fpt=debug`.
-    #[arg(long, env, default_value = "info")]
+    #[arg(long, env, default_value = "info", value_parser = telemetry::check_level)]
     pub log_level: String,
 
     #[arg(long, env, value_enum, default_value_t = LogFormat::Pretty)]
@@ -150,14 +156,14 @@ fn optional_http_url(value: &str) -> Result<OptionalUrl, String> {
 /// An `http` or `https` URL that paths can be added to. Credentials are
 /// refused: they would end up in logs and error messages.
 fn http_url(value: &str) -> Result<Url, String> {
-    let url = Url::parse(value).map_err(|error| error.to_string())?;
-    let web = matches!(url.scheme(), "http" | "https") && url.has_host();
-    let bare = url.query().is_none() && url.username().is_empty() && url.password().is_none();
-    if web && bare {
-        Ok(url)
-    } else {
-        Err("expected an http or https URL without a query or credentials".to_owned())
-    }
+    let usable = |url: &Url| {
+        let web = matches!(url.scheme(), "http" | "https") && url.has_host();
+        web && url.query().is_none() && url.username().is_empty() && url.password().is_none()
+    };
+    Url::parse(value).ok().filter(usable).ok_or_else(|| {
+        "expected an address that starts with http:// or https://, without a query or credentials"
+            .to_owned()
+    })
 }
 
 /// A secret from the environment. It never shows in `Debug` output, so a
@@ -205,45 +211,4 @@ pub enum LogFormat {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn base_urls_must_be_web_addresses_without_a_query() {
-        assert!(http_url("https://proxy.example/tp").is_ok());
-        assert!(http_url("http://127.0.0.1:9000").is_ok());
-        for bad in [
-            "ftp://example.com",
-            "https://example.com/?a=1",
-            "example.com",
-            "https://user@example.com",
-        ] {
-            assert!(http_url(bad).is_err(), "{bad}");
-        }
-        // Built here: a URL with a password in the source looks like a leak.
-        let mut with_password = Url::parse("https://example.com").unwrap();
-        with_password.set_password(Some("x")).unwrap();
-        assert!(http_url(with_password.as_str()).is_err());
-    }
-
-    #[test]
-    fn an_empty_apprise_url_turns_alerts_off() {
-        assert!(optional_http_url("").unwrap().0.is_none());
-        let apprise = optional_http_url("http://apprise:8000").unwrap();
-        assert!(apprise.0.is_some());
-        assert!(optional_http_url("apprise:8000").is_err());
-    }
-
-    #[test]
-    fn a_time_zone_that_cannot_be_read_stops_only_the_server() {
-        let config = Config::try_parse_from(["fpt", "--tz", "Europe/Roma", "openapi"]).unwrap();
-        assert!(matches!(config.command, Some(Command::Openapi)));
-        assert!(config.digest.schedule().is_err());
-    }
-
-    #[test]
-    fn secrets_stay_out_of_debug_output() {
-        let secret = Secret::from("s3cret".to_owned());
-        assert_eq!(format!("{secret:?}"), "[redacted]");
-    }
-}
+mod tests;

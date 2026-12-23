@@ -43,9 +43,9 @@ pub struct Saved {
 /// remain. Then a history point records the best option, the lowest price
 /// follows it, a new lowest price records its alert and what each source
 /// did is recorded, all in one transaction: a source with a quota is never
-/// marked asked without its prices. None when the trip's search changed or
-/// the trip was deleted during the check: the quotes answer a question
-/// nobody asks now, and only when each source was asked is kept.
+/// marked asked without its prices. None when the trip's search changed, or
+/// the trip was paused or deleted, during the check: the quotes answer a
+/// question nobody asks now, and only when each source was asked is kept.
 pub async fn quotes(
     db: &SqlitePool,
     trip: &DueTrip,
@@ -65,7 +65,7 @@ pub async fn quotes(
     let before = sqlx::query!(
         r#"UPDATE trips
         SET last_checked_at = ?3, last_error = NULL, failures = 0, next_check_at = ?4
-        WHERE id = ?1 AND search_revision = ?2
+        WHERE id = ?1 AND search_revision = ?2 AND NOT paused
         RETURNING lowest_price AS "lowest?: i64", quiet_restart AS "quiet!: bool""#,
         trip.id,
         trip.search_revision,

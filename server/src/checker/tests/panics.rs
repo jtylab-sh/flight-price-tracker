@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use url::Url;
 
-use super::{checker, scalar};
+use super::{checker, meanwhile::source, scalar};
 use crate::{
     checker::ERROR_SLEEP,
     providers::{
@@ -59,4 +59,26 @@ async fn a_panic_fails_the_check_and_the_checker_carries_on() {
     assert_eq!(scalar(&db, "SELECT failures FROM trips").await, 1);
     // It backs off like any failure instead of panicking again at once.
     assert!(checker.step().await > Duration::from_secs(800));
+}
+
+#[tokio::test]
+async fn a_check_that_cannot_be_saved_lets_the_other_trips_go_on() {
+    let (mut checker, db) = checker(Box::new(source(true))).await;
+    for sql in [
+        "INSERT INTO trips (user_id, trip_type, origins, destinations, earliest_departure,
+            latest_return, min_stay_days, max_stay_days, currency)
+        SELECT user_id, trip_type, origins, destinations, earliest_departure, latest_return,
+            min_stay_days, max_stay_days, currency FROM trips",
+        "CREATE TRIGGER refused BEFORE INSERT ON trip_options WHEN NEW.trip_id = 1
+        BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    ] {
+        sqlx::query(sql).execute(&db).await.unwrap();
+    }
+
+    assert_eq!(checker.step().await, ERROR_SLEEP);
+    assert_eq!(checker.step().await, Duration::ZERO);
+    let failed = "SELECT failures FROM trips WHERE id = 1 AND last_error = 'internal'";
+    assert_eq!(scalar(&db, failed).await, 1);
+    let price = "SELECT lowest_price FROM trips WHERE id = 2";
+    assert_eq!(scalar(&db, price).await, 14_200);
 }

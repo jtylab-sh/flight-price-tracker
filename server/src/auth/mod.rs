@@ -29,6 +29,7 @@ pub use api_keys::{KeyHolder, KeyKind, admit as admit_keys, describe as describe
 use passkeys::Passkeys;
 pub use reset::reset_password;
 use setup_code::SetupCode;
+pub use setup_code::TARGET as SETUP_CODE_TARGET;
 use throttle::Throttle;
 pub use user::Locale;
 

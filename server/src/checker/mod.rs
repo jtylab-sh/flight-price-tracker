@@ -128,13 +128,18 @@ impl Checker {
         if due.next_check_at > dates::now() {
             return until(due.next_check_at);
         }
-        // A bug in a check must not stop the checker: the trip is marked
-        // failed and backs off like any failure, and the rest carry on.
+        // A bug in a check, or a result the database refuses, must not stop
+        // the checker: the trip is marked failed and backs off like any
+        // failure, and the rest carry on.
         match AssertUnwindSafe(self.check(&due)).catch_unwind().await {
-            Ok(Ok(())) => Duration::ZERO,
+            Ok(Ok(())) => return Duration::ZERO,
             Ok(Err(error)) => {
-                error!(error = %error, "price check not saved");
-                ERROR_SLEEP
+                error!(
+                    trip_id = due.id,
+                    user_id = due.user_id,
+                    error = %error,
+                    "price check not saved"
+                );
             }
             Err(panic) => {
                 let panic = panic_message(&*panic);
@@ -144,13 +149,13 @@ impl Checker {
                     panic,
                     "price check panicked"
                 );
-                let nothing = Checked::default();
-                if let Err(error) = self.failed(&due, CheckFailure::Internal, &nothing).await {
-                    error!(error = %error, "price check not saved");
-                }
-                ERROR_SLEEP
             }
         }
+        let nothing = Checked::default();
+        if let Err(error) = self.failed(&due, CheckFailure::Internal, &nothing).await {
+            error!(error = %error, "failed price check not saved");
+        }
+        ERROR_SLEEP
     }
 
     #[instrument(skip_all, fields(trip_id = trip.id, user_id = trip.user_id))]

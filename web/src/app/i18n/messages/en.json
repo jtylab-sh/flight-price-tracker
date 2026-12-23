@@ -143,6 +143,7 @@
       "out_of_range": "Use 1 to {max} days.",
       "shorter_than_min": "The longest stay cannot be shorter than the shortest.",
       "stay_longer_than_window": "The shortest stay does not fit in the window.",
+      "no_dates": "No dates in this window fit these weekdays and the trip length.",
       "in_the_past": "No trip of the shortest stay can leave today or later in this window.",
       "too_far_ahead": "The window can start at most {max} days from today.",
       "not_for_trip_type": "This kind of trip does not take this field.",
