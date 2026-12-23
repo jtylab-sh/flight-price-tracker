@@ -8,7 +8,7 @@ use std::{collections::HashSet, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-pub use search::search;
+pub use search::{of_place, search};
 
 const DATA: &str = include_str!("../../../data/airports.json");
 
@@ -51,7 +51,8 @@ struct File {
     airports: Vec<Airport>,
 }
 
-fn read() -> serde_json::Result<Vec<Airport>> {
+/// Every airport.
+pub fn read() -> serde_json::Result<Vec<Airport>> {
     Ok(serde_json::from_str::<File>(DATA)?.airports)
 }
 

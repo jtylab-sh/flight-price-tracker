@@ -35,7 +35,8 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   `LOG_LEVEL` hides. A `LOG_LEVEL` it does not understand is `info`, and says
   so.
 - **Errors**: one `AppError` type, answered as `application/problem+json`,
-  with stable codes for the web app to word (`error/codes.rs`).
+  with stable codes for the web app to word (`error/refusal.rs`,
+  `error/codes.rs`).
 - **Accounts** (`auth/`): argon2id passwords, sessions in SQLite (only a
   hash of each token is stored), a `CurrentUser` extractor for endpoints that
   need an account and an `Admin` one for the admin's, a sign-in throttle and
@@ -124,6 +125,7 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   the validation limits, so the web app never hard-codes them.
 - **Price checker** (`checker/`): see below.
 - **Explore** (`explore/`): see below.
+- **Describe your trip** (`describe/`): see below.
 - **Alerts** (`alerts/`): see below.
 
 ### Price sources
@@ -185,7 +187,8 @@ the same for every source:
   minutes and each later one about 30 seconds.
 - **Idle connections** (`http.rs`): a connection without calls for 4 seconds
   is not used again. A source closes an idle one when it likes, and a call
-  sent at that moment gets no answer; Explore and SerpApi do not retry it.
+  sent at that moment gets no answer; Explore, SerpApi and Describe your trip
+  do not retry it.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
@@ -293,6 +296,32 @@ changed format, like any unreadable answer.
   saying to wait holds nothing: a checked trip finds out by itself.
 - **Not in it**: Ryanair (its round trip fare finder is another endpoint and
   answer shape, not small on top of the existing client), SerpApi (it costs).
+
+### Describe your trip
+
+`POST /api/describe-trip` turns what a person typed into a draft of a trip,
+for them to check and save. Off without `DESCRIBE_API_KEY`.
+
+- **The call** (`describe/model.rs`): one request to Anthropic's Messages API
+  over the sources' HTTP client, 20 seconds in all, never repeated: a second
+  try could be a second bill. Any failure is one `503`; the log says which it
+  was, without the text, the answer or the provider's message, which can
+  quote them.
+- **The question** (`describe/prompt.rs`): fixed instructions with today's
+  date, and a JSON schema the answer must have. The text goes alone in the
+  user message.
+- **The answer** (`describe/answer.rs`) is somebody else's data. It is read
+  into strict types: an unknown field, a date that does not exist or a
+  negative number makes it unusable. The model names places, and
+  `airports::of_place` finds their airports in our own table: in the country
+  when one is given, the best match, the biggest ones (Milan is Bergamo,
+  Linate and Malpensa). A name that fits several countries is answered in
+  `notFound`. The trip's rules are not looked at: the form shows what breaks
+  one, and `POST /api/trips` checks a draft as any trip.
+- **The limits**: per person with the limiter Explore uses (`limiter.rs`, in
+  memory), then per month in `source_usage` under the name `describe`
+  (`usage.rs`), checked and counted in one statement before the call. It is no
+  source, so `usage::used` leaves it out.
 
 ### Trip types
 

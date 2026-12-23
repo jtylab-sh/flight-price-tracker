@@ -781,6 +781,142 @@
         ]
       }
     },
+    "/api/describe-trip": {
+      "post": {
+        "tags": [
+          "trips"
+        ],
+        "summary": "Reads a text about a trip into a draft, for the person to check, complete\nand save as a new trip. Nothing is saved here. The text and today's date\ngo to Anthropic, whose model reads them: one call, billed to the server's\nkey, that counts against the limits even when it fails.",
+        "operationId": "describe_trip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Description"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the text says; all null and empty when it says nothing about a trip",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripDraft"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than the endpoint accepts.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account's readings of 24 hours or everybody's of this month are used up; `code`: `readings_used`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Seconds until it is possible"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server reads no texts (`maxDescriptionLength` in `GET /api/server` is null), or the model did not answer or not as asked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/explore": {
       "get": {
         "tags": [
@@ -3543,6 +3679,20 @@
           "ZAR"
         ]
       },
+      "Description": {
+        "type": "object",
+        "description": "What a person typed about a trip.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "In any language, up to `maxDescriptionLength` of `GET /api/server`."
+          }
+        },
+        "additionalProperties": false
+      },
       "Field": {
         "type": "string",
         "description": "The request property a broken rule is about.",
@@ -3567,7 +3717,8 @@
           "airlines",
           "month",
           "maxPrice",
-          "username"
+          "username",
+          "text"
         ]
       },
       "Health": {
@@ -4294,7 +4445,7 @@
         "properties": {
           "code": {
             "$ref": "#/components/schemas/Refusal",
-            "description": "Why a valid request was refused, on a `409` or `429` of trips,\nnotifications and accounts."
+            "description": "Why a valid request was refused, on a `409` or `429` of trips,\ntheir description, notifications and accounts."
           },
           "detail": {
             "type": "string",
@@ -4305,7 +4456,7 @@
             "items": {
               "$ref": "#/components/schemas/Violation"
             },
-            "description": "Every rule a request broke, on a `422` of trips, settings and\naccount usernames."
+            "description": "Every rule a request broke, on a `422` of trips, their\ndescription, settings and account usernames."
           },
           "status": {
             "type": "integer",
@@ -4329,6 +4480,7 @@
           "retry_scheduled",
           "hourly_checks_used",
           "explore_calls_used",
+          "readings_used",
           "alerts_off",
           "no_notification_urls",
           "test_sent_recently",
@@ -4484,6 +4636,7 @@
           "nextDigestAt",
           "timeZone",
           "passkeys",
+          "maxDescriptionLength",
           "mcpUrl"
         ],
         "properties": {
@@ -4545,6 +4698,14 @@
             "type": "integer",
             "format": "int64",
             "description": "How many days after today a new search may start, at most."
+          },
+          "maxDescriptionLength": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Characters a text about a trip may have (`POST /api/describe-trip`).\nNull: this server reads none.",
+            "minimum": 0
           },
           "maxNameLength": {
             "type": "integer",
@@ -5284,6 +5445,137 @@
           },
           "trip": {
             "$ref": "#/components/schemas/Trip"
+          }
+        }
+      },
+      "TripDraft": {
+        "type": "object",
+        "description": "What a text says about a trip, under the names a new trip has\n(`NewTrip`). What it does not say is null or empty. It may break the rules\nof a trip: they are checked when it is saved.",
+        "required": [
+          "tripType",
+          "origins",
+          "destinations",
+          "returnOrigins",
+          "returnDestinations",
+          "earliestDeparture",
+          "latestReturn",
+          "minStayDays",
+          "maxStayDays",
+          "departureWeekdays",
+          "returnWeekdays",
+          "maxStops",
+          "maxTravelMinutes",
+          "passengers",
+          "notFound"
+        ],
+        "properties": {
+          "departureWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            }
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "earliestDeparture": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "latestReturn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "maxStayDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "maxStops": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "maxTravelMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "minStayDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "notFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Places the text names whose airports are not clear: none has that\nname, or it is a name in several countries. Plain text from outside."
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IATA codes, as in every list of airports here."
+          },
+          "passengers": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "returnDestinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "returnOrigins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "returnWeekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Weekday"
+            }
+          },
+          "tripType": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TripType"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

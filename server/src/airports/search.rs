@@ -25,6 +25,41 @@ pub fn search(query: &str) -> serde_json::Result<Vec<Airport>> {
     Ok(hits.into_iter().map(|(_, airport)| airport).collect())
 }
 
+/// The airports of a place somebody named: only those in `country` (two
+/// letters) when it is given, then only the best rank, then only the biggest
+/// size, so London leaves out East London and its small airports. None when
+/// the name does not say one place: it fits no airport, airports in more
+/// than one country, or more than `LIMIT`.
+pub fn of_place<'a>(airports: &'a [Airport], name: &str, country: Option<&str>) -> Vec<&'a str> {
+    let typed = words(name);
+    if typed.is_empty() {
+        return Vec::new();
+    }
+    let mut best = None;
+    let mut found: Vec<&Airport> = Vec::new();
+    for airport in airports {
+        if country.is_some_and(|code| !airport.country.eq_ignore_ascii_case(code)) {
+            continue;
+        }
+        let Some(rank) = rank(airport, &typed) else {
+            continue;
+        };
+        let fit = (rank, airport.size);
+        if best.is_none_or(|best| fit < best) {
+            best = Some(fit);
+            found.clear();
+        }
+        if best == Some(fit) {
+            found.push(airport);
+        }
+    }
+    let one_country = found.windows(2).all(|two| two[0].country == two[1].country);
+    if !one_country || found.len() > LIMIT {
+        return Vec::new();
+    }
+    found.iter().map(|airport| airport.code.as_str()).collect()
+}
+
 /// Lower is better; `None` is no match.
 fn rank(airport: &Airport, typed: &[String]) -> Option<u8> {
     let query = typed.join(" ");
@@ -81,5 +116,31 @@ mod tests {
         assert_eq!(codes("Paris CDG"), ["CDG"]);
         assert!(codes("Milan, Italy").is_empty(), "no countries");
         assert!(codes(" - ").is_empty());
+    }
+
+    #[test]
+    fn a_named_place_is_its_main_airports_in_one_country() {
+        let airports = read().unwrap();
+        for (name, country, expected) in [
+            ("Milan", None, "BGY LIN MXP"),
+            ("Milano", Some("it"), "BGY LIN MXP"),
+            ("London", Some("GB"), "LGW LHR LTN STN"),
+            ("Madeira", None, "FNC"),
+            ("Santiago", Some("ES"), "SCQ"),
+            ("lin", None, "LIN"),
+            // In the United States and in Costa Rica.
+            ("San José", None, ""),
+            ("San José", Some("CR"), "SJO"),
+            // GOA is Genoa's code.
+            ("Goa", Some("IN"), "GOI"),
+            ("Milan", Some("FR"), ""),
+            ("Atlantis", None, ""),
+            (" - ", Some("IT"), ""),
+            ("a", Some("US"), ""),
+        ] {
+            let mut found = of_place(&airports, name, country);
+            found.sort_unstable();
+            assert_eq!(found.join(" "), expected, "{name} {country:?}");
+        }
     }
 }

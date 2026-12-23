@@ -29,6 +29,7 @@ use super::{
 use crate::{
     airports, dates,
     error::{AppError, BoxError, Refusal},
+    limiter::Limiter,
     money::Currency,
 };
 
@@ -44,9 +45,8 @@ const HOUR: Duration = Duration::from_secs(3600);
 pub struct Explorer {
     travelpayouts: travelpayouts::Travelpayouts,
     calls: Semaphore,
-    /// When each account's hour began, and its calls since. In memory: a
-    /// restart forgets it.
-    spent: Mutex<HashMap<i64, (Instant, u32)>>,
+    /// The calls each account caused.
+    limiter: Limiter,
     /// One lock per cache key being asked, with the failure of the last
     /// call while searches wait for it.
     asking: Mutex<HashMap<String, Arc<KeyLock<Option<Failure>>>>>,
@@ -57,7 +57,7 @@ impl Explorer {
         Ok(Self {
             travelpayouts: travelpayouts::Travelpayouts::new(token, base_url)?,
             calls: Semaphore::new(CALLS_AT_ONCE),
-            spent: Mutex::default(),
+            limiter: Limiter::new(CALLS_PER_HOUR, HOUR),
             asking: Mutex::default(),
         })
     }
@@ -98,7 +98,8 @@ impl Explorer {
             .acquire()
             .await
             .map_err(|error| AppError::Internal(error.into()))?;
-        self.spend(user_id, Instant::now())
+        self.limiter
+            .take(user_id, Instant::now())
             .map_err(|retry_after| AppError::TooSoon {
                 reason: Refusal::ExploreCallsUsed,
                 retry_after,
@@ -124,21 +125,6 @@ impl Explorer {
         let fresh_for = travelpayouts::CAPABILITIES.fresh_for;
         cache::store(db, key, &answer, fresh_for).await?;
         Ok(answer.quotes)
-    }
-
-    /// Takes one of the account's calls of this hour, or says how long until
-    /// the next hour begins.
-    fn spend(&self, user_id: i64, now: Instant) -> Result<(), Duration> {
-        let mut spent = self.spent.lock().unwrap_or_else(PoisonError::into_inner);
-        let (since, calls) = spent.entry(user_id).or_insert((now, 0));
-        if now >= *since + HOUR {
-            (*since, *calls) = (now, 0);
-        }
-        if *calls == CALLS_PER_HOUR {
-            return Err(*since + HOUR - now);
-        }
-        *calls += 1;
-        Ok(())
     }
 
     /// The lock of `key`; locks nobody holds or waits for are dropped.
@@ -204,21 +190,4 @@ pub fn checked_quote(mut quote: Quote) -> Option<Quote> {
     quote.destination.make_ascii_uppercase();
     let known = airports::is_known(&quote.origin) && airports::is_known(&quote.destination);
     known.then_some(quote)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_accounts_calls_come_back_when_its_hour_is_over() {
-        let unused = Url::parse("http://unused.invalid").unwrap();
-        let explorer = Explorer::new("token", &unused).unwrap();
-        let (start, minute) = (Instant::now(), Duration::from_secs(60));
-        for _ in 0..CALLS_PER_HOUR {
-            explorer.spend(1, start).unwrap();
-        }
-        assert_eq!(explorer.spend(1, start + HOUR - minute), Err(minute));
-        assert_eq!(explorer.spend(1, start + HOUR), Ok(()));
-    }
 }

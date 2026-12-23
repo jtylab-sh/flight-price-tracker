@@ -43,6 +43,25 @@ async fn caps_count_by_utc_day_and_start_over_each_month() {
 }
 
 #[tokio::test]
+async fn readings_have_a_month_of_their_own_and_are_no_sources_calls() {
+    let db = db::connect("sqlite::memory:").await.unwrap();
+    let read = |day| reserve_reading(&db, 2, day);
+    assert_eq!(read(date!(2027 - 01 - 30)).await.unwrap(), Some(1));
+    assert_eq!(read(date!(2027 - 01 - 31)).await.unwrap(), Some(2));
+    assert_eq!(read(date!(2027 - 01 - 31)).await.unwrap(), None);
+    assert_eq!(read(date!(2027 - 02 - 01)).await.unwrap(), Some(1));
+    assert!(used(&db, date!(2027 - 01 - 31)).await.unwrap().is_empty());
+    assert!(used(&db, date!(2027 - 02 - 01)).await.unwrap().is_empty());
+    // Only this month and the last are kept.
+    assert_eq!(read(date!(2027 - 03 - 01)).await.unwrap(), Some(1));
+    let first: Date = sqlx::query_scalar("SELECT MIN(day) FROM source_usage")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(first, date!(2027 - 02 - 01));
+}
+
+#[tokio::test]
 async fn sources_without_a_quota_are_counted_but_never_stopped() {
     let db = db::connect("sqlite::memory:").await.unwrap();
     let day = date!(2027 - 02 - 01);

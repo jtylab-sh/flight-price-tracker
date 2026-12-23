@@ -25,6 +25,11 @@ same name, for example `--log-level debug`.
 | `SERPAPI_TRIP_INTERVAL_HOURS` | `24` | Hours before SerpApi checks the same trip again, 1 to 720, whatever the trip's interval. The other sources follow the trip's interval. |
 | `RYANAIR_ENABLED` | `false` | `true` asks [Ryanair](https://www.ryanair.com/)'s public fare finder too. Its terms allow personal, non-commercial use only, so it is off unless you turn it on. No key. |
 | `RYANAIR_BASE_URL` | `https://services-api.ryanair.com` | Where Ryanair's fare finder is. Meant for tests (a fake price source) and proxies; a path is kept. Same URL rules as `TRAVELPAYOUTS_BASE_URL`. Redirects are not followed. |
+| `DESCRIBE_API_KEY` | none | API key of [Anthropic](https://platform.claude.com/), for [Describe your trip](#describe-your-trip): a model reads what a person types about a trip. Every text read is billed to it. Unset or empty: off. Never logged; it is sent to `DESCRIBE_BASE_URL` only. |
+| `DESCRIBE_MODEL` | `claude-haiku-5-5` | The model that reads the texts, by its ID. It decides [the cost](#describe-your-trip). Empty is the same as not set. |
+| `DESCRIBE_BASE_URL` | `https://api.anthropic.com` | Where the Anthropic API is. Meant for tests (a fake model) and proxies; a path is kept. The key and the texts are sent to this host, so point it only at a host you trust. Same URL rules as `TRAVELPAYOUTS_BASE_URL`. Redirects are not followed. |
+| `DESCRIBE_PER_PERSON` | `20` | Texts read for one person in 24 hours at most, 1 to 1000. |
+| `DESCRIBE_PER_MONTH` | `300` | Texts read for everybody together in a calendar month (UTC) at most, 1 to 1000000. |
 | `CHECK_INTERVAL_MINUTES` | `360` | Minutes between price checks of a trip that does not choose its own interval, 60 to 10080. A trip can choose 1, 3, 6, 12 or 24 hours. |
 | `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps and shows, 1 to 20. |
 | `SAFETY_LIST_REFRESH_DAYS` | `7` | Days between two reads of the official [safety lists](#safety-lists), 0 to 365. `0` turns the refresh off: the lists stay as bundled with the release. |
@@ -49,6 +54,8 @@ right.
 |---|---|
 | `error: PUBLIC_URL: "nas.local:8080" is not a whole web address: write http://nas.local:8080 or https://nas.local:8080, as the browser shows it, or remove PUBLIC_URL` | Do that ([examples](#public_url)). A name and password in the value show as `...`. |
 | `error: APPRISE_URL: expected an address that starts with http:// or https://, without a query or credentials`, or the same with a `..._BASE_URL` | Correct the setting it names, for example `http://apprise:8000`. |
+| `error: invalid value 'Haiku 5.5' for '--describe-model <DESCRIBE_MODEL>': expected a model ID, such as claude-haiku-5-5` | Write the model's ID as Anthropic lists it, or remove the setting. |
+| `DESCRIBE_API_KEY has characters no key has: copy the key again, or remove DESCRIBE_API_KEY` | Do that. A key that Anthropic refuses does not stop the server: the start makes no call. |
 | `another server is running on the database /data/fpt.db: stop it first, or give this one a DATABASE_URL of its own` | Two servers use the same database, for example one started by hand beside the container. Stop one of them. |
 | `cannot listen on port 8080` | Another program, or another copy of the server, has the port. Stop it or change `PORT`. |
 | `DATABASE_URL must name a SQLite file, such as sqlite:///data/fpt.db`, or `cannot open the database` with the file's name | Correct `DATABASE_URL`, or remove it in the container; the file's folder must exist and be writable. |
@@ -259,6 +266,48 @@ service. Not confirmed yet:
   time each way, first departure to last arrival).
 - what a one-way search (`type=2`, flights and calendar) answers: taken as
   the same shape as a round trip's, its price the one-way fare.
+
+## Describe your trip
+
+With `DESCRIBE_API_KEY` set, a person can describe a trip in their own words
+and get its values (airports, dates, stay, filters) to check and save. The
+server has this in its API (`POST /api/describe-trip`); the app's box for it
+is not there yet. Without the key nothing is sent and nothing is offered.
+
+One text is one call to Anthropic. It is given up after 20 seconds and never
+repeated. What is sent, and what not:
+[Security](../SECURITY.md#describe-your-trip).
+
+**What it costs.** A text takes about 2,000 tokens in and 700 out, and at
+most 4,000 out. At Anthropic's
+[prices](https://platform.claude.com/docs/en/about-claude/pricing) of
+December 2026, estimated and not measured:
+
+| `DESCRIBE_MODEL` | One text, about | 300 texts, about | 300 texts, at most |
+|---|---|---|---|
+| `claude-haiku-5-5` | $0.0006 | $0.17 | $0.70 |
+| `claude-sonnet-5-6` | $0.011 | $3.30 | $13 |
+| `claude-opus-5-6` | $0.022 | $6.60 | $26 |
+
+Another model works when it takes structured outputs and an effort level, as
+all current ones do.
+
+**What bounds it.** `DESCRIBE_PER_PERSON` counts from a person's first text,
+in memory, so a restart starts it over. `DESCRIBE_PER_MONTH` is counted in the
+database. Both count a text before it is sent and never give it back, since
+one that failed may have been billed. The log has a line for each, with the
+tokens and the month's count. You can also set a limit in dollars in
+Anthropic's console.
+
+When a text could not be read, the person is only told that; the log says why:
+
+| The log says (`trip text not read`) | What it means |
+|---|---|
+| `the provider answered 401 ...: check DESCRIBE_API_KEY` (or 403) | Anthropic refuses the key. |
+| `the provider answered 404 ...: check DESCRIBE_MODEL` | There is no such model, or the key may not use it. |
+| `the provider answered` 400 or 402 | Often no credit left, or a limit you set in the console. |
+| `the provider answered` 429, 500 or 529, `did not answer in time`, `cannot be reached` | An outage or too many calls: it passes. |
+| `the model stopped before the end of its answer`, `the answer is not in the form asked for` | The model's answer to this one text was not usable. |
 
 ## Alerts
 

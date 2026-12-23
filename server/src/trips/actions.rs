@@ -21,6 +21,7 @@ use super::{
 use crate::{
     auth::current_user::CurrentUser,
     dates,
+    describe::MAX_TEXT_LENGTH,
     error::{AppError, Problem, SessionProblems},
     http::{Id, etag},
     mcp,
@@ -82,6 +83,10 @@ pub struct ServerInfo {
     /// Whether people can add passkeys and sign in with them: `PUBLIC_URL`
     /// is set to the server's https address.
     passkeys: bool,
+    /// Characters a text about a trip may have (`POST /api/describe-trip`).
+    /// Null: this server reads none.
+    #[schema(required = true)]
+    max_description_length: Option<usize>,
     /// Where agents connect with an API key (MCP), from `PUBLIC_URL`. Null
     /// without it: then it is `/api/mcp` at the address the app is open at.
     #[schema(required = true)]
@@ -170,6 +175,7 @@ pub async fn server_info(
             .map(|(_, next)| dates::instant(next)),
         time_zone: state.digest.zone.name.clone(),
         passkeys: state.auth.passkeys_on(),
+        max_description_length: state.describer.as_ref().map(|_| MAX_TEXT_LENGTH),
         mcp_url: mcp::url(&state),
     };
     etag::json(&headers, &info)

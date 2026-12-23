@@ -52,8 +52,10 @@ a SerpApi key in `SERPAPI_KEY` (each search costs one of your plan's), or
 `server/tests/fixtures/travelpayouts/grouped_prices.json` (a real answer)
 and set any token. `RYANAIR_BASE_URL` and `SERPAPI_BASE_URL` do the same
 for the other two sources, with the answers in their fixture folders, and
-`screenshots/fake-sources.ts` is a fake for all three. Server tests never
-call a real price source: they run each provider against wiremock with
+`screenshots/fake-sources.ts` is a fake for all three, and at `/model` for the
+model that reads texts (`DESCRIBE_BASE_URL`, with any `DESCRIBE_API_KEY`): it
+knows the few in `screenshots/fake-model.ts`. Server tests never
+call a real model or price source: they run each provider against wiremock with
 the files in `server/tests/fixtures/` (Travelpayouts: a real answer;
 Ryanair: real answers, trimmed; SerpApi: written from its documentation,
 never called).

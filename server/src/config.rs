@@ -5,10 +5,13 @@ use url::Url;
 
 mod address;
 
-use address::{Address, http_url, optional_http_url, public_url};
-pub use address::{OptionalUrl, base_url};
+pub use address::{Address, OptionalUrl, base_url, http_url};
+use address::{optional_http_url, public_url};
 
-use crate::{alerts::DigestConfig, money::Currency, safety_lists::SafetyListId, trips};
+use crate::{
+    alerts::DigestConfig, describe::DescribeConfig, money::Currency, safety_lists::SafetyListId,
+    trips,
+};
 
 /// Self-hosted flight price tracker.
 ///
@@ -133,6 +136,9 @@ pub struct Config {
 
     #[command(flatten)]
     pub digest: DigestConfig,
+
+    #[command(flatten)]
+    pub describe: DescribeConfig,
 }
 
 /// A secret from the environment. It never shows in `Debug` output, so a
@@ -141,8 +147,10 @@ pub struct Config {
 pub struct Secret(String);
 
 impl Secret {
-    pub fn expose(&self) -> &str {
-        &self.0
+    /// The secret of a setting, when it is set and not blank.
+    pub fn given(setting: Option<&Self>) -> Option<&str> {
+        let secret = setting?.0.trim();
+        (!secret.is_empty()).then_some(secret)
     }
 }
 

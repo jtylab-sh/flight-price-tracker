@@ -60,7 +60,9 @@ against the real service yet.
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
   SQLite file. The server talks only to the price sources you turn on, with
-  your own keys, and to Apprise. The globe's map comes from OpenFreeMap,
+  your own keys, to Apprise and, if you set a key for it, to the model that
+  [reads a trip you describe](docs/configuration.md#describe-your-trip) (in
+  the API; not in the app yet). The globe's map comes from OpenFreeMap,
   loaded by your browser (see [The map](#the-map)).
 - **Accounts by invite**: the first account is the admin, and nobody can
   sign up. The admin invites people with a link that works once, for a week;

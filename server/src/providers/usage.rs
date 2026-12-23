@@ -1,7 +1,9 @@
 //! Calls per source and UTC day, counted in the database as they are made.
 //! A source with a quota gets a call only while its month and today's share
 //! of what is left of the month have one; the check and the count are one
-//! statement, so concurrent checks and restarts never pass the caps.
+//! statement, so concurrent checks and restarts never pass the caps. The
+//! texts the model reads (`crate::describe`) are counted here too, under a
+//! name that is no source's.
 
 use std::{collections::HashMap, time::Duration};
 
@@ -98,6 +100,41 @@ pub async fn available(
     Ok(result)
 }
 
+/// Counts one text for the model to read on `day` and says how many that
+/// makes this month, or None when the month has had `monthly` already. Never
+/// given back: a call that failed may have been billed.
+pub async fn reserve_reading(
+    db: &SqlitePool,
+    monthly: u32,
+    day: Date,
+) -> Result<Option<i64>, sqlx::Error> {
+    let month = dates::month_start(day);
+    let taken = sqlx::query!(
+        "INSERT INTO source_usage (source, day, calls)
+        SELECT 'describe', ?1, 1
+        WHERE (SELECT COALESCE(SUM(calls), 0) FROM source_usage
+            WHERE source = 'describe' AND day >= ?2) < ?3
+        ON CONFLICT (source, day) DO UPDATE SET calls = calls + 1",
+        day,
+        month,
+        monthly,
+    )
+    .execute(db)
+    .await?;
+    if taken.rows_affected() == 0 {
+        return Ok(None);
+    }
+    forget_old(db, month).await?;
+    let readings = sqlx::query_scalar!(
+        r#"SELECT SUM(calls) AS "readings!: i64" FROM source_usage
+        WHERE source = 'describe' AND day >= ?1"#,
+        month,
+    )
+    .fetch_one(db)
+    .await?;
+    Ok(Some(readings))
+}
+
 /// Gives a call back: the source's answer says it was not billed.
 pub async fn refund(db: &SqlitePool, source: Source, day: Date) -> Result<(), sqlx::Error> {
     sqlx::query!(
@@ -117,7 +154,8 @@ pub async fn used(db: &SqlitePool, day: Date) -> Result<HashMap<Source, Used>, s
     let rows = sqlx::query!(
         r#"SELECT source AS "source!: Source", SUM(calls) AS "month!: i64",
             SUM(CASE WHEN day = ?2 THEN calls ELSE 0 END) AS "today!: i64"
-        FROM source_usage WHERE day >= ?1 AND day <= ?2 GROUP BY source"#,
+        FROM source_usage
+        WHERE day >= ?1 AND day <= ?2 AND source != 'describe' GROUP BY source"#,
         month,
         day,
     )
