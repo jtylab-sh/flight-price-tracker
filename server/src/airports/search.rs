@@ -27,10 +27,11 @@ pub fn search(query: &str) -> serde_json::Result<Vec<Airport>> {
 }
 
 /// The airports of a place somebody named, in whole words, or Bali would also
-/// be Balikpapan: only those in `country` (two letters) when it is given, then only the best rank, then only the biggest
-/// size, so London leaves out East London and its small airports. None when
-/// the name does not say one place: it fits no airport, airports in more
-/// than one country, or more than `LIMIT`.
+/// be Balikpapan: only those in `country` (two letters) when it is given, then
+/// only the best rank, then only the biggest size, so London leaves out East
+/// London and its small airports. None when the name does not say one place:
+/// it fits no airport, airports in more than one country, or more than
+/// `LIMIT`.
 pub fn of_place<'a>(airports: &'a [Airport], name: &str, country: Option<&str>) -> Vec<&'a str> {
     let is = |word: &str, named: &str| word == named;
     let typed = words(name);
