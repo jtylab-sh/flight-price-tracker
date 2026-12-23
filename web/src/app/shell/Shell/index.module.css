@@ -15,6 +15,10 @@
 .main {
   grid-area: main;
   padding: var(--space-4);
+}
+
+/* It takes the focus only for the next key and to be read: no control. */
+.main:focus-visible {
   outline: none;
 }
 

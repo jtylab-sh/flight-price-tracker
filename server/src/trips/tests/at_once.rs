@@ -53,6 +53,27 @@ async fn blocked_airlines_and_safety_lists_changed_at_the_same_moment_are_both_k
     }
 }
 
+#[tokio::test]
+async fn airlines_blocked_and_allowed_on_two_devices_are_all_kept() {
+    let file = TempDb::new("devices");
+    let (app, _, ada) = ada_at(&file.url(), true).await;
+    let path = "/api/me/blocked-airlines";
+    let change = |body| send(&app, "PUT", path, &ada, body);
+    change(json!({ "airlines": ["FR"] })).await;
+    let (one, two) = tokio::join!(
+        change(json!({ "airlines": { "add": ["w4"] } })),
+        change(json!({ "airlines": { "remove": ["FR"] }, "safetyLists": { "add": ["eu"] } })),
+    );
+    assert_eq!(one.status(), StatusCode::OK);
+    assert_eq!(two.status(), StatusCode::OK);
+    // Removed there already: no error.
+    let last = change(json!({ "airlines": { "remove": ["FR"] } })).await;
+    let read = body_json(last).await;
+    assert_eq!(read["airlines"][0]["code"], "W4");
+    assert_eq!(read["airlines"].as_array().unwrap().len(), 1);
+    assert_eq!(read["safetyLists"][0]["on"], true);
+}
+
 /// The immediate checks the account took.
 async fn taken(db: &SqlitePool) -> i64 {
     sqlx::query_scalar("SELECT COUNT(*) FROM immediate_checks")
@@ -101,9 +122,13 @@ async fn a_search_changed_while_it_is_checked_costs_a_check_or_waits() {
         assert!(wait().await <= 0);
     }
     assert_eq!(taken(&db).await, 10);
-    // Another name costs nothing and leaves the check due.
-    send(&app, "PATCH", &trip, &ada, json!({ "name": "Funchal" })).await;
-    assert!(wait().await <= 0);
+    // Another name costs nothing and leaves the check due; so do airports
+    // added that are there and removed that are not.
+    let same = json!({ "add": ["lin"], "remove": ["TRN"] });
+    for change in [json!({ "name": "Funchal" }), json!({ "origins": same })] {
+        send(&app, "PATCH", &trip, &ada, change).await;
+        assert!(wait().await <= 0);
+    }
 
     send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": 5 })).await;
     let wait = wait().await;

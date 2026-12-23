@@ -9,7 +9,8 @@ interface Props {
   lists: readonly SafetyList[];
   /** A save is under way: the boxes are held. */
   isPending: boolean;
-  onChange: (on: SafetyList["id"][]) => void;
+  /** A list turned on or off. */
+  onChange: (id: SafetyList["id"], on: boolean) => void;
 }
 
 /**
@@ -42,7 +43,9 @@ export function SafetyLists({ lists, isPending, onChange }: Props) {
           hint: hint(list),
         }))}
         value={lists.filter(({ on }) => on).map(({ id }) => id)}
-        onChange={onChange}
+        onChange={(chosen, id) => {
+          onChange(id, chosen.includes(id));
+        }}
         isDisabled={isPending}
       />
       <ul className={styles.links}>

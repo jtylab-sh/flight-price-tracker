@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { ApiError, type Schemas } from "../../../../api";
 import { useFormat } from "../../../../app/i18n/useFormat";
+import { focusMain } from "../../../../app/shell/Shell";
 import { useNow } from "../../../../lib/now";
 import { Button } from "../../../../ui/Button";
 import {
@@ -89,7 +90,10 @@ function Failure({ results }: { results: Props["results"] }) {
   };
   const format = useFormat();
   const now = useNow();
-  const retry = () => void results.refetch();
+  const retry = () => {
+    focusMain();
+    void results.refetch();
+  };
   const { error: failure } = results;
   if (isUnavailable(failure)) {
     // The server's wait counts from its answer; asking sooner is refused.

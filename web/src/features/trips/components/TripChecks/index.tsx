@@ -1,5 +1,6 @@
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
+import { useGoOn } from "../../../../app/shell/Shell";
 import { Button } from "../../../../ui/Button";
 import { ButtonLink } from "../../../../ui/ButtonLink";
 import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
@@ -27,10 +28,13 @@ export function TripChecks({ trip, priceSource, checkNowGap, now }: Props) {
   const check = useCheckNow(trip.id);
   const update = useUpdateTrip(trip.id);
   const remove = useDeleteTrip(trip.id);
+  useGoOn(remove.isSuccess && "/trips");
   const problemText = useActionProblem(checkNowGap, now);
   // Only the latest action speaks: a success clears an older refusal.
   const latest = check.submittedAt >= update.submittedAt ? "check" : "update";
   const problem = problemText(latest, latest === "check" ? check : update);
+  // Not checked since the answer to Check now.
+  const waiting = check.data?.trip.lastCheckedAt === trip.lastCheckedAt;
   const over = trip.status === "over";
   return (
     <section className={styles.checks} aria-labelledby="checks-title">
@@ -38,7 +42,7 @@ export function TripChecks({ trip, priceSource, checkNowGap, now }: Props) {
         {t("checksTitle")}
       </h2>
       <Schedule trip={trip} priceSource={priceSource} now={now}>
-        {latest === "check" && check.isSuccess ? t("checkQueued") : ""}
+        {latest === "check" && waiting ? t("checkQueued") : ""}
       </Schedule>
       <div className={styles.actions}>
         {!over && (

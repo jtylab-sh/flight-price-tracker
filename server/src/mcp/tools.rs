@@ -102,7 +102,9 @@ pub fn all() -> [(KeyKind, Tool); 6] {
             tool::<ChangedTrip>(
                 "change_trip",
                 "Change a trip",
-                "Changes a trip; what is left out of `changes` stays as it is. \
+                "Changes a trip; what is left out of `changes` stays as it is. To add or remove \
+                airports, send only those, as in {\"origins\": {\"add\": [\"BGY\"], \"remove\": \
+                [\"LIN\"]}}: a whole list replaces what the person chose meanwhile. \
                 {\"paused\": true} pauses it, {\"paused\": false} resumes it. Changing its \
                 type, airports, dates, stay, currency or filters is a new search: the prices \
                 and the price history found so far are dropped and it is checked again.",

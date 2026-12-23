@@ -158,18 +158,19 @@ the same for every source:
   calls meanwhile), else for a day at most (a month not on sale yet)), pacing
   (`pacing.rs`: one call at a time, with a gap between them, and none before
   a short `Retry-After` the source sent, whichever trip it came from),
-  retries of rate limits and server errors, and filtering quotes to the
-  query's window and stay range.
+  retries of rate limits and server errors (never for a source with a
+  quota: a failed search may have been billed, so a check sends each one
+  once), and filtering quotes to the query's window and stay range.
   One-way legs become the trip type's options (`pairing.rs`): each one as
   it is for a one-way, else for each departure leg the cheapest return leg
   in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
   on; the source stops on a failure that hits every request (source down,
   rate limited, token refused, blocked) and, for a source with a quota, on
-  any failure that was counted, since it may have been billed. Each source's
-  result is its cheapest quote per route and departure day, and a report
-  (`SourceCheck`): answered with how many prices, skipped (monthly cap,
-  daily share, trip interval, currency) or failed (the failure kind, and
-  the hold when the source is held).
+  any other failure unless its answer says the call was not billed
+  (`FetchError::free`). Each source's result is its cheapest quote per route
+  and departure day, and a report (`SourceCheck`): answered with how many
+  prices, skipped (monthly cap, daily share, trip interval, currency) or
+  failed (the failure kind, and the hold when the source is held).
 - **Holds** (`holds.rs`, table `source_holds`): a source is held for the
   whole server, and not called until the hold ends, when it asks to wait
   longer than a minute (`Retry-After`, a day at most), when it refuses us
@@ -187,7 +188,8 @@ the same for every source:
   minutes and each later one about 30 seconds.
 - **Idle connections** (`http.rs`): a connection without calls for 4 seconds
   is not used again. A source closes an idle one when it likes, and a call
-  sent at that moment gets no answer; Explore and SerpApi do not retry it.
+  sent at that moment gets no answer. Explore sends a call lost in its first
+  5 seconds again, once.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
@@ -199,8 +201,9 @@ the same for every source:
   left of the monthly cap, divided by the days left in the month, rounded
   up, so the month's calls last the month. SQLite runs one write at a time,
   so two checks, or a check and a restarted server, can never both take the
-  last call. A failure the source says it did not bill (`FetchError::free`)
-  gives the call back. Rows older than the previous month are deleted.
+  last call. A failed call counts too, whatever the source says about
+  billing it, and so does one that never reached the source: at worst a cap
+  is reached early. Rows older than the previous month are deleted.
 - **Turns**: a source with a quota is asked for a trip at most once per
   trip interval, counted from when it was last asked (`trip_sources.tried_at`,
   answered or not, kept across edits). When the trips using it times its
@@ -232,9 +235,9 @@ checks.
   search); with them, a search per date pair (3 at most) covering every
   origin and destination. The key is added to the sent URL only, never to
   the cache key, an error detail or a log. SerpApi's documentation says
-  failed searches (`"status": "Error"`, or an HTTP error) are not billed, so
-  their call is given back. A 429 holds it for a day (the plan's searches,
-  or the hour's, are used up). Its prices are kept 12
+  failed searches (`"status": "Error"`, or an HTTP error) are not billed;
+  this is not confirmed, so they count like the others. A 429 holds it for a
+  day (the plan's searches, or the hour's, are used up). Its prices are kept 12
   hours longer than its trip interval, so they last until its next check.
   Written from SerpApi's public documentation, not yet run against the real
   service: what is not confirmed is listed in
@@ -274,10 +277,10 @@ changed format, like any unreadable answer.
   when that call failed (kept only while searches wait, never a hold). The
   answer carries an ETag.
 - **Apart from the checker**: Explore calls from the request, with its own
-  client and no pacing or retries, so it never waits for a check or delays
-  one. At most two Explore calls run at once for the whole server, so a
-  script cannot spend the shared token's 600 calls a minute. Its calls are
-  counted in `source_usage` with the checker's (Travelpayouts has no cap).
+  client and no pacing, so it never waits for a check or delays one. At
+  most two Explore calls run at once for the whole server, so a script
+  cannot spend the shared token's 600 calls a minute. Its calls are counted
+  in `source_usage` with the checker's (Travelpayouts has no cap).
 - **Limit**: an account's searches cause 144 calls an hour at most (a year
   of months from 12 airports), counted in memory from its first call; then
   a search that needs a call answers `429 explore_calls_used` with
@@ -700,6 +703,44 @@ page's data and code, the trips', while the guard asks who it is; signed out,
 the server refuses them. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
+A save changes only what the person changed, since the same account is open
+on other devices and in agents. The settings send the one box, airline or
+list that was pressed. Edit trip keeps the values it started with and sends
+the fields that differ from them (`features/trips/tripChanges.ts`): a field
+the person did not touch is never written back, whether the form opened from
+an old copy in the cache or the trip changed later. The two ends of the
+travel window are one field. A trip read again meanwhile does not move what
+is on screen. Add trip leaves a notification choice to the server's default
+unless it was changed. Lists of airports, airlines and safety lists go as
+items to add and to remove, which the server puts into the list it has in
+the same transaction (`trips/list_change.rs`), for every client.
+
+Weekdays and price sources go whole: when two devices change the same one of
+these lists, the last save replaces the other. They are small fixed sets,
+and an empty one means any day or the usual sources, so removals from two
+sides could add up to a search nobody asked for. The same can happen to the
+airports an open jaw lands at: when two devices each remove one of the last
+two, none is left, and the way back lands at the origins.
+
+When the changes of two sides do not fit together the server refuses the
+save by the trip's rules. The trip is then read again, and once that shows
+that it changed elsewhere the form says so: opened again, it starts from the
+trip as it is. A refusal that no field on screen can show is said above the
+buttons at once. Saving the settings also stops reads in flight before the
+answer is stored.
+
+After a save that opens another page, `useGoOn` (beside the shell) goes there
+only if the person is still on the form's page and not on the way to another
+one: a late answer never takes them away from what they do next.
+
+A page's heading (`ui/PageTitle`) also names its tab and its place in the
+history. After a navigation the focus moves to the page (`app/shell/Shell`),
+as it does when the button that was pressed goes away with a failed read
+(`ui/LoadError`) or a deleted trip. A new page starts at its top, and back
+returns to where one was (React Router's `ScrollRestoration`, which keeps
+each place under the key of its history entry: `app/router.tsx` gives one to
+a page opened by its address).
+
 The app starts from three files (`codeSplitting` in `vite.config.ts`): the
 entry, `vendor` with the libraries, and `app` with our own code. MapLibre is
 a file of its own, `maplibre`. The trip form, the chart, Explore and the
@@ -756,14 +797,17 @@ read and written with React Router's search params), so back and forward
 step through searches and a search can be bookmarked; a part that is
 missing takes its default (the most recent trip's airports, next month,
 5 to 7 days, any price) and a part that cannot be used (a month that is
-over, a stay out of range) also does, with a note saying so. Answers are
+over, a stay out of range) also does, with a note saying so. Only the month
+that has just ended becomes the current one, without a note: the page may
+have been open since. Answers are
 cached by TanStack Query by their search for ten minutes (the server
 reuses Travelpayouts' for an hour); a new search keeps the last results
 on screen, dimmed, until its own arrive. The number fields search once
 they have settled (700 ms after the last arrow step, Enter or leaving
 the field), so a burst of steps is one search and one history entry;
 changes still settling belong to the address they were made at, so
-back or forward drops them, and "Track this trip" searches them first.
+back or forward drops them, and so does going to another page, and
+"Track this trip" searches them first.
 Removing every airport is a search with no airports, not a bad address. A `503` (no answer, or the source held) or a `429` (the
 account's searches of the hour are used up) is not retried, says when to
 try again from `Retry-After`, and its Try again button waits until then;
@@ -779,12 +823,16 @@ says what the numbers are: fares other travellers found over the last
 days, as Travelpayouts had them when the server asked (the oldest of
 those times), said once for the whole list.
 
-Prices are in minor units as the server
-stores them: 1 per yen or won, 100 per unit of any other currency. The form
-checks the server's rules with the limits `GET /api/server` publishes, and words problems by the server's own
+Prices are in minor units as the server stores them: 1 per yen or won, 100
+per unit of any other currency. The form checks the server's rules with the
+limits `GET /api/server` publishes, and words problems by the server's own
 codes, so a refusal (`422` with `errors`, or a `409`/`429` with a `code`) is
-shown in the user's language next to the field it is about. A refused Check
-now says when it will be possible, from `Retry-After`.
+shown in the user's language next to the field it is about. A number out of
+range stays as typed, and an airport typed but not picked stays in its box:
+Save says so instead of changing or dropping them. In Explore, which
+searches without a Save, the number fields move to the nearest number
+allowed. A refused Check now says when it will be possible, from
+`Retry-After`.
 
 Price sources (`features/sources/`) are named and worded from the values
 the API sends; a value this build does not know (a source, outcome, skip

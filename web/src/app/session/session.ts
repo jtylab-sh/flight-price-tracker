@@ -7,6 +7,7 @@ import { useNavigate } from "react-router";
 import { ApiError, api, unwrap, type Schemas } from "../../api";
 import { logger } from "../../lib/logger";
 import { useLanguage } from "../i18n/useLanguage";
+import { focusPageState } from "../shell/Shell";
 import {
   authStatusQuery,
   forgetAccountData,
@@ -32,7 +33,7 @@ export function useEnterApp() {
     forgetAccountData(queryClient);
     setUser(queryClient, user);
     setLanguage(user.locale);
-    void navigate("/trips", { replace: true });
+    void navigate("/trips", { replace: true, state: focusPageState });
   };
 }
 

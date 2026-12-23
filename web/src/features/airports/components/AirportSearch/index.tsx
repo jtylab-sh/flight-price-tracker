@@ -28,6 +28,8 @@ interface Props {
   description?: string | undefined;
   /** Why the picked airports are not accepted, shown under the field. */
   error?: string | null;
+  /** Another object after each Save: text left here at one is an airport nobody picked. */
+  submitted: object | null;
 }
 
 /** The text field of the picker: each pick adds an airport and clears it. */
@@ -39,9 +41,14 @@ export function AirportSearch({
   inputRef,
   description,
   error = null,
+  submitted,
 }: Props) {
   const t = useTranslations("airports");
   const [query, setQuery] = useState("");
+  // Said on Save, and not while the text is typed again.
+  const [typedAfter, setTypedAfter] = useState(submitted);
+  const problem =
+    query !== "" && submitted !== typedAfter ? t("notPicked") : error;
   const results = data
     ? searchAirports(data.searchIndex, query, RESULTS + exclude.length)
         .filter(({ code }) => !exclude.includes(code))
@@ -53,7 +60,10 @@ export function AirportSearch({
       className={styles.search}
       items={results}
       inputValue={query}
-      onInputChange={setQuery}
+      onInputChange={(text) => {
+        setQuery(text);
+        setTypedAfter(submitted);
+      }}
       value={null}
       onChange={(code) => {
         // Null when the list closes without a pick: the text stays.
@@ -64,7 +74,7 @@ export function AirportSearch({
       // Only typed text can fail to match. Empty, the list has nothing to
       // show and closes, also right after a pick clears the text.
       allowsEmptyCollection={query.trim() !== ""}
-      isInvalid={error !== null}
+      isInvalid={problem !== null}
       validationBehavior="aria"
     >
       <Label className={styles.label}>{label}</Label>
@@ -82,7 +92,7 @@ export function AirportSearch({
           {description}
         </Text>
       )}
-      <FieldError className={styles.error}>{error}</FieldError>
+      <FieldError className={styles.error}>{problem}</FieldError>
       <Popover>
         <ListBox
           className={styles.list}

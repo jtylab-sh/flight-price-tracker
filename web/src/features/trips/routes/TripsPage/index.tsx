@@ -7,6 +7,7 @@ import { ButtonLink } from "../../../../ui/ButtonLink";
 import { GlobeLayout } from "../../../../ui/GlobeLayout";
 import { EmptyTrips } from "../../components/EmptyTrips";
 import { LoadError } from "../../../../ui/LoadError";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { NoSourceNotice } from "../../components/NoSourceNotice";
 import { TripCard } from "../../components/TripCard";
 import { TripListSkeleton } from "../../components/TripListSkeleton";
@@ -26,7 +27,7 @@ export function TripsPage() {
       labelledBy="trips-title"
       header={
         <>
-          <h1 id="trips-title">{t("title")}</h1>
+          <PageTitle id="trips-title">{t("title")}</PageTitle>
           {trips.data && trips.data.length > 0 && (
             <ButtonLink to="/trips/new">{t("add")}</ButtonLink>
           )}

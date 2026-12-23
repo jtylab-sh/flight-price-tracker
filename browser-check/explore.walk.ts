@@ -12,6 +12,8 @@ import { en, expect, test } from "./watch.ts";
 
 const { explore, tripForm } = en;
 
+test.use({ expected: [/^503 GET \/api\/explore$/] });
+
 test("explore, then make a destination a trip", async ({ page }) => {
   await page.goto("/trips");
   await navigate(page, en, "explore");
@@ -25,13 +27,33 @@ test("explore, then make a destination a trip", async ({ page }) => {
     boxes: [en.filters.stops],
     selects: [explore.month],
   });
-  await choose(page, explore.month, 1);
+  await page.evaluate(() => scrollTo(0, 40));
+  const before = page.url();
+  await choose(page, explore.month, 2);
+  await page.waitForURL(({ href }) => href !== before);
   // The new month's fares, not the last ones still on screen.
-  await page.locator("section[aria-busy=false] li button").first().click();
+  const fare = page.locator("section[aria-busy=false] li button").first();
+  await fare.waitFor();
+  expect(
+    await page.evaluate(() => scrollY),
+    "not back at the top",
+  ).toBeGreaterThan(0);
+  await fare.click();
   await page.getByRole("link", { name: explore.track }).click();
   await arrive(page, "/trips/new", tripForm.addTitle);
   await page.getByRole("link", { name: tripForm.cancel, exact: true }).click();
   await arrive(page, "/explore", explore.title);
+
+  // The price source is down for a while. The button goes when pressed.
+  const down = (route: Route) => route.fulfill({ status: 503 });
+  await page.route("**/api/explore?*", down);
+  await choose(page, explore.month, 3);
+  const retry = page.getByRole("button", { name: explore.retry });
+  await retry.waitFor();
+  await page.unroute("**/api/explore?*", down);
+  await retry.click();
+  await expect(page.locator("main")).toBeFocused();
+  await fare.waitFor();
 });
 
 test.describe("the trips cannot be read", () => {

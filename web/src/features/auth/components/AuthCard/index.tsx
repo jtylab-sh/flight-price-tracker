@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { Icon } from "../../../../ui/Icon";
 import { flight } from "../../../../ui/icons";
+import { PageTitle } from "../../../../ui/PageTitle";
 import styles from "./index.module.css";
 
 interface Props {
@@ -31,14 +32,14 @@ export function AuthCard({
           <Icon path={flight} />
           {t("name")}
         </p>
-        <h1
+        <PageTitle
           id="auth-title"
           ref={heading}
           tabIndex={-1}
           className={styles.title}
         >
           {title}
-        </h1>
+        </PageTitle>
         {intro && <p className={styles.intro}>{intro}</p>}
         {children}
       </section>

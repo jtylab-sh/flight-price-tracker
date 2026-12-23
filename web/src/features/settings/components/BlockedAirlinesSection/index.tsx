@@ -44,10 +44,9 @@ function BlockedAirlines({
           }))}
           isDisabled={save.isPending}
           onRemove={(removed) => {
-            const rest = codes.filter((code) => code !== removed);
             // The chips move the focus to the next one; after the last, here.
-            if (rest.length === 0) search.current?.focus();
-            save.mutate({ airlines: rest });
+            if (codes.length === 1) search.current?.focus();
+            save.mutate({ airlines: { remove: [removed] } });
           }}
         />
       ) : (
@@ -58,7 +57,7 @@ function BlockedAirlines({
         inputRef={search}
         isPending={save.isPending}
         onAdd={(code) => {
-          save.mutate({ airlines: [...codes, code] });
+          save.mutate({ airlines: { add: [code] } });
         }}
       />
       {/* Held like the chips and the search while a save runs: a second
@@ -67,8 +66,8 @@ function BlockedAirlines({
       <SafetyLists
         lists={shownLists(lists, save.isPending ? save.variables : undefined)}
         isPending={save.isPending}
-        onChange={(safetyLists) => {
-          save.mutate({ safetyLists });
+        onChange={(id, on) => {
+          save.mutate({ safetyLists: on ? { add: [id] } : { remove: [id] } });
         }}
       />
       {save.error && <FormError>{t(saveFailure(save.error))}</FormError>}

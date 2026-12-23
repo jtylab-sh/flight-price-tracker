@@ -31,7 +31,8 @@ export async function escapeList(page: Page) {
 
 /**
  * Waits for a page by its address and its own heading: the page being left
- * has a heading too, and stays until the next one's code has arrived.
+ * has a heading too, and stays until the next one's code has arrived. The
+ * browser's tab and history name the page by the same heading.
  */
 export async function arrive(
   page: Page,
@@ -44,6 +45,7 @@ export async function arrive(
   await page
     .getByRole("heading", { level: 1, name: heading, exact: true })
     .waitFor();
+  await expect(page).toHaveTitle(`${heading} · ${en.app.name}`);
 }
 
 /** Goes to a page through the navigation, as a person does. */

@@ -1,4 +1,4 @@
-import type { InputEvent } from "react";
+import type { InputEvent, SubmitEvent } from "react";
 import { Form as AriaForm, type FormProps } from "react-aria-components";
 import styles from "./index.module.css";
 
@@ -12,8 +12,18 @@ const recheck = ({ target }: InputEvent) => {
     target.dispatchEvent(new Event("change"));
 };
 
-// The form passes it on, though its type does not list it.
-const listeners = { onInput: recheck };
+/**
+ * While a save runs its button is no submit button, and the browser still
+ * sends a form of one field on Enter: not a second time.
+ */
+const sendOnce = (event: SubmitEvent) => {
+  if (event.currentTarget.querySelector('[type="submit"]')) return;
+  event.preventDefault();
+  event.stopPropagation();
+};
+
+// The form passes them on, though its type does not list them.
+const listeners = { onInput: recheck, onSubmitCapture: sendOnce };
 
 /**
  * A column of fields. Errors show after the first submit and update as the

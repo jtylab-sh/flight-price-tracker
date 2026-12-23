@@ -31,7 +31,8 @@ export interface Attempt {
 
 /**
  * The words for an action on a trip that failed: the server's reason when it
- * gave one, with when to try again after a `429`, relative to `now`.
+ * gave one, with when to try again after a `429`, relative to `now`. Once
+ * that time has come there is nothing left to say.
  */
 export function useActionProblem(
   checkNowGapMinutes: number | undefined,
@@ -45,6 +46,7 @@ export function useActionProblem(
     const code = apiError?.problem?.code;
     if (!code || !isTripRefusal(code)) return t(`failed.${action}`);
     const retryAt = submittedAt + (apiError.retryAfter ?? 0) * 1000;
+    if (apiError.retryAfter !== null && retryAt <= now) return null;
     return t(`refusals.${code}`, {
       time: format.relativeTime(new Date(retryAt), now),
       gap: format.duration(checkNowGapMinutes ?? 60, "long"),

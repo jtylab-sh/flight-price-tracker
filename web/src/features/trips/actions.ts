@@ -1,7 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
 import { api, isNotFound, unwrap, type Schemas } from "../../api";
-import { focusPageState } from "../../app/shell/Shell";
 import { logger } from "../../lib/logger";
 import { path, tripChange } from "./mutations";
 import { forgetTrip, serverInfoQuery, stopReads, storeTrip } from "./queries";
@@ -27,14 +25,9 @@ export function useCheckNow(id: number) {
   });
 }
 
-/** Deletes a trip and goes back to the list; one already gone counts as deleted. */
+/** Deletes a trip; one already gone counts as deleted. */
 export function useDeleteTrip(id: number) {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const gone = () => {
-    void navigate("/trips", { replace: true, state: focusPageState });
-    forgetTrip(queryClient, id);
-  };
   return useMutation({
     mutationFn: async () => {
       try {
@@ -44,7 +37,9 @@ export function useDeleteTrip(id: number) {
       }
     },
     onMutate: () => stopReads(queryClient),
-    onSuccess: gone,
+    onSuccess: () => {
+      forgetTrip(queryClient, id);
+    },
     onError: (error) => {
       logger.warn("trip delete failed", { id, error });
     },

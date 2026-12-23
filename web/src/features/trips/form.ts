@@ -201,27 +201,27 @@ export function checkTripForm(
   return problems;
 }
 
-const FIELD_KEYS: Record<TripField, (keyof TripFormValues)[]> = {
-  name: ["name"],
-  tripType: ["tripType"],
-  origins: ["origins"],
-  destinations: ["destinations"],
-  returnOrigins: ["returnOrigins"],
-  returnDestinations: ["returnDestinations"],
+/** Where the values keep the fields they do not hold under the same name. */
+const FIELD_KEYS: Record<
+  Exclude<TripField, keyof TripFormValues>,
+  (keyof TripFormValues)[]
+> = {
   window: ["windowStart", "windowEnd"],
-  minDays: ["minDays"],
-  maxDays: ["maxDays"],
   interval: ["intervalMinutes"],
-  sources: ["sources"],
   stops: ["maxStops"],
   travel: ["maxTravelMinutes"],
   weekdays: ["departureWeekdays", "returnWeekdays"],
-  passengers: ["passengers"],
 };
 
+const isKey = (field: TripField): field is TripField & keyof TripFormValues =>
+  !(field in FIELD_KEYS);
+
 /** Airports, sources and weekdays are sets here: their order means nothing. */
-const comparable = (value: TripFormValues[keyof TripFormValues]) =>
+const comparable = (value: unknown) =>
   JSON.stringify(Array.isArray(value) ? value.toSorted() : value);
+
+export const sameValue = (a: unknown, b: unknown) =>
+  comparable(a) === comparable(b);
 
 /** Whether a field holds the same in both, for example since it was sent. */
 export function sameField(
@@ -229,9 +229,8 @@ export function sameField(
   a: TripFormValues,
   b: TripFormValues,
 ): boolean {
-  return FIELD_KEYS[field].every(
-    (key) => comparable(a[key]) === comparable(b[key]),
-  );
+  const keys = isKey(field) ? [field] : FIELD_KEYS[field];
+  return keys.every((key) => sameValue(a[key], b[key]));
 }
 
 /** The fields of the server's rules that this form shows. */

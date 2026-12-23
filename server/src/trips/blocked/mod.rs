@@ -30,6 +30,7 @@ use crate::{
     http::{JsonBody, etag},
     safety_lists::{self, SafetyListId},
     state::AppState,
+    trips::list_change::ListChange,
 };
 
 /// The table changes only with a release; the ETag catches that.
@@ -98,15 +99,15 @@ pub struct SafetyList {
 #[derive(Debug, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewBlockedAirlines {
-    /// The new block list: IATA codes of airlines in `GET /api/airlines`,
-    /// or already blocked, any case; kept upper case, each once. Empty for
-    /// none.
+    /// The block list: IATA codes of airlines in `GET /api/airlines`, or
+    /// already blocked, any case; kept upper case, each once. An empty list
+    /// for none.
     #[serde(default)]
-    airlines: Option<Vec<String>>,
-    /// The safety lists whose airlines are left out, each once; empty for
-    /// none.
+    airlines: Option<ListChange<String>>,
+    /// The safety lists whose airlines are left out, each once; an empty
+    /// list for none.
     #[serde(default)]
-    safety_lists: Option<Vec<SafetyListId>>,
+    safety_lists: Option<ListChange<SafetyListId>>,
 }
 
 impl BlockedAirlines {
@@ -215,7 +216,7 @@ pub async fn replace_blocked(
     // What is left out stays, also next to another change at the same moment.
     let mut transaction = begin_write(&state.db).await?;
     let stored = choice::load(&mut *transaction, user.id).await?;
-    let choice = Choice::chosen(body.airlines.as_deref(), body.safety_lists, &stored)?;
+    let choice = Choice::chosen(body.airlines, body.safety_lists, &stored)?;
     if choice != stored {
         let left_out = choice.left_out(&lists);
         let restart = left_out != stored.left_out(&lists);

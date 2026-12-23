@@ -1,8 +1,9 @@
 //! Explore's prices: every round trip leaving one airport in a month, to any
 //! destination, from Travelpayouts (the only source that answers that in one
-//! call). Asked from a request, not the checker: no pacing or retries, so it
-//! never waits for a check or delays one. Answers are checked, then go
-//! through the request cache for as long as Travelpayouts' answers stay
+//! call). Asked from a request, not the checker: no pacing, so it never
+//! waits for a check or delays one. Only a call lost on the way is sent
+//! again, once: the source is free, a paid one may bill a lost call. Answers
+//! are checked, then go through the request cache for as long as they stay
 //! fresh (an hour), so the same airport, month, currency and direct choice
 //! is asked once whoever asks: identical searches at the same time wait for
 //! the first one's call, and get its failure when it failed. At most
@@ -24,7 +25,8 @@ use tracing::warn;
 use url::Url;
 
 use super::{
-    Answer, FetchError, Quote, Source, answer::readable, cache, holds, pacing, travelpayouts, usage,
+    Answer, CheckFailure, FetchError, Quote, Source, answer::readable, cache, holds, pacing,
+    travelpayouts, usage,
 };
 use crate::{
     airports, dates,
@@ -40,6 +42,8 @@ const CALLS_AT_ONCE: usize = 2;
 /// from the most airports a search takes.
 const CALLS_PER_HOUR: u32 = 12 * 12;
 const HOUR: Duration = Duration::from_secs(3600);
+/// A call lost later than this is not sent again: the person waited enough.
+const RETRY_WITHIN: Duration = Duration::from_secs(5);
 
 pub struct Explorer {
     travelpayouts: travelpayouts::Travelpayouts,
@@ -105,7 +109,15 @@ impl Explorer {
             })?;
         // Counted with the checker's calls; the source has no cap to take.
         let _ = usage::reserve(db, SOURCE, None, dates::today()).await?;
-        let answer = match self.travelpayouts.get(&request).await.and_then(checked) {
+        let asked = Instant::now();
+        let mut answer = self.travelpayouts.get(&request).await;
+        // No connection, or an answer that ended early: a second try often works.
+        let lost = matches!(&answer, Err(error) if error.failure == CheckFailure::Unreachable);
+        if lost && asked.elapsed() < RETRY_WITHIN && self.spend(user_id, Instant::now()).is_ok() {
+            let _ = usage::reserve(db, SOURCE, None, dates::today()).await?;
+            answer = self.travelpayouts.get(&request).await;
+        }
+        let answer = match answer.and_then(checked) {
             Ok(answer) => answer,
             Err(error) => {
                 let provider = SOURCE.as_str();
@@ -207,18 +219,4 @@ pub fn checked_quote(mut quote: Quote) -> Option<Quote> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_accounts_calls_come_back_when_its_hour_is_over() {
-        let unused = Url::parse("http://unused.invalid").unwrap();
-        let explorer = Explorer::new("token", &unused).unwrap();
-        let (start, minute) = (Instant::now(), Duration::from_secs(60));
-        for _ in 0..CALLS_PER_HOUR {
-            explorer.spend(1, start).unwrap();
-        }
-        assert_eq!(explorer.spend(1, start + HOUR - minute), Err(minute));
-        assert_eq!(explorer.spend(1, start + HOUR), Ok(()));
-    }
-}
+mod tests;

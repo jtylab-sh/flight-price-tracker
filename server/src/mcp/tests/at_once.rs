@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::{ada, ada_at, call, refused};
-use crate::testing::{TempDb, madeira, new_key, send, send_with_key};
+use crate::testing::{TempDb, body_json, madeira, new_key, send, send_with_key};
 
 #[tokio::test]
 async fn changes_by_two_tools_a_script_and_the_person_are_all_kept() {
@@ -98,4 +98,44 @@ async fn a_key_whose_account_is_removed_meanwhile_is_refused() {
     assert!(said.contains("no valid API key"), "{said}");
     let script = send_with_key(&app, "POST", "/api/trips", &key, madeira()).await;
     assert_eq!(script.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn airports_added_and_removed_from_everywhere_are_all_kept() {
+    let file = TempDb::new("airports");
+    let (app, _, ada) = ada_at(&file.url()).await;
+    let key = new_key(&app, &ada, "change").await;
+    let trip = call(&app, &key, "create_trip", madeira()).await["trip"]["id"].take();
+    let path = format!("/api/trips/{trip}");
+    let by_tool = json!({ "origins": { "add": ["bgy"] } });
+    let by_tool = json!({ "tripId": trip, "changes": by_tool });
+    let by_script = json!({ "origins": { "remove": ["LIN"] } });
+    let by_person =
+        json!({ "origins": { "add": ["TRN", "MXP"] }, "destinations": { "add": ["PXO"] } });
+    let (_, script, person) = tokio::join!(
+        call(&app, &key, "change_trip", by_tool),
+        send_with_key(&app, "PATCH", &path, &key, by_script),
+        send(&app, "PATCH", &path, &ada, by_person),
+    );
+    assert_eq!(script.status(), StatusCode::OK);
+    assert_eq!(person.status(), StatusCode::OK);
+    let read = call(&app, &key, "get_trip", json!({ "tripId": trip })).await;
+    let mut origins: Vec<_> = read["trip"]["origins"].as_array().unwrap().clone();
+    origins.sort_by_key(Value::to_string);
+    assert_eq!(origins, ["BGY", "MXP", "TRN"]);
+    assert_eq!(read["trip"]["destinations"], json!(["FNC", "PXO"]));
+
+    // The last ones cannot go, and a typo changes nothing.
+    let none = json!({ "destinations": { "remove": ["FNC", "PXO"] } });
+    let none = send_with_key(&app, "PATCH", &path, &key, none).await;
+    let errors = json!([{ "field": "destinations", "code": "required" }]);
+    assert_eq!(body_json(none).await["errors"], errors);
+    let typo = json!({ "tripId": trip, "changes": { "origins": { "added": ["VCE"] } } });
+    let typo = refused(&app, &key, "change_trip", typo).await;
+    let said = "changes.origins.added: unknown field `added`, expected `add` or `remove`";
+    assert!(typo.contains(said), "{typo}");
+    let number = json!({ "tripId": trip, "changes": { "origins": ["MXP", 5] } });
+    let number = refused(&app, &key, "change_trip", number).await;
+    let said = "changes.origins[1]: invalid type: integer `5`, expected a string";
+    assert!(number.contains(said), "{number}");
 }

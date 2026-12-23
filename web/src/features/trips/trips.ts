@@ -99,13 +99,13 @@ export function toFormValues(trip: Trip): TripFormValues {
 }
 
 /**
- * The request body for checked form values: a new trip, or all of an edited
- * one. A filter is cleared with null, or an empty list of days; so is what
+ * The request body for checked form values: a new trip, or an edited one for
+ * `tripChanges` to compare. A filter is cleared with null, or an empty list of days; so is what
  * the trip's type does not take (a one-way's stay and return days, the
  * return airports of any trip but an open jaw). An open jaw back to its
  * origins sends no landing airports, so it follows them.
  */
-export function toNewTrip(form: TripFormValues): Schemas["NewTrip"] {
+export function toNewTrip(form: TripFormValues) {
   const values = forType(form);
   return {
     name: values.name.trim() || null,
@@ -126,5 +126,5 @@ export function toNewTrip(form: TripFormValues): Schemas["NewTrip"] {
     returnWeekdays: values.returnWeekdays,
     passengers: values.passengers ?? 1,
     ...values.notify,
-  };
+  } satisfies Schemas["NewTrip"];
 }

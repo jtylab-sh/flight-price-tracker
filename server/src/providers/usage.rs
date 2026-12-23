@@ -98,8 +98,8 @@ pub async fn available(
     Ok(result)
 }
 
-/// Gives a call back: the source's answer says it was not billed.
-pub async fn refund(db: &SqlitePool, source: Source, day: Date) -> Result<(), sqlx::Error> {
+/// Gives back a call that was taken and not made.
+async fn refund(db: &SqlitePool, source: Source, day: Date) -> Result<(), sqlx::Error> {
     sqlx::query!(
         "UPDATE source_usage SET calls = calls - 1
         WHERE source = ?1 AND day = ?2 AND calls > 0",

@@ -11,7 +11,17 @@ import { STALE_MS } from "./queries";
 
 export type Airline = Schemas["Airline"];
 export type SafetyList = Schemas["SafetyList"];
-type Changes = Schemas["NewBlockedAirlines"];
+
+interface ListChange<T> {
+  add?: T[];
+  remove?: T[];
+}
+
+/** Only what was pressed: the rest may have changed elsewhere meanwhile. */
+interface Changes {
+  airlines?: ListChange<string>;
+  safetyLists?: ListChange<SafetyList["id"]>;
+}
 
 /**
  * The account's blocked airlines. Not in `queries.ts`: without this file
@@ -36,10 +46,9 @@ export const airlinesQuery = queryOptions({
 });
 
 /**
- * Replaces the blocked airlines, the safety lists turned on, or both; what
- * is left out stays. Saves run one after another, so quick changes end in
- * the last one. The server may then start every trip's search over, so the
- * trips are read again too.
+ * Changes the blocked airlines, the safety lists turned on, or both. Saves
+ * run one after another, so quick changes end in the last one. The server
+ * may then start every trip's search over, so the trips are read again too.
  */
 export function useSaveBlockedAirlines() {
   const queryClient = useQueryClient();
@@ -47,8 +56,11 @@ export function useSaveBlockedAirlines() {
     scope: { id: "blocked-airlines" },
     mutationFn: (changes: Changes) =>
       unwrap(api.PUT("/api/me/blocked-airlines", { body: changes })),
-    onSuccess: (blocked) => {
-      queryClient.setQueryData(blockedAirlinesQuery.queryKey, blocked);
+    onSuccess: async (blocked) => {
+      const { queryKey } = blockedAirlinesQuery;
+      // A read that started before the save would bring the old lists back.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, blocked);
       void queryClient.invalidateQueries({ queryKey: tripKeys.all });
     },
   });
@@ -58,11 +70,13 @@ export function useSaveBlockedAirlines() {
 export const shownLists = (
   lists: readonly SafetyList[],
   saving: Changes | undefined,
-): SafetyList[] =>
-  lists.map((list) => ({
+): SafetyList[] => {
+  const { add = [], remove = [] } = saving?.safetyLists ?? {};
+  return lists.map((list) => ({
     ...list,
-    on: saving?.safetyLists?.includes(list.id) ?? list.on,
+    on: add.includes(list.id) || (list.on && !remove.includes(list.id)),
   }));
+};
 
 /** The texts a list's hint is made of, in order. */
 export type ListHint =

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate, useNavigation } from "react-router";
 import type { Schemas } from "../../api";
 import { utcDay } from "../../lib/dates";
 import { useNow } from "../../lib/now";
@@ -43,19 +43,25 @@ export function useExploreSearch(server: Schemas["ServerInfo"] | undefined) {
       : null;
   const search = searched && { ...searched, ...values };
   const write = async (next: ExploreSearch) => {
-    await navigate({ search: `?${writeSearch(next).toString()}` });
+    await navigate(
+      { search: `?${writeSearch(next).toString()}` },
+      { preventScrollReset: true },
+    );
   };
   /** Searches the changes still waiting, if any. */
   const flush = async () => {
     if (search && Object.keys(values).length > 0) await write(search);
   };
   const settle = useEffectEvent(() => void flush());
+  // On the way to another page nothing is searched: it would lead back here.
+  const isStaying = useNavigation().state === "idle";
   useEffect(() => {
+    if (!isStaying) return;
     const timer = setTimeout(settle, SETTLE_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [draft]);
+  }, [draft, isStaying]);
   if (!read || !searched || !search) return null;
   return {
     /** What the form shows: the address's search with the waiting changes. */

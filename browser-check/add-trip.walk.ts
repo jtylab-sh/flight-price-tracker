@@ -69,7 +69,13 @@ async function useLocation(page: Page) {
 /** The days typed, then others picked on the calendar. */
 async function pickDays(page: Page) {
   const window = page.getByRole("group", { name: form.window, exact: true });
-  await window.getByRole("spinbutton").first().click();
+  const parts = window.getByRole("spinbutton");
+  await parts.first().click();
+  // A day that does not exist is corrected, and its year stays as typed.
+  const year = day(365).slice(-4);
+  await typeSlowly(page, `0230${year}`);
+  await expect(parts.nth(2)).toHaveText(year);
+  await parts.first().click();
   await typeSlowly(page, day(21) + day(63));
   await window.getByRole("button", { name: form.openCalendar }).click();
   const calendar = page.getByRole("dialog");
@@ -194,5 +200,29 @@ test.describe("the notification defaults cannot be read", () => {
     await again;
     await typeSlowly(page, "umn");
     await expect(name).toHaveValue("Autumn");
+  });
+});
+
+test.describe("the airport list does not load", () => {
+  test.use({ expected: [/\/assets\/airports|dynamically imported module/] });
+
+  test("the field keeps the focus while it is tried again", async ({
+    page,
+  }) => {
+    // The list itself, not the small files of code with the same name.
+    await page.route(/\/assets\/airports-.*\.js$/, async (route) => {
+      const response = await route.fetch();
+      const { length } = await response.body();
+      await (length > 100_000 ? route.abort() : route.fulfill({ response }));
+    });
+    await page.goto("/trips/new");
+    await arrive(page, "/trips/new", form.addTitle);
+    const retry = page.getByRole("button", { name: en.airports.retry });
+    await retry.first().click();
+    await expect(
+      page.getByRole("combobox", { name: form.origins, exact: true }),
+    ).toBeFocused();
+    // The page keeps asking: an answer may still be on its way.
+    await page.unrouteAll({ behavior: "wait" });
   });
 });

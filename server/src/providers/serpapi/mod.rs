@@ -1,9 +1,8 @@
 //! Google Flights through SerpApi, with the server owner's key: live prices
 //! of every airline, and a quota (the free plan has 250 searches a month).
 //! The caps in `Limits` keep it inside its monthly searches, and `plan`
-//! decides which searches a check spends. Cached and failed searches are
-//! free on their side; we count what we send unless the answer says it
-//! failed.
+//! decides which searches a check spends. Their documentation says cached
+//! and failed searches are free; that is not confirmed, so all we send count.
 
 mod answer;
 mod plan;

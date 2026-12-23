@@ -150,7 +150,11 @@ async fn a_key_sees_the_tools_of_its_kind() {
             let reading = reads.contains(&tool["name"].as_str().unwrap());
             assert_eq!(tool["annotations"]["readOnlyHint"], reading, "{tool}");
             assert_eq!(tool["inputSchema"]["type"], "object");
-            assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+            // Every object in it says that it refuses unknown fields.
+            let schema = tool["inputSchema"].to_string();
+            let count = |part| schema.matches(part).count();
+            let (objects, closed) = (r#""type":"object""#, r#""additionalProperties":false"#);
+            assert_eq!(count(objects), count(closed), "{schema}");
             // On its own: nothing points into the OpenAPI document.
             assert!(!tool.to_string().contains("$ref"), "{tool}");
         }

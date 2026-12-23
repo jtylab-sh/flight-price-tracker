@@ -5,6 +5,7 @@ import { isNotFound } from "../../../../api";
 import { BestPrice } from "../../components/BestPrice";
 import { CheckFailure } from "../../components/CheckFailure";
 import { LoadError } from "../../../../ui/LoadError";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { OptionRow } from "../../components/OptionRow";
 import { PriceChart } from "../../components/PriceChart";
 import { TripChecks } from "../../components/TripChecks";
@@ -22,7 +23,7 @@ import styles from "./index.module.css";
 
 export function TripPage() {
   const id = tripId(useParams().id);
-  return id === null ? <TripNotFound /> : <TripLoader id={id} />;
+  return id === null ? <TripNotFound /> : <TripLoader key={id} id={id} />;
 }
 
 function TripLoader({ id }: { id: number }) {
@@ -35,7 +36,7 @@ function TripLoader({ id }: { id: number }) {
   if (trip.isError)
     return (
       <section className={styles.page} aria-labelledby="trip-error-title">
-        <h1 id="trip-error-title">{t("loadFailed")}</h1>
+        <PageTitle id="trip-error-title">{t("loadFailed")}</PageTitle>
         <LoadError
           message={t("loadFailedHint")}
           retryLabel={t("retry")}
