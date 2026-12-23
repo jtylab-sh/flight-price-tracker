@@ -281,15 +281,15 @@ repeated. What is sent, and what not:
 [Security](../SECURITY.md#describe-your-trip).
 
 **What it costs.** A text takes about 2,000 tokens in and 700 out, and at
-most 4,000 out. At Anthropic's
+worst about 4,000 of each. At Anthropic's
 [prices](https://platform.claude.com/docs/en/about-claude/pricing) of
 December 2026, estimated and not measured:
 
-| `DESCRIBE_MODEL` | One text, about | 300 texts, about | 300 texts, at most |
+| `DESCRIBE_MODEL` | One text, about | 300 texts, about | 300 texts, at worst about |
 |---|---|---|---|
-| `claude-haiku-5-5` | $0.0006 | $0.17 | $0.70 |
-| `claude-sonnet-5-6` | $0.011 | $3.30 | $13 |
-| `claude-opus-5-6` | $0.022 | $6.60 | $26 |
+| `claude-haiku-5-5` | $0.0006 | $0.17 | $0.72 |
+| `claude-sonnet-5-6` | $0.011 | $3.30 | $14 |
+| `claude-opus-5-6` | $0.022 | $6.60 | $29 |
 
 Another model works when it takes structured outputs and an effort level, as
 all current ones do.
@@ -307,7 +307,7 @@ When a text could not be read, the person is only told that; the log says why:
 |---|---|
 | `the provider answered 401 ...: check DESCRIBE_API_KEY` (or 403) | Anthropic refuses the key. |
 | `the provider answered 404 ...: check DESCRIBE_MODEL` | There is no such model, or the key may not use it. |
-| `the provider answered` 400 or 402 | Often no credit left, or a limit you set in the console. |
+| `the provider answered` 400 or 402 | No credit left, a limit you set in the console, a model without an effort level, or a key scoped to the whole organization: the server names no workspace, so create the key for one workspace. |
 | `the provider answered` 429, 500 or 529, `did not answer in time`, `cannot be reached` | An outage or too many calls: it passes. |
 | `the model stopped before the end of its answer`, `the answer is not in the form asked for` | The model's answer to this one text was not usable. |
 

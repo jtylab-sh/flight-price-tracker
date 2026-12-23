@@ -10,13 +10,14 @@ const LIMIT: usize = 12;
 /// East London), then the airports with a word that starts with each one
 /// typed. Bigger airports first within each.
 pub fn search(query: &str) -> serde_json::Result<Vec<Airport>> {
+    let starts = |word: &str, typed: &str| word.starts_with(typed);
     let typed = words(query);
     if typed.is_empty() {
         return Ok(Vec::new());
     }
     let mut hits: Vec<(u8, Airport)> = read()?
         .into_iter()
-        .filter_map(|airport| Some((rank(&airport, &typed)?, airport)))
+        .filter_map(|airport| Some((rank(&airport, &typed, starts)?, airport)))
         .collect();
     hits.sort_by(|(a_rank, a), (b_rank, b)| {
         (a_rank, a.size, &a.code).cmp(&(b_rank, b.size, &b.code))
@@ -25,12 +26,13 @@ pub fn search(query: &str) -> serde_json::Result<Vec<Airport>> {
     Ok(hits.into_iter().map(|(_, airport)| airport).collect())
 }
 
-/// The airports of a place somebody named: only those in `country` (two
-/// letters) when it is given, then only the best rank, then only the biggest
+/// The airports of a place somebody named, in whole words, or Bali would also
+/// be Balikpapan: only those in `country` (two letters) when it is given, then only the best rank, then only the biggest
 /// size, so London leaves out East London and its small airports. None when
 /// the name does not say one place: it fits no airport, airports in more
 /// than one country, or more than `LIMIT`.
 pub fn of_place<'a>(airports: &'a [Airport], name: &str, country: Option<&str>) -> Vec<&'a str> {
+    let is = |word: &str, named: &str| word == named;
     let typed = words(name);
     if typed.is_empty() {
         return Vec::new();
@@ -41,7 +43,7 @@ pub fn of_place<'a>(airports: &'a [Airport], name: &str, country: Option<&str>) 
         if country.is_some_and(|code| !airport.country.eq_ignore_ascii_case(code)) {
             continue;
         }
-        let Some(rank) = rank(airport, &typed) else {
+        let Some(rank) = rank(airport, &typed, is) else {
             continue;
         };
         let fit = (rank, airport.size);
@@ -60,8 +62,9 @@ pub fn of_place<'a>(airports: &'a [Airport], name: &str, country: Option<&str>) 
     found.iter().map(|airport| airport.code.as_str()).collect()
 }
 
-/// Lower is better; `None` is no match.
-fn rank(airport: &Airport, typed: &[String]) -> Option<u8> {
+/// Lower is better; `None` is no match. `fits` compares a word of the airport
+/// with one that was typed.
+fn rank(airport: &Airport, typed: &[String], fits: fn(&str, &str) -> bool) -> Option<u8> {
     let query = typed.join(" ");
     let codes = [&airport.code, &airport.city_code].map(|code| code.to_lowercase());
     let cities = [words(&airport.city), words(&airport.city_it)];
@@ -78,8 +81,8 @@ fn rank(airport: &Airport, typed: &[String]) -> Option<u8> {
         words(&airport.keywords),
     ]
     .concat();
-    let starts_one = |word: &String| known.iter().any(|other| other.starts_with(word));
-    typed.iter().all(starts_one).then_some(2)
+    let fits_one = |word: &String| known.iter().any(|other| fits(other, word));
+    typed.iter().all(fits_one).then_some(2)
 }
 
 /// Lower case without accents: "São Paulo" and "sao paulo" are the same.
@@ -116,6 +119,7 @@ mod tests {
         assert_eq!(codes("Paris CDG"), ["CDG"]);
         assert!(codes("Milan, Italy").is_empty(), "no countries");
         assert!(codes(" - ").is_empty());
+        assert!(codes("bali").contains(&"BPN".to_owned()), "still typing");
     }
 
     #[test]
@@ -135,8 +139,17 @@ mod tests {
             ("Goa", Some("IN"), "GOI"),
             ("Milan", Some("FR"), ""),
             ("Atlantis", None, ""),
+            // Not Balikpapan, on Borneo.
+            ("Bali", None, "DPS"),
+            ("Bali", Some("ID"), "DPS"),
+            ("Balikp", None, ""),
+            ("rio de janeiro", None, "GIG SDU"),
+            ("Rio de Jan", None, ""),
+            ("Mallorca", None, "PMI"),
+            ("SÃO PAULO", None, "CGH GRU VCP"),
+            ("sao paulo", None, "CGH GRU VCP"),
             (" - ", Some("IT"), ""),
-            ("a", Some("US"), ""),
+            ("International", Some("US"), ""),
         ] {
             let mut found = of_place(&airports, name, country);
             found.sort_unstable();

@@ -307,10 +307,9 @@ changed format, like any unreadable answer.
 for them to check and save. Off without `DESCRIBE_API_KEY`.
 
 - **The call** (`describe/model.rs`): one request to Anthropic's Messages API
-  over the sources' HTTP client, 20 seconds in all, never repeated: a second
-  try could be a second bill. Any failure is one `503`; the log says which it
-  was, without the text, the answer or the provider's message, which can
-  quote them.
+  over the sources' HTTP client, never repeated. Any failure is one `503`;
+  the log says which, without the provider's message, which can quote the
+  text.
 - **The question** (`describe/prompt.rs`): fixed instructions with today's
   date, and a JSON schema the answer must have. The text goes alone in the
   user message.
@@ -318,14 +317,13 @@ for them to check and save. Off without `DESCRIBE_API_KEY`.
   into strict types: an unknown field, a date that does not exist or a
   negative number makes it unusable. The model names places, and
   `airports::of_place` finds their airports in our own table: in the country
-  when one is given, the best match, the biggest ones (Milan is Bergamo,
-  Linate and Malpensa). A name that fits several countries is answered in
+  when one is given, whole words only, the best match, the biggest ones (Milan
+  is Bergamo, Linate and Malpensa). A name that fits several countries is answered in
   `notFound`. The trip's rules are not looked at: the form shows what breaks
   one, and `POST /api/trips` checks a draft as any trip.
-- **The limits**: per person with the limiter Explore uses (`limiter.rs`, in
-  memory), then per month in `source_usage` under the name `describe`
-  (`usage.rs`), checked and counted in one statement before the call. It is no
-  source, so `usage::used` leaves it out.
+- **The [limits](configuration.md#describe-your-trip)**: per person with the
+  limiter Explore uses (`limiter.rs`), then per month in `source_usage` as
+  `describe`, which is no source, so `usage::used` leaves it out.
 
 ### Trip types
 

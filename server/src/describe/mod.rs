@@ -26,10 +26,7 @@ use tracing::{info, warn};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use self::{
-    answer::{Answer, TripDraft},
-    model::{Failure, Model, Reply, Usage},
-};
+use self::{answer::TripDraft, model::Model};
 pub use config::DescribeConfig;
 
 use crate::{
@@ -91,7 +88,7 @@ impl Describer {
             let left = OffsetDateTime::new_utc(next, Time::MIDNIGHT) - now;
             return Err(used_up(left.unsigned_abs()));
         };
-        let answer = self.model.ask(today, text).await.and_then(parse);
+        let answer = self.model.ask(today, text).await;
         let duration_ms = started.elapsed().as_millis();
         match answer {
             Ok((answer, usage)) => {
@@ -113,12 +110,6 @@ impl Describer {
             }
         }
     }
-}
-
-/// What is wrong with an answer is not said: serde would quote it.
-fn parse(reply: Reply) -> Result<(Answer, Usage), Failure> {
-    let answer = serde_json::from_str(&reply.text).map_err(|_| Failure::Unreadable)?;
-    Ok((answer, reply.usage))
 }
 
 /// What a person typed about a trip.

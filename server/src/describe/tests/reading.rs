@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::testing::body_json;
+use crate::{describe::prompt, testing::body_json};
 
 /// The draft when the model reads `trip`.
 async fn draft(trip: &Value) -> Value {
@@ -37,6 +37,44 @@ async fn the_example_sentence_becomes_a_draft_with_our_airports() {
         "maxStops": null, "maxTravelMinutes": 480, "passengers": 2, "notFound": [],
     });
     assert_eq!(draft, expected);
+}
+
+/// `nothing` and `place` are what `Answer` reads. With another name in the
+/// schema, or a limit on a number, every text would be billed or refused.
+#[test]
+fn the_schema_asks_for_what_the_server_reads() {
+    let schema = prompt::schema();
+    let answers = [
+        (&schema, nothing()),
+        (&schema["$defs"]["place"], place("Milan", None)),
+    ];
+    for (asked, read) in answers {
+        let names: Vec<&String> = read.as_object().unwrap().keys().collect();
+        let properties: Vec<&String> = asked["properties"].as_object().unwrap().keys().collect();
+        assert_eq!(properties, names);
+        let mut required = asked["required"].as_array().unwrap().clone();
+        required.sort_by_key(ToString::to_string);
+        assert_eq!(json!(required), json!(names));
+        assert_eq!(asked["additionalProperties"], false);
+    }
+    let schema = schema.to_string();
+    for refused in ["minimum", "maximum", "minLength", "maxLength", "maxItems"] {
+        assert!(!schema.contains(&format!("\"{refused}\"")), "{refused}");
+    }
+}
+
+#[tokio::test]
+async fn the_last_thing_the_model_wrote_is_its_answer() {
+    let mut answer = wrote(&nothing().to_string());
+    let first = json!({ "type": "text", "text": madeira().to_string() });
+    answer["content"].as_array_mut().unwrap().insert(0, first);
+    let provider = provider(ResponseTemplate::new(200).set_body_json(answer)).await;
+    let (app, _, cookie) = ada(&provider, &[]).await;
+    let draft = body_json(describe(&app, &cookie, MADEIRA).await).await;
+    assert_eq!(
+        (&draft["tripType"], &draft["origins"]),
+        (&json!(null), &json!([]))
+    );
 }
 
 #[tokio::test]

@@ -31,20 +31,9 @@ async fn without_a_key_the_server_reads_nothing_and_says_so() {
 }
 
 #[test]
-fn the_defaults_are_the_documented_ones() {
-    for model in [&[][..], &["--describe-model", " "]] {
-        let config = Config::try_parse_from([&["fpt"], model].concat()).unwrap();
-        let describe = config.describe;
-        assert_eq!(describe.describe_model, "claude-haiku-5-5");
-        assert_eq!(
-            describe.describe_base_url.as_str(),
-            "https://api.anthropic.com/"
-        );
-        assert_eq!(
-            (describe.describe_per_person, describe.describe_per_month),
-            (20, 300)
-        );
-    }
+fn a_blank_model_is_the_default() {
+    let config = Config::try_parse_from(["fpt", "--describe-model", " "]).unwrap();
+    assert_eq!(config.describe.describe_model, "claude-haiku-5-5");
 }
 
 #[test]

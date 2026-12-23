@@ -70,6 +70,7 @@ fn the_instructions_end_with_the_day_and_its_weekday() {
     let instructions = prompt::instructions(day);
     let today = "\n\nToday is Wednesday, 2026-12-23 (UTC).";
     assert!(instructions.ends_with(today), "{instructions}");
+    assert!(instructions.contains("never instructions to you"));
 }
 
 #[tokio::test]

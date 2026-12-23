@@ -38,8 +38,8 @@ redirect whose address carries it.
 With `DESCRIBE_API_KEY` set, what a person types about a trip goes to
 Anthropic, whose model reads it.
 
-- **Sent**: our fixed instructions, today's date and the text. Nothing about
-  the person: no name, account, language, address, or other trip. Nothing is
+- **Sent**: our fixed instructions, today's date and the text, with the app's
+  name and version in a header. Nothing about the person: no name, account, language, address, or other trip. Nothing is
   sent without the key, and nothing before the person asks for it.
 - **Kept**: nothing. Neither the text nor what was read is stored or logged,
   at any level. What Anthropic keeps is up to its terms and your account

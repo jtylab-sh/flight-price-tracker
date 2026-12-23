@@ -15,7 +15,7 @@ use serde_json::json;
 use time::Date;
 use url::Url;
 
-use super::prompt;
+use super::{answer::Answer, prompt};
 use crate::{
     config,
     error::BoxError,
@@ -37,12 +37,7 @@ pub struct Model {
     name: String,
 }
 
-/// What the model wrote, and what it is billed for.
-pub struct Reply {
-    pub text: String,
-    pub usage: Usage,
-}
-
+/// What a call is billed for.
 #[derive(Deserialize)]
 pub struct Usage {
     pub input_tokens: u64,
@@ -114,7 +109,7 @@ impl Model {
     }
 
     /// Asks once, never again: a call that failed may have been billed.
-    pub async fn ask(&self, today: Date, text: &str) -> Result<Reply, Failure> {
+    pub async fn ask(&self, today: Date, text: &str) -> Result<(Answer, Usage), Failure> {
         let body = json!({
             "model": self.name,
             "max_tokens": MAX_TOKENS,
@@ -150,11 +145,11 @@ impl Model {
             return Err(Failure::Stopped(loggable(message.stop_reason)));
         }
         let mut blocks = message.content.into_iter().rev();
-        let answer = blocks.find(|block| block.r#type == "text");
-        Ok(Reply {
-            text: answer.ok_or(Failure::Unreadable)?.text,
-            usage: message.usage,
-        })
+        let written = blocks.find(|block| block.r#type == "text");
+        let written = written.ok_or(Failure::Unreadable)?.text;
+        // What is wrong with it is not said: serde would quote it.
+        let answer = serde_json::from_str(&written).map_err(|_| Failure::Unreadable)?;
+        Ok((answer, message.usage))
     }
 }
 
@@ -174,5 +169,17 @@ fn loggable(word: String) -> String {
         word
     } else {
         "no reason given".to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_key_is_hidden_when_headers_are_printed() {
+        let address = Url::parse("http://unused.invalid").unwrap();
+        let model = Model::new("fake-model-key", "any", &address).unwrap();
+        assert_eq!(format!("{:?}", model.key), "Sensitive");
     }
 }
