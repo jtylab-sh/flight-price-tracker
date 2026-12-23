@@ -16,7 +16,7 @@ export function InvitePage() {
     if (hash) void revalidate();
   }, [hash, revalidate]);
   if (!token) return <InviteMessage reason="noToken" />;
-  if (signedInAs) return <InviteSignedIn username={signedInAs} />;
+  if (signedInAs) return <InviteSignedIn username={signedInAs} token={token} />;
   // By token, so a new link starts over instead of showing the old refusal.
   return <InviteForm key={token} token={token} />;
 }

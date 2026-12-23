@@ -1,4 +1,9 @@
-import { focusManager, QueryObserver } from "@tanstack/react-query";
+import {
+  focusManager,
+  MutationObserver,
+  onlineManager,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api";
 import { queryClient, retryRead } from "./queryClient";
@@ -9,6 +14,10 @@ describe("retryRead", () => {
     expect(retryRead(0, new ApiError(404, undefined))).toBe(false);
   });
 
+  it("does not wait again for a server that did not answer", () => {
+    expect(retryRead(0, new DOMException("", "TimeoutError"))).toBe(false);
+  });
+
   it("retries failures three times", () => {
     expect(retryRead(0, new ApiError(503, undefined))).toBe(true);
     expect(retryRead(2, new TypeError("offline"))).toBe(true);
@@ -17,6 +26,16 @@ describe("retryRead", () => {
 });
 
 describe("queryClient", () => {
+  it("lets a call fail at once offline, and never sends it later", async () => {
+    onlineManager.setOnline(false);
+    const send = vi.fn(() => Promise.reject(new TypeError("offline")));
+    const save = new MutationObserver(queryClient, { mutationFn: send });
+    await expect(save.mutate()).rejects.toThrow("offline");
+    onlineManager.setOnline(true);
+    await queryClient.resumePausedMutations();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
   it("reads for a page only while someone is signed in", async () => {
     const queryFn = vi.fn(() => Promise.resolve("read"));
     const comeBack = async () => {

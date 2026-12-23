@@ -1,12 +1,32 @@
 // Second accounts for the walks: made by invite through the API, each walk's
 // own, and removed when it ends.
 import type { APIRequestContext, Page } from "@playwright/test";
-import { expect, test as base } from "./watch.ts";
+import { MADEIRA } from "../scripts/demo.ts";
+import { en, expect, test as base } from "./watch.ts";
 
 /** The password of every account the walks make, in a throwaway database. */
 export const PASSWORD = "walker-guest"; // betterleaks:allow
 
 export const SIGNED_OUT = { cookies: [], origins: [] };
+
+/** Add trip, filled in as Explore does. */
+export async function fillTrip(page: Page, name: string) {
+  await page.goto("/trips/new");
+  const trip = {
+    origins: MADEIRA.origins,
+    destinations: MADEIRA.destinations,
+    windowStart: MADEIRA.earliestDeparture,
+    windowEnd: MADEIRA.latestReturn,
+    minDays: MADEIRA.minStayDays,
+    maxDays: MADEIRA.maxStayDays,
+  };
+  await page.evaluate(
+    (usr) => history.replaceState({ usr, key: "x", idx: 0 }, ""),
+    { cancelTo: "/trips", trip },
+  );
+  await page.reload();
+  await page.getByLabel(en.tripForm.name, { exact: true }).fill(name);
+}
 
 interface Invite {
   id: number;

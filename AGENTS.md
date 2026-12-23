@@ -163,7 +163,9 @@ At 1.0 this rule ends and upgrades get a real migration path.
 ## Caching rules
 
 - Hashed assets: one year, immutable. `index.html`: always revalidated.
-- API reads send ETags and answer 304. API responses are `private`.
+- API reads send ETags and answer 304. API responses are `private`, and the
+  web app lets the browser keep none of them (`no-store`), so nobody sees the
+  last person's; only the airline list, the same for everyone, is kept a day.
 - In the browser, prices stay fresh until the trip's next check; mutations
   invalidate only what they changed.
 - Stored prices are the cache for price sources. Trips that share a route

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { endsSession } from "./expiry";
+import { endsSession } from "./watch";
 
 describe("endsSession", () => {
   it("is a 401 anywhere but sign-in, setup and invites", () => {

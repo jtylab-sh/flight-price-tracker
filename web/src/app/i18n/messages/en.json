@@ -422,6 +422,8 @@
     "body": "Reload the page to try again.",
     "reload": "Reload",
     "loadError": "This could not be loaded.",
+    "refreshFailed": "This could not be refreshed: it may be out of date.",
+    "offline": "You are offline.",
     "notFoundTitle": "Page not found",
     "notFoundBody": "There is nothing at this address.",
     "backToTrips": "Go to Trips"
@@ -461,6 +463,9 @@
     "account": "Account",
     "signedInAs": "Signed in as {username}",
     "signOut": "Sign out",
+    "signOutFailed": "You may still be signed in. Try again.",
+    "signedOutElsewhere": "Signed out in another tab.",
+    "sessionEnded": "Your session ended. Sign in again to go on where you were.",
     "problems": {
       "required": "Fill in this field.",
       "usernameTooLong": "Use at most {max} characters.",

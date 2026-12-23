@@ -4,18 +4,6 @@ import { dropFromList, stopReads, storeTrip, tripKeys } from "./queries";
 
 export const path = (id: number) => ({ params: { path: { id } } });
 
-/** Adds a trip. */
-export function useCreateTrip() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Schemas["NewTrip"]) =>
-      unwrap(api.POST("/api/trips", { body })),
-    onSuccess: (detail) => {
-      storeTrip(queryClient, detail);
-    },
-  });
-}
-
 /**
  * Options for a mutation of trip `id` that answers with the trip: reads in
  * flight are stopped first, the answer is stored. After a failure it is read

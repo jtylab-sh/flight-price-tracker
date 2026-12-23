@@ -9,10 +9,10 @@ import { PageTitle } from "../../../../ui/PageTitle";
 import { TripForm } from "../../components/TripForm";
 import { notificationsQuery } from "../../../settings/queries";
 import { newTripForm, tripStart } from "../../form";
-import { useCreateTrip } from "../../mutations";
 import { NOTIFY_KINDS } from "../../notify";
 import { serverInfoQuery } from "../../queries";
 import { toNewTrip } from "../../trips";
+import { useCreateTrip } from "../../useCreateTrip";
 import { useSubmitProblems } from "../../useSubmitProblems";
 import styles from "./index.module.css";
 
