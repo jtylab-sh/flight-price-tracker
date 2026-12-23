@@ -1,7 +1,7 @@
 //! Alerts: a message through Apprise when a check finds a new lowest price
 //! for a trip. The checker records the alert in the transaction that saves
-//! the check, then delivers it from the database with retries, so neither a
-//! restart nor a failing Apprise loses one.
+//! the check, and a task of its own (`sender`) delivers it from the database
+//! with retries, so neither a restart nor a failing Apprise loses one.
 
 mod apprise;
 mod deliver;
@@ -12,6 +12,7 @@ mod handlers;
 mod it;
 mod message;
 mod round;
+mod sender;
 mod store;
 mod urls;
 
@@ -25,11 +26,14 @@ use std::{
 };
 
 use axum::extract::DefaultBodyLimit;
+use tokio::sync::Notify;
 use url::Url;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
+#[cfg(test)]
 pub use deliver::deliver;
-pub use digest::{DigestConfig, Schedule, run as send_digests};
+pub use digest::{DigestConfig, Schedule};
+pub use sender::spawn;
 pub use store::{drop_pending, record};
 
 use crate::{config, error::BoxError, state::AppState};
@@ -68,6 +72,7 @@ pub struct Notifier {
     public_url: Option<Url>,
     /// When each account last sent a message now.
     tests: Mutex<HashMap<i64, Instant>>,
+    wake: Notify,
 }
 
 impl Notifier {
@@ -76,7 +81,13 @@ impl Notifier {
             apprise: apprise::Apprise::new(apprise_url)?,
             public_url: public_url.map(config::base_url),
             tests: Mutex::default(),
+            wake: Notify::new(),
         })
+    }
+
+    /// Makes the sender look for messages that are due now.
+    pub fn wake(&self) {
+        self.wake.notify_one();
     }
 
     /// The trip's page in the web app; none without `PUBLIC_URL`.

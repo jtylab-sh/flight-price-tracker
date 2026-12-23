@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE alerts SET attempts = attempts + 1, done_urls = ?2, refused_urls = ?3,\n            last_error = ?4, next_attempt_at = ?5, sent_at = ?6, failed_at = ?7\n        WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "c3927b9daff466567adfbbabab35836ec64ac46c5ed3c40a18fcf5b002dd5fce"
+}
