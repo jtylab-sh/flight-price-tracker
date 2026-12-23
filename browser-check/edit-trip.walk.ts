@@ -47,7 +47,7 @@ test.describe("someone with a long list", () => {
     admin,
   }) => {
     await admin.guest(page);
-    for (let number = 1; number <= 8; number++)
+    for (let number = 1; number <= 12; number++)
       await page.request.post("/api/trips", {
         data: { ...MADEIRA, name: `Trip ${number}` },
       });
@@ -61,16 +61,16 @@ test.describe("someone with a long list", () => {
     await retry.click();
     await expect(page.locator("main")).toBeFocused();
 
-    // Back from a trip, the list is where it was left. The newest is first.
-    const last = page.getByRole("link", { name: "Trip 1", exact: true });
+    // Back from a trip, the list is where it was left.
+    const last = page.getByRole("link", { name: "Trip 12", exact: true });
     await last.click();
-    await arrive(page, /^\/trips\/\d+$/, "Trip 1");
+    await arrive(page, /^\/trips\/\d+$/, "Trip 12");
     expect(await page.evaluate(() => scrollY), "starts at its top").toBe(0);
     await page.goBack();
     await arrive(page, "/trips", en.trips.title);
     await expect(last).toBeInViewport();
     await last.click();
-    await arrive(page, /^\/trips\/\d+$/, "Trip 1");
+    await arrive(page, /^\/trips\/\d+$/, "Trip 12");
 
     // The server's answers about its checks, one after the other. The next
     // one is due, so the page keeps asking.
