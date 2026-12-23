@@ -278,7 +278,7 @@ pinned by commit, and each job gets only the permissions it needs.
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
 | `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/*.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets, and that a one-line change leaves the libraries' files as they are (`web/build/checkRelease.ts`). |
-| `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`). `main`: also `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
+| `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`), or the quick start does (`README.md`, `compose.yaml`, `.env.example`). `main`: what the build depends on, `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry login and checks that it starts healthy read-only, logs the setup code, serves the API and the web app, then runs the README's quick start with it through Compose (a step fails when the README no longer has the command it runs). Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
 | `browser-check` | `web/`, `server/`, `data/`, `scripts/`, `browser-check/`, the fake price sources, `screenshots/map-host.ts` or `docs/openapi.json` changes | Walks the app in Firefox and Chromium, see [Browser check](#browser-check). |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |
@@ -316,16 +316,22 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   closed with Escape, a chip removed; "Use my location" refused and allowed;
   each kind of trip; days typed and picked on the calendar; saved. Then the
   trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
-  Opened once more without the notification defaults, which are refused.
+  Opened once more without the notification defaults, which are refused,
+  and without the airport list: Try again.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
-  city, its edit form, saved.
+  city, its edit form, saved. Then a long list that fails once: Try again,
+  its last trip, back to the same place, "Skip to content" on another page,
+  a page opened by its address. Then a trip's Check now refused and accepted,
+  and Pause after the trip was deleted elsewhere.
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track
-  this trip", and Cancel back to Explore. An airport typed while the trips,
-  refused at first, are read again.
+  this trip", and Cancel back to Explore; the price source down for a while,
+  Try again. An airport typed while the trips, refused at first, are read
+  again.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
   switch, dark, Italian and back. Then someone who is not the admin: sent
   from People to Settings, a notification address saved after an empty one
-  was refused, the passkeys part failing to download, Reload, sign out.
+  was refused and then removed, the passkeys part failing to download,
+  Reload, its list failing, Try again, sign out.
 - `invite.walk.ts`: an invite the server refuses, then two others opened in
   the same tab, a reload, the last one used to make an account; an invite
   opened by someone signed in, who goes to Trips, then signs out to use it.
@@ -339,8 +345,14 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   keyboard; an account removed, after Cancel. Revoke pressed on an invite
   that was already gone.
 - `pages.walk.ts`: every signed-in page in Italian, a page that does not
-  exist and a trip that does not exist.
+  exist and a trip that does not exist; then the app opened at `/`, which
+  must ask for the trips before the server has said who it is.
 - `sign-in.walk.ts`: signed out, sign-in typed in, sign out.
+- `release.walk.ts`: a tab left open across a release: a page whose code is
+  gone from the server, pointed at while a name is typed in Add trip, then
+  opened with one full load; a page whose code stays missing, which shows the
+  error page after one full load, and its Reload; a save on a slow line, which
+  must arrive before the full load.
 
 On Add trip, Edit trip, Explore and Settings the walk calls
 `useEverything` (`hands.ts`). It types into every field in sight, ticks a
@@ -365,7 +377,7 @@ Not covered:
 - a request that never answers, unless a step waits for what it brings;
 - the setup page (only its redirect once there is an account) and a wrong
   password;
-- removing notification addresses, "Send a test" and "Send it now";
+- "Send a test" and "Send it now";
 - a passkey in Firefox: Playwright has no device that answers there, so
   that walk goes as far as the browser's own prompt;
 - pointing at, clicking or turning the globe. It is drawn on an empty map:

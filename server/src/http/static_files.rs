@@ -2,7 +2,9 @@ use std::path::Path;
 
 use axum::{
     Router,
+    body::Body,
     http::{HeaderValue, Response, StatusCode, header},
+    middleware::map_response,
 };
 use tower_http::{
     services::{ServeDir, ServeFile, fs::ServeFileSystemResponseBody},
@@ -25,11 +27,12 @@ pub fn router(dist: &Path) -> Router {
         .precompressed_gzip()
         .fallback(index);
     Router::new()
+        .fallback_service(app_shell)
+        .layer(map_response(without_date))
         .nest_service(
             "/assets",
             SetResponseHeader::overriding(assets, header::CACHE_CONTROL, cache_forever),
         )
-        .fallback_service(app_shell)
         .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-cache"),
@@ -38,6 +41,13 @@ pub fn router(dist: &Path) -> Router {
             header::VARY,
             HeaderValue::from_static("accept-encoding"),
         ))
+}
+
+// With its date a browser would ask "newer than this?". After going back to an
+// older release the answer is no, and it would keep the page whose files are gone.
+async fn without_date(mut page: Response<Body>) -> Response<Body> {
+    page.headers_mut().remove(header::LAST_MODIFIED);
+    page
 }
 
 // A missing asset must not be cached for a year: a later deploy may add it.
@@ -96,6 +106,7 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(cache_control(&response), "no-cache");
+        assert!(!response.headers().contains_key(header::LAST_MODIFIED));
         let body = to_bytes(response.into_body(), 4096).await.unwrap();
         assert!(body.starts_with(b"<!doctype html>"));
     }

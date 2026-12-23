@@ -112,14 +112,14 @@ A check fails only when no source answered and one of them failed; it then
 keeps the known prices and is retried after 15 minutes, then 30, 60 and so
 on, never later than the trip's interval; "Check now" waits for that retry.
 A rate-limited or failing call to a source is retried twice within the check
-first, unless it may have been billed (SerpApi) or the source has not
-answered since another request failed. When the source asks to wait
-(`Retry-After`), no trip calls it before then. A request the source refuses
-or answers in a way the server cannot read (one route or month) gives no
-prices and the rest of the check goes on. Answers are reused for an hour (a
-week for a Ryanair route without fares, a day for an empty month of a route
-with fares), so trips that ask the same thing share one call. An empty
-answer fails that call only.
+first, unless the source has not answered since another request failed. A
+SerpApi search is never retried: it may have been billed. When the source
+asks to wait (`Retry-After`), no trip calls it before then. A request the
+source refuses or answers in a way the server cannot read (one route or
+month) gives no prices and the rest of the check goes on. Answers are reused
+for an hour (a week for a Ryanair route without fares, a day for an empty
+month of a route with fares), so trips that ask the same thing share one
+call. An empty answer fails that call only.
 
 ## Price sources
 
@@ -189,10 +189,10 @@ is why it is off until you turn it on.
 
 **SerpApi** searches cost money, so the server spends them deliberately:
 
-- Every search the server sends is counted, in the database, per UTC day.
-  SerpApi's documentation says failed searches are not billed, so a search
-  SerpApi reports as failed (an HTTP error, or `"status": "Error"`) is given
-  back; this is not confirmed (see below).
+- Every search the server sends is counted, in the database, per UTC day,
+  also one that fails or never reaches SerpApi. SerpApi's documentation says
+  failed searches are not billed, but this is not confirmed (see below). So a
+  wrong key, or an outage at SerpApi, also uses up searches of the month.
 - The month never goes over `SERPAPI_MONTHLY_SEARCHES`, and a day never over
   its share: what the days before left of the month, divided by the days
   left, rounded up (250 a month is 9 on 1 January). A quiet day leaves more
@@ -216,10 +216,12 @@ is why it is off until you turn it on.
   length). Later checks search the 3 most promising date pairs the other
   sources and earlier checks found, each covering every origin and
   destination of the trip at once.
-- A failed search that was counted ends SerpApi's part of that check. A 429
-  holds it for a day: SerpApi answers it when the plan's searches are used
-  up, and also over its hourly limit, so a 429 of the hourly kind also
-  waits a day.
+- A check never sends the same search twice, however it failed. A failed
+  search ends SerpApi's part of that check, unless SerpApi refused that one
+  search only: the check's other searches are then still sent. A 429 holds
+  SerpApi for a day: it answers that when the plan's searches are used up,
+  and also over its hourly limit, so a 429 of the hourly kind also waits a
+  day.
 - A capped source is skipped, and the trip's other sources answer.
 
 Example, Milan (MXP, LIN, BGY) to Madeira (FNC), 1 January to 28 March,

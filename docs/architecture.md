@@ -14,7 +14,9 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 
 - **HTTP**: axum. `http::app` builds the whole router: the API from
   `http/api.rs`, the web app from `http/static_files.rs`, then the shared
-  layers (security headers, request id, tracing).
+  layers (security headers, request id, tracing). Connections send at once
+  (`TCP_NODELAY`, `server.rs`): a file's body is not held back until the
+  browser confirms its headers.
 - **API description**: handlers are annotated with utoipa. The same router
   produces the OpenAPI description, so it cannot drift from the code. It is
   committed as `docs/openapi.json`.
@@ -158,18 +160,19 @@ the same for every source:
   calls meanwhile), else for a day at most (a month not on sale yet)), pacing
   (`pacing.rs`: one call at a time, with a gap between them, and none before
   a short `Retry-After` the source sent, whichever trip it came from),
-  retries of rate limits and server errors, and filtering quotes to the
-  query's window and stay range.
+  retries of rate limits and server errors (never for a source with a
+  quota: a failed search may have been billed, so a check sends each one
+  once), and filtering quotes to the query's window and stay range.
   One-way legs become the trip type's options (`pairing.rs`): each one as
   it is for a one-way, else for each departure leg the cheapest return leg
   in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
   on; the source stops on a failure that hits every request (source down,
   rate limited, token refused, blocked) and, for a source with a quota, on
-  any failure that was counted, since it may have been billed. Each source's
-  result is its cheapest quote per route and departure day, and a report
-  (`SourceCheck`): answered with how many prices, skipped (monthly cap,
-  daily share, trip interval, currency) or failed (the failure kind, and
-  the hold when the source is held).
+  any other failure unless its answer says the call was not billed
+  (`FetchError::free`). Each source's result is its cheapest quote per route
+  and departure day, and a report (`SourceCheck`): answered with how many
+  prices, skipped (monthly cap, daily share, trip interval, currency) or
+  failed (the failure kind, and the hold when the source is held).
 - **Holds** (`holds.rs`, table `source_holds`): a source is held for the
   whole server, and not called until the hold ends, when it asks to wait
   longer than a minute (`Retry-After`, a day at most), when it refuses us
@@ -187,8 +190,8 @@ the same for every source:
   minutes and each later one about 30 seconds.
 - **Idle connections** (`http.rs`): a connection without calls for 4 seconds
   is not used again. A source closes an idle one when it likes, and a call
-  sent at that moment gets no answer; Explore, SerpApi and Describe your trip
-  do not retry it.
+  sent at that moment gets no answer. Explore sends a call lost in its first
+  5 seconds again, once.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
@@ -200,8 +203,9 @@ the same for every source:
   left of the monthly cap, divided by the days left in the month, rounded
   up, so the month's calls last the month. SQLite runs one write at a time,
   so two checks, or a check and a restarted server, can never both take the
-  last call. A failure the source says it did not bill (`FetchError::free`)
-  gives the call back. Rows older than the previous month are deleted.
+  last call. A failed call counts too, whatever the source says about
+  billing it, and so does one that never reached the source: at worst a cap
+  is reached early. Rows older than the previous month are deleted.
 - **Turns**: a source with a quota is asked for a trip at most once per
   trip interval, counted from when it was last asked (`trip_sources.tried_at`,
   answered or not, kept across edits). When the trips using it times its
@@ -233,9 +237,9 @@ checks.
   search); with them, a search per date pair (3 at most) covering every
   origin and destination. The key is added to the sent URL only, never to
   the cache key, an error detail or a log. SerpApi's documentation says
-  failed searches (`"status": "Error"`, or an HTTP error) are not billed, so
-  their call is given back. A 429 holds it for a day (the plan's searches,
-  or the hour's, are used up). Its prices are kept 12
+  failed searches (`"status": "Error"`, or an HTTP error) are not billed;
+  this is not confirmed, so they count like the others. A 429 holds it for a
+  day (the plan's searches, or the hour's, are used up). Its prices are kept 12
   hours longer than its trip interval, so they last until its next check.
   Written from SerpApi's public documentation, not yet run against the real
   service: what is not confirmed is listed in
@@ -275,10 +279,10 @@ changed format, like any unreadable answer.
   when that call failed (kept only while searches wait, never a hold). The
   answer carries an ETag.
 - **Apart from the checker**: Explore calls from the request, with its own
-  client and no pacing or retries, so it never waits for a check or delays
-  one. At most two Explore calls run at once for the whole server, so a
-  script cannot spend the shared token's 600 calls a minute. Its calls are
-  counted in `source_usage` with the checker's (Travelpayouts has no cap).
+  client and no pacing, so it never waits for a check or delays one. At
+  most two Explore calls run at once for the whole server, so a script
+  cannot spend the shared token's 600 calls a minute. Its calls are counted
+  in `source_usage` with the checker's (Travelpayouts has no cap).
 - **Limit**: an account's searches cause 144 calls an hour at most (a year
   of months from 12 airports), counted in memory from its first call; then
   a search that needs a call answers `429 explore_calls_used` with
@@ -722,8 +726,18 @@ both. Refusals (`4xx`) are never retried. While a trip's check is due the app
 reads it again after 5 seconds, then less often the longer the check is late,
 up to once a minute; otherwise it reads it when its next check is due and
 when the window gets the focus back. Reads send the ETag of the last answer
-and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
+and get 304 when nothing changed. Like every other address, `/` asks for its
+page's data and code, the trips', while the guard asks who it is; signed out,
+the server refuses them. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
+
+A page's heading (`ui/PageTitle`) also names its tab and its place in the
+history. After a navigation the focus moves to the page (`app/shell/Shell`),
+as it does when the button that was pressed goes away with a failed read
+(`ui/LoadError`) or a deleted trip. A new page starts at its top, and back
+returns to where one was (React Router's `ScrollRestoration`, which keeps
+each place under the key of its history entry: `app/router.tsx` gives one to
+a page opened by its address).
 
 The app starts from three files (`codeSplitting` in `vite.config.ts`): the
 entry, `vendor` with the libraries, and `app` with our own code. MapLibre is
@@ -781,7 +795,9 @@ read and written with React Router's search params), so back and forward
 step through searches and a search can be bookmarked; a part that is
 missing takes its default (the most recent trip's airports, next month,
 5 to 7 days, any price) and a part that cannot be used (a month that is
-over, a stay out of range) also does, with a note saying so. Answers are
+over, a stay out of range) also does, with a note saying so. Only the month
+that has just ended becomes the current one, without a note: the page may
+have been open since. Answers are
 cached by TanStack Query by their search for ten minutes (the server
 reuses Travelpayouts' for an hour); a new search keeps the last results
 on screen, dimmed, until its own arrive. The number fields search once
@@ -923,8 +939,24 @@ after the other. Signed out, those few reads are answered `401` and sign-in
 opens.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
-`index.html` and other paths are revalidated on every load (`no-cache`,
-`Last-Modified`), so a new deploy shows up on the next page load.
+`index.html`, for every other path, is asked for again on every load
+(`no-cache`) and sent whole, about 1 KB, so a new deploy shows up on the next
+page load. It carries no date: after going back to an older release a browser
+would be told that its newer page is still good. A tab left open across a
+release asks for page files the server no longer has; `app/loadPage.ts` then
+loads the wanted address in full, once, while the server answers and after
+any save still on its way (`shell/FullLoad`). What is typed in a form stays
+until the person leaves its page. A page that does not load right after a
+full load shows the error page, never another reload. Only pages are covered:
+a part inside one (the form's calendar, the passkeys and price sources in
+Settings, the other language) fails on its own, as when offline, until the
+page is loaded again.
+
+Formatters (`lib/format`) are made once per locale and options: making one
+costs far more than using it, and a trip's page formats a date and a price
+for every check it shows. A date formatter keeps the time zone it was made
+in, so they are made in UTC and given the device's clock time, which stays
+right when the device changes zone.
 
 After a release people download the files whose names changed. A file's name
 carries a hash of its content, which includes the names of the files it

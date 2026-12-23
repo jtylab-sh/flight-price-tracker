@@ -2,6 +2,7 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { LoadError } from "../../../../ui/LoadError";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { Skeleton } from "../../../../ui/Skeleton";
 import { InviteList } from "../../components/InviteList";
 import { NewInvite } from "../../components/NewInvite";
@@ -39,7 +40,7 @@ export function PeoplePage() {
   const invites = useQuery(invitesQuery);
   return (
     <section className={styles.page} aria-labelledby="people-title">
-      <h1 id="people-title">{t("title")}</h1>
+      <PageTitle id="people-title">{t("title")}</PageTitle>
       <section className={styles.section} aria-labelledby="users-title">
         <h2 id="users-title" tabIndex={-1}>
           {t("users")}

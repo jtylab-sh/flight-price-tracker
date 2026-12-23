@@ -77,6 +77,16 @@ export function submitProblem(error: unknown, unauthorized: Problem): Problem {
   return BY_STATUS[error.status] ?? "generic";
 }
 
+/**
+ * What to tell about a failed sign-in. A name no account can have, such as an
+ * email address (422), is as wrong as one that nobody has.
+ */
+export function signInProblem(error: unknown): Problem {
+  if (error instanceof ApiError && error.status === 422)
+    return "wrongCredentials";
+  return submitProblem(error, "wrongCredentials");
+}
+
 const USERNAME_RULES: Partial<Record<Schemas["Rule"], Problem>> = {
   required: "required",
   too_long: "usernameTooLong",

@@ -134,8 +134,9 @@ pub struct FetchError {
     pub detail: String,
     /// When the source asked to be called again.
     pub retry_after: Option<Duration>,
-    /// The source's answer says the call was not billed, so it does not
-    /// count against the source's caps.
+    /// The source's answer says the call was not billed: a refused one then
+    /// does not end the source's check. Nobody confirmed it, so the call
+    /// still counts against the caps.
     pub free: bool,
     pub cause: Cause,
 }
