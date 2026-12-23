@@ -38,6 +38,8 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
   // Every key reads; the box is for more.
   const [allowed, setAllowed] = useState<"change"[]>([]);
   const create = useMutation(createApiKey);
+  // Not `isPending`: a frozen page can send twice before it is drawn again.
+  const sending = useRef(false);
   const { data: keys } = useQuery(apiKeysQuery);
   // Not the mutation's own answer: that goes as soon as the next one starts.
   const [made, setMade] = useState<Schemas["CreatedApiKey"] | null>(null);
@@ -57,7 +59,8 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
         onSubmit={(event) => {
           event.preventDefault();
           // The button waits, but Enter in the field sends the form again.
-          if (create.isPending) return;
+          if (sending.current) return;
+          sending.current = true;
           setSaid(null);
           create.mutate(
             { name: name.trim(), kind: allowed[0] ?? "read" },
@@ -69,6 +72,9 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
                 setName("");
                 setAllowed([]);
                 setSaid("created");
+              },
+              onSettled: () => {
+                sending.current = false;
               },
             },
           );

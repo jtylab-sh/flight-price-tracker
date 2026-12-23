@@ -16,16 +16,47 @@ test.use({
   ],
 });
 
-/** Everything the page keeps or shows, where a secret must not stay. */
+interface QueryClient {
+  getMutationCache(): { getAll(): { state: unknown }[] };
+  getQueryCache(): { getAll(): { state: unknown }[] };
+}
+
+interface Fiber {
+  child: Fiber | null;
+  sibling: Fiber | null;
+  memoizedProps: { client?: QueryClient } | null;
+}
+
+/**
+ * Everything the page keeps or shows, where a secret must not stay. The
+ * app's own caches are found through React's tree, as nothing else has them.
+ */
 const leftovers = (page: Page) =>
-  page.evaluate(() =>
-    JSON.stringify([
+  page.evaluate(() => {
+    const root = document.getElementById("root") as unknown as Record<
+      string,
+      Fiber
+    >;
+    const find = (fiber: Fiber | null): QueryClient | undefined =>
+      fiber
+        ? (fiber.memoizedProps?.client ??
+          find(fiber.child) ??
+          find(fiber.sibling))
+        : undefined;
+    const container = Object.keys(root).find((key) =>
+      key.startsWith("__reactContainer$"),
+    )!;
+    const client = find(root[container]!)!;
+    return JSON.stringify([
       window.location.href,
       { ...localStorage },
       { ...sessionStorage },
       document.documentElement.outerHTML,
-    ]),
-  );
+      [client.getMutationCache(), client.getQueryCache()].map((cache) =>
+        cache.getAll().map(({ state }) => state),
+      ),
+    ]);
+  });
 
 test("API keys made, copied, used, revoked and one too many", async ({
   page,
@@ -90,7 +121,8 @@ test("API keys made, copied, used, revoked and one too many", async ({
   await add.click();
   await page.getByText(en.passkeys.problems.required).waitFor();
   await page.getByText(apiKeys.mayChange, { exact: true }).click();
-  // Enter twice while the answer takes its time: one key.
+  // Sent twice at once, as by two presses of Enter on a frozen page, and
+  // again while the answer takes its time: one key.
   let sent = 0;
   await page.route("**/api/me/api-keys", async (route) => {
     if (route.request().method() === "POST") {
@@ -100,7 +132,12 @@ test("API keys made, copied, used, revoked and one too many", async ({
     await route.continue();
   });
   const first = await make("Claude", async () => {
-    await page.keyboard.press("Enter");
+    await page
+      .getByLabel(apiKeys.name, { exact: true })
+      .evaluate((field: HTMLInputElement) => {
+        field.form!.requestSubmit();
+        field.form!.requestSubmit();
+      });
     await page.waitForTimeout(100);
     await page.keyboard.press("Enter");
   });
