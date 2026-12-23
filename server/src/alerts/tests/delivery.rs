@@ -167,7 +167,9 @@ async fn a_delivery_under_way_leaves_the_alert_that_replaced_its_own() {
     pending_alert(&db).await;
 
     let replaced = async {
-        sleep(Duration::from_millis(200)).await;
+        while apprise.received_requests().await.unwrap().is_empty() {
+            sleep(Duration::from_millis(5)).await;
+        }
         let gone = "DELETE FROM alerts";
         sqlx::query(gone).execute(&db).await.unwrap();
         pending_alert(&db).await;
