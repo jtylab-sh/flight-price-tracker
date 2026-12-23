@@ -648,6 +648,26 @@ when the window gets the focus back. Reads send the ETag of the last answer
 and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
+A save changes only what the person changed, since the same account is open
+on other devices and in agents. The settings send the one box, airline or
+list that was pressed. Edit trip keeps the values it started with and sends
+what differs from them (`features/trips/tripChanges.ts`): a value the person
+did not touch is never written back, whether the form opened from an old
+copy in the cache or the trip changed later. A trip read again meanwhile
+does not move what is on screen. Add trip leaves the notification choices to
+the server's defaults unless one was pressed. Lists of airports, airlines
+and safety lists go as items to add and to remove, which the server puts
+into the list it has in the same transaction (`trips/list_change.rs`), for
+every client. When the changes of two sides do not fit together the server
+refuses the save by the trip's rules; the form says that the trip may have
+changed elsewhere, and the trip is read again, so that opening the form
+again shows it as it is. Saving the settings also stops reads in flight
+before the answer is stored.
+
+After a save that opens another page, `app/useGoOn.ts` goes there only if
+the person is still on the form's page and not on the way to another one: a
+late answer never takes them away from what they do next.
+
 The trip form, the chart, Explore and the airport list load only with the pages
 that use them, and the date range calendar only when its popover is about
 to open.
@@ -705,7 +725,8 @@ on screen, dimmed, until its own arrive. The number fields search once
 they have settled (700 ms after the last arrow step, Enter or leaving
 the field), so a burst of steps is one search and one history entry;
 changes still settling belong to the address they were made at, so
-back or forward drops them, and "Track this trip" searches them first.
+back or forward drops them, and so does going to another page, and
+"Track this trip" searches them first.
 Removing every airport is a search with no airports, not a bad address. A `503` (no answer, or the source held) is
 not retried, says when to try again from `Retry-After`, and its Try
 again button waits until then;
@@ -721,12 +742,16 @@ says what the numbers are: fares other travellers found over the last
 days, as Travelpayouts had them when the server asked (the oldest of
 those times), said once for the whole list.
 
-Prices are in minor units as the server
-stores them: 1 per yen or won, 100 per unit of any other currency. The form
-checks the server's rules with the limits `GET /api/server` publishes, and words problems by the server's own
+Prices are in minor units as the server stores them: 1 per yen or won, 100
+per unit of any other currency. The form checks the server's rules with the
+limits `GET /api/server` publishes, and words problems by the server's own
 codes, so a refusal (`422` with `errors`, or a `409`/`429` with a `code`) is
-shown in the user's language next to the field it is about. A refused Check
-now says when it will be possible, from `Retry-After`.
+shown in the user's language next to the field it is about. A number out of
+range stays as typed, and an airport typed but not picked stays in its box:
+Save says so instead of changing or dropping them. In Explore, which
+searches without a Save, the number fields move to the nearest number
+allowed. A refused Check now says when it will be possible, from
+`Retry-After`.
 
 Price sources (`features/sources/`) are named and worded from the values
 the API sends; a value this build does not know (a source, outcome, skip

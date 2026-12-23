@@ -8,8 +8,9 @@ interface Props {
   onChange: (minDays: number | null, maxDays: number | null) => void;
   /** The longest stay the server allows. */
   maxStay: number;
-  minError: string | null;
-  maxError: string | null;
+  /** Why a number is not accepted; without these it is kept in range. */
+  minError?: string | null;
+  maxError?: string | null;
 }
 
 // The field shows "5 days" in the active language; NaN means emptied.
@@ -36,8 +37,7 @@ export function TripLengthFields(props: Props) {
         minValue={1}
         maxValue={props.maxStay}
         formatOptions={DAYS}
-        validate={() => props.minError}
-        validationBehavior="aria"
+        error={props.minError}
       />
       <NumberField
         label={t("maxDays")}
@@ -48,8 +48,7 @@ export function TripLengthFields(props: Props) {
         minValue={1}
         maxValue={props.maxStay}
         formatOptions={DAYS}
-        validate={() => props.maxError}
-        validationBehavior="aria"
+        error={props.maxError}
       />
     </fieldset>
   );

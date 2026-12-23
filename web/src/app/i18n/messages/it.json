@@ -124,6 +124,7 @@
     "save": "Salva viaggio",
     "cancel": "Annulla",
     "restarts": "Salvando, la ricerca del viaggio riparte con i nuovi filtri: i prezzi trovati finora vengono cancellati.",
+    "refused": "Nel frattempo il viaggio potrebbe essere stato modificato altrove. Per vederlo com'è ora, annulla e modificalo di nuovo.",
     "restartsType": "Salvandolo come un altro tipo di viaggio, la sua ricerca riparte: i prezzi e il loro andamento vengono cancellati.",
     "problems": {
       "required": "Compila questo campo.",
@@ -426,6 +427,7 @@
     "placeholder": "Città, aeroporto o codice",
     "selected": "{field}: aeroporti scelti",
     "remove": "Rimuovi {airport}",
+    "notPicked": "Scegli un aeroporto dall'elenco, o svuota il campo.",
     "noMatch": "Nessun aeroporto con voli di linea corrisponde.",
     "loading": "Caricamento degli aeroporti",
     "loadFailed": "Non è stato possibile caricare l'elenco degli aeroporti.",

@@ -18,6 +18,9 @@ interface Props {
   sources: Schemas["SourceInfo"][];
 }
 
+type AirportField =
+  "origins" | "destinations" | "returnOrigins" | "returnDestinations";
+
 const TYPES: TripType[] = ["round_trip", "one_way", "open_jaw"];
 
 /**
@@ -31,6 +34,15 @@ export function TripRoute({ form, savedType, sources }: Props) {
   const openJawHint = pricesOpenJaws(sources)
     ? t("openJawHint")
     : t("problems.no_price_source");
+  const picker = (field: AirportField) => ({
+    label: t(field),
+    value: values[field],
+    onChange: (codes: string[]) => {
+      form.change({ [field]: codes });
+    },
+    error: form.errorOf(field),
+    isSubmitted: form.isSubmitted,
+  });
   return (
     <>
       <RadioGroup
@@ -51,41 +63,15 @@ export function TripRoute({ form, savedType, sources }: Props) {
           {retyped ? t("restartsType") : ""}
         </p>
       )}
-      <AirportPicker
-        label={t("origins")}
-        value={values.origins}
-        onChange={(origins) => {
-          form.change({ origins });
-        }}
-        withLocation
-        error={form.errorOf("origins")}
-      />
-      <AirportPicker
-        label={t("destinations")}
-        value={values.destinations}
-        onChange={(destinations) => {
-          form.change({ destinations });
-        }}
-        error={form.errorOf("destinations")}
-      />
+      <AirportPicker {...picker("origins")} withLocation />
+      <AirportPicker {...picker("destinations")} />
       {values.tripType === "open_jaw" && (
         <>
+          <AirportPicker {...picker("returnOrigins")} />
           <AirportPicker
-            label={t("returnOrigins")}
-            value={values.returnOrigins}
-            onChange={(returnOrigins) => {
-              form.change({ returnOrigins });
-            }}
-            error={form.errorOf("returnOrigins")}
-          />
-          <AirportPicker
-            label={t("returnDestinations")}
+            {...picker("returnDestinations")}
             description={t("returnDestinationsHint")}
             value={backTo(values)}
-            onChange={(returnDestinations) => {
-              form.change({ returnDestinations });
-            }}
-            error={form.errorOf("returnDestinations")}
           />
         </>
       )}

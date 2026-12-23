@@ -35,7 +35,8 @@ interface Props {
   cancelTo: string;
   /** Cancel steps back in history (to `cancelTo`) instead of opening it again. */
   cancelBack?: boolean;
-  onSubmit: (values: TripFormValues) => void;
+  /** The checked values, and the ones the form started with. */
+  onSubmit: (values: TripFormValues, start: TripFormValues) => void;
   /** An existing trip: a change of its filters starts its search over. */
   isEdit?: boolean;
   /** Whether the server sends notifications: without, what a trip sends is not asked. */
@@ -66,7 +67,7 @@ export function TripForm(props: Props) {
       <Section title={t("route")}>
         <TripRoute
           form={form}
-          savedType={props.isEdit ? props.initial.tripType : undefined}
+          savedType={props.isEdit ? form.start.tripType : undefined}
           sources={props.server.sources}
         />
       </Section>
@@ -75,11 +76,10 @@ export function TripForm(props: Props) {
       <MoreSection
         form={form}
         server={props.server}
-        saved={props.initial.sources}
         alertsAvailable={props.alertsAvailable}
       />
       {props.formError && <FormError>{props.formError}</FormError>}
-      {props.isEdit && changesFilters(form.values, props.initial) && (
+      {props.isEdit && changesFilters(form.values, form.start) && (
         <p className={styles.note}>{t("restarts")}</p>
       )}
       <div className={styles.actions}>
@@ -186,12 +186,10 @@ const DEFAULT = "default";
 function MoreSection({
   form,
   server,
-  saved,
   alertsAvailable,
 }: {
   form: TripFormState;
   server: Schemas["ServerInfo"];
-  saved: TripFormValues["sources"];
   alertsAvailable: boolean;
 }) {
   const t = useTranslations("tripForm");
@@ -224,7 +222,7 @@ function MoreSection({
         onChange={(sources) => {
           form.change({ sources });
         }}
-        saved={saved}
+        saved={form.start.sources}
         server={server}
         error={form.errorOf("sources")}
       />

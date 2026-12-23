@@ -75,6 +75,21 @@ export async function pressOnce(
   await button.click({ position, delay: 100 });
 }
 
+/**
+ * Holds the requests to `url` until `release`: what a step does before the
+ * answer never depends on how fast the server is. `asked` waits for one.
+ */
+export async function hold(page: Page, url: string | RegExp) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const asked = page.waitForRequest(url);
+  await page.route(url, async (route) => {
+    await released;
+    await route.fallback();
+  });
+  return { asked, release };
+}
+
 /** Comes back to the tab, which makes the app read again what is on screen. */
 export async function comeBack(page: Page) {
   await page.evaluate(() => {

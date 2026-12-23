@@ -6,7 +6,10 @@ use serde::{Deserialize, Deserializer};
 use time::Date;
 use utoipa::ToSchema;
 
-use super::model::Trip;
+use super::{
+    list_change::{ListChange, codes},
+    model::Trip,
+};
 use crate::{
     money::Currency,
     providers::{Source, TripType, Weekday},
@@ -96,15 +99,15 @@ pub struct TripChanges {
     #[schema(value_type = TripType)]
     pub trip_type: Option<TripType>,
     #[serde(default, deserialize_with = "not_null")]
-    #[schema(value_type = Vec<String>)]
-    pub origins: Option<Vec<String>>,
+    #[schema(value_type = ListChange<String>)]
+    pub origins: Option<ListChange<String>>,
     #[serde(default, deserialize_with = "not_null")]
-    #[schema(value_type = Vec<String>)]
-    pub destinations: Option<Vec<String>>,
+    #[schema(value_type = ListChange<String>)]
+    pub destinations: Option<ListChange<String>>,
     /// Empty: none, for a trip that is not an open jaw.
     #[serde(default, deserialize_with = "not_null")]
-    #[schema(value_type = Vec<String>)]
-    pub return_origins: Option<Vec<String>>,
+    #[schema(value_type = ListChange<String>)]
+    pub return_origins: Option<ListChange<String>>,
     /// Empty: none, or the origins for an open jaw.
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = Vec<String>)]
@@ -198,13 +201,9 @@ impl TripChanges {
         NewTrip {
             name: self.name.unwrap_or_else(|| trip.name.clone()),
             trip_type: self.trip_type.unwrap_or(trip.trip_type),
-            origins: self.origins.unwrap_or_else(|| trip.origins.clone()),
-            destinations: self
-                .destinations
-                .unwrap_or_else(|| trip.destinations.clone()),
-            return_origins: self
-                .return_origins
-                .unwrap_or_else(|| trip.return_origins.clone()),
+            origins: codes(self.origins, &trip.origins),
+            destinations: codes(self.destinations, &trip.destinations),
+            return_origins: codes(self.return_origins, &trip.return_origins),
             return_destinations: self.return_destinations.unwrap_or_else(|| {
                 // Empty: the origins, once the change is made.
                 if home {

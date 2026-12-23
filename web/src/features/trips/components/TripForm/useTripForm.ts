@@ -17,13 +17,15 @@ import { useTripProblemText } from "../../useTripProblemText";
  * after the first submit; the server's messages stay until their field
  * changes. With `isEdit`, `initial` is the saved trip, which may keep its
  * old dates while only its name changes; a new trip's starting values,
- * filled in by Explore, are checked like typed ones.
+ * filled in by Explore, are checked like typed ones. A trip read again
+ * while the form is open does not move its `start`: what is on screen, and
+ * so what counts as changed, comes from there.
  */
 export function useTripForm(
   initial: TripFormValues,
   limits: TripLimits,
   serverErrors: Partial<Record<TripField, string>>,
-  onSubmit: (values: TripFormValues) => void,
+  onSubmit: (values: TripFormValues, start: TripFormValues) => void,
   isEdit: boolean,
 ) {
   const problemText = useTripProblemText(limits);
@@ -31,14 +33,15 @@ export function useTripForm(
   const form = useRef<HTMLFormElement | null>(null);
   // Everything typed is kept, so switching the type back brings it back;
   // the form shows, checks and sends only what the type takes.
-  const [typed, setTyped] = useState(initial);
+  const [start] = useState(initial);
+  const [typed, setTyped] = useState(start);
   const values = forType(typed);
   const [submitted, setSubmitted] = useState<TripFormValues | null>(null);
   const problems = checkTripForm(
     values,
     today,
     limits,
-    isEdit ? initial : undefined,
+    isEdit ? start : undefined,
   );
 
   const errorOf = (field: TripField): string | null => {
@@ -60,9 +63,11 @@ export function useTripForm(
   }, [refused, sent]);
 
   return {
+    start,
     values,
     today,
     errorOf,
+    isSubmitted: submitted !== null,
     change: (change: Partial<TripFormValues>) => {
       setTyped((current) => ({ ...current, ...change }));
     },
@@ -73,15 +78,18 @@ export function useTripForm(
       flushSync(() => {
         setSubmitted(values);
       });
-      if (Object.keys(problems).length > 0) {
+      if (Object.keys(problems).length > 0 || element.querySelector(UNPICKED)) {
         focusFirstInvalid(element);
         return;
       }
       setSent((count) => count + 1);
-      onSubmit(values);
+      onSubmit(values, start);
     },
   };
 }
+
+/** A search box that still holds text: an airport typed but not picked. */
+const UNPICKED = '[role="combobox"]:not(:placeholder-shown)';
 
 /**
  * Focuses the first invalid field, opening the closed section it is in; a

@@ -4,7 +4,7 @@ import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
 import { Checkboxes } from "../../../../ui/Checkboxes";
 import { FormError } from "../../../../ui/FormError";
-import { notifyChoices, notifyList } from "../../../trips/notify";
+import { notifyList } from "../../../trips/notify";
 import { serverInfoQuery } from "../../../trips/queries";
 import {
   failureOutcome,
@@ -44,7 +44,8 @@ export function TripDefaults({ settings }: { settings: NotificationSettings }) {
   const save = useSaveTripDefaults();
   const send = useSendDigest();
   if (!settings.alertsAvailable) return null;
-  const shown = save.isPending ? save.variables : settings;
+  const saving = save.isPending ? save.variables : undefined;
+  const shown = { ...settings, ...saving };
   const sent = lastTest(send.error, send.data, "digestDelivered");
   return (
     <div className={styles.defaults}>
@@ -56,9 +57,10 @@ export function TripDefaults({ settings }: { settings: NotificationSettings }) {
           { id: "weeklyDigest", label: t("digest"), hint: when },
         ]}
         value={notifyList(shown)}
-        onChange={(on) => {
+        onChange={(on, kind) => {
           send.reset();
-          save.mutate(notifyChoices(on));
+          // Only what was pressed: the other one may have changed elsewhere.
+          save.mutate({ ...saving, [kind]: on.includes(kind) });
         }}
       />
       {save.error && <FormError>{t(failureOutcome(save.error))}</FormError>}

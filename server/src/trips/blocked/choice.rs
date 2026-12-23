@@ -6,7 +6,11 @@ use crate::{
     airlines,
     error::{AppError, Field, Rule, Violation},
     safety_lists::{self, SafetyListId},
-    trips::{self, restart},
+    trips::{
+        self,
+        list_change::{self, ListChange},
+        restart,
+    },
 };
 
 /// The airlines an account never wants: its own block list and the safety
@@ -23,15 +27,16 @@ impl Choice {
     /// A new choice: these airlines and these lists; the stored ones for
     /// what is not given.
     pub fn chosen(
-        airlines: Option<&[String]>,
-        lists: Option<Vec<SafetyListId>>,
+        airlines: Option<ListChange<String>>,
+        lists: Option<ListChange<SafetyListId>>,
         stored: &Self,
     ) -> Result<Self, AppError> {
-        let airlines = match airlines {
-            Some(codes) => known(codes, &stored.airlines)?,
-            None => stored.airlines.clone(),
-        };
-        let lists = lists.map_or_else(|| stored.lists.clone(), in_order);
+        let airlines = list_change::codes(airlines, &stored.airlines);
+        let airlines = known(&airlines, &stored.airlines)?;
+        let lists = lists.map_or_else(
+            || stored.lists.clone(),
+            |change| in_order(&change.apply(&stored.lists, PartialEq::eq)),
+        );
         Ok(Self { airlines, lists })
     }
 
@@ -95,7 +100,7 @@ pub async fn save(
 }
 
 /// In the order of `SafetyListId::ALL`, each once.
-fn in_order(lists: Vec<SafetyListId>) -> Vec<SafetyListId> {
+fn in_order(lists: &[SafetyListId]) -> Vec<SafetyListId> {
     SafetyListId::ALL
         .into_iter()
         .filter(|id| lists.contains(id))
@@ -151,12 +156,13 @@ mod tests {
             lists: vec![SafetyListId::Eu],
         };
         assert_eq!(Choice::chosen(None, None, &stored).unwrap(), stored);
-        let none: &[String] = &[];
-        let twice = Some(vec![SafetyListId::Eu, SafetyListId::Eu]);
-        let chosen = Choice::chosen(Some(none), twice, &stored).unwrap();
+        let none = || Some(ListChange::All(Vec::new()));
+        let twice = Some(ListChange::All(vec![SafetyListId::Eu, SafetyListId::Eu]));
+        let chosen = Choice::chosen(none(), twice, &stored).unwrap();
         assert_eq!(chosen.lists, [SafetyListId::Eu]);
         assert!(chosen.airlines.is_empty());
-        let off = Choice::chosen(Some(none), Some(Vec::new()), &stored).unwrap();
+        let off = Some(ListChange::All(Vec::new()));
+        let off = Choice::chosen(none(), off, &stored).unwrap();
         assert!(off.lists.is_empty());
         assert_eq!(off.left_out(&[]), Vec::<String>::new());
     }

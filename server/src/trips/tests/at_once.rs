@@ -53,6 +53,27 @@ async fn blocked_airlines_and_safety_lists_changed_at_the_same_moment_are_both_k
     }
 }
 
+#[tokio::test]
+async fn airlines_blocked_and_allowed_on_two_devices_are_all_kept() {
+    let file = TempDb::new("devices");
+    let (app, _, ada) = ada_at(&file.url(), true).await;
+    let path = "/api/me/blocked-airlines";
+    let change = |body| send(&app, "PUT", path, &ada, body);
+    change(json!({ "airlines": ["FR"] })).await;
+    let (one, two) = tokio::join!(
+        change(json!({ "airlines": { "add": ["w4"] } })),
+        change(json!({ "airlines": { "remove": ["FR"] }, "safetyLists": { "add": ["eu"] } })),
+    );
+    assert_eq!(one.status(), StatusCode::OK);
+    assert_eq!(two.status(), StatusCode::OK);
+    // Removed there already: no error.
+    let last = change(json!({ "airlines": { "remove": ["FR"] } })).await;
+    let read = body_json(last).await;
+    assert_eq!(read["airlines"][0]["code"], "W4");
+    assert_eq!(read["airlines"].as_array().unwrap().len(), 1);
+    assert_eq!(read["safetyLists"][0]["on"], true);
+}
+
 /// The immediate checks the account took.
 async fn taken(db: &SqlitePool) -> i64 {
     sqlx::query_scalar("SELECT COUNT(*) FROM immediate_checks")

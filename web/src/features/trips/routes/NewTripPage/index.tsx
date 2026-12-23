@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router";
 import { useTranslations } from "use-intl";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
+import { useGoOn } from "../../../../app/useGoOn";
 import { LoadError } from "../../../../ui/LoadError";
 import { TripForm } from "../../components/TripForm";
 import { notificationsQuery } from "../../../settings/queries";
@@ -17,6 +18,7 @@ export function NewTripPage() {
   const server = useQuery(serverInfoQuery);
   const defaults = useQuery(notificationsQuery);
   const create = useCreateTrip();
+  useGoOn(create.data && `/trips/${String(create.data.trip.id)}`);
   const problems = useSubmitProblems(create.error, server.data);
   // Opened from Explore: filled in, and Cancel steps back there.
   const start = tripStart(useLocation().state);
@@ -36,8 +38,11 @@ export function NewTripPage() {
           submitLabel={t("save")}
           cancelTo={start?.cancelTo ?? "/trips"}
           cancelBack={start !== null}
-          onSubmit={(values) => {
-            create.mutate(toNewTrip(values));
+          onSubmit={(values, start) => {
+            // Not touched: the server's defaults, maybe newer than these.
+            const notify =
+              values.notify === start.notify ? null : values.notify;
+            create.mutate(toNewTrip({ ...values, notify }));
           }}
         />
       ) : server.isError ? (

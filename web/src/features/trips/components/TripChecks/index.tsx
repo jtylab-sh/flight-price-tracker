@@ -1,5 +1,6 @@
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
+import { useGoOn } from "../../../../app/useGoOn";
 import { Button } from "../../../../ui/Button";
 import { ButtonLink } from "../../../../ui/ButtonLink";
 import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
@@ -27,6 +28,7 @@ export function TripChecks({ trip, priceSource, checkNowGap, now }: Props) {
   const check = useCheckNow(trip.id);
   const update = useUpdateTrip(trip.id);
   const remove = useDeleteTrip(trip.id);
+  useGoOn(remove.isSuccess && "/trips");
   const problemText = useActionProblem(checkNowGap, now);
   // Only the latest action speaks: a success clears an older refusal.
   const latest = check.submittedAt >= update.submittedAt ? "check" : "update";
