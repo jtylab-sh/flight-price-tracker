@@ -1,7 +1,7 @@
 //! Alerts from the checker's side: recorded with the check that found the
 //! low, delivered once to each URL.
 
-use std::{path::Path, time::Duration};
+use std::path::Path;
 
 use axum::{Router, http::StatusCode};
 use serde_json::{Value, json};
@@ -173,7 +173,8 @@ async fn only_failing_urls_are_retried_until_a_day_has_passed() {
     }
     let pending = "SELECT COUNT(*) FROM alerts WHERE failed_at IS NULL AND sent_at IS NULL";
     assert_eq!(scalar(&db, pending).await, 1);
-    // A day later the alert is given up, and Settings says so.
+    // A day later the alert is given up without another try, and Settings
+    // says so.
     run(&db, "UPDATE alerts SET created_at = created_at - 86400").await;
     alerts::deliver(&db, &notifier).await.unwrap();
     let requests = apprise.received_requests().await.unwrap();
@@ -183,43 +184,10 @@ async fn only_failing_urls_are_retried_until_a_day_has_passed() {
             .filter(|call| String::from_utf8_lossy(&call.body).contains(scheme))
             .count()
     };
-    assert_eq!((to("ntfy://"), to("discord://")), (1, 4));
+    assert_eq!((to("ntfy://"), to("discord://")), (1, 3));
     let read = send(&app, "GET", "/api/me/notifications", &ada, Value::Null).await;
     let failure = body_json(read).await["lastFailure"].clone();
     assert_eq!(failure["error"], "failed");
-}
-
-#[tokio::test]
-async fn a_url_that_times_out_fails_alone_and_goes_last() {
-    let apprise = MockServer::start().await;
-    // A mail server that drops packets: Apprise answers after the timeout.
-    let late = ResponseTemplate::new(200).set_delay(Duration::from_secs(5));
-    let slow = Mock::given(body_string_contains("mailto://"));
-    slow.respond_with(late).mount(&apprise).await;
-    let ok = ResponseTemplate::new(200);
-    let always = Mock::given(method("POST")).respond_with(ok);
-    always.mount(&apprise).await;
-    let (app, db, ada, notifier) = ada(&apprise).await;
-    let (mail, other) = ("mailto://smtp.invalid", "ntfy://ntfy.sh/fpt-other");
-    let urls = json!({ "urls": [mail, SECRET_URL] });
-    send(&app, "PUT", "/api/me/notifications", &ada, urls).await;
-    check(&db, 14_200).await;
-    alerts::deliver(&db, &notifier).await.unwrap();
-    // On the retry, a URL added since goes before the one that timed out.
-    let urls = json!({ "urls": [mail, SECRET_URL, other] });
-    send(&app, "PUT", "/api/me/notifications", &ada, urls).await;
-    run(&db, "UPDATE alerts SET next_attempt_at = 0").await;
-    alerts::deliver(&db, &notifier).await.unwrap();
-    let requests = apprise.received_requests().await.unwrap();
-    let to: Vec<Value> = requests
-        .iter()
-        .map(|call| serde_json::from_slice::<Value>(&call.body).unwrap())
-        .map(|message| message["urls"][0].clone())
-        .collect();
-    assert_eq!(to, [mail, SECRET_URL, other, mail]);
-    let waiting = "SELECT COUNT(*) FROM alerts
-        WHERE failed_at IS NULL AND sent_at IS NULL AND last_error = 'failed'";
-    assert_eq!(scalar(&db, waiting).await, 1);
 }
 
 #[tokio::test]

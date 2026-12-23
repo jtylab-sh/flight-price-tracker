@@ -6,11 +6,15 @@ use std::{sync::Mutex, time::Duration};
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
+use tokio::{
+    sync::watch,
+    time::{sleep, timeout},
+};
 use wiremock::MockServer;
 
 use super::{check_at, checker, checker_at, day, found, new_lows::ada, quote, scalar};
 use crate::{
-    alerts::Notifier,
+    alerts::{self, Notifier},
     checker::{Checker, save},
     dates, db, mcp,
     providers::{
@@ -18,7 +22,7 @@ use crate::{
         Query, Request, Source, testing::Fake,
     },
     state::AppState,
-    testing::{TempDb, new_key, send, signed_in},
+    testing::{TempDb, apprise, new_key, send, signed_in},
 };
 
 /// A fake source whose first answer waits for what happens meanwhile.
@@ -175,6 +179,27 @@ async fn a_check_of_a_search_that_changed_meanwhile_is_dropped() {
         .await,
         1
     );
+}
+
+#[tokio::test]
+async fn an_alert_goes_out_by_itself_once_its_check_is_saved() {
+    let apprise = apprise(200).await;
+    let (_, db, _, notifier) = ada(&apprise).await;
+    let state = AppState::new(db.clone(), None).with_notifier(notifier);
+    let (_stop, stopped) = watch::channel(false);
+    let sender = alerts::spawn(state.notifier.clone().unwrap(), &state, stopped);
+    // It finds nothing to send, and sleeps until a check wakes it.
+    sleep(Duration::from_millis(100)).await;
+    let engine = Engine::new(vec![Box::new(source(true))], db.clone());
+    assert_eq!(Checker::new(engine, &state).step().await, Duration::ZERO);
+
+    let sent = async {
+        while scalar(&db, "SELECT COUNT(*) FROM alerts WHERE sent_at > 0").await == 0 {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(Duration::from_secs(5), sent).await.unwrap();
+    sender.abort();
 }
 
 /// Runs `save` while another connection holds the write lock, which lets

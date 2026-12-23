@@ -1,8 +1,8 @@
 //! The weekly summary: at one weekday and hour, the same for every account,
 //! a message through the account's notification URLs with the state of its
-//! active trips. The checker loop records it when it is due, one row per
-//! account and week (so a restart never sends a week's twice), and delivers
-//! it like an alert. "Send it now" sends the same message without recording
+//! active trips. The sender records it when it is due, one row per account
+//! and week (so a restart never sends a week's twice), and delivers it like
+//! an alert. "Send it now" sends the same message without recording
 //! it.
 
 mod deliver;
@@ -77,7 +77,7 @@ pub async fn run(
 /// Records the digest of `due_at` for each account that gets it and has an
 /// active trip. One without stays due and is looked at again, so a trip
 /// added within the day still gets its digest.
-// ponytail: those accounts are read again at every step of the checker for
+// ponytail: those accounts are read again at every step of the sender for
 // a day; remember them in memory if that ever shows.
 async fn record(
     db: &SqlitePool,

@@ -24,18 +24,18 @@ const MAX_RETRY_WAIT: Duration = Duration::from_secs(60);
 const MAX_HOLD: Duration = Duration::from_secs(24 * 3600);
 /// A source that refuses us, redirects us or stops answering JSON.
 const BLOCKED_HOLD: Duration = Duration::from_secs(3600);
-/// A source whose answers we cannot read, `UNREADABLE_IN_A_ROW` times.
+/// A source that bills its answers when we can no longer read them.
 const UNREADABLE_HOLD: Duration = Duration::from_secs(24 * 3600);
-const UNREADABLE_IN_A_ROW: u32 = 2;
 
 /// A source and the state of its calls, shared by every trip.
 pub struct Paced {
     provider: Box<dyn Provider>,
-    last_call: Option<Instant>,
-    /// No call before this: the source asked to wait a short while.
-    not_before: Option<Instant>,
-    /// Answers in a row we could not read.
-    unreadable: u32,
+    /// No call before this: the gap after the last one, or longer when the
+    /// source asked to wait.
+    next_call: Instant,
+    /// A request failed, its retries too, and none was answered since: each
+    /// is sent once, so a source that is down holds up the trips less.
+    failing: bool,
 }
 
 /// Why a source's calls stopped.
@@ -60,9 +60,8 @@ impl Paced {
     pub fn new(provider: Box<dyn Provider>) -> Self {
         Self {
             provider,
-            last_call: None,
-            not_before: None,
-            unreadable: 0,
+            next_call: Instant::now(),
+            failing: false,
         }
     }
 
@@ -99,21 +98,22 @@ impl Paced {
             debug!(cache_key = %request.cache_key, attempt, "price request");
             let error = match self.provider.fetch(request).await {
                 Ok(answer) => {
-                    self.unreadable = 0;
+                    self.failing = false;
                     return Ok(answer);
                 }
                 Err(error) => error,
             };
+            if let Some(wait) = error.retry_after {
+                let asked = Instant::now() + wait.min(MAX_RETRY_WAIT);
+                self.next_call = self.next_call.max(asked);
+            }
             if error.free {
                 usage::refund(db, source, day).await?;
-            }
-            if let Some(wait) = error.retry_after {
-                self.wait(db, wait, error.failure).await?;
             }
             // A failed call of a source with a quota may have been billed:
             // its check stops there rather than spend more.
             let billed = capabilities.limits.is_some() && !error.free;
-            if billed || !retryable(&error, attempt) {
+            if billed || self.failing || !retryable(&error, attempt) {
                 return Err(self.stop(db, error, billed).await?);
             }
             let wait = retry_wait(attempt, error.retry_after);
@@ -125,62 +125,37 @@ impl Paced {
         }
     }
 
-    /// What a failure that is not retried means for the source.
+    /// What a failure that is not retried means for the source. One that
+    /// asks to wait or blocks us is held for the whole server; one that only
+    /// fails is not, since it may fail for this trip alone.
     async fn stop(
         &mut self,
         db: &SqlitePool,
         error: FetchError,
         billed: bool,
     ) -> Result<Stop, sqlx::Error> {
-        match error.cause {
-            Cause::Currency => return Ok(Stop::Skipped(SkipReason::Currency)),
-            Cause::Blocked => {
-                hold(db, self.source(), BLOCKED_HOLD, error.failure).await?;
-                return Ok(Stop::Failed(error));
-            }
-            Cause::Unreadable => {
-                self.unreadable += 1;
-                if self.unreadable >= UNREADABLE_IN_A_ROW {
-                    let provider = self.source().as_str();
-                    error!(provider, error = %error, "price source unreadable, held for a day");
-                    hold(db, self.source(), UNREADABLE_HOLD, error.failure).await?;
-                    return Ok(Stop::Failed(error));
-                }
-            }
-            Cause::Plain => {}
+        if error.cause == Cause::Currency {
+            return Ok(Stop::Skipped(SkipReason::Currency));
         }
-        let refused = error.failure == CheckFailure::BadAnswer && !billed;
-        Ok(if refused {
-            Stop::Refused(error)
-        } else {
-            Stop::Failed(error)
-        })
+        if error.failure == CheckFailure::BadAnswer && !billed {
+            return Ok(Stop::Refused(error));
+        }
+        let again = std::mem::replace(&mut self.failing, true);
+        let mut wait = hold_for(&error);
+        if again && error.failure == CheckFailure::BadAnswer {
+            let provider = self.source().as_str();
+            error!(provider, error = %error, "price source unreadable, held for a day");
+            wait = Some(UNREADABLE_HOLD);
+        }
+        if let Some(wait) = wait {
+            hold(db, self.source(), wait, error.failure).await?;
+        }
+        Ok(Stop::Failed(error))
     }
 
-    /// Waits until the gap since the last call has passed, and until the
-    /// source's last short `Retry-After`.
     async fn pace(&mut self, gap: Duration) {
-        let ready = self.last_call.map(|last| last + gap).max(self.not_before);
-        if let Some(ready) = ready {
-            sleep_until(ready).await;
-        }
-        self.last_call = Some(Instant::now());
-    }
-
-    /// A short wait holds this source's next call; a long one holds the
-    /// source for the whole server.
-    async fn wait(
-        &mut self,
-        db: &SqlitePool,
-        wait: Duration,
-        reason: CheckFailure,
-    ) -> Result<(), sqlx::Error> {
-        if wait <= MAX_RETRY_WAIT {
-            let until = Instant::now() + wait;
-            self.not_before = self.not_before.max(Some(until));
-            return Ok(());
-        }
-        hold(db, self.source(), wait.min(MAX_HOLD), reason).await
+        sleep_until(self.next_call).await;
+        self.next_call = Instant::now() + gap;
     }
 }
 
