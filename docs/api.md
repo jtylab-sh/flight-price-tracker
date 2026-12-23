@@ -15,9 +15,19 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   lists every one in `errors`, each `{ "field": "latestReturn", "code":
   "in_the_past" }`; a `409` or `429` has a `code`, such as `trip_over` or
   `checked_recently`. A `429` says in `Retry-After` how many seconds to wait.
-- Request bodies refuse unknown fields (`422`), so a typo is never a change
-  that silently does nothing; `null` is refused on fields that cannot be
-  empty.
+- Request bodies refuse unknown fields (`422`), so a misspelt field is never
+  a change that silently does nothing; `null` is refused on fields that
+  cannot be empty.
+- A change says only what changes: a field left out stays as it is. The
+  lists that several devices, scripts and agents may be changing at once (a
+  trip's `origins`, `destinations`, `returnOrigins` and
+  `returnDestinations`, the account's `airlines` and `safetyLists`) also
+  take only the items to add and to remove, `{"add": ["BGY"], "remove":
+  ["LIN"]}`, either one alone too: what was added or removed elsewhere
+  meanwhile stays. Adding what is there, or removing what is not (a wrong
+  code too), changes nothing and is no error. A plain list replaces the
+  whole list. Weekdays and `sources` are always whole lists: the last
+  change replaces one made elsewhere meanwhile.
 - A method an address does not take answers `405` with the methods it takes
   in `Allow`.
 - Every response carries an `x-request-id` header. The same id is on the
@@ -69,7 +79,7 @@ key), `change`, or `no`, never.
 | `GET /api/trips` | signed in | read | The signed-in user's trips, each with its status, last and next check and best price. |
 | `POST /api/trips` | signed in | change | Adds a trip (type, origins, destinations, an open jaw's way back, window, stay range, optional name, currency, interval, sources, filters, passengers and what it sends, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
 | `GET /api/trips/{id}` | signed in | read | One trip with its cheapest options that have not left yet (one per route and departure day, each with its `source`), its price history, and `sources`: what each source did in the last check, in the order asked. |
-| `PATCH /api/trips/{id}` | signed in | change | Changes a trip, pauses or resumes it; the result must meet the rules of its type, so a round trip becomes a one-way with `minStayDays`, `maxStayDays` and `returnWeekdays` cleared (`null`, `null`, `[]`), and any type other than an open jaw with `returnOrigins` and `returnDestinations` cleared (`[]`). A new search (type, airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources`, `passengers`, `newLowAlerts` or `weeklyDigest` is not a new search. `409 trip_over` when resuming a trip that is over. |
+| `PATCH /api/trips/{id}` | signed in | change | Changes a trip, pauses or resumes it; the result must meet the rules of its type, so a round trip becomes a one-way with `minStayDays`, `maxStayDays` and `returnWeekdays` cleared (`null`, `null`, `[]`), and any type other than an open jaw with `returnOrigins` and `returnDestinations` cleared (`[]`). A new search (type, airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources`, `passengers`, `newLowAlerts` or `weeklyDigest` is not a new search. Airports can be [added and removed](#conventions) one by one; the rules hold for the list that makes, so removing the last one is refused. `409 trip_over` when resuming a trip that is over. |
 | `DELETE /api/trips/{id}` | signed in | no | Deletes a trip and its prices. |
 | `POST /api/trips/{id}/check` | signed in | change | Checks a trip as soon as the checker is free. Takes one of the account's immediate checks of this hour, or none when the trip is due already or being checked. `409` with `no_price_source` (no source on this server prices the trip's type), `trip_over` or `trip_paused`; `429` with `checked_recently` (within an hour of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`. |
 | `GET /api/me/notifications` | signed in | no | Whether the server sends alerts (`alertsAvailable`, false without `APPRISE_URL`), whether the account has notification URLs, what a new trip starts with (`newLowAlerts`, `weeklyDigest`, both on at first), each URL masked as its scheme and a hash fingerprint (`ntfy://… #3f9a1c`), and `lastFailure` (`{at, error}`) when the latest finished alert or weekly summary could not be delivered. URLs are never answered in full. |
@@ -79,7 +89,7 @@ key), `change`, or `no`, never.
 | `GET /api/explore` | signed in | no | Where to go cheaply: the cheapest round trip to each destination airport from `origins` (IATA codes joined by commas, at most 12), leaving in `month` (`YYYY-MM`), with a stay of `minStayDays` to `maxStayDays`, optionally at most `maxPrice` (minor units) and `direct=true`. Cheapest first, one option per destination, in the trip options' shape (`origin`, `destination`, dates, `price`, `airline`, `airlineName`, stops, travel times, `source`, `bookingUrl`, `observedAt`), in the server's currency. The account's blocked airlines and safety lists apply. Prices are Travelpayouts' cached fares (found by Aviasales users over the last days, not a live search), reused for an hour. `429 explore_calls_used` when the account's searches made the server ask Travelpayouts 144 times this hour (searches answered in the last hour still work). `503` without a `code` when the server has no Travelpayouts (see `sources` in `GET /api/server`), when it is held (it asked to wait or refused us; Explore holds it too, for checks as well) or when it did not answer (or not within 20 seconds), `detail` saying which, with `Retry-After` when known; the source returns 1000 fares per airport at most, the dearest cut beyond; `400` for a missing or malformed parameter; `422` for broken rules (see below). |
 | `GET /api/airlines` | signed in | read | Every airline in service as `{code, name}`, sorted by code, for choosing blocked ones. Sent with an ETag and cached a day: it changes only with a new server version. |
 | `GET /api/me/blocked-airlines` | signed in | read | The account's blocked airlines and the official safety lists, `{"airlines": [{"code": "FR", "name": "Ryanair"}], "safetyLists": [{"id": "eu", "date": "2026-12-11", "airlines": 53, "link": "https://...", "checkedAt": "2026-12-22T09:00:00Z", "failingSince": null, "on": true}]}`, with an ETag. `name` is null for an airline no longer in `GET /api/airlines`. Each list the server keeps a copy of: the date of the official file it was made from, how many of its airlines have an IATA code (the ones left out), the official page, the last read of the official file that was used (null before the first or with the refresh off), since when reads could not be used (null when the last one was; the stored copy still applies), and whether the account leaves its airlines out (on for an account made since the lists came, off for older ones). |
-| `PUT /api/me/blocked-airlines` | signed in | no | Changes them and answers like the `GET`; a field left out stays as it is. `airlines` replaces the block list (codes in any case, each kept once, an empty list for none); `safetyLists` the lists turned on (`["eu"]`, an empty list for none). What the account leaves out is the block list plus every airline on the lists turned on. When that changes, every trip of the account that is not over starts again, like a new search: the unpaused ones are due at once, without using the account's immediate checks, and a trip that had a price sends no "tracking started" alert. `422` with `field` `airlines` and `unknown_airline` for a code neither in `GET /api/airlines` nor already blocked; an unknown list is refused like any malformed body. |
+| `PUT /api/me/blocked-airlines` | signed in | no | Changes them and answers like the `GET`; a field left out stays as it is. `airlines` replaces the block list (codes in any case, each kept once, an empty list for none) and `safetyLists` the lists turned on (`["eu"]`, an empty list for none); either can also [add and remove](#conventions) only some. What the account leaves out is the block list plus every airline on the lists turned on. When that changes, every trip of the account that is not over starts again, like a new search: the unpaused ones are due at once, without using the account's immediate checks, and a trip that had a price sends no "tracking started" alert. `422` with `field` `airlines` and `unknown_airline` for a code neither in `GET /api/airlines` nor already blocked; an unknown list is refused like any malformed body. |
 | `GET /api/server` | signed in | read | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, every limit the trip form needs, `defaultSources` (the order a trip without its own uses), `sources`, one entry per source (see below), when the weekly summary goes out next (`nextDigestAt`, an instant in UTC; then every week at the same local hour) and the server's time zone (`timeZone`), whether passkeys work here (`passkeys`), and where agents connect (`mcpUrl`, from `PUBLIC_URL`; `null` without it, then it is `/api/mcp` at the address the app is open at). |
 | `POST /api/mcp` | anyone, with an API key | read | The [MCP server](#mcp) for AI agents. It takes a key only, no session: `401` without one that works. |
 | `GET /api/users` | admin | no | Every account: `id`, `username`, `isAdmin`, `createdAt`. |
@@ -211,7 +221,7 @@ How to connect: [README](../README.md#connect-an-agent).
 | `list_trips` | read | none | The person's trips, as `GET /api/trips`. |
 | `get_trip` | read | `tripId` | One trip, as `GET /api/trips/{id}` without the price history. |
 | `create_trip` | change | as `POST /api/trips` | Adds a trip. |
-| `change_trip` | change | `tripId`, `changes` (as `PATCH /api/trips/{id}`) | Changes, pauses or resumes a trip. |
+| `change_trip` | change | `tripId`, `changes` (as `PATCH /api/trips/{id}`) | Changes, pauses or resumes a trip. Airports are best [added and removed](#conventions) one by one: the person may have changed the list meanwhile. |
 | `check_trip` | change | `tripId` | Queues a check of a trip, as `POST /api/trips/{id}/check`. |
 
 - A tool runs the same code as the endpoint next to it, with the same
@@ -292,11 +302,11 @@ the three.
 - An **open jaw** goes out from an origin to a destination and comes back
   from one of `returnOrigins` to one of `returnDestinations`, for example
   out from Milan (MXP, BGY, LIN) to Lisbon (LIS) and back from Porto (OPO).
-  `returnDestinations` missing or empty means the trip's origins (and
-  follows them when they change). The way back cannot leave from an origin
-  or land at a destination, and its two lists cannot share an airport. The
-  stay counts like a round trip's. Other types have both lists empty, and
-  refuse them.
+  `returnDestinations` missing or empty, also once a change removes the
+  last one, means the trip's origins (and follows them when they change).
+  The way back cannot leave from an origin or land at a destination, and its
+  two lists cannot share an airport. The stay counts like a round trip's.
+  Other types have both lists empty, and refuse them.
 
 Each option has `returnDate`, `returnOrigin` and `returnDestination` (the way
 back; `null` for a one-way) and `returnTicket`. `returnTicket` is `null` when

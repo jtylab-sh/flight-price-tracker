@@ -703,6 +703,36 @@ page's data and code, the trips', while the guard asks who it is; signed out,
 the server refuses them. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
+A save changes only what the person changed, since the same account is open
+on other devices and in agents. The settings send the one box, airline or
+list that was pressed. Edit trip keeps the values it started with and sends
+the fields that differ from them (`features/trips/tripChanges.ts`): a field
+the person did not touch is never written back, whether the form opened from
+an old copy in the cache or the trip changed later. The two ends of the
+travel window are one field. A trip read again meanwhile does not move what
+is on screen. Add trip leaves a notification choice to the server's default
+unless it was changed. Lists of airports, airlines and safety lists go as
+items to add and to remove, which the server puts into the list it has in
+the same transaction (`trips/list_change.rs`), for every client.
+
+Weekdays and price sources go whole: when two devices change the same one of
+these lists, the last save replaces the other. They are small fixed sets,
+and an empty one means any day or the usual sources, so removals from two
+sides could add up to a search nobody asked for. The same can happen to the
+airports an open jaw lands at: when two devices each remove one of the last
+two, none is left, and the way back lands at the origins.
+
+When the changes of two sides do not fit together the server refuses the
+save by the trip's rules. The trip is then read again, and once that shows
+that it changed elsewhere the form says so: opened again, it starts from the
+trip as it is. A refusal that no field on screen can show is said above the
+buttons at once. Saving the settings also stops reads in flight before the
+answer is stored.
+
+After a save that opens another page, `useGoOn` (beside the shell) goes there
+only if the person is still on the form's page and not on the way to another
+one: a late answer never takes them away from what they do next.
+
 A page's heading (`ui/PageTitle`) also names its tab and its place in the
 history. After a navigation the focus moves to the page (`app/shell/Shell`),
 as it does when the button that was pressed goes away with a failed read
@@ -776,7 +806,8 @@ on screen, dimmed, until its own arrive. The number fields search once
 they have settled (700 ms after the last arrow step, Enter or leaving
 the field), so a burst of steps is one search and one history entry;
 changes still settling belong to the address they were made at, so
-back or forward drops them, and "Track this trip" searches them first.
+back or forward drops them, and so does going to another page, and
+"Track this trip" searches them first.
 Removing every airport is a search with no airports, not a bad address. A `503` (no answer, or the source held) or a `429` (the
 account's searches of the hour are used up) is not retried, says when to
 try again from `Retry-After`, and its Try again button waits until then;
@@ -792,12 +823,16 @@ says what the numbers are: fares other travellers found over the last
 days, as Travelpayouts had them when the server asked (the oldest of
 those times), said once for the whole list.
 
-Prices are in minor units as the server
-stores them: 1 per yen or won, 100 per unit of any other currency. The form
-checks the server's rules with the limits `GET /api/server` publishes, and words problems by the server's own
+Prices are in minor units as the server stores them: 1 per yen or won, 100
+per unit of any other currency. The form checks the server's rules with the
+limits `GET /api/server` publishes, and words problems by the server's own
 codes, so a refusal (`422` with `errors`, or a `409`/`429` with a `code`) is
-shown in the user's language next to the field it is about. A refused Check
-now says when it will be possible, from `Retry-After`.
+shown in the user's language next to the field it is about. A number out of
+range stays as typed, and an airport typed but not picked stays in its box:
+Save says so instead of changing or dropping them. In Explore, which
+searches without a Save, the number fields move to the nearest number
+allowed. A refused Check now says when it will be possible, from
+`Retry-After`.
 
 Price sources (`features/sources/`) are named and worded from the values
 the API sends; a value this build does not know (a source, outcome, skip

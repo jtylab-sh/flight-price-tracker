@@ -18,8 +18,11 @@ function useSaveSettings<T>(changes: (value: T) => Changes) {
     scope: { id: "notification-settings" },
     mutationFn: (value: T) =>
       unwrap(api.PUT("/api/me/notifications", { body: changes(value) })),
-    onSuccess: (settings) => {
-      queryClient.setQueryData(notificationsQuery.queryKey, settings);
+    onSuccess: async (settings) => {
+      const { queryKey } = notificationsQuery;
+      // A read that started before the save would bring the old ones back.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, settings);
     },
   });
 }
@@ -30,7 +33,7 @@ export const useSaveUrls = () =>
 
 /** Changes what new trips start with; existing trips keep their own. */
 export const useSaveTripDefaults = () =>
-  useSaveSettings((defaults: NotifyChoices) => defaults);
+  useSaveSettings((defaults: Partial<NotifyChoices>) => defaults);
 
 /** Sends a test message to the saved URLs. */
 export function useSendTest() {

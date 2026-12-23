@@ -3689,6 +3689,90 @@
           }
         }
       },
+      "ListChange_SafetyListId": {
+        "oneOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "An official air safety list.",
+              "enum": [
+                "eu"
+              ]
+            },
+            "description": "The whole new list."
+          },
+          {
+            "$ref": "#/components/schemas/ListItems_SafetyListId"
+          }
+        ],
+        "description": "A change to a list: the whole new list, or only the items to add and to\nremove, which keeps what was changed elsewhere meanwhile."
+      },
+      "ListChange_String": {
+        "oneOf": [
+          {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The whole new list."
+          },
+          {
+            "$ref": "#/components/schemas/ListItems_String"
+          }
+        ],
+        "description": "A change to a list: the whole new list, or only the items to add and to\nremove, which keeps what was changed elsewhere meanwhile."
+      },
+      "ListItems_SafetyListId": {
+        "type": "object",
+        "description": "The items of a list to add and to remove; the others stay.",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "An official air safety list.",
+              "enum": [
+                "eu"
+              ]
+            },
+            "description": "Added to the list, unless already in it."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "An official air safety list.",
+              "enum": [
+                "eu"
+              ]
+            },
+            "description": "Removed from the list, if still in it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ListItems_String": {
+        "type": "object",
+        "description": "The items of a list to add and to remove; the others stay.",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Added to the list, unless already in it."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Removed from the list, if still in it."
+          }
+        },
+        "additionalProperties": false
+      },
       "Locale": {
         "type": "string",
         "description": "Language of the web app and of notifications.",
@@ -3763,24 +3847,26 @@
         "description": "What changes in what an account never wants; what is left out of the\nbody stays as it is.",
         "properties": {
           "airlines": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "description": "The new block list: IATA codes of airlines in `GET /api/airlines`,\nor already blocked, any case; kept upper case, each once. Empty for\nnone."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ListChange_String",
+                "description": "The block list: IATA codes of airlines in `GET /api/airlines`, or\nalready blocked, any case; kept upper case, each once. An empty list\nfor none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "safetyLists": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "$ref": "#/components/schemas/SafetyListId"
-            },
-            "description": "The safety lists whose airlines are left out, each once; empty for\nnone."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ListChange_SafetyListId",
+                "description": "The safety lists whose airlines are left out, each once; an empty\nlist for none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -5136,10 +5222,7 @@
             "description": "Empty: any day."
           },
           "destinations": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "$ref": "#/components/schemas/ListChange_String"
           },
           "earliestDeparture": {
             "type": "string",
@@ -5197,10 +5280,7 @@
             "type": "boolean"
           },
           "origins": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+            "$ref": "#/components/schemas/ListChange_String"
           },
           "passengers": {
             "type": "integer",
@@ -5213,17 +5293,11 @@
             "type": "boolean"
           },
           "returnDestinations": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Empty: none, or the origins for an open jaw."
+            "$ref": "#/components/schemas/ListChange_String",
+            "description": "Empty, also once the last one is removed: none, or the origins for an\nopen jaw."
           },
           "returnOrigins": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
+            "$ref": "#/components/schemas/ListChange_String",
             "description": "Empty: none, for a trip that is not an open jaw."
           },
           "returnWeekdays": {

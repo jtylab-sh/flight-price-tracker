@@ -15,7 +15,8 @@ interface Props<T extends string> {
   legend: string;
   items: readonly CheckboxItem<T>[];
   value: readonly T[];
-  onChange: (value: T[]) => void;
+  /** The new value, and the box that was pressed. */
+  onChange: (value: T[], pressed: T) => void;
   /** A line under the legend, about the whole group. */
   description?: string;
   error?: string | null;
@@ -64,7 +65,8 @@ export function Checkboxes<T extends string>({
             item={item}
             checked={value.includes(item.id)}
             onChange={(on) => {
-              if (!isDisabled) onChange(toggle(value, ids, item.id, on));
+              if (!isDisabled)
+                onChange(toggle(value, ids, item.id, on), item.id);
             }}
             isDisabled={isDisabled}
             hintId={`${id}-${item.id}`}
