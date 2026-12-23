@@ -59,7 +59,14 @@ export function AirportPicker({
       {isError && (
         <p className={styles.error} role="alert">
           {t("loadFailed")}{" "}
-          <Button className={styles.retry} onPress={() => void refetch()}>
+          <Button
+            className={styles.retry}
+            onPress={() => {
+              // The button goes with the message.
+              input.current?.focus();
+              void refetch();
+            }}
+          >
             {t("retry")}
           </Button>
         </p>

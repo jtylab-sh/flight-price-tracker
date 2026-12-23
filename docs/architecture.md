@@ -158,8 +158,9 @@ the same for every source:
   calls meanwhile), else for a day at most (a month not on sale yet)), pacing
   (`pacing.rs`: one call at a time, with a gap between them, and none before
   a short `Retry-After` the source sent, whichever trip it came from),
-  retries of rate limits and server errors, and filtering quotes to the
-  query's window and stay range.
+  retries of rate limits and server errors (never for a source with a
+  quota: a failed search may have been billed, so a check sends each one
+  once), and filtering quotes to the query's window and stay range.
   One-way legs become the trip type's options (`pairing.rs`): each one as
   it is for a one-way, else for each departure leg the cheapest return leg
   in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
@@ -187,7 +188,8 @@ the same for every source:
   minutes and each later one about 30 seconds.
 - **Idle connections** (`http.rs`): a connection without calls for 4 seconds
   is not used again. A source closes an idle one when it likes, and a call
-  sent at that moment gets no answer; Explore and SerpApi do not retry it.
+  sent at that moment gets no answer. Explore sends a call lost in its first
+  5 seconds again, once.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
@@ -274,10 +276,10 @@ changed format, like any unreadable answer.
   when that call failed (kept only while searches wait, never a hold). The
   answer carries an ETag.
 - **Apart from the checker**: Explore calls from the request, with its own
-  client and no pacing or retries, so it never waits for a check or delays
-  one. At most two Explore calls run at once for the whole server, so a
-  script cannot spend the shared token's 600 calls a minute. Its calls are
-  counted in `source_usage` with the checker's (Travelpayouts has no cap).
+  client and no pacing, so it never waits for a check or delays one. At
+  most two Explore calls run at once for the whole server, so a script
+  cannot spend the shared token's 600 calls a minute. Its calls are counted
+  in `source_usage` with the checker's (Travelpayouts has no cap).
 - **Limit**: an account's searches cause 144 calls an hour at most (a year
   of months from 12 airports), counted in memory from its first call; then
   a search that needs a call answers `429 explore_calls_used` with
@@ -730,6 +732,14 @@ After a save that opens another page, `useGoOn` (beside the shell) goes there
 only if the person is still on the form's page and not on the way to another
 one: a late answer never takes them away from what they do next.
 
+A page's heading (`ui/PageTitle`) also names its tab and its place in the
+history. After a navigation the focus moves to the page (`app/shell/Shell`),
+as it does when the button that was pressed goes away with a failed read
+(`ui/LoadError`) or a deleted trip. A new page starts at its top, and back
+returns to where one was (React Router's `ScrollRestoration`, which keeps
+each place under the key of its history entry: `app/router.tsx` gives one to
+a page opened by its address).
+
 The app starts from three files (`codeSplitting` in `vite.config.ts`): the
 entry, `vendor` with the libraries, and `app` with our own code. MapLibre is
 a file of its own, `maplibre`. The trip form, the chart, Explore and the
@@ -786,7 +796,9 @@ read and written with React Router's search params), so back and forward
 step through searches and a search can be bookmarked; a part that is
 missing takes its default (the most recent trip's airports, next month,
 5 to 7 days, any price) and a part that cannot be used (a month that is
-over, a stay out of range) also does, with a note saying so. Answers are
+over, a stay out of range) also does, with a note saying so. Only the month
+that has just ended becomes the current one, without a note: the page may
+have been open since. Answers are
 cached by TanStack Query by their search for ten minutes (the server
 reuses Travelpayouts' for an hour); a new search keeps the last results
 on screen, dimmed, until its own arrive. The number fields search once
