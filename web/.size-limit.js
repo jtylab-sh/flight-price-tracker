@@ -25,18 +25,14 @@ const largestCatalog = catalogs.reduce((a, b) =>
 );
 const landing = "src/features/trips/routes/TripsPage/index.tsx";
 // The airport list is a lazy chunk of its own (a dynamic import of the repo's
-// data file), with its own budget. Until a route imports the picker the chunk
-// is not built, so the file itself is measured.
+// data file), with its own budget.
 const airports = "../data/airports.json";
 const entry = keys.find((key) => manifest[key].isEntry);
 // The trip form carries React Aria's date range picker, combo box and
 // number fields; the calendar of the date range is a chunk of its own,
-// loaded when its popover opens. Since Explore shares the picker, the stay
-// fields and the fare row, those come as chunks of their own, and gzip
-// over several files costs the form about 3 KB more than one file did
-// (104 KB). The trip type choice is React Aria's radio group, 1.8 KB on its
-// own (110.4 KB with it, 108.6 KB with native radio buttons in December
-// 2026). Every other lazy module gets 60 KB.
+// loaded when its popover opens. What Explore shares with it (the picker, the
+// stay fields, the fare row) comes as chunks of their own (105.4 KB in
+// December 2026). Every other lazy module gets 60 KB.
 const formRoutes = [
   "src/features/trips/routes/NewTripPage/index.tsx",
   "src/features/trips/routes/EditTripPage/index.tsx",
@@ -45,21 +41,19 @@ const formRoutes = [
 // select, but no date picker (73 KB in December 2026).
 const explore = "src/features/explore/routes/ExplorePage/index.tsx";
 
+const firstLoad = new Set();
+for (const key of [entry, landing, largestCatalog]) withImports(key, firstLoad);
+
 // The globe's map code (MapLibre and its CSS) loads after the first paint,
 // and its worker is a file of its own, copied by the build as it is.
 const globe = "src/ui/Globe/map.ts";
-const mapCss = manifest[globe]
-  ? [...withImports(globe)].flatMap((key) =>
-      (manifest[key].css ?? []).map((file) => `dist/${file}`),
-    )
-  : [];
+const mapCss = [...withImports(globe)]
+  .filter((key) => !firstLoad.has(key))
+  .flatMap((key) => (manifest[key].css ?? []).map((file) => `dist/${file}`));
 const otherCss = readdirSync("dist/assets")
   .filter((file) => file.endsWith(".css"))
   .map((file) => `dist/assets/${file}`)
   .filter((file) => !mapCss.includes(file));
-
-const firstLoad = new Set();
-for (const key of [entry, landing, largestCatalog]) withImports(key, firstLoad);
 
 export default [
   {
@@ -98,7 +92,7 @@ export default [
   },
   {
     name: "Lazy: airport data",
-    path: manifest[airports] ? toFiles([airports]) : airports,
+    path: toFiles([airports]),
     limit: "130 KB",
     gzip: true,
   },

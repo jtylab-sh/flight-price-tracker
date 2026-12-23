@@ -13,6 +13,7 @@ use crate::{
 };
 
 #[derive(Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AccountChanges {
     locale: Locale,
 }

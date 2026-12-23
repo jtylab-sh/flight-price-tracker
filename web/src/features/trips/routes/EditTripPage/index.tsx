@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useTranslations } from "use-intl";
+import { isNotFound } from "../../../../api";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { useGoOn } from "../../../../app/shell/Shell";
 import { LoadError } from "../../../../ui/LoadError";
@@ -11,7 +12,7 @@ import { tripId } from "../../loaders";
 import { useUpdateTrip } from "../../mutations";
 import { serverInfoQuery, useTrip } from "../../queries";
 import { tripChanges } from "../../tripChanges";
-import { isNotFound, toFormValues } from "../../trips";
+import { toFormValues } from "../../trips";
 import { useSubmitProblems } from "../../useSubmitProblems";
 import styles from "./index.module.css";
 

@@ -76,6 +76,24 @@ export async function pressOnce(
 }
 
 /**
+ * Does `step`, then waits for `text` in a status line that was there before
+ * it: a screen reader says nothing of a line that comes with its text.
+ */
+export async function announced(
+  page: Page,
+  step: () => Promise<void>,
+  text: string | RegExp,
+) {
+  const lines = await page.getByRole("status").elementHandles();
+  await step();
+  await expect
+    .poll(async () =>
+      (await Promise.all(lines.map((line) => line.textContent()))).join("\n"),
+    )
+    .toMatch(text);
+}
+
+/**
  * Holds the requests to `url` until `release`: what a step does before the
  * answer never depends on how fast the server is. `asked` waits for one.
  */

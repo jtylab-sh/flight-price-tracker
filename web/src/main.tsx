@@ -1,7 +1,6 @@
 import "@fontsource-variable/roboto-flex/wght.css";
 import "virtual:color-tokens.css";
 import "./app/styles/tokens.css";
-import "./app/styles/global.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
@@ -10,6 +9,8 @@ import { loadMessages } from "./app/i18n/messages";
 import { StartupError } from "./app/shell/StartupError";
 import { logger } from "./lib/logger";
 import { readSetting } from "./lib/storage";
+// After the components: its focus ring wins over their `outline: none`.
+import "./app/styles/global.css";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("no #root element");

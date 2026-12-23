@@ -28,6 +28,8 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   code too), changes nothing and is no error. A plain list replaces the
   whole list. Weekdays and `sources` are always whole lists: the last
   change replaces one made elsewhere meanwhile.
+- A method an address does not take answers `405` with the methods it takes
+  in `Allow`.
 - Every response carries an `x-request-id` header. The same id is on the
   server's log lines for that request.
 - API responses are `Cache-Control: private`. Reads that can be large or
@@ -154,7 +156,9 @@ the account's passkeys and API keys.
 **Throttling.** Failed passkey signatures are slowed like wrong
 passwords: 5 free failures, then a wait of 30 seconds that doubles per
 failure up to 15 minutes, answered `429` with `Retry-After`, forgotten
-after an hour without one, in memory. Passwords count per username,
+after an hour without one, in memory. Passwords count per username
+(a password set with `fpt reset-password` starts a new count, so it works at
+once; a sign-in answered `503`, the server being busy, does not count),
 passkeys per account, apart from its password. Only a signature checked
 against one of the account's passkeys counts: an answer to a ceremony the
 server no longer has (unknown, expired, or pushed out by a flood of
@@ -385,6 +389,7 @@ rule as `field` and `code`:
 | No control characters in names | `name` | `control_characters` |
 | A new search still has a trip that leaves today or later | `latestReturn` | `in_the_past` |
 | A new search starts within 365 days | `earliestDeparture` | `too_far_ahead` |
+| A new search has dates, from today on, that fit its weekdays and stay (looked at when it breaks no other rule) | `departureWeekdays` | `no_dates` |
 
 ### Explore rules
 

@@ -53,6 +53,8 @@ webauthn-rs = { version = "0.6.3", features = ["conditional-ui"] }
 webauthn-rs-proto = "0.6.3"
 
 [dev-dependencies]
+# Its clock can be paused, so no test waits for real.
+tokio = { version = "1.55.0", features = ["test-util"] }
 tower = { version = "0.5.3", features = ["util"] }
 # A software authenticator, to run the passkey ceremonies in tests.
 webauthn-authenticator-rs = { version = "0.6.3", features = ["softpasskey"] }

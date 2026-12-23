@@ -3334,7 +3334,8 @@
           "locale": {
             "$ref": "#/components/schemas/Locale"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "Airline": {
         "type": "object",
@@ -3507,7 +3508,8 @@
           "username": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "Currency": {
         "type": "string",
@@ -3558,6 +3560,7 @@
           "checkIntervalMinutes",
           "maxStops",
           "maxTravelMinutes",
+          "departureWeekdays",
           "returnWeekdays",
           "passengers",
           "urls",
@@ -3819,7 +3822,8 @@
           "username": {
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "NewApiKey": {
         "type": "object",
@@ -4459,6 +4463,7 @@
           "shorter_than_min",
           "stay_longer_than_window",
           "in_the_past",
+          "no_dates",
           "too_far_ahead",
           "not_an_apprise_url",
           "scheme_not_allowed",

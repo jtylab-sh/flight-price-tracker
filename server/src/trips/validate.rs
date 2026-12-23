@@ -150,14 +150,23 @@ pub fn known_airports(field: Field, codes: &[String], broken: &mut Vec<Violation
     found
 }
 
-/// A new search must still have a trip that leaves today or later, and
-/// start within `MAX_DAYS_AHEAD`.
+/// A new search must still have a trip that leaves today or later, start
+/// within `MAX_DAYS_AHEAD` and have dates that fit its weekdays: without any
+/// the checker would never ask a source.
 fn check_timing(search: &Query, today: Date, broken: &mut Vec<Violation>) {
     if super::is_over(search.latest_return, search.min_stay_days, today) {
         add(broken, Field::LatestReturn, Rule::InThePast);
     }
     if dates::days_between(today, search.earliest_departure) > MAX_DAYS_AHEAD {
         add(broken, Field::EarliestDeparture, Rule::TooFarAhead);
+    }
+    let ahead = Query {
+        earliest_departure: search.earliest_departure.max(today),
+        ..search.clone()
+    };
+    // Only for a window and stays that are fine by themselves.
+    if broken.is_empty() && ahead.stay_that_fits().is_none() {
+        add(broken, Field::DepartureWeekdays, Rule::NoDates);
     }
 }
 
