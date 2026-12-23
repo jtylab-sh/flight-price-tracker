@@ -31,8 +31,8 @@ export function TripChecks({ trip, priceSource, checkNowGap, now }: Props) {
   // Only the latest action speaks: a success clears an older refusal.
   const latest = check.submittedAt >= update.submittedAt ? "check" : "update";
   const problem = problemText(latest, latest === "check" ? check : update);
-  // The trip has been checked since the answer to Check now.
-  const checked = check.data?.trip.lastCheckedAt !== trip.lastCheckedAt;
+  // Not checked since the answer to Check now.
+  const waiting = check.data?.trip.lastCheckedAt === trip.lastCheckedAt;
   const over = trip.status === "over";
   return (
     <section className={styles.checks} aria-labelledby="checks-title">
@@ -40,7 +40,7 @@ export function TripChecks({ trip, priceSource, checkNowGap, now }: Props) {
         {t("checksTitle")}
       </h2>
       <Schedule trip={trip} priceSource={priceSource} now={now}>
-        {latest === "check" && !checked ? t("checkQueued") : ""}
+        {latest === "check" && waiting ? t("checkQueued") : ""}
       </Schedule>
       <div className={styles.actions}>
         {!over && (

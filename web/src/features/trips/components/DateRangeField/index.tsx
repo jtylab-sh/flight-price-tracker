@@ -1,5 +1,11 @@
 import { parseDate } from "@internationalized/date";
-import { Component, lazy, Suspense, type ReactNode } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
 import {
   Button,
   DateInput,
@@ -58,10 +64,12 @@ interface Props {
 /**
  * The last digit of a year moves the focus on, and the field left corrects
  * a day that does not exist (February 30th) from what it last rendered: so
- * that digit is rendered first, or the year would lose it.
+ * that digit is rendered first, or the year would lose it. Only on the way
+ * to another part: opening the calendar takes the focus in an effect, where
+ * React cannot render at once.
  */
-const renderTyped = () => {
-  flushSync(() => undefined);
+const renderTyped = ({ relatedTarget }: FocusEvent) => {
+  if (relatedTarget?.role === "spinbutton") flushSync(() => undefined);
 };
 
 /**

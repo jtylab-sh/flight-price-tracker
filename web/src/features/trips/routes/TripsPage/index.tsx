@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { loadTripPage } from "../../../../app/routeModules";
-import { focusMain } from "../../../../app/shell/Shell";
 import { logger } from "../../../../lib/logger";
 import { ButtonLink } from "../../../../ui/ButtonLink";
 import { GlobeLayout } from "../../../../ui/GlobeLayout";
@@ -43,10 +42,7 @@ export function TripsPage() {
         <LoadError
           message={t("loadFailed")}
           retryLabel={t("retry")}
-          onRetry={() => {
-            focusMain();
-            void trips.refetch();
-          }}
+          onRetry={() => void trips.refetch()}
         />
       ) : trips.data.length === 0 ? (
         <EmptyTrips />

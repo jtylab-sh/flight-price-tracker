@@ -317,8 +317,9 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
   city, its edit form, saved. Then a long list that fails once: Try again,
-  its last trip, back to the same place, Check now refused and accepted,
-  Pause on the trip after it was deleted elsewhere.
+  its last trip, back to the same place, "Skip to content" on another page,
+  a page opened by its address. Then a trip's Check now refused and accepted,
+  and Pause after the trip was deleted elsewhere.
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track
   this trip", and Cancel back to Explore.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
@@ -363,7 +364,7 @@ Not covered:
 - a request that never answers, unless a step waits for what it brings;
 - the setup page (only its redirect once there is an account) and a wrong
   password;
-- removing notification addresses, "Send a test" and "Send it now";
+- "Send a test" and "Send it now";
 - a passkey in Firefox: Playwright has no device that answers there, so
   that walk goes as far as the browser's own prompt;
 - pointing at, clicking or turning the globe. It is drawn on an empty map:

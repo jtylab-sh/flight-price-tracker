@@ -12,7 +12,8 @@ interface Props {
 
 /**
  * A page that only says something and offers one way on. It may take the
- * place of the page that had the focus, as when a trip turns out to be gone.
+ * place of the page that had the focus, as when a trip turns out to be gone:
+ * it takes the focus when nothing else has it, also when it opens first.
  */
 export function MessagePage({ title, body, action, role }: Props) {
   useEffect(() => {

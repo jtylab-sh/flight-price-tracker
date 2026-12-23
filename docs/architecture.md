@@ -672,9 +672,11 @@ come from one clock that ticks every half minute.
 
 A page's heading (`ui/PageTitle`) also names its tab and its place in the
 history. After a navigation the focus moves to the page (`app/shell/Shell`),
-as it does when the button that was pressed goes away with a failed list or
-a deleted trip. A new page starts at its top, and back returns to where one
-was (React Router's `ScrollRestoration`).
+as it does when the button that was pressed goes away with a failed read
+(`ui/LoadError`) or a deleted trip. A new page starts at its top, and back
+returns to where one was (React Router's `ScrollRestoration`, which keeps
+each place under the key of its history entry: `app/router.tsx` gives one to
+a page opened by its address).
 
 The trip form, the chart, Explore and the airport list load only with the pages
 that use them, and the date range calendar only when its popover is about

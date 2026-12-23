@@ -57,8 +57,8 @@ test("settings, both themes and languages", async ({ page }) => {
 test.describe("someone who is not the admin", () => {
   test.use({
     storageState: SIGNED_OUT,
-    // The part whose code does not come.
-    expected: [/PasskeysSection|section failed/],
+    // The part whose code does not come, then its answer.
+    expected: [/PasskeysSection|section failed|^400 GET .*\/passkeys$/],
   });
 
   test("has their own settings, also when a part does not load", async ({
@@ -91,7 +91,14 @@ test.describe("someone who is not the admin", () => {
     await page.reload();
     await page.getByText(en.errors.loadError).waitFor();
     await page.unroute(code);
+    const passkeys = "**/api/me/passkeys";
+    await page.route(passkeys, (route) => route.fulfill({ status: 400 }));
     await page.getByRole("button", { name: en.errors.reload }).click();
+    const retry = page.getByRole("button", { name: en.passkeys.retry });
+    await retry.focus();
+    await page.unroute(passkeys);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("main")).toBeFocused();
     await page.getByLabel(en.passkeys.name, { exact: true }).waitFor();
     await page.getByRole("button", { name: en.auth.signOut }).click();
     await arrive(page, "/sign-in", en.auth.signInTitle);

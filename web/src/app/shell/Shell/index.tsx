@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import {
   NavigationType,
   Outlet,
@@ -22,6 +22,16 @@ export function focusMain(): void {
   document.getElementById("main")?.focus({ preventScroll: true });
 }
 
+/**
+ * Without the link's own entry in the history: it would have no key, and
+ * `ScrollRestoration` could take it for a place left before.
+ */
+function skipToContent(event: MouseEvent) {
+  event.preventDefault();
+  focusMain();
+  document.getElementById("main")?.scrollIntoView();
+}
+
 function hasFocusRequest(state: unknown): boolean {
   return typeof state === "object" && state !== null && "focusPage" in state;
 }
@@ -32,7 +42,10 @@ export function Shell() {
   const location = useLocation();
   const { pathname } = location;
   const navigationType = useNavigationType();
-  const asked = hasFocusRequest(location.state as unknown);
+  // A reload keeps the state, and is no navigation to follow.
+  const asked =
+    navigationType !== NavigationType.Pop &&
+    hasFocusRequest(location.state as unknown);
   const shownPath = useRef(asked ? null : pathname);
 
   // After a navigation, keyboard and screen reader users land on the new page.
@@ -47,7 +60,7 @@ export function Shell() {
 
   return (
     <div className={styles.shell}>
-      <a className={styles.skipLink} href="#main">
+      <a className={styles.skipLink} href="#main" onClick={skipToContent}>
         {t("skipToContent")}
       </a>
       <TopBar />
