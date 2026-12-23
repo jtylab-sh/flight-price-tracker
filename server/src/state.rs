@@ -8,6 +8,7 @@ use url::Url;
 use crate::{
     alerts::{Notifier, Schedule},
     auth::Auth,
+    describe::Describer,
     providers::Explorer,
     trips::{MadeTrips, TripSettings},
 };
@@ -28,6 +29,8 @@ pub struct AppState {
     pub digest: Arc<Schedule>,
     /// Explore's prices; none without Travelpayouts.
     pub explorer: Option<Arc<Explorer>>,
+    /// Reads what people type about a trip; none without `DESCRIBE_API_KEY`.
+    pub describer: Option<Arc<Describer>>,
 }
 
 impl AppState {
@@ -41,6 +44,7 @@ impl AppState {
             notifier: None,
             digest: Arc::default(),
             explorer: None,
+            describer: None,
         }
     }
 
@@ -61,6 +65,13 @@ impl AppState {
     pub fn with_explorer(self, explorer: Option<Explorer>) -> Self {
         Self {
             explorer: explorer.map(Arc::new),
+            ..self
+        }
+    }
+
+    pub fn with_describer(self, describer: Option<Describer>) -> Self {
+        Self {
+            describer: describer.map(Arc::new),
             ..self
         }
     }

@@ -9,10 +9,12 @@ use serde::Serialize;
 use utoipa::{IntoResponses, ToSchema};
 
 mod codes;
+mod refusal;
 #[cfg(test)]
 mod tests;
 
-pub use codes::{Field, Refusal, Rule, Violation};
+pub use codes::{Field, Rule, Violation};
+pub use refusal::Refusal;
 
 /// Errors that stop the process: startup, CLI commands.
 pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
@@ -58,7 +60,8 @@ pub enum AppError {
     Busy,
     #[error("{}", .0.message())]
     Conflict(Refusal),
-    /// A price source this request needs is missing, failed or is held;
+    /// A service this request needs (a price source, the model that reads
+    /// texts) is missing, failed or is held;
     /// `retry_after` when it is known when to try again.
     #[error("{detail}")]
     Unavailable {
@@ -91,12 +94,12 @@ pub struct Problem {
     /// What went wrong, in English.
     detail: String,
     /// Why a valid request was refused, on a `409` or `429` of trips,
-    /// notifications and accounts.
+    /// their description, notifications and accounts.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Refusal)]
     code: Option<Refusal>,
-    /// Every rule a request broke, on a `422` of trips, settings and
-    /// account usernames.
+    /// Every rule a request broke, on a `422` of trips, their
+    /// description, settings and account usernames.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     errors: Vec<Violation>,
 }
@@ -175,7 +178,7 @@ impl AppError {
     /// Logs what is broken on the server; what a client did wrong is only
     /// answered.
     pub fn log(&self) {
-        // A source that failed is logged where it failed, as a warning.
+        // A service that failed is logged where it failed, as a warning.
         if self.status().is_server_error() && !matches!(self, Self::Unavailable { .. }) {
             tracing::error!(error = ?self, "request failed");
         }
