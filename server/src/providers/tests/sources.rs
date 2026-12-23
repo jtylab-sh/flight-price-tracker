@@ -189,6 +189,10 @@ async fn a_check_fails_only_when_no_source_answers() {
     // The first failure in order is the check's; errors of its own are retried.
     assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
     assert_eq!(calls(&ryanair_calls), 3);
+    // Until it answers, the next trips ask it once each.
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
+    assert_eq!(calls(&ryanair_calls), 4);
 
     // Every source skipped for its caps is no new data, not a failure.
     let serpapi = capped(Fake::answering(Source::Serpapi, Vec::new()), 250);
