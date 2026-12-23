@@ -39,6 +39,8 @@ interface Props {
   onSubmit: (values: TripFormValues, start: TripFormValues) => void;
   /** An existing trip: a change of its filters starts its search over. */
   isEdit?: boolean;
+  /** Filled in from a text: what is missing or wrong shows from the start. */
+  isFilled?: boolean;
   /** Whether the server sends notifications: without, what a trip sends is not asked. */
   alertsAvailable: boolean;
 }
@@ -55,6 +57,7 @@ export function TripForm(props: Props) {
     props.serverErrors,
     props.onSubmit,
     props.isEdit ?? false,
+    props.isFilled ?? false,
   );
   const formError =
     props.formError ??

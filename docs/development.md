@@ -318,6 +318,12 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
   Opened once more without the notification defaults, which are refused,
   and without the airport list: Try again.
+- `describe-trip.walk.ts`: "Describe your trip" on Add trip, with the fake
+  model: an empty text refused, one typed key by key, read once though the
+  button is pressed twice, saved. A text that leaves things out, then another
+  while something is typed in the form. A model that fails, a text without a
+  trip, no readings left. A text read after a refused save, during one, and
+  after the page was left.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
   city, its edit form, saved. Then a long list that fails once: Try again,
   its last trip, back to the same place, "Skip to content" on another page,
@@ -430,7 +436,8 @@ playwright install chromium firefox && pnpm walk` in `browser-check/`
 which any `pnpm` command of [Checks](#checks) in `web/` writes. Without
 `APPRISE_URL` on the server the notification choices do not show, and the
 walks that use them fail: set it to an address where nothing listens, as
-the workflow does. Passkeys need `PUBLIC_URL` set to the address the walks
+the workflow does. "Describe your trip" needs `DESCRIBE_API_KEY` (any value)
+and `DESCRIBE_BASE_URL` at the fake model. Passkeys need `PUBLIC_URL` set to the address the walks
 open, `http://localhost:8080`.
 
 ### Adding to the walks

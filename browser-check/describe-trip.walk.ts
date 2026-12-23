@@ -1,0 +1,226 @@
+// "Describe your trip" on Add trip. The model is the fake's
+// (`screenshots/fake-model.ts`): it knows three texts and works their dates
+// out from the day the server told it.
+import type { Page } from "@playwright/test";
+import { EXAMPLE, FAILS, UNCLEAR } from "../screenshots/fake-model.ts";
+import { SIGNED_OUT, test } from "./guests.ts";
+import { announced, arrive, hold, navigate, typeSlowly } from "./hands.ts";
+import { answer, button, read } from "./saves.ts";
+import { en, expect } from "./watch.ts";
+
+const { describeTrip, filters } = en;
+const form = en.tripForm;
+const READ = "/api/describe-trip";
+const TRIPS = "/api/trips";
+
+test.use({ storageState: SIGNED_OUT });
+
+const box = (page: Page) =>
+  page.getByLabel(describeTrip.label, { exact: true });
+const nameOf = (page: Page) => page.getByLabel(form.name, { exact: true });
+const fill = (page: Page) => button(page, describeTrip.fill);
+const chip = (page: Page, code: string) =>
+  page.getByRole("button", { name: new RegExp(`^Remove ${code} `) });
+
+/** Opens Add trip, and counts the calls to the model from then on. */
+async function open(page: Page) {
+  const calls = { sent: 0 };
+  page.on("request", (request) => {
+    if (request.url().endsWith(READ)) calls.sent += 1;
+  });
+  await page.goto("/trips/new");
+  await arrive(page, "/trips/new", form.addTitle);
+  await box(page).waitFor();
+  return calls;
+}
+
+/** Has `text` read, and waits for what the box says of it. */
+async function describe(page: Page, text: string, outcome: string | RegExp) {
+  await box(page).fill(text);
+  await announced(page, () => fill(page).click(), outcome);
+}
+
+test("a trip typed in one's own words fills the form", async ({
+  page,
+  admin,
+}) => {
+  await admin.guest(page);
+  const calls = await open(page);
+  await fill(page).click();
+  await expect(box(page)).toBeFocused();
+  await page.getByText(form.problems.required, { exact: true }).waitFor();
+  await typeSlowly(page, EXAMPLE);
+  expect(calls.sent, "nothing sent before the button").toBe(0);
+  const reading = await hold(page, `**${READ}`);
+  await fill(page).click();
+  await reading.asked;
+  // Pressed again while it reads: still one call.
+  await fill(page).click({ force: true });
+  await announced(page, async () => reading.release(), describeTrip.done);
+  await chip(page, "FNC").waitFor();
+  await expect(page.getByLabel(form.minDays, { exact: true })).toHaveValue(
+    "5 days",
+  );
+  // The filters are open, since the text has some.
+  await expect(page.getByLabel(filters.travel, { exact: true })).toHaveValue(
+    "8 hours",
+  );
+  await expect(page.locator("main [aria-invalid=true]")).toHaveCount(0);
+
+  await button(page, form.save).click();
+  await page.waitForURL(/\/trips\/\d+$/);
+  expect(calls.sent).toBe(1);
+  expect(await read<object[]>(page, TRIPS)).toMatchObject([
+    {
+      tripType: "round_trip",
+      origins: ["BGY", "LIN", "MXP"],
+      destinations: ["FNC"],
+      earliestDeparture: expect.stringMatching(/-01-12$/),
+      latestReturn: expect.stringMatching(/-02-23$/),
+      minStayDays: 5,
+      maxStayDays: 7,
+      departureWeekdays: ["tuesday", "thursday", "friday"],
+      returnWeekdays: [],
+      maxStops: null,
+      maxTravelMinutes: 480,
+      passengers: 2,
+    },
+  ]);
+});
+
+test("what a text leaves out shows at once, and goes with the next text", async ({
+  page,
+  admin,
+}) => {
+  await admin.guest(page);
+  await open(page);
+  const { required, requiredAirport } = form.problems;
+  const missing = page.getByText(required, { exact: true });
+  const shortest = page.getByLabel(form.minDays, { exact: true });
+  const places = describeTrip.places.replace("{places}", "Atlantis");
+
+  await describe(page, UNCLEAR, places);
+  await expect(fill(page)).toBeFocused();
+  await chip(page, "MXP").waitFor();
+  // The shortest and the longest stay, and where to.
+  await expect(missing).toHaveCount(2);
+  await page.getByText(requiredAirport, { exact: true }).waitFor();
+
+  // Typed while the next text is read: gone with the form it was typed in.
+  const reading = await hold(page, `**${READ}`);
+  await box(page).fill(EXAMPLE);
+  await fill(page).click();
+  await reading.asked;
+  await nameOf(page).click();
+  await typeSlowly(page, "Atlantis");
+  reading.release();
+  await expect(nameOf(page)).toHaveValue("");
+  await expect(page.locator("main")).toBeFocused();
+  await expect(shortest).toHaveValue("5 days");
+  await expect(missing).toHaveCount(0);
+  await expect(page.getByText(places)).toHaveCount(0);
+
+  await describe(page, UNCLEAR, places);
+  await expect(shortest).toHaveValue("");
+  await expect(page.getByLabel(filters.travel, { exact: true })).toBeHidden();
+  await expect(chip(page, "FNC")).toHaveCount(0);
+});
+
+test.describe("a text that is not read", () => {
+  test.use({ expected: [/^(503|429) POST \/api\/describe-trip$/] });
+
+  test("leaves the form and the text as they are", async ({ page, admin }) => {
+    await admin.guest(page);
+    const calls = await open(page);
+    const failed = page.getByText(describeTrip.failed, { exact: true });
+    const isKept = async (text: string) => {
+      await expect(box(page)).toHaveValue(text);
+      await expect(nameOf(page)).toHaveValue("Autumn");
+      await expect(fill(page)).toBeFocused();
+    };
+    await nameOf(page).click();
+    await typeSlowly(page, "Autumn");
+
+    await box(page).fill(FAILS);
+    await fill(page).click();
+    await failed.waitFor();
+    // Long enough for a second try, if there were one.
+    await page.waitForTimeout(2_000);
+    expect(calls.sent).toBe(1);
+    await isKept(FAILS);
+
+    await describe(page, "Good morning", describeTrip.nothing);
+    await expect(failed).toHaveCount(0);
+    await isKept("Good morning");
+
+    await page.route(
+      `**${READ}`,
+      (route) =>
+        route.fulfill({
+          status: 429,
+          headers: { "Retry-After": "7200" },
+          json: { status: 429, detail: "by the walk", code: "readings_used" },
+        }),
+      { times: 1 },
+    );
+    await box(page).fill(EXAMPLE);
+    await fill(page).click();
+    const limit = describeTrip.limit.replace("{time}", "in 2 hours");
+    await page.getByText(limit, { exact: true }).waitFor();
+    await isKept(EXAMPLE);
+
+    await announced(page, () => fill(page).click(), describeTrip.done);
+    await expect(nameOf(page)).toHaveValue("");
+  });
+});
+
+test.describe("a save the server refuses", () => {
+  test.use({ expected: [/^422 POST \/api\/trips$/] });
+
+  test("a text read before, during or after it", async ({ page, admin }) => {
+    await admin.guest(page);
+    await open(page);
+    const refusal = page.getByText(form.problems.control_characters);
+    await page.route(`**${TRIPS}`, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status: 422,
+            json: {
+              status: 422,
+              detail: "refused by the walk",
+              errors: [{ field: "name", code: "control_characters" }],
+            },
+          })
+        : route.fallback(),
+    );
+    await describe(page, EXAMPLE, describeTrip.done);
+    await button(page, form.save).click();
+    await refusal.waitFor();
+    await expect(nameOf(page)).toBeFocused();
+
+    // The new form has nothing of the old one's refusal.
+    await describe(page, EXAMPLE, describeTrip.done);
+    await expect(refusal).toHaveCount(0);
+    await expect(fill(page)).toBeFocused();
+
+    // Saved while a text is read: the form that was saved stays.
+    const reading = await hold(page, `**${READ}`);
+    await fill(page).click();
+    await reading.asked;
+    await nameOf(page).click();
+    await typeSlowly(page, "Mine");
+    await button(page, form.save).click();
+    await refusal.waitFor();
+    await answer(page, reading, READ);
+    await expect(nameOf(page)).toHaveValue("Mine");
+    await refusal.waitFor();
+
+    // Read after the person left: nothing calls them back.
+    const late = await hold(page, `**${READ}`);
+    await fill(page).click();
+    await late.asked;
+    await navigate(page, en, "trips");
+    await answer(page, late, READ);
+    await expect(page).toHaveURL(/\/trips$/);
+  });
+});

@@ -37,26 +37,30 @@ function next(monthDay: string, day: string) {
 
 const MILAN = { name: "Milan", country: "IT" };
 
+export const EXAMPLE =
+  "Five to seven days in Madeira from Milan, between January 12 and February 23, leaving on a Tuesday, Thursday or Friday. Two of us, no more than 8 hours each way.";
+
+/** No stay, and a place without an airport. */
+export const UNCLEAR = "Da Milano ad Atlantide, tra il 10 marzo e il 2 aprile.";
+
 /** What the model reads in each text it knows, on the day `today`. */
 const TEXTS: Record<string, (today: string) => Partial<typeof NOTHING>> = {
-  "Five to seven days in Madeira from Milan, between January 12 and February 23, leaving on a Tuesday, Thursday or Friday. Two of us, no more than 8 hours each way.":
-    (today) => {
-      const earliestDeparture = next("01-12", today);
-      return {
-        tripType: "round_trip",
-        origins: [MILAN],
-        destinations: [{ name: "Madeira", country: "PT" }],
-        earliestDeparture,
-        latestReturn: next("02-23", earliestDeparture),
-        minStayDays: 5,
-        maxStayDays: 7,
-        departureWeekdays: ["tuesday", "thursday", "friday"],
-        maxTravelMinutes: 480,
-        passengers: 2,
-      };
-    },
-  // No stay, and a place without an airport.
-  "Da Milano ad Atlantide, tra il 10 marzo e il 2 aprile.": (today) => {
+  [EXAMPLE]: (today) => {
+    const earliestDeparture = next("01-12", today);
+    return {
+      tripType: "round_trip",
+      origins: [MILAN],
+      destinations: [{ name: "Madeira", country: "PT" }],
+      earliestDeparture,
+      latestReturn: next("02-23", earliestDeparture),
+      minStayDays: 5,
+      maxStayDays: 7,
+      departureWeekdays: ["tuesday", "thursday", "friday"],
+      maxTravelMinutes: 480,
+      passengers: 2,
+    };
+  },
+  [UNCLEAR]: (today) => {
     const earliestDeparture = next("03-10", today);
     return {
       tripType: "round_trip",
@@ -69,7 +73,7 @@ const TEXTS: Record<string, (today: string) => Partial<typeof NOTHING>> = {
 };
 
 /** The text at which it fails, as an overloaded model does. */
-const FAILS = "Fail, please.";
+export const FAILS = "Fail, please.";
 
 /** The answer to `POST /v1/messages`. */
 export function model(

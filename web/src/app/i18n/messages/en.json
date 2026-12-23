@@ -165,6 +165,17 @@
     "notifyHint": "The new lowest price alert also comes for the first price found.",
     "notifyNone": "This trip sends no notifications."
   },
+  "describeTrip": {
+    "title": "Describe your trip",
+    "label": "In your own words",
+    "hint": "From where, to where, when and for how long. Your text and today's date go to Anthropic, whose AI reads it. What it finds replaces what is in the form below.",
+    "fill": "Fill in the form",
+    "done": "The form is filled in. Check it, then save.",
+    "places": "Pick the airport yourself for: {places}.",
+    "nothing": "No trip found in this text.",
+    "failed": "The text could not be read. Try again, or fill in the form yourself.",
+    "limit": "No readings left for now. Try again {time}."
+  },
   "filters": {
     "title": "Filters",
     "stops": "Stops",
