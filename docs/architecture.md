@@ -673,9 +673,15 @@ when the window gets the focus back. Reads send the ETag of the last answer
 and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
-The trip form, the chart, Explore and the airport list load only with the pages
-that use them, and the date range calendar only when its popover is about
-to open.
+The app starts from three files (`codeSplitting` in `vite.config.ts`): the
+entry, `vendor` with the libraries, and `app` with our own code. MapLibre is
+a file of its own, `maplibre`. The trip form, the chart, Explore and the
+airport list load only with the pages that use them, and the date range
+calendar only when its popover is about to open. `trimReactAria`
+(`web/build`) leaves out of React Aria the texts of the languages the app
+does not have and every calendar but the Gregorian one, so a new language
+goes into `REACT_ARIA_LOCALES` too, and one with another calendar needs that
+calendar back.
 
 The Trips page shows every trip as great-circle arcs on a globe
 (`ui/Globe`, MapLibre GL in globe projection) beside the list, or above it
@@ -867,6 +873,22 @@ opens.
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,
 `Last-Modified`), so a new deploy shows up on the next page load.
+
+After a release people download the files whose names changed. A file's name
+carries a hash of its content, which includes the names of the files it
+imports, so one change can rename many. `app` holds the names of all lazy
+pages, and they all import it: any change in our code renames `app` and every
+page, about 21 KB for Trips and 112 KB for somebody who opens Trips, a trip,
+its form, Settings and Explore. That is the cost of `app`; it exists because
+one file compresses better than the many small ones the bundler makes by
+default, which makes the first visit smaller. `vendor` and `maplibre` hold
+only the parts of the libraries that our code uses and import nothing of
+ours, so they stay cached until a library changes or our code uses another
+part of one. After a release that renames `vendor`, people download more than
+they would without these files: about 132 KB for Trips (96 without) and
+261 KB for all five pages (144 without). After one that changes a line of our
+own code, Trips takes less: 21 KB (66 without). `pnpm check:release` fails
+when a one-line change in our code renames the libraries' files.
 
 ## Container image
 
