@@ -2,7 +2,7 @@ import type { Page } from "playwright";
 import type { Language } from "../web/src/app/i18n/language.ts";
 import { searchAirline } from "./account.ts";
 import { chooseDestination } from "./explore.ts";
-import { clickArc, hoverTrip } from "./globe.ts";
+import { hoverTrip } from "./globe.ts";
 import { MAP_HOST } from "./map-host.ts";
 import {
   createShownInvite,
@@ -129,12 +129,6 @@ export const shots: Shot[] = [
     path: "/trips",
     stage: "with-trip",
     prepare: hoverTrip,
-  },
-  {
-    name: "trips-arc-click",
-    path: "/trips",
-    stage: "with-trip",
-    prepare: clickArc,
   },
   { name: "trips-types", path: "/trips", stage: "all-types" },
   { name: "trip-one-way", path: "/trips/2", stage: "all-types" },
