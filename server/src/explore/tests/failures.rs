@@ -7,7 +7,11 @@ use futures_util::future::join_all;
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 
 use super::http::{ada, get, malpensa, next_month, retry_after};
-use crate::{dates, providers::Source, testing::body_json};
+use crate::{
+    dates,
+    providers::Source,
+    testing::{body_json, scalar},
+};
 
 #[tokio::test]
 async fn a_wait_short_or_long_holds_the_source_and_a_held_source_is_not_called() {
@@ -60,10 +64,7 @@ async fn searches_waiting_for_a_failed_call_do_not_call_again() {
     for answer in join_all(same).await {
         assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
-    let holds: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM source_holds")
-        .fetch_one(&db)
-        .await
-        .unwrap();
+    let holds = scalar(&db, "SELECT COUNT(*) FROM source_holds").await;
     assert_eq!(holds, 0, "an ordinary failure holds nothing");
 }
 

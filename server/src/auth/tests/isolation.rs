@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::with_admin;
 use crate::{
-    airports, dates,
-    testing::{SECRET_URL, body_json, send, signed_in},
+    airports,
+    testing::{SECRET_URL, body_json, madeira, option, run, send, signed_in},
 };
 
 async fn get(app: &Router, path: &str, cookie: &str) -> Value {
@@ -18,13 +18,7 @@ async fn get(app: &Router, path: &str, cookie: &str) -> Value {
 
 /// Milan to Madeira a month from now: the new trip's id.
 async fn add_trip(app: &Router, cookie: &str) -> i64 {
-    let day = |days| dates::add_days(dates::today(), days).unwrap().to_string();
-    let trip = json!({
-        "name": "Madeira", "origins": ["MXP"], "destinations": ["FNC"],
-        "earliestDeparture": day(30), "latestReturn": day(45),
-        "minStayDays": 5, "maxStayDays": 7,
-    });
-    let response = send(app, "POST", "/api/trips", cookie, trip).await;
+    let response = send(app, "POST", "/api/trips", cookie, madeira()).await;
     assert_eq!(response.status(), StatusCode::CREATED);
     body_json(response).await["trip"]["id"].as_i64().unwrap()
 }
@@ -35,20 +29,10 @@ async fn trips_with_their_options_and_history_stay_with_their_owner() {
     let (app, db, ada) = with_admin(None).await;
     let bob = signed_in(&app, &db, "bob").await;
     let id = add_trip(&app, &ada).await;
-    let departure = dates::add_days(dates::today(), 31).unwrap().to_string();
-    let prices = [
-        "INSERT INTO trip_options (trip_id, user_id, origin, destination, departure_date,
-            return_date, return_origin, return_destination, price_minor, currency, source,
-            observed_at, expires_at)
-        SELECT id, user_id, 'MXP', 'FNC', ?2, ?2, 'FNC', 'MXP', 9900, 'EUR', 'ryanair',
-            unixepoch(), 4102444800 FROM trips WHERE id = ?1",
-        "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)
-        SELECT id, user_id, unixepoch(), 9900, 'EUR' FROM trips WHERE id = ?1",
-    ];
-    for sql in prices {
-        let query = sqlx::query(sql).bind(id).bind(&departure);
-        query.execute(&db).await.unwrap();
-    }
+    option(&db, id, "ryanair", 9900).await;
+    let history = "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)
+        SELECT id, user_id, unixepoch(), 9900, 'EUR' FROM trips";
+    run(&db, history).await;
 
     let path = format!("/api/trips/{id}");
     let calls = [
@@ -94,15 +78,14 @@ async fn alerts_and_notification_addresses_stay_with_their_owner() {
     );
     add_trip(&app, &ada).await;
     // An alert of Ada's that could not be delivered.
-    sqlx::query(
+    run(
+        &db,
         "INSERT INTO alerts (trip_id, user_id, kind, price_minor, currency, origin,
             destination, departure_date, created_at, next_attempt_at, failed_at, last_error)
         SELECT id, user_id, 'first_price', 9900, 'EUR', 'MXP', 'FNC', '2027-01-01',
             unixepoch(), unixepoch(), unixepoch(), 'refused' FROM trips",
     )
-    .execute(&db)
-    .await
-    .unwrap();
+    .await;
     let adas = get(&app, path, &ada).await;
 
     let bobs = get(&app, path, &bob).await;

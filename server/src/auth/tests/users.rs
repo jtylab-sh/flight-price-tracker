@@ -16,7 +16,8 @@ use crate::{
     auth::{password, reset},
     dates,
     testing::{
-        PASSWORD, body_json, new_key, request, send, send_with_key, session_cookie, signed_in,
+        PASSWORD, body_json, madeira, new_key, request, run, send, send_with_key, session_cookie,
+        signed_in,
     },
 };
 
@@ -81,14 +82,8 @@ async fn removing_an_account_takes_everything_of_it_and_nothing_else() {
     airports::init().unwrap();
     let (app, db, ada) = with_admin(None).await;
     let bob = signed_in(&app, &db, "bob").await;
-    let trip = json!({
-        "origins": ["MXP"], "destinations": ["FNC"],
-        "earliestDeparture": dates::add_days(dates::today(), 30).unwrap().to_string(),
-        "latestReturn": dates::add_days(dates::today(), 45).unwrap().to_string(),
-        "minStayDays": 5, "maxStayDays": 7,
-    });
     for cookie in [&ada, &bob] {
-        let created = send(&app, "POST", "/api/trips", cookie, trip.clone()).await;
+        let created = send(&app, "POST", "/api/trips", cookie, madeira()).await;
         assert_eq!(created.status(), StatusCode::CREATED);
     }
     for user_id in [1, 2] {
@@ -128,7 +123,7 @@ async fn an_account_removed_during_its_request_is_signed_out() {
     // Signing in: gone once his password was checked, before the session.
     let gone = "CREATE TRIGGER gone BEFORE INSERT ON sessions
         BEGIN DELETE FROM users WHERE id = NEW.user_id; END";
-    sqlx::query(gone).execute(&db).await.unwrap();
+    run(&db, gone).await;
     let login = log_in(&app, "bob", PASSWORD).await;
     assert_eq!(login.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(body_json(login).await["detail"], "sign in first");
@@ -137,7 +132,7 @@ async fn an_account_removed_during_its_request_is_signed_out() {
     // end of the body.
     let body = stream::once(async move {
         let gone = "DELETE FROM users WHERE username = 'bob'";
-        sqlx::query(gone).execute(&db).await.unwrap();
+        run(&db, gone).await;
         Ok::<_, Infallible>(json!({ "locale": "it" }).to_string())
     });
     let change = request("PATCH", "/api/me", &bob).body(Body::from_stream(body));
@@ -159,7 +154,7 @@ async fn an_account_removed_while_it_adds_a_passkey_is_signed_out() {
         "CREATE TRIGGER gone_early AFTER UPDATE ON sessions
         BEGIN DELETE FROM users WHERE id = NEW.user_id; END",
     ] {
-        sqlx::query(sql).execute(&db).await.unwrap();
+        run(&db, sql).await;
     }
     let (saved, ..) = register(&app, &bob, &mut authenticator()).await;
     assert_eq!(saved.status(), StatusCode::UNAUTHORIZED);
@@ -173,7 +168,7 @@ async fn an_account_removed_while_it_makes_a_key_is_signed_out() {
     let (app, db, ada) = with_admin(None).await;
     let gone = "CREATE TRIGGER gone BEFORE INSERT ON api_keys
         BEGIN DELETE FROM users WHERE id = NEW.user_id; END";
-    sqlx::query(gone).execute(&db).await.unwrap();
+    run(&db, gone).await;
     let new = json!({ "name": "Claude", "kind": "read" });
     let made = send(&app, "POST", "/api/me/api-keys", &ada, new).await;
     assert_eq!(made.status(), StatusCode::UNAUTHORIZED);
@@ -193,10 +188,11 @@ async fn the_last_admin_cannot_be_removed() {
     let nobody = send(&app, "DELETE", "/api/users/99", &ada, Value::Null).await;
     assert_eq!(nobody.status(), StatusCode::NOT_FOUND);
     // With a second admin, one of them may go.
-    sqlx::query("UPDATE users SET is_admin = TRUE WHERE username = 'bob'")
-        .execute(&db)
-        .await
-        .unwrap();
+    run(
+        &db,
+        "UPDATE users SET is_admin = TRUE WHERE username = 'bob'",
+    )
+    .await;
     let removed = send(&app, "DELETE", "/api/users/1", &ada, Value::Null).await;
     assert_eq!(removed.status(), StatusCode::NO_CONTENT);
 }
