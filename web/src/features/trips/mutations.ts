@@ -6,9 +6,9 @@ export const path = (id: number) => ({ params: { path: { id } } });
 
 /**
  * Options for a mutation of trip `id` that answers with the trip: reads in
- * flight are stopped first, the answer is stored, and a 404 (deleted
- * elsewhere) takes it out of the list and reads it again at once: the open
- * page then shows it is gone, without waiting for the next poll.
+ * flight are stopped first, the answer is stored. After a failure it is read
+ * again at once: it may have changed elsewhere, or be gone (404), which also
+ * takes it out of the list, and the open page shows it.
  */
 export function tripChange(
   queryClient: ReturnType<typeof useQueryClient>,
@@ -20,8 +20,7 @@ export function tripChange(
       storeTrip(queryClient, detail);
     },
     onError: (error: Error) => {
-      if (!isNotFound(error)) return;
-      dropFromList(queryClient, id);
+      if (isNotFound(error)) dropFromList(queryClient, id);
       void queryClient.refetchQueries({ queryKey: tripKeys.detail(id) });
     },
   };

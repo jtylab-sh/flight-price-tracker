@@ -92,7 +92,11 @@ test.describe("someone else's trips", () => {
     await arrive(page, "/trips", en.trips.title);
     await expect(last).toBeInViewport();
 
-    // Opened by its address, a page starts at its top too.
+    // Opened by its address, a page starts at its top too. Not from the page
+    // with the globe: Playwright's Firefox logs an error for a map worker that
+    // a full load stops while it starts.
+    await last.click();
+    await arrive(page, /^\/trips\/\d+$/, "Trip 12");
     await page.goto("/settings");
     await arrive(page, "/settings", en.settings.title);
     await signOut.waitFor();

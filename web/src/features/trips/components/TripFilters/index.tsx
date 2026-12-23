@@ -70,8 +70,7 @@ export function TripFilters({ form, server }: Props) {
           minValue={server.minTravelMinutes / 60}
           maxValue={server.maxTravelMinutes / 60}
           formatOptions={HOURS}
-          validate={() => form.errorOf("travel")}
-          validationBehavior="aria"
+          error={form.errorOf("travel")}
         />
         <WeekdayFields form={form} />
         <NumberField
@@ -83,8 +82,7 @@ export function TripFilters({ form, server }: Props) {
           }}
           minValue={1}
           maxValue={server.maxPassengers}
-          validate={() => form.errorOf("passengers")}
-          validationBehavior="aria"
+          error={form.errorOf("passengers")}
         />
       </div>
     </details>

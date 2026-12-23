@@ -72,7 +72,13 @@ function CurrentUrls({ settings }: { settings: NotificationSettings }) {
 function UrlsField(props: { value: string; onChange: (text: string) => void }) {
   const t = useTranslations("notifications");
   return (
-    <TextField className={styles.field} {...props} isRequired>
+    <TextField
+      className={styles.field}
+      {...props}
+      isRequired
+      // Blank lines are no URLs: saved, they would remove the ones there.
+      validate={(text) => (parseUrls(text).length > 0 ? null : t("required"))}
+    >
       <Label className={styles.label}>{t("urls")}</Label>
       <TextArea className={styles.input} rows={3} spellCheck="false" />
       <Text slot="description" className={styles.description}>
@@ -108,7 +114,8 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
         test.reset();
         save.mutate(parseUrls(text), {
           onSuccess: () => {
-            setText("");
+            // What was typed while it was saved is still to be saved.
+            setText((now) => (now === text ? "" : now));
           },
         });
       }}

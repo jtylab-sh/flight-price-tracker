@@ -98,8 +98,6 @@ export function ExploreForm(props: Props) {
             adjust(changeStay(search, min, max));
           }}
           maxStay={server.maxStayDays}
-          minError={null}
-          maxError={null}
         />
       </div>
       <Checkboxes

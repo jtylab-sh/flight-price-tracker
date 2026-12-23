@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
-import { addTrip, fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
-import { arrive, hold, navigate, pressSignOut } from "./hands.ts";
+import { fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
+import { arrive, comeBack, hold, navigate, pressSignOut } from "./hands.ts";
+import { addTrip, answer, button } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
 const { auth } = en;
@@ -11,9 +12,6 @@ test.use({
   // answer to a sign-out that gets lost.
   expected: [/^(401 (GET|PATCH)|404 GET|no answer POST \/api\/auth\/logout)/],
 });
-
-const button = (page: Page, name: string) =>
-  page.getByRole("button", { name, exact: true });
 
 async function signIn(page: Page, username: string) {
   await page.getByLabel(auth.username, { exact: true }).fill(username);
@@ -38,7 +36,7 @@ test("a session that ends while a form is filled in", async ({
 }) => {
   const other = await admin.guest(page);
   const username = await admin.guest(page);
-  const id = await addTrip(page.request, "Holiday");
+  const id = await addTrip(page, "Holiday");
   const name = page.getByLabel(en.tripForm.name, { exact: true });
 
   // A link opened signed out leads to its page once signed in, also one put
@@ -77,11 +75,44 @@ test("a session that ends while a form is filled in", async ({
   await expect(name).toHaveCount(0);
 });
 
+test("a save answered after the session ended", async ({ page, admin }) => {
+  const username = await admin.guest(page);
+  const id = await addTrip(page, "Before");
+  const address = `/api/trips/${id}`;
+  let arrived = () => {};
+  const saved = new Promise<void>((resolve) => (arrived = resolve));
+  let release = () => {};
+  const late = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**${address}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const response = await route.fetch();
+    arrived();
+    await late;
+    await route.fulfill({ response });
+  });
+  await page.clock.install();
+  await page.goto(`/trips/${id}/edit`);
+  await page.getByLabel(en.tripForm.name, { exact: true }).fill("After");
+  await button(page, en.tripForm.save).click();
+  await saved;
+  await page.context().clearCookies();
+  await page.clock.runFor("00:31");
+  await comeBack(page);
+  await page.getByText(auth.sessionEnded).waitFor();
+
+  // Sign-in stays, and leads on to where the save would have.
+  await answer(page, { release }, address);
+  await expect(page).toHaveURL(/\/edit$/);
+  await page.getByText(auth.sessionEnded).waitFor();
+  await signIn(page, username);
+  await arrive(page, `/trips/${id}`, "After");
+});
+
 test("another account signs in in another tab", async ({ page, admin }) => {
   const other = await admin.guest(page);
-  const theirs = await addTrip(page.request, "Theirs");
+  const theirs = await addTrip(page, "Theirs");
   const username = await admin.guest(page);
-  const id = await addTrip(page.request, "Mine");
+  const id = await addTrip(page, "Mine");
 
   // A save whose answer comes only when the next person is here.
   let arrived = () => {};
@@ -183,7 +214,7 @@ test("the next person after a sign-out whose answer got lost", async ({
 }) => {
   const other = await admin.guest(page);
   await admin.guest(page);
-  await addTrip(page.request, "Not for others");
+  await addTrip(page, "Not for others");
   const trip = page.getByRole("link", { name: "Not for others" });
   await page.goto("/trips");
   await trip.waitFor();
@@ -207,7 +238,7 @@ test("the next person after a sign-out whose answer got lost", async ({
 test("the next person goes back in the same tab", async ({ page, admin }) => {
   const other = await admin.guest(page);
   await admin.guest(page);
-  const id = await addTrip(page.request, "Not for others");
+  const id = await addTrip(page, "Not for others");
   const trip = `/trips/${id}`;
 
   // To a page the last person had open: it is not where the next one starts.
@@ -238,7 +269,7 @@ test("the next person goes back past another site", async ({
   const page = await context.newPage();
   const other = await admin.guest(page);
   await admin.guest(page);
-  const id = await addTrip(page.request, "Not for others");
+  const id = await addTrip(page, "Not for others");
   const trip = `/trips/${id}`;
 
   await page.goto(trip);

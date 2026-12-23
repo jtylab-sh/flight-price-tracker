@@ -5,6 +5,7 @@ mod blocked;
 mod handlers;
 mod immediate;
 mod input;
+mod list_change;
 mod model;
 mod option;
 mod prices;

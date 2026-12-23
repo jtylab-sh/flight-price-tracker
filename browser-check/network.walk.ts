@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
-import { addTrip, fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
+import { fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
 import { arrive, choose, comeBack, hold, navigate } from "./hands.ts";
+import { addTrip } from "./saves.ts";
 import { en, expect, it } from "./watch.ts";
 
 const { auth, errors, tripForm } = en;
@@ -21,7 +22,7 @@ const tripNames = async (page: Page) => {
 
 test("a refresh that fails, and changes that fail", async ({ page, admin }) => {
   await admin.guest(page);
-  const id = await addTrip(page.request, "Stays");
+  const id = await addTrip(page, "Stays");
   await page.clock.install();
   // No globe: it loads its map workers at any time, also just as the line is
   // cut, and says so in the console.

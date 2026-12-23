@@ -76,6 +76,28 @@ async fn a_round_trip_becomes_one_way_once_its_stay_is_cleared() {
     let changed = send(&app, "PATCH", &path, &ada, malpensa).await;
     let trip = &body_json(changed).await["trip"];
     assert_eq!(trip["returnDestinations"], json!(["LIN"]));
+    // One by one, also from the origins it stood for.
+    send(
+        &app,
+        "PATCH",
+        &path,
+        &ada,
+        json!({ "returnDestinations": [] }),
+    )
+    .await;
+    for (change, expected) in [
+        (json!({ "add": ["TRN"] }), json!(["MXP", "TRN"])),
+        (
+            json!({ "add": ["BGY"], "remove": ["MXP"] }),
+            json!(["TRN", "BGY"]),
+        ),
+        (json!({ "remove": ["TRN", "BGY"] }), json!(["MXP"])),
+    ] {
+        let change = json!({ "returnDestinations": change });
+        let changed = send(&app, "PATCH", &path, &ada, change).await;
+        let trip = &body_json(changed).await["trip"];
+        assert_eq!(trip["returnDestinations"], expected);
+    }
 }
 
 /// The app on `db` with SerpApi as its only source: no open jaws.

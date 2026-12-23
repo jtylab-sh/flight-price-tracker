@@ -9,15 +9,6 @@ export const PASSWORD = "walker-guest"; // betterleaks:allow
 
 export const SIGNED_OUT = { cookies: [], origins: [] };
 
-/** A trip of the account signed in where `request` is; its id. */
-export async function addTrip(request: APIRequestContext, name: string) {
-  const answer = await request.post("/api/trips", {
-    data: { ...MADEIRA, name },
-  });
-  expect(answer.ok(), "a trip added").toBe(true);
-  return ((await answer.json()) as { trip: { id: number } }).trip.id;
-}
-
 /** Add trip, filled in as Explore does. */
 export async function fillTrip(page: Page, name: string) {
   await page.goto("/trips/new");

@@ -11,6 +11,8 @@ import {
   Outlet,
   ScrollRestoration,
   useLocation,
+  useNavigate,
+  useNavigation,
   useNavigationType,
 } from "react-router";
 import { useTranslations } from "use-intl";
@@ -27,6 +29,20 @@ const SignInPage = lazy(async () => ({
 
 /** Navigation state that moves the focus to the new page, even on REPLACE. */
 export const focusPageState = { focusPage: true };
+
+/**
+ * Goes on to `path` once a save is done and there is one. Not when the
+ * person left meanwhile, or is on the way to another page: a late answer
+ * never takes them away from there.
+ */
+export function useGoOn(path: string | false | undefined) {
+  const navigate = useNavigate();
+  const isStaying = useNavigation().state === "idle";
+  useEffect(() => {
+    if (path && isStaying)
+      void navigate(path, { replace: true, state: focusPageState });
+  }, [path, isStaying, navigate]);
+}
 
 /**
  * Moves the focus to the page when what had it goes away: left alone, it
