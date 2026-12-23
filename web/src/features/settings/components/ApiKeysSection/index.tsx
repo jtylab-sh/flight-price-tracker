@@ -15,7 +15,7 @@ interface Props {
   /**
    * `ui/Checkboxes`, from the page, which has it: imported here too, the
    * build would split the chunk that Settings, Explore and the trip form
-   * share, about 350 bytes more for each.
+   * share, about 400 bytes more for each.
    */
   Checkboxes: typeof CheckboxesType;
 }
