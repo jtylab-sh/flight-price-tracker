@@ -5,72 +5,72 @@
 
 ### Features
 
-* accounts with invites and passkeys on the server ([#43](https://github.com/jtylab-sh/flight-price-tracker/issues/43)) ([743ba3b](https://github.com/jtylab-sh/flight-price-tracker/commit/743ba3be120ec8b7a1bc392e0520583745a2e06d))
-* accounts, invites and passkeys on the screens ([#45](https://github.com/jtylab-sh/flight-price-tracker/issues/45)) ([fda8673](https://github.com/jtylab-sh/flight-price-tracker/commit/fda86739644392883d2e1a8810c6d9bf252e7636))
-* API keys and an MCP server ([#47](https://github.com/jtylab-sh/flight-price-tracker/issues/47)) ([c3696eb](https://github.com/jtylab-sh/flight-price-tracker/commit/c3696ebe480434b6f58bfa247c1972f6d99645f5))
+* accounts with invites and passkeys on the server ([cef8b61](https://github.com/jtylab-sh/flight-price-tracker/commit/cef8b6163b7869f83c1bee4050f39f23110efc3c))
+* accounts, invites and passkeys on the screens ([312dd9f](https://github.com/jtylab-sh/flight-price-tracker/commit/312dd9f069a5b698306538aecc1e607f3e7fa270))
+* API keys and an MCP server ([35b2af8](https://github.com/jtylab-sh/flight-price-tracker/commit/35b2af8d529d49a4c2c2801e736ae015ae6f617a))
 
 
 ### Bug Fixes
 
-* airport search crashed Add trip at the second typed letter ([#46](https://github.com/jtylab-sh/flight-price-tracker/issues/46)) ([e71b252](https://github.com/jtylab-sh/flight-price-tracker/commit/e71b252b2eedb88f3fa0fb5374758c67144d7acc))
-* trips, checks and accounts stay right when things happen at once ([#48](https://github.com/jtylab-sh/flight-price-tracker/issues/48)) ([39ae484](https://github.com/jtylab-sh/flight-price-tracker/commit/39ae484a2e760f7042c3f668c078f5dd60ea1a2e))
+* airport search crashed Add trip at the second typed letter ([bbfe175](https://github.com/jtylab-sh/flight-price-tracker/commit/bbfe1757abf854376d4bef01cc52d2547a32e5b2))
+* trips, checks and accounts stay right when things happen at once ([1eed1a3](https://github.com/jtylab-sh/flight-price-tracker/commit/1eed1a3c9b2d3d894209e3724cf1d41fa4573a37))
 
 ## [0.5.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
 ### Features
 
-* one-way trips and open jaws on the screens ([#42](https://github.com/jtylab-sh/flight-price-tracker/issues/42)) ([b91fb1d](https://github.com/jtylab-sh/flight-price-tracker/commit/b91fb1da33290ed794420e4b76939d9053f08909))
-* one-way trips and open jaws on the server ([#37](https://github.com/jtylab-sh/flight-price-tracker/issues/37)) ([0ab7301](https://github.com/jtylab-sh/flight-price-tracker/commit/0ab7301c62be6fbb5159484c09ac01df9fa98759))
+* one-way trips and open jaws on the screens ([8cae84a](https://github.com/jtylab-sh/flight-price-tracker/commit/8cae84a597a5395ee70f21a00f39df3f143b741c))
+* one-way trips and open jaws on the server ([d913f9c](https://github.com/jtylab-sh/flight-price-tracker/commit/d913f9c2d04285b64470ef47a6dc445eca351f69))
 
 ## [0.4.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
 ### ⚠ BREAKING CHANGES
 
-* databases from 0.3.0 or older must be deleted and seeded again (one schema, scripts/seed.ts) ([#32](https://github.com/jtylab-sh/flight-price-tracker/issues/32))
+* databases from 0.3.0 or older must be deleted and seeded again (one schema, scripts/seed.ts)
 
 ### Features
 
-* databases from 0.3.0 or older must be deleted and seeded again (one schema, scripts/seed.ts) ([#32](https://github.com/jtylab-sh/flight-price-tracker/issues/32)) ([51fc900](https://github.com/jtylab-sh/flight-price-tracker/commit/51fc9001dbcc09eec0954e1943365994b0fbe93a))
-* explore API, the cheapest round trip per destination from your airports in a month ([#35](https://github.com/jtylab-sh/flight-price-tracker/issues/35)) ([bcf7743](https://github.com/jtylab-sh/flight-price-tracker/commit/bcf774327d135e7a0d6c7a7b9b87bee97052b79d))
-* Explore, the cheapest destinations from your airports ranked and priced on the globe, one click from a trip ([#36](https://github.com/jtylab-sh/flight-price-tracker/issues/36)) ([97fb609](https://github.com/jtylab-sh/flight-price-tracker/commit/97fb609090399c85b7c93eb5236a367974040f67))
-* trips as arcs on a MapLibre globe beside the list ([#34](https://github.com/jtylab-sh/flight-price-tracker/issues/34)) ([a19d67e](https://github.com/jtylab-sh/flight-price-tracker/commit/a19d67ed71950323c8bf2d18d8613c2f89e21155))
+* databases from 0.3.0 or older must be deleted and seeded again (one schema, scripts/seed.ts) ([a47bcc9](https://github.com/jtylab-sh/flight-price-tracker/commit/a47bcc9edf93e5ee9c6ea38b3032d2a89b085c31))
+* explore API, the cheapest round trip per destination from your airports in a month ([2b1f3c1](https://github.com/jtylab-sh/flight-price-tracker/commit/2b1f3c166330424619a17af05506e8c0a6e160d5))
+* Explore, the cheapest destinations from your airports ranked and priced on the globe, one click from a trip ([e8ef43a](https://github.com/jtylab-sh/flight-price-tracker/commit/e8ef43a6b382726a3c76100744566b598c3a1bec))
+* trips as arcs on a MapLibre globe beside the list ([35cae5a](https://github.com/jtylab-sh/flight-price-tracker/commit/35cae5a3cd2c6384f0fbfa72ff4646c2bdac5fa4))
 
 ## [0.3.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
 ### Features
 
-* leave out airlines on official safety lists ([#30](https://github.com/jtylab-sh/flight-price-tracker/issues/30)) ([ceca1eb](https://github.com/jtylab-sh/flight-price-tracker/commit/ceca1eb83cd44a35e661bdcfaacacd77a347f891))
-* trip filters and an airline block list (server) ([#24](https://github.com/jtylab-sh/flight-price-tracker/issues/24)) ([9d3a234](https://github.com/jtylab-sh/flight-price-tracker/commit/9d3a234387a118992abb9eb68bd95453115dbe83))
-* trip filters and the airline block list in the app ([#26](https://github.com/jtylab-sh/flight-price-tracker/issues/26)) ([9eb331d](https://github.com/jtylab-sh/flight-price-tracker/commit/9eb331d06b6b921bf3068234bed930e14e0ae4bd))
-* weekly summary of your trips and notification choices per trip ([#28](https://github.com/jtylab-sh/flight-price-tracker/issues/28)) ([7a41442](https://github.com/jtylab-sh/flight-price-tracker/commit/7a4144299c2ddfff6699f89b3d2f6e070b403a65))
+* leave out airlines on official safety lists ([1e9f8b1](https://github.com/jtylab-sh/flight-price-tracker/commit/1e9f8b146b43df676409443d98eebfbffecbea0e))
+* trip filters and an airline block list (server) ([4e86f0d](https://github.com/jtylab-sh/flight-price-tracker/commit/4e86f0d1587bbb1a3f0f02fe34ef13ffa515c6a4))
+* trip filters and the airline block list in the app ([2d05d65](https://github.com/jtylab-sh/flight-price-tracker/commit/2d05d65c16683bc62fce7a0f63c57491464dffa1))
+* weekly summary of your trips and notification choices per trip ([0c62212](https://github.com/jtylab-sh/flight-price-tracker/commit/0c6221295e1be5774e821b16b79769daf7616569))
 
 ## [0.2.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.1.0...v0.2.0) (2026-12-22)
 
 
 ### Features
 
-* airline names instead of codes ([#16](https://github.com/jtylab-sh/flight-price-tracker/issues/16)) ([6c3ee1d](https://github.com/jtylab-sh/flight-price-tracker/commit/6c3ee1d17369583429251e7816e57b6d570d6f46))
-* price sources in the trip page, the form and Settings ([#19](https://github.com/jtylab-sh/flight-price-tracker/issues/19)) ([f1acaba](https://github.com/jtylab-sh/flight-price-tracker/commit/f1acabad760e9d4fbcbcd0472a7944a1df51e735))
-* Ryanair and SerpApi price sources with caps and fallback ([#17](https://github.com/jtylab-sh/flight-price-tracker/issues/17)) ([fbf38c8](https://github.com/jtylab-sh/flight-price-tracker/commit/fbf38c8ccdf66bcd3c42f59bd35b25aff6e69c54))
+* airline names instead of codes ([3712a59](https://github.com/jtylab-sh/flight-price-tracker/commit/3712a5924768b66c9ac355654876160b571f34c1))
+* price sources in the trip page, the form and Settings ([2ac326c](https://github.com/jtylab-sh/flight-price-tracker/commit/2ac326cf375ae225f3cbe5a0fd4a157647938394))
+* Ryanair and SerpApi price sources with caps and fallback ([27ed9e3](https://github.com/jtylab-sh/flight-price-tracker/commit/27ed9e36e9f4ee062547d1966e03d0e8fcdb7021))
 
 ## 0.1.0 (2026-12-22)
 
 
 ### Features
 
-* airport data, search and nearest airports ([#4](https://github.com/jtylab-sh/flight-price-tracker/issues/4)) ([174f960](https://github.com/jtylab-sh/flight-price-tracker/commit/174f960181d21a580228f368260affb35ae6dda7))
-* container image, compose file, releases and docs ([#3](https://github.com/jtylab-sh/flight-price-tracker/issues/3)) ([5183f6b](https://github.com/jtylab-sh/flight-price-tracker/commit/5183f6beb921b74e6ce49368261d2e795a4cdf4e))
-* new-low alerts through Apprise ([#12](https://github.com/jtylab-sh/flight-price-tracker/issues/12)) ([61a001f](https://github.com/jtylab-sh/flight-price-tracker/commit/61a001fe7b468c6accfccc1bf87b25c56d6408c6))
-* **server:** scaffold with config, logging, health and static serving ([#1](https://github.com/jtylab-sh/flight-price-tracker/issues/1)) ([0682eb6](https://github.com/jtylab-sh/flight-price-tracker/commit/0682eb67f5eb3f7dbfc184234fd548b45fd12138))
-* sign-in with first-run admin setup ([#5](https://github.com/jtylab-sh/flight-price-tracker/issues/5)) ([4a3716d](https://github.com/jtylab-sh/flight-price-tracker/commit/4a3716dd4ca8dbaf03a16788f7818b820489b2f2))
-* trips screens (list, add, detail) ([#11](https://github.com/jtylab-sh/flight-price-tracker/issues/11)) ([a53e2b7](https://github.com/jtylab-sh/flight-price-tracker/commit/a53e2b778d1b1bf7171face2f6f4fb8be6c794b1))
-* trips, Travelpayouts price source and the price checker ([#10](https://github.com/jtylab-sh/flight-price-tracker/issues/10)) ([d90bb00](https://github.com/jtylab-sh/flight-price-tracker/commit/d90bb00c53e267604f72694e1407bb6cfe377c1b))
-* **web:** scaffold with shell, theme, i18n and design tokens ([#2](https://github.com/jtylab-sh/flight-price-tracker/issues/2)) ([0f8bf44](https://github.com/jtylab-sh/flight-price-tracker/commit/0f8bf445bdd3f817ab422e96fbd3ed7b02495a37))
+* airport data, search and nearest airports ([ac0e325](https://github.com/jtylab-sh/flight-price-tracker/commit/ac0e325d6ac86f842daf8565c12ab5d6db48a6d6))
+* container image, compose file, releases and docs ([6f3afe1](https://github.com/jtylab-sh/flight-price-tracker/commit/6f3afe1f771dad02fb9b3791837bb08187955b3f))
+* new-low alerts through Apprise ([59021c8](https://github.com/jtylab-sh/flight-price-tracker/commit/59021c8f2922a855505fcb9e5b39844aa55977ce))
+* **server:** scaffold with config, logging, health and static serving ([ba6129a](https://github.com/jtylab-sh/flight-price-tracker/commit/ba6129a44a9ef3d31f62cce93e45880ced21039b))
+* sign-in with first-run admin setup ([3436032](https://github.com/jtylab-sh/flight-price-tracker/commit/34360326e3f0926f473f752b404fe6c849dd86e5))
+* trips screens (list, add, detail) ([4af0667](https://github.com/jtylab-sh/flight-price-tracker/commit/4af066730533dcf39bccb4263d25f823cb9ad48f))
+* trips, Travelpayouts price source and the price checker ([9485818](https://github.com/jtylab-sh/flight-price-tracker/commit/948581817d138e4c407cb5f9597a47c5570bd527))
+* **web:** scaffold with shell, theme, i18n and design tokens ([4620ff2](https://github.com/jtylab-sh/flight-price-tracker/commit/4620ff26480480152dd5d5eeefb0fe2d61b683a3))
 
 
 ### Bug Fixes
 
-* alerts link to the trip instead of a long booking link ([#13](https://github.com/jtylab-sh/flight-price-tracker/issues/13)) ([5fba9d3](https://github.com/jtylab-sh/flight-price-tracker/commit/5fba9d3d1d20db38ffd6547bbda4765edbd5ca88))
+* alerts link to the trip instead of a long booking link ([5b3a5f4](https://github.com/jtylab-sh/flight-price-tracker/commit/5b3a5f4b723f49e645b66cad9228247bbe43b601))

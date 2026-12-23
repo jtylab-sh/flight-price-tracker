@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
+import { Status } from "../../../../ui/Status";
 import { TextField } from "../../../../ui/TextField";
 import {
   airlineOption,
@@ -70,9 +71,9 @@ export function AirlineSearch({ blocked, onAdd, isPending, inputRef }: Props) {
         onChange={setText}
         autoComplete="off"
       />
-      <p role="status" className={styles.status}>
-        {status()}
-      </p>
+      <div className={styles.status}>
+        <Status>{status()}</Status>
+      </div>
       {matches.length > 0 && (
         <ul className={styles.matches} aria-label={t("matchList")}>
           {matches.slice(0, SHOWN).map((airline) => (

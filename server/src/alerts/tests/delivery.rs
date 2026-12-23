@@ -9,6 +9,7 @@ use std::{
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use tokio::{
+    net::TcpListener,
     sync::watch,
     task::JoinHandle,
     time::{sleep, timeout},
@@ -20,7 +21,7 @@ use wiremock::{
 
 use super::{SETTINGS, ada, deliver, pending_alert};
 use crate::{
-    alerts,
+    alerts::{self, Notifier},
     state::AppState,
     testing::{SECRET_URL, apprise, body_json, notifier, send, signed_in},
 };
@@ -177,4 +178,28 @@ async fn a_delivery_under_way_leaves_the_alert_that_replaced_its_own() {
     assert_eq!(apprise.received_requests().await.unwrap().len(), 1);
     let waiting = "SELECT COUNT(*) FROM alerts WHERE sent_at IS NULL AND attempts = 0";
     assert_eq!(count(&db, waiting).await, 1);
+}
+
+#[tokio::test]
+async fn a_delivery_the_server_was_killed_in_is_sent_again() {
+    let working = apprise(200).await;
+    let (app, db, ada) = ada(Some(&working)).await;
+    send(&app, "PUT", SETTINGS, &ada, json!({ "urls": [SECRET_URL] })).await;
+    pending_alert(&db).await;
+
+    // An Apprise that takes the call and never answers it.
+    let silent = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", silent.local_addr().unwrap());
+    let silent_notifier = Notifier::new(&address.parse().unwrap(), None).unwrap();
+    // The delivery ends where it is, waiting for the answer.
+    tokio::select! {
+        biased;
+        call = silent.accept() => drop(call.unwrap()),
+        _ = deliver(&db, &silent_notifier) => panic!("nobody answered"),
+    }
+
+    deliver(&db, &notifier(&working)).await.unwrap();
+    assert_eq!(working.received_requests().await.unwrap().len(), 1);
+    let sent = "SELECT COUNT(*) FROM alerts WHERE sent_at IS NOT NULL AND attempts = 1";
+    assert_eq!(count(&db, sent).await, 1);
 }

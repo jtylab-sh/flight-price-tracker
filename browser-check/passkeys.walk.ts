@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { PASSWORD, SIGNED_OUT, test } from "./guests.ts";
-import { arrive, comeBack, pressOnce, typeSlowly } from "./hands.ts";
+import { arrive, comeBack, hold, pressOnce, typeSlowly } from "./hands.ts";
 import { en, expect } from "./watch.ts";
 
 const { auth, passkeys } = en;
@@ -41,17 +41,11 @@ async function addDevice(page: Page) {
  * the server for anything more.
  */
 async function signOutSlowly(page: Page) {
-  let arrived = () => {};
-  const code = new Promise<void>((resolve) => (arrived = resolve));
-  const asked = page.waitForRequest(/\/assets\/SignInPage.*\.js$/);
-  await page.route(/\/assets\/SignInPage.*\.js$/, async (route) => {
-    await code;
-    await route.continue();
-  });
+  const code = await hold(page, /\/assets\/SignInPage.*\.js$/);
   await signOut(page);
-  await asked;
+  await code.asked;
   await comeBack(page);
-  arrived();
+  code.release();
   await arrive(page, "/sign-in", auth.signInTitle);
 }
 

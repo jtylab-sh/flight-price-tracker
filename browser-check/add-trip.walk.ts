@@ -3,11 +3,12 @@ import {
   arrive,
   arrowAround,
   choose,
+  comeBack,
   escapeList,
   typeSlowly,
   useEverything,
 } from "./hands.ts";
-import { en, test } from "./watch.ts";
+import { en, expect, test } from "./watch.ts";
 
 const form = en.tripForm;
 const trip = en.trip;
@@ -175,4 +176,23 @@ test("add a trip, typed key by key, use its page, delete it", async ({
   await page.getByRole("button", { name: form.save }).click();
   await arrive(page, /^\/trips\/\d+$/, name);
   await useTripPage(page);
+});
+
+test.describe("the notification defaults cannot be read", () => {
+  test.use({ expected: [/^403 GET \/api\/me\/notifications$/] });
+
+  test("the form opens, and keeps what is typed", async ({ page }) => {
+    const defaults = "**/api/me/notifications";
+    await page.route(defaults, (route) => route.fulfill({ status: 403 }));
+    await page.goto("/trips/new");
+    await arrive(page, "/trips/new", form.addTitle);
+    const name = page.getByLabel(form.name, { exact: true });
+    await name.click();
+    await typeSlowly(page, "Aut");
+    const again = page.waitForResponse(defaults);
+    await comeBack(page);
+    await again;
+    await typeSlowly(page, "umn");
+    await expect(name).toHaveValue("Autumn");
+  });
 });

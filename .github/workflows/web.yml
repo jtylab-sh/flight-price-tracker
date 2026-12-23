@@ -8,7 +8,7 @@ on:
       - "data/**"
       - "screenshots/**"
       - "scripts/**"
-      - "browser-check/pages.ts"
+      - "browser-check/*.ts"
       - "docs/openapi.json"
       - ".github/workflows/web.yml"
   push:
@@ -18,7 +18,7 @@ on:
       - "data/**"
       - "screenshots/**"
       - "scripts/**"
-      - "browser-check/pages.ts"
+      - "browser-check/*.ts"
       - "docs/openapi.json"
       - ".github/workflows/web.yml"
 
@@ -77,6 +77,8 @@ jobs:
       # The shipped build plus a manifest of the chunk graph for size-limit.
       - run: pnpm build:measure
       - run: pnpm size
+      # A one-line change must leave the libraries' files as they are.
+      - run: pnpm check:release
 
       - if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -61,6 +61,20 @@ pub struct DatePair {
     pub back: Option<Date>,
 }
 
+/// The airline a source names, as an IATA code in upper case. None for any
+/// other text, however long: it is stored with the price and shown, and no
+/// list of blocked airlines could match it.
+pub fn airline_code(text: &str) -> Option<String> {
+    let valid = text.len() == 2 && text.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    valid.then(|| text.to_ascii_uppercase())
+}
+
+/// A flight number, its airline's code included, or None for any other text.
+pub fn flight_number(text: String) -> Option<String> {
+    let valid = (3..=8).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_alphanumeric());
+    valid.then_some(text)
+}
+
 /// The entries `read` makes sense of. One it cannot read is skipped with a
 /// warning, not the whole answer; when there are entries but none is
 /// readable, the answer is refused: the source's format changed.

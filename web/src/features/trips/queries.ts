@@ -4,10 +4,9 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { api, unwrap } from "../../api";
+import { api, isNotFound, unwrap } from "../../api";
 import {
   detailFromList,
-  isNotFound,
   refreshDelay,
   withTrip,
   type TripDetail,

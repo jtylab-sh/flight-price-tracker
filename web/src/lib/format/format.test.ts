@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   capitalize,
   formatDate,
@@ -129,5 +129,64 @@ describe("formatTime", () => {
     expect(plain(formatTime("en", at, "UTC"))).toBe("7:00 AM");
     expect(plain(formatTime("en", at, "America/New_York"))).toBe("2:00 AM");
     expect(formatTime("it", at, "Europe/Rome")).toBe("8:00");
+  });
+});
+
+describe("kept formatters", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    vi.restoreAllMocks();
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+
+  it("makes one per locale and options, not one per value", () => {
+    const made = vi.spyOn(Intl, "NumberFormat");
+    const prices = [100, 200, 300].map((minor) =>
+      formatPrice("en", minor, "CHF"),
+    );
+    expect(prices.map(plain)).toEqual(["CHF 1", "CHF 2", "CHF 3"]);
+    expect(plain(formatPrice("it", 100, "CHF"))).toBe("1 CHF");
+    expect(made).toHaveBeenCalledTimes(2);
+  });
+
+  it("follows a device that changes time zone", async () => {
+    // Some of these agree with another in winter or in summer only.
+    const zones =
+      "Africa/Tunis Europe/Rome Europe/London Africa/Lagos Atlantic/Reykjavik Asia/Tokyo Australia/Brisbane Australia/Sydney America/New_York";
+    const options: Intl.DateTimeFormatOptions[] = [
+      { dateStyle: "medium", timeStyle: "short" },
+      // A day of the server's, the same everywhere.
+      { dateStyle: "medium", timeZone: "UTC" },
+    ];
+    for (const from of zones.split(" "))
+      for (const to of zones.split(" ")) {
+        // As when the app is opened in one zone and the device then moves.
+        vi.resetModules();
+        const format = await import(".");
+        const texts = () =>
+          [0, 6].flatMap((month) => {
+            // Trip days are local midnights.
+            const [start, end] = [
+              new Date(2027, month, 1),
+              new Date(2027, month + 1, 1),
+            ];
+            return options.map((one) => {
+              const fresh = new Intl.DateTimeFormat("en", one);
+              return [
+                [fresh.format(start), fresh.formatRange(start, end)],
+                [
+                  format.formatDate("en", start, one),
+                  format.formatDateRange("en", start, end, one),
+                ],
+              ];
+            });
+          });
+        process.env.TZ = from;
+        texts();
+        process.env.TZ = to;
+        for (const [fresh, kept] of texts())
+          expect(kept, `${from} to ${to}`).toEqual(fresh);
+      }
   });
 });

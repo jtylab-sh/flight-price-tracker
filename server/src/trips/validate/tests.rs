@@ -100,6 +100,40 @@ fn every_broken_rule_is_reported() {
 }
 
 #[test]
+fn a_new_search_needs_dates_that_fit_its_weekdays() {
+    airports::init().unwrap();
+    let friday_to = |back: Weekday| {
+        move |trip: &mut NewTrip| {
+            trip.departure_weekdays = vec![Weekday::Friday];
+            trip.return_weekdays = vec![back];
+        }
+    };
+    // 5 to 7 days after a Friday is a Wednesday, a Thursday or a Friday.
+    let never = broken(friday_to(Weekday::Sunday));
+    assert_eq!(never, ["departureWeekdays:no_dates"]);
+    let mut thursday = madeira();
+    friday_to(Weekday::Thursday)(&mut thursday);
+    let current = check(thursday, Currency::Eur, None, TODAY).unwrap();
+    // The last Friday out is 19 March: on the 20th none is left, but the
+    // trip can still be renamed.
+    let late = date!(2027 - 03 - 20);
+    let mut trip = madeira();
+    friday_to(Weekday::Thursday)(&mut trip);
+    let again = check(trip, Currency::Eur, None, late).unwrap_err();
+    assert!(again.to_string().contains("weekdays"), "{again}");
+    let mut renamed = madeira();
+    friday_to(Weekday::Thursday)(&mut renamed);
+    assert!(check(renamed, Currency::Eur, Some(&current.search), late).is_ok());
+
+    let one_way = as_type(TripType::OneWay, |trip| {
+        (trip.min_stay_days, trip.max_stay_days) = (None, None);
+        trip.latest_return = date!(2027 - 01 - 02);
+        trip.departure_weekdays = vec![Weekday::Monday];
+    });
+    assert_eq!(one_way, ["departureWeekdays:no_dates"]);
+}
+
+#[test]
 fn only_a_new_search_must_be_timely() {
     airports::init().unwrap();
     let late = |trip: &mut NewTrip| {

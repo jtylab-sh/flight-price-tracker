@@ -1,9 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
-import { api, unwrap, type Schemas } from "../../api";
+import { api, isNotFound, unwrap, type Schemas } from "../../api";
 import { focusPageState } from "../../app/shell/Shell";
 import { dropFromList, stopReads, storeTrip, tripKeys } from "./queries";
-import { isNotFound } from "./trips";
 
 export const path = (id: number) => ({ params: { path: { id } } });
 

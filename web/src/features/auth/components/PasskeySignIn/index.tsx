@@ -33,9 +33,10 @@ export function PasskeySignIn() {
     // takes this one back.
     if (isPending || signedIn) return;
     const stop = new AbortController();
-    const offer = async (signal: AbortSignal) => {
+    const offer = async (signal: AbortSignal, onAsk: () => void) => {
       try {
-        return (await suggest({ mediation: "conditional", signal })) !== null;
+        const user = await suggest({ mediation: "conditional", signal, onAsk });
+        return user !== null;
       } catch (error) {
         setProblem(passkeyProblem(error));
         return false;

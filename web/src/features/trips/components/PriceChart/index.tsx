@@ -59,7 +59,7 @@ function HistoryTable({
   const t = useTranslations("trip");
   const format = useFormat();
   return (
-    <details className={styles.details}>
+    <details>
       <summary className={styles.toggle}>{t("historyTable")}</summary>
       <table className={styles.table}>
         <thead>

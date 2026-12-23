@@ -23,6 +23,8 @@ pub type BoxError = Box<dyn std::error::Error + Send + Sync>;
 pub enum AppError {
     #[error("no such resource")]
     NotFound,
+    #[error("this address does not take this method, `allow` says which it takes")]
+    MethodNotAllowed,
     #[error("sign in first")]
     Unauthorized,
     #[error("wrong username or password")]
@@ -151,6 +153,7 @@ impl AppError {
     fn status(&self) -> StatusCode {
         match self {
             Self::NotFound => StatusCode::NOT_FOUND,
+            Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::Unauthorized
             | Self::BadCredentials
             | Self::BadInvite

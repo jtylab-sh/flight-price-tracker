@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, unwrap } from "../../api";
+import { api, isNotFound, unwrap } from "../../api";
 import { invitesQuery, usersQuery } from "./queries";
 
 const path = (id: number) => ({ params: { path: { id } } });
@@ -35,11 +35,19 @@ export function useCreateInvite() {
   });
 }
 
-export function useRevokeInvite(id: number, onSuccess: () => void) {
+/** How a revoked invite went: here, or before that (used, revoked, expired). */
+export type InviteEnd = "revoked" | "alreadyGone";
+
+export function useRevokeInvite(id: number, onEnd: (end: InviteEnd) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => unwrap(api.DELETE("/api/invites/{id}", path(id))),
-    onSuccess,
+    onSuccess: () => {
+      onEnd("revoked");
+    },
+    onError: (error) => {
+      if (isNotFound(error)) onEnd("alreadyGone");
+    },
     onSettled: () => queryClient.invalidateQueries(invitesQuery),
   });
 }

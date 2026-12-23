@@ -4,13 +4,11 @@
   width: min(28rem, 100%);
 }
 
+/* Only the look of the line in it, which leaves the layout while empty. */
 .status {
+  display: contents;
   color: var(--md-sys-color-on-surface-variant);
   font: var(--md-sys-typescale-body-small);
-}
-
-.status:empty {
-  display: none;
 }
 
 /* The matches, one per line, as a Material 3 list. */

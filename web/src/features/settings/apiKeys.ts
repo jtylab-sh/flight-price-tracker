@@ -4,7 +4,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, api, unwrap, type Schemas } from "../../api";
+import { ApiError, api, isNotFound, unwrap, type Schemas } from "../../api";
 
 export type ApiKey = Schemas["ApiKey"];
 
@@ -51,7 +51,7 @@ export function useRevokeApiKey(id: number, onSuccess: () => void) {
         await unwrap(api.DELETE("/api/me/api-keys/{id}", { params }));
       } catch (error) {
         // Revoked elsewhere meanwhile: gone, as asked.
-        if (!(error instanceof ApiError && error.status === 404)) throw error;
+        if (!isNotFound(error)) throw error;
       }
     },
     onSuccess,

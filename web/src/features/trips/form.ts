@@ -249,6 +249,7 @@ const FORM_FIELD: Partial<Record<Schemas["Field"], TripField>> = {
   checkIntervalMinutes: "interval",
   maxStops: "stops",
   maxTravelMinutes: "travel",
+  departureWeekdays: "weekdays",
   returnWeekdays: "weekdays",
   passengers: "passengers",
 };

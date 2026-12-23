@@ -6,6 +6,8 @@ import { logger } from "../../lib/logger";
 interface Request {
   mediation?: CredentialMediationRequirement;
   signal?: AbortSignal;
+  /** Called as the browser is asked, once the server has answered. */
+  onAsk?: () => void;
 }
 
 /**
@@ -16,12 +18,13 @@ interface Request {
 export function usePasskeySignIn() {
   const enterApp = useEnterApp();
   return useMutation({
-    mutationFn: async ({ mediation, signal }: Request) => {
+    mutationFn: async ({ mediation, signal, onAsk }: Request) => {
       const asked = async () => {
         const [{ getPasskey }, challenge] = await Promise.all([
           import("../../lib/webauthn"),
           unwrap(api.POST("/api/auth/passkey/challenge")),
         ]);
+        onAsk?.();
         const credential = await getPasskey(
           challenge.options,
           mediation,

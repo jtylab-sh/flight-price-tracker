@@ -3,6 +3,40 @@
  * get them bound to the active language from `useFormat()`.
  */
 
+const made = new Map<string, unknown>();
+
+/**
+ * The formatter for a locale and options, made once: making one costs far
+ * more than using it.
+ */
+function kept<Options, Formatter>(
+  Kind: new (locale: string, options: Options) => Formatter,
+  locale: string,
+  options: Options,
+): Formatter {
+  const key = [Kind.name, locale, JSON.stringify(options)].join();
+  const known = made.get(key) as Formatter | undefined;
+  if (known) return known;
+  const formatter = new Kind(locale, options);
+  made.set(key, formatter);
+  return formatter;
+}
+
+/**
+ * A kept date formatter. Left to itself it would stay in the time zone the
+ * device was in when it was made, so it is always given one: without one in
+ * the options, UTC, which then reads the device's clock (`clock`).
+ */
+const dateFormat = (locale: string, options: Intl.DateTimeFormatOptions) =>
+  kept(Intl.DateTimeFormat, locale, {
+    ...options,
+    timeZone: options.timeZone ?? "UTC",
+  });
+
+/** The instant, or when UTC shows what the device's clock showed at it. */
+const clock = (date: Date, { timeZone }: Intl.DateTimeFormatOptions) =>
+  date.getTime() - (timeZone ? 0 : date.getTimezoneOffset() * 60_000);
+
 /**
  * Formats a price kept as an integer in minor units (cents for EUR). Whole
  * amounts drop their zero decimals: €88, but €88.50.
@@ -12,7 +46,7 @@ export function formatPrice(
   amountMinor: number,
   currency: string,
 ): string {
-  return new Intl.NumberFormat(locale, {
+  return kept(Intl.NumberFormat, locale, {
     style: "currency",
     currency,
     trailingZeroDisplay: "stripIfInteger",
@@ -33,7 +67,7 @@ export function formatDate(
   date: Date,
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
 ): string {
-  return new Intl.DateTimeFormat(locale, options).format(date);
+  return dateFormat(locale, options).format(clock(date, options));
 }
 
 export function formatDateRange(
@@ -42,7 +76,10 @@ export function formatDateRange(
   end: Date,
   options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
 ): string {
-  return new Intl.DateTimeFormat(locale, options).formatRange(start, end);
+  return dateFormat(locale, options).formatRange(
+    clock(start, options),
+    clock(end, options),
+  );
 }
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -61,7 +98,7 @@ export function formatRelativeTime(
   now: number,
 ): string {
   const seconds = (date.getTime() - now) / 1000;
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const format = kept(Intl.RelativeTimeFormat, locale, { numeric: "auto" });
   for (const [unit, size] of UNITS) {
     if (Math.abs(seconds) >= size)
       return format.format(Math.round(seconds / size), unit);
@@ -74,7 +111,7 @@ export function formatList(
   items: readonly string[],
   type: Intl.ListFormatType = "conjunction",
 ): string {
-  return new Intl.ListFormat(locale, { type }).format(items);
+  return kept(Intl.ListFormat, locale, { type }).format(items);
 }
 
 const DURATION_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -99,14 +136,14 @@ export function formatDuration(
     rest -= count * size;
     if (count > 0 || (unit === "minute" && parts.length === 0))
       parts.push(
-        new Intl.NumberFormat(locale, {
+        kept(Intl.NumberFormat, locale, {
           style: "unit",
           unit,
           unitDisplay,
         }).format(count),
       );
   }
-  return new Intl.ListFormat(locale, {
+  return kept(Intl.ListFormat, locale, {
     type: "unit",
     style: unitDisplay,
   }).format(parts);
@@ -114,7 +151,7 @@ export function formatDuration(
 
 /** "7 km": a distance in whole kilometres, in the locale's unit style. */
 export function formatDistance(locale: string, kilometres: number): string {
-  return new Intl.NumberFormat(locale, {
+  return kept(Intl.NumberFormat, locale, {
     style: "unit",
     unit: "kilometer",
     maximumFractionDigits: 0,
@@ -123,7 +160,7 @@ export function formatDistance(locale: string, kilometres: number): string {
 
 /** Country or region name from its ISO 3166 code ("IT" is "Italy" or "Italia"). */
 export function formatRegion(locale: string, code: string): string {
-  return new Intl.DisplayNames(locale, { type: "region" }).of(code) ?? code;
+  return kept(Intl.DisplayNames, locale, { type: "region" }).of(code) ?? code;
 }
 
 /** Plural category of a count, for picking a form outside message catalogs. */
@@ -145,9 +182,7 @@ export function formatWeekday(
 ): string {
   // 1 January 2024 was a Monday.
   const day = new Date(Date.UTC(2024, 0, 1 + index));
-  return new Intl.DateTimeFormat(locale, { weekday, timeZone: "UTC" }).format(
-    day,
-  );
+  return formatDate(locale, day, { weekday, timeZone: "UTC" });
 }
 
 /** The time of day of an instant, "8:00 AM" or "8:00", in the reader's time zone by default. */
@@ -156,11 +191,11 @@ export function formatTime(
   at: Date,
   timeZone?: string,
 ): string {
-  return new Intl.DateTimeFormat(locale, {
+  return formatDate(locale, at, {
     hour: "numeric",
     minute: "2-digit",
     timeZone,
-  }).format(at);
+  });
 }
 
 /** The text with its first letter upper case, as the locale writes it. */

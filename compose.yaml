@@ -1,9 +1,11 @@
-# Flight Price Tracker. Copy this file and .env.example (as .env) into a folder,
-# then run `docker compose up -d`. The app is on http://localhost:8080.
+# Flight Price Tracker. Build the image first (README, Quick start: it cannot
+# be downloaded yet), put .env.example beside this file as .env, then run
+# `docker compose up -d`. The app is on http://localhost:8080.
 
 services:
   app:
-    # `edge` is the latest commit on main; pin a version tag for a stable install.
+    # The name you give your own build. Once the image is public, `edge` is
+    # the latest commit on main and a version tag is a stable install.
     image: ghcr.io/jtylab-sh/flight-price-tracker:edge
     env_file:
       - path: .env

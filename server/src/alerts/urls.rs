@@ -18,14 +18,16 @@ const REFUSED_SCHEMES: [&str; 8] = [
 /// Hex digits of the hash a masked URL shows.
 const FINGERPRINT: usize = 6;
 
-/// The URLs trimmed and without duplicates, if every one looks like an
-/// Apprise URL (`scheme://...`) of an allowed kind. Apprise itself checks
-/// the rest when it sends; the test message shows what it made of them.
+/// The URLs trimmed and without duplicates (a slash at the end makes no
+/// difference), if every one looks like an Apprise URL (`scheme://...`) of
+/// an allowed kind. Apprise itself checks the rest when it sends; the test
+/// message shows what it made of them.
 pub fn check(list: &[String]) -> Result<Vec<String>, Vec<Violation>> {
     let mut urls: Vec<String> = Vec::new();
     for url in list {
         let url = url.trim();
-        if !urls.iter().any(|kept| kept == url) {
+        let same = |kept: &String| kept.trim_end_matches('/') == url.trim_end_matches('/');
+        if !urls.iter().any(same) {
             urls.push(url.to_owned());
         }
     }
@@ -130,7 +132,7 @@ mod tests {
         let many = check(&many).unwrap_err();
         assert_eq!(many[0].code, Rule::TooManyUrls);
         assert!(check(&[]).unwrap().is_empty());
-        let twice = urls(&["ntfy://a", " ntfy://a", "ntfy://b"]);
+        let twice = urls(&["ntfy://a", " ntfy://a", "ntfy://a/", "ntfy://b"]);
         assert_eq!(check(&twice).unwrap(), urls(&["ntfy://a", "ntfy://b"]));
     }
 

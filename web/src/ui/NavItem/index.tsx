@@ -33,7 +33,7 @@ export function NavItem({ to, label, icon, activeIcon, preload }: Props) {
           <span className={styles.indicator}>
             <Icon path={isActive ? activeIcon : icon} />
           </span>
-          <span className={styles.label}>{label}</span>
+          <span>{label}</span>
         </>
       )}
     </NavLink>
