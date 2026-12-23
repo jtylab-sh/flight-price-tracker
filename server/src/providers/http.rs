@@ -108,16 +108,13 @@ fn retry_after(headers: &HeaderMap) -> Option<Duration> {
 }
 
 /// A body that does not parse as the source's answer: not JSON at all (a
-/// page in its place: the source blocks us or moved), JSON in a shape we
-/// cannot read (the source changed its format), or empty or cut short (a
-/// bad answer to this call only).
+/// page in its place: the source blocks us or moved), or a bad answer to
+/// this call: in a shape we cannot read, empty or cut short.
 pub fn unreadable(source: Source, error: &serde_json::Error) -> FetchError {
     let detail = format!("unreadable {} answer: {error}", source.as_str());
-    let bad = FetchError::new(CheckFailure::BadAnswer, detail.clone());
     match error.classify() {
         Category::Syntax => blocked(detail),
-        Category::Eof => bad,
-        Category::Data | Category::Io => bad.caused(Cause::Unreadable),
+        _ => FetchError::new(CheckFailure::BadAnswer, detail),
     }
 }
 

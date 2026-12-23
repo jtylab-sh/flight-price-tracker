@@ -6,8 +6,8 @@ SQLite file on the `/data` volume.
 
 ```
 browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
-                 └── price checker ──> SerpApi, Ryanair, Travelpayouts
-                        └── alerts ──> Apprise API (sidecar) ──> ntfy, email, ...
+                 ├── price checker ──> SerpApi, Ryanair, Travelpayouts
+                 └── alert sender ──> Apprise API (sidecar) ──> ntfy, email, ...
 ```
 
 ## Server (`server/`)
@@ -104,7 +104,9 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 - **Limits** (`trips/`): at most 50 trips per account, a new search must
   start within 365 days, and 10 immediate checks (Check now, a new trip, a
   changed search) per account and hour, counted in `immediate_checks`. Check
-  now on a trip that is due already, or being checked, takes none. These
+  now on a trip that is due already, or being checked, takes none; a changed
+  search always takes one, as the check under way is for the old search.
+  Explore has its own limit (see [Explore](#explore)). These
   bound the calls one account can cause. `GET /api/server` returns them with
   the validation limits, so the web app never hard-codes them.
 - **Price checker** (`checker/`): see below.
@@ -135,9 +137,10 @@ the same for every source:
   Ryanair, when every request of the check in its group had none
   (`Provider::group`, a route for Ryanair: one it does not fly costs no
   calls meanwhile), else for a day at most (a month not on sale yet)), pacing
-  (`pacing.rs`: one call at a time, and none before a short `Retry-After`
-  the source sent, whichever trip it came from), retries of rate limits and
-  server errors, and filtering quotes to the query's window and stay range.
+  (`pacing.rs`: one call at a time, with a gap between them, and none before
+  a short `Retry-After` the source sent, whichever trip it came from),
+  retries of rate limits and server errors, and filtering quotes to the
+  query's window and stay range.
   One-way legs become the trip type's options (`pairing.rs`): each one as
   it is for a one-way, else for each departure leg the cheapest return leg
   in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
@@ -152,10 +155,17 @@ the same for every source:
   whole server, and not called until the hold ends, when it asks to wait
   longer than a minute (`Retry-After`, a day at most), when it refuses us
   without a token, redirects or answers a page in place of JSON (an hour:
-  it blocks us or moved; `FetchError::cause` is `Blocked`), and after two
-  answers in a row we cannot read (a day, logged as an error: its format may
-  have changed). Holds survive a restart and show in `GET /api/server` and
+  it blocks us or moved; `FetchError::cause` is `Blocked`), and when it has
+  a quota and sends an answer we cannot read right after another failure (a
+  day, logged as an error: its format may have changed, and each such answer
+  may be billed). Holds survive a restart and show in `GET /api/server` and
   in the trip's report.
+- **Failing** (`Paced::failing`): a source that is down, or whose answers
+  we cannot read, is not held otherwise, since it may fail for one trip's
+  route alone and a hold would take its prices from everybody's trips. Once
+  a request failed, retries included, each one is sent only once until the
+  source answers again: a source that hangs costs the first trip its two
+  minutes and each later one about 30 seconds.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
@@ -183,8 +193,9 @@ Nothing outside `providers/` knows which source answered: the checker gets
 quotes (each carrying its source and validity) and the reports. Answers are
 read with 1 MiB at most, without following redirects (they would carry a key
 elsewhere). An entry a source cannot read is skipped with a warning; an
-answer with entries but none readable counts as a bad answer, so a change in
-the source's format shows as failed checks, and then as a hold.
+answer with entries but none readable, or without the part that holds them,
+counts as a bad answer, so a change in the source's format shows as failed
+checks.
 
 - **Travelpayouts**: one `grouped_prices` call per origin, destination and
   departure month for a round trip; for a one-way or an open jaw one
@@ -247,17 +258,21 @@ changed format, like any unreadable answer.
   one. At most two Explore calls run at once for the whole server, so a
   script cannot spend the shared token's 600 calls a minute. Its calls are
   counted in `source_usage` with the checker's (Travelpayouts has no cap).
+- **Limit**: an account's searches cause 144 calls an hour at most (a year
+  of months from 12 airports), counted in memory from its first call; then
+  a search that needs a call answers `429 explore_calls_used` with
+  `Retry-After`, and one answered from the cache still works. It also
+  bounds the cache, whose answers are deleted once their hour is over.
 - **Holds and failures**: a held source is not asked; a call whose answer
   says to wait (`Retry-After`, short or long) or finds us blocked holds the
   source for that long (a long wait or a block as a check would,
   `pacing::hold_for`), for the checker too. A search waits 20 seconds for
-  the source at most. The answer is then a
-  `503` without a `code` (new codes would need words in the web app first),
-  its `detail` saying whether Travelpayouts is missing, held or did not
+  the source at most. The answer is then a `503` without a `code`, its
+  `detail` saying whether Travelpayouts is missing, held or did not
   answer, with `Retry-After` when known. Every airport of the search is
   asked to the end, so the answers that came are cached and a retry asks
-  only the airport that failed. Two unreadable answers in a row do not hold
-  the source from Explore (the checker counts those).
+  only the airport that failed. A call of Explore's that fails without
+  saying to wait holds nothing: a checked trip finds out by itself.
 - **Not in it**: Ryanair (its round trip fare finder is another endpoint and
   answer shape, not small on top of the existing client), SerpApi (it costs).
 
@@ -456,7 +471,8 @@ source sees one caller; requests never check prices themselves.
   first, checks it, and sleeps until the next one is due (an hour at most). A
   trip that is over (no stay of the shortest length can still leave) is never
   due. A new trip, a changed search and "check now" make a trip due when the
-  account has an immediate check left, and wake the checker. Any other edit
+  account has an immediate check left, and wake the checker. A changed search
+  without one waits its interval, also when the trip was due. Any other edit
   keeps the next check, brought closer when the interval is shorter: a resumed
   trip is due at once only if its next check passed while it was paused.
 - **Success**: the check's quotes are merged into the trip's options, because
@@ -496,7 +512,10 @@ source sees one caller; requests never check prices themselves.
   (`AUTOINCREMENT`), so a check cannot save into a newer trip. An interval
   changed meanwhile already plans the next check.
 - **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
-  cut short is not saved and runs again at the next start.
+  cut short is not saved and runs again at the next start. Open requests get
+  5 seconds to finish (`GRACE` in `server.rs`), then they are cut, since
+  Docker kills the container after 10. `main` ends the process itself, so a
+  name lookup that hangs does not keep it up.
 - **Time**: trip dates are calendar dates without a time zone; the checker
   works in UTC. A trip's past days are dropped from the query. Sources give
   departure and return as local wall times, so a flight's date is the date
@@ -526,24 +545,27 @@ source sees one caller; requests never check prices themselves.
   A new alert deletes the trip's undelivered ones (they are out of date),
   and a trigger deletes them when the search changes.
 - **Delivery** (`alerts/deliver.rs`, the round itself in `alerts/round.rs`,
-  shared with the digest): the checker loop sends due alerts
-  before each check and sleeps no longer than the next retry. One `POST
+  shared with the digest): a task of its own (`alerts/sender.rs`), so
+  sending never holds up a check. The checker wakes it after each check, and
+  it sleeps no longer than the next retry. The accounts' alerts go out side
+  by side and one account's one after another, for 10 seconds a round; the
+  rest wait for the next. So slow URLs of one account delay another's alert
+  by 40 seconds at most (a round and one call's timeout). One `POST
   /notify` per URL (stateless: the URL, title and plain text body go with
   the call; redirects are not followed; 30 s timeout, as Apprise's email
   plugin alone waits 15 s to connect). Per URL, because with
   several Apprise fails the whole call when one service fails, so a retry
   would repeat the message to the others. The row keeps the SHA-256 of each
   URL that is done (`done_urls`), never the URL, and a retry goes only to
-  the rest, the URLs whose last call failed (`failed_urls`, hashes too)
-  after the others. A `400` (Apprise cannot use the URL) ends that URL at
+  the rest. An alert's URLs are called at once, so a slow one delays no
+  other. A `400` (Apprise cannot use the URL) ends that URL at
   once and the alert as failed. Other failures are retried after as long as the alert
-  is old (1, 2, 4... minutes, at most an hour) until it is a day old, then
+  is old (1, 2, 4... minutes, at most an hour). Once it is a day old it is
+  out of date and not sent any more, even if the server was off all day:
   `failed_at` and `last_error` record it and Settings shows it
-  (`lastFailure`) until the URLs are saved or a test reaches every one. A
-  call that times out fails that URL only, and the round carries on: a slow
-  URL holds the price checks up 30 s per alert. A round stops only when the
-  sidecar refuses the connection (`unreachable`), so a stopped Apprise does
-  not hold the checks up; the day still counts. Delivery is at
+  (`lastFailure`) until the URLs are saved or a test reaches every one.
+  Alert ids are never given again (`AUTOINCREMENT`), so a delivery under way
+  cannot mark the alert that replaced its own as sent. Delivery is at
   least once per URL: if the server stops after Apprise delivered but before
   the row is saved, that URL gets the message again; a missed low is worse
   than a duplicate. Sent and given up rows are deleted after 30 days.
@@ -574,10 +596,10 @@ source sees one caller; requests never check prices themselves.
   name from its bundled database (never the system's, so every host keeps
   the same rules) or a POSIX TZ string; one it cannot read stops the server.
   A skipped hour comes at the end of the gap, a repeated one at the first.
-  Every function takes `now`; the checker passes the clock, the tests a
+  Every function takes `now`; the sender passes the clock, the tests a
   fixed time.
 - **Recorded once** (`alerts/digest/mod.rs`, `store.rs`): at each step the
-  checker loop asks whether a summary time passed less than a day ago. If one
+  sender asks whether a summary time passed less than a day ago. If one
   did, each account with notification URLs, and without a
   digest whose time is less than six days before, gets a `digests` row with
   the message text, written before anything is sent. That row is the week's
@@ -595,8 +617,8 @@ source sees one caller; requests never check prices themselves.
   search. The texts are `Texts` methods like the alerts', so both languages
   have each one.
 - **Delivery** (`alerts/digest/deliver.rs`): the same rounds as alerts
-  (`alerts/round.rs`): per URL hashes in `done_urls` and `failed_urls`,
-  retries for a day, `failed_at` and `last_error` when given up, shown as
+  (`alerts/round.rs`), every account's side by side: per URL hashes in
+  `done_urls`, retries for a day, `failed_at` and `last_error` when given up, shown as
   `lastFailure`. Saving the URLs or a delivered test clears that by
   setting `last_error` to NULL, keeping the row (deleting it would let the
   week's summary be recorded again). A summary whose owner removed the URLs
@@ -711,9 +733,9 @@ they have settled (700 ms after the last arrow step, Enter or leaving
 the field), so a burst of steps is one search and one history entry;
 changes still settling belong to the address they were made at, so
 back or forward drops them, and "Track this trip" searches them first.
-Removing every airport is a search with no airports, not a bad address. A `503` (no answer, or the source held) is
-not retried, says when to try again from `Retry-After`, and its Try
-again button waits until then;
+Removing every airport is a search with no airports, not a bad address. A `503` (no answer, or the source held) or a `429` (the
+account's searches of the hour are used up) is not retried, says when to
+try again from `Retry-After`, and its Try again button waits until then;
 without Travelpayouts on the server, Explore says so and links the
 configuration docs, asking nothing. Choosing a destination shows its
 fare (the trip page's option row) and a button that opens Add trip

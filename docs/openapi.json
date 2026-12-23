@@ -922,6 +922,26 @@
               }
             }
           },
+          "429": {
+            "description": "The account's searches asked Travelpayouts too often in the last hour; `code`: `explore_calls_used`. Searches already answered in the hour still work",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "Seconds until it is possible"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Something broke on the server; its log says what.",
             "content": {
@@ -3584,7 +3604,7 @@
         "properties": {
           "reason": {
             "$ref": "#/components/schemas/CheckFailure",
-            "description": "Why: `rate_limited` (it asked to wait, its quota is used up, or it\nblocks this server) or `bad_answer` (answers we cannot read)."
+            "description": "Why: `rate_limited` (it asked to wait, its quota is used up, or it\nblocks this server), `source_error` (an error that asked to wait) or\n`bad_answer` (it bills answers we cannot read)."
           },
           "until": {
             "type": "string",
@@ -4304,6 +4324,7 @@
           "checked_recently",
           "retry_scheduled",
           "hourly_checks_used",
+          "explore_calls_used",
           "alerts_off",
           "no_notification_urls",
           "test_sent_recently",

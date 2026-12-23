@@ -1,20 +1,17 @@
-use std::{
-    io,
-    net::{Ipv4Addr, SocketAddr},
-    time::Duration,
-};
+use std::{io, net::Ipv4Addr, time::Duration};
 
-use axum::serve::{Listener, ListenerExt};
+use axum::{Router, serve::ListenerExt};
 use tokio::{
-    net::{TcpListener, TcpStream},
+    net::TcpListener,
     signal::unix::{SignalKind, signal},
     sync::watch,
+    time::sleep,
 };
 use tracing::{debug, info, warn};
 
 use crate::{
     airports,
-    alerts::Notifier,
+    alerts::{self, Notifier},
     checker,
     config::Config,
     db,
@@ -26,8 +23,12 @@ use crate::{
     trips::TripSettings,
 };
 
-/// Runs the HTTP server and the price checker until SIGTERM or Ctrl-C, then
-/// lets open requests finish and stops the checker and the safety list refresh.
+/// How long open requests may take to finish once the server stops. Docker
+/// kills a container 10 seconds after asking it to stop. Short in tests.
+const GRACE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
+
+/// Runs the HTTP server and the background tasks until SIGTERM or Ctrl-C,
+/// then stops the tasks and gives open requests `GRACE` to finish.
 pub async fn serve(config: &Config) -> Result<(), BoxError> {
     let schedule = config.digest.schedule()?;
     let airports = airports::init()?;
@@ -71,55 +72,85 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
             Some(safety_lists::spawn(db.clone(), every, stop.subscribe())?)
         }
     };
+    let sender = state
+        .notifier
+        .clone()
+        .map(|notifier| alerts::spawn(notifier, &state, stop.subscribe()));
     let app = http::app(state, &config.web_dist);
-    let listener = listen(config.port).await?;
+    let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, config.port)).await?;
     let mut terminate = signal(SignalKind::terminate())?;
-    let shutdown = async move {
+    let stopping = stop.subscribe();
+    tokio::spawn(async move {
         tokio::select! {
             _ = terminate.recv() => {}
             _ = tokio::signal::ctrl_c() => {}
         }
         info!("shutting down");
-        // The checker may be gone already; then there is nothing to stop.
+        // Every task may be gone already; then there is nothing to stop.
         let _ = stop.send(true);
-    };
+    });
 
     info!(port = config.port, "listening");
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown)
-        .await?;
-    for task in checker.into_iter().chain(refresh) {
+    answer(listener, app, stopping).await?;
+    for task in checker.into_iter().chain(sender).chain(refresh) {
         task.await?;
     }
     db.close().await;
     Ok(())
 }
 
-/// A file goes out as its headers, then its body. On a kept connection the
-/// system would hold the body back until the headers are confirmed, about
-/// 40 ms, so that wait is switched off.
-async fn listen(port: u16) -> io::Result<impl Listener<Io = TcpStream, Addr = SocketAddr>> {
-    let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await?;
-    Ok(listener.tap_io(|stream| {
+/// Answers requests until `stopping` changes, then gives the open ones
+/// `GRACE` to finish: one that waits for a slow service, or a connection
+/// that never sends the rest of its request, must not keep the server up.
+async fn answer(
+    listener: TcpListener,
+    app: Router,
+    mut stopping: watch::Receiver<bool>,
+) -> io::Result<()> {
+    let mut stopped = stopping.clone();
+    let shutdown = async move {
+        let _ = stopped.changed().await;
+    };
+    // Without this a file's body waits until its headers are confirmed, 40 ms.
+    let listener = listener.tap_io(|stream| {
         if let Err(error) = stream.set_nodelay(true) {
             debug!(%error, "nodelay not set");
         }
-    }))
+    });
+    let server = axum::serve(listener, app).with_graceful_shutdown(shutdown);
+    let overdue = async {
+        let _ = stopping.changed().await;
+        sleep(GRACE).await;
+    };
+    tokio::select! {
+        served = server.into_future() => served,
+        () = overdue => {
+            warn!("open requests cut short");
+            Ok(())
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use tokio::{io::AsyncWriteExt, net::TcpStream, time::timeout};
+
     use super::*;
 
     #[tokio::test]
-    async fn accepted_connections_send_at_once() {
-        let mut listener = listen(0).await.unwrap();
-        let address = (Ipv4Addr::LOCALHOST, listener.local_addr().unwrap().port());
-        let client = TcpStream::connect(address).await.unwrap();
-
-        let (stream, _) = listener.accept().await;
-
-        assert!(stream.nodelay().unwrap());
-        drop(client);
+    async fn a_request_that_never_ends_does_not_keep_the_server_up() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let mut half_sent = TcpStream::connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        half_sent.write_all(b"GET / HTTP/1.1\r\n").await.unwrap();
+        let (stop, stopping) = watch::channel(false);
+        let stopped = async {
+            sleep(Duration::from_millis(100)).await;
+            stop.send(true).unwrap();
+        };
+        let answering = timeout(GRACE * 3, answer(listener, Router::new(), stopping));
+        let (answered, ()) = tokio::join!(answering, stopped);
+        answered.unwrap().unwrap();
     }
 }

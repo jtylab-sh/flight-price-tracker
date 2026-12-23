@@ -6,7 +6,11 @@ use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, SqlitePool};
 use tower::ServiceExt;
 
-use super::{log_in, with_admin};
+use super::{
+    log_in,
+    passkeys::{SERVER, authenticator, register},
+    with_admin,
+};
 use crate::{
     airports,
     auth::{password, reset},
@@ -139,6 +143,29 @@ async fn an_account_removed_during_its_request_is_signed_out() {
     let change = request("PATCH", "/api/me", &bob).body(Body::from_stream(body));
     let answer = app.oneshot(change.unwrap()).await.unwrap();
     assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn an_account_removed_while_it_adds_a_passkey_is_signed_out() {
+    let (app, db, ada) = with_admin(Some(SERVER)).await;
+    let bob = signed_in(&app, &db, "bob").await;
+    for sql in [
+        // Gone once his new passkey was verified, before it is saved.
+        "CREATE TRIGGER gone BEFORE INSERT ON passkeys
+        BEGIN DELETE FROM users WHERE id = NEW.user_id; END",
+        // Gone once her session, due to be renewed, was checked, before her
+        // passkey handle is read.
+        "UPDATE sessions SET expires_at = unixepoch() + 60 WHERE user_id = 1",
+        "CREATE TRIGGER gone_early AFTER UPDATE ON sessions
+        BEGIN DELETE FROM users WHERE id = NEW.user_id; END",
+    ] {
+        sqlx::query(sql).execute(&db).await.unwrap();
+    }
+    let (saved, ..) = register(&app, &bob, &mut authenticator()).await;
+    assert_eq!(saved.status(), StatusCode::UNAUTHORIZED);
+    let path = "/api/me/passkeys/challenge";
+    let challenge = send(&app, "POST", path, &ada, Value::Null).await;
+    assert_eq!(challenge.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]

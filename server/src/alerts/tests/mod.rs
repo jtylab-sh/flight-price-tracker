@@ -1,3 +1,4 @@
+mod delivery;
 mod digest;
 mod digest_api;
 mod messages;
