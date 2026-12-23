@@ -116,7 +116,7 @@ async fn clients_of_both_protocol_eras_connect() {
     let auth = [("authorization", bearer.as_str())];
     let welcome = post(&app, &auth, hello).await;
     assert_eq!(welcome.status(), StatusCode::OK);
-    assert_eq!(welcome.headers()[header::CACHE_CONTROL], "private");
+    assert_eq!(welcome.headers()[header::CACHE_CONTROL], "no-store");
     assert!(!welcome.headers().contains_key("mcp-session-id"));
     let welcome = body_json(welcome).await["result"].take();
     assert_eq!(welcome["protocolVersion"], "2025-06-18");

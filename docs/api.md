@@ -32,7 +32,9 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   in `Allow`.
 - Every response carries an `x-request-id` header. The same id is on the
   server's log lines for that request.
-- API responses are `Cache-Control: private`. Reads that can be large or
+- Answers to reads are `Cache-Control: private`. All others are `no-store`:
+  some carry a secret that is shown once, as a new API key or an invite's
+  token. Reads that can be large or
   are polled (`GET /api/trips`, `GET /api/trips/{id}`, `GET /api/server`,
   `GET /api/explore`)
   send a weak `ETag` and answer `304 Not Modified` to a matching
@@ -203,7 +205,7 @@ used (written at most once an hour).
   without the call counts.
 - With a key the request's cookies do not count, and no cookie is set. The
   cross-origin check stays: a request that carries another site's `Origin`
-  is refused. Answers are `Cache-Control: private` as for a session. A
+  is refused. Answers have the same `Cache-Control` as for a session. A
   bearer token that does not start with `fpt_` is not a key and is ignored,
   so a proxy that adds its own does not sign anybody out.
 - A wrong key and a revoked one get the same `401` on every endpoint, with
