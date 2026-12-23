@@ -145,6 +145,7 @@
       "out_of_range": "Usa da 1 a {max} giorni.",
       "shorter_than_min": "La durata massima non può essere inferiore alla minima.",
       "stay_longer_than_window": "La durata minima non sta nel periodo.",
+      "no_dates": "Nessuna data di questo periodo va bene per questi giorni della settimana e la durata del viaggio.",
       "in_the_past": "In questo periodo nessun viaggio della durata minima può partire da oggi in poi.",
       "too_far_ahead": "Il periodo può iniziare al massimo tra {max} giorni.",
       "not_for_trip_type": "Questo tipo di viaggio non prevede questo campo.",
@@ -545,7 +546,7 @@
     "remove": "Rimuovi",
     "removeUser": "Rimuovi {username}",
     "removeTitle": "Rimuovere {username}?",
-    "removeBody": "Con l'account se ne va tutto ciò che è suo: viaggi, storico dei prezzi, avvisi, impostazioni e passkey. Viene disconnesso subito.",
+    "removeBody": "Con l'account se ne va tutto ciò che è suo: viaggi, storico dei prezzi, avvisi, impostazioni, passkey e chiavi API. Viene disconnesso subito.",
     "cancel": "Annulla",
     "lastAdmin": "L'unico amministratore non può essere rimosso.",
     "removeFailed": "Non è stato possibile rimuovere l'account. Riprova.",
@@ -568,6 +569,7 @@
     "revokeInvite": "Revoca l'invito creato il {date}",
     "revokeFailed": "Non è stato possibile revocare l'invito. Riprova.",
     "revoked": "Invito revocato.",
+    "alreadyGone": "Questo invito non era più valido: usato, revocato o scaduto.",
     "retry": "Riprova"
   }
 }

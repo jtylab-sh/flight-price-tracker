@@ -77,6 +77,39 @@ export async function pressOnce(
   await button.click({ position, delay: 100 });
 }
 
+/**
+ * Does `step`, then waits for `text` in a status line that was there before
+ * it: a screen reader says nothing of a line that comes with its text.
+ */
+export async function announced(
+  page: Page,
+  step: () => Promise<void>,
+  text: string | RegExp,
+) {
+  const lines = await page.getByRole("status").elementHandles();
+  await step();
+  await expect
+    .poll(async () =>
+      (await Promise.all(lines.map((line) => line.textContent()))).join("\n"),
+    )
+    .toMatch(text);
+}
+
+/**
+ * Holds the requests to `url` until `release`: what a step does before the
+ * answer never depends on how fast the server is. `asked` waits for one.
+ */
+export async function hold(page: Page, url: string | RegExp) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const asked = page.waitForRequest(url);
+  await page.route(url, async (route) => {
+    await released;
+    await route.fallback();
+  });
+  return { asked, release };
+}
+
 /** Comes back to the tab, which makes the app read again what is on screen. */
 export async function comeBack(page: Page) {
   await page.evaluate(() => {

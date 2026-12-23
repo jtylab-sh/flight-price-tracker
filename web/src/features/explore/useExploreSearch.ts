@@ -35,8 +35,10 @@ export function useExploreSearch(server: Schemas["ServerInfo"] | undefined) {
   const values = pending(draft, address);
   const read =
     server && readSearch(new URLSearchParams(address), today, server);
+  // Not `isPending`, which turns true again when trips that failed are read
+  // once more: the form would go, and what was typed with it.
   const searched =
-    read && (read.values.origins || !trips.isPending)
+    read && (read.values.origins || trips.isFetched)
       ? { ...defaultSearch(trips.data ?? [], today), ...read.values }
       : null;
   const search = searched && { ...searched, ...values };

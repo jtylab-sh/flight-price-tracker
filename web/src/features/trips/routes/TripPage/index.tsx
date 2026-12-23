@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { useTranslations } from "use-intl";
+import { isNotFound } from "../../../../api";
 import { BestPrice } from "../../components/BestPrice";
 import { CheckFailure } from "../../components/CheckFailure";
 import { LoadError } from "../../../../ui/LoadError";
@@ -13,12 +14,7 @@ import { TripNotFound } from "../../components/TripNotFound";
 import { TripPageSkeleton } from "../../components/TripPageSkeleton";
 import { tripId } from "../../loaders";
 import { serverInfoQuery, useTrip } from "../../queries";
-import {
-  isNotFound,
-  tripStatus,
-  type PriceOption,
-  type TripDetail,
-} from "../../trips";
+import { tripStatus, type PriceOption, type TripDetail } from "../../trips";
 import { useNow } from "../../../../lib/now";
 import { SourceReport } from "../../../sources/components/SourceReport";
 import { tripFound } from "../../../sources/sources";

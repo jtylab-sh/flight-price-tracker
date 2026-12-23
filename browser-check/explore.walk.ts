@@ -1,4 +1,13 @@
-import { arrive, choose, navigate, useEverything } from "./hands.ts";
+import type { Route } from "@playwright/test";
+import {
+  arrive,
+  choose,
+  comeBack,
+  hold,
+  navigate,
+  typeSlowly,
+  useEverything,
+} from "./hands.ts";
 import { en, expect, test } from "./watch.ts";
 
 const { explore, tripForm } = en;
@@ -32,4 +41,30 @@ test("explore, then make a destination a trip", async ({ page }) => {
   await arrive(page, "/trips/new", tripForm.addTitle);
   await page.getByRole("link", { name: tripForm.cancel, exact: true }).click();
   await arrive(page, "/explore", explore.title);
+});
+
+test.describe("the trips cannot be read", () => {
+  // Refused, not failed: a refusal is not tried again.
+  test.use({ expected: [/^403 GET \/api\/trips$/] });
+
+  test("what is typed stays while they are read again", async ({ page }) => {
+    const refuse = (route: Route) => route.fulfill({ status: 403 });
+    await page.route("**/api/trips", refuse);
+    await page.goto("/explore");
+    await arrive(page, "/explore", explore.title);
+    const from = page.getByRole("combobox", { name: explore.from });
+    await from.click();
+    await typeSlowly(page, "mi");
+    await page.unroute("**/api/trips", refuse);
+    const trips = await hold(page, "**/api/trips");
+    await comeBack(page);
+    await trips.asked;
+    await typeSlowly(page, "lan");
+    await expect(from).toHaveValue("milan");
+    const answered = page.waitForResponse("**/api/trips");
+    trips.release();
+    await answered;
+    await typeSlowly(page, "o");
+    await expect(from).toHaveValue("milano");
+  });
 });

@@ -2,6 +2,7 @@ mod api_keys;
 mod invites;
 mod isolation;
 mod passkeys;
+mod sign_in;
 mod users;
 
 use std::path::Path;

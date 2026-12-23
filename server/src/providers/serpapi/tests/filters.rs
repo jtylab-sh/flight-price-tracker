@@ -198,10 +198,16 @@ fn every_flight_of_a_result_names_its_airline() {
     let asked = "http://localhost/?engine=google_flights&return_date=2027-02-11";
     let url = Url::parse(asked).unwrap();
     let quotes = answer::quotes(body.as_bytes(), &url, Currency::Eur, (0, 0)).unwrap();
-    assert_eq!(quotes[0].other_airlines, ["u2"]);
+    assert_eq!(quotes[0].other_airlines, ["U2"]);
     let no_easyjet = Filters {
         blocked_airlines: vec!["U2".into()],
         ..Filters::default()
     };
     assert!(!no_easyjet.passes(&quotes[0], true));
+
+    // Text that is no airline or flight number is not kept, however long.
+    let odd = body.replace("TP", &"T".repeat(1500)).replace("u2", "<i>");
+    let odd = answer::quotes(odd.as_bytes(), &url, Currency::Eur, (0, 0)).unwrap();
+    assert_eq!((&odd[0].airline, &odd[0].flight_number), (&None, &None));
+    assert!(odd[0].other_airlines.is_empty());
 }

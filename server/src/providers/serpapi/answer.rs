@@ -14,7 +14,11 @@ use url::Url;
 use super::SOURCE;
 use crate::{
     money::Currency,
-    providers::{CheckFailure, FetchError, Quote, answer::readable, http},
+    providers::{
+        CheckFailure, FetchError, Quote,
+        answer::{airline_code, flight_number, readable},
+        http,
+    },
 };
 
 const BOOKING_PAGE: &str = "https://www.google.com/travel/flights";
@@ -218,16 +222,10 @@ fn per_person(total: i64, adults: u64) -> Option<i64> {
 
 /// `FR 6672` is airline `FR`, flight `FR6672`.
 fn designator(number: Option<&str>) -> (Option<String>, Option<String>) {
-    match number.map(str::trim) {
-        Some(number) => match number.split_once(' ') {
-            Some((airline, digits)) => {
-                let flight = format!("{airline}{digits}");
-                (Some(airline.to_owned()), Some(flight))
-            }
-            None => (None, Some(number.to_owned())),
-        },
-        None => (None, None),
-    }
+    let number = number.unwrap_or_default().trim();
+    let airline = number.split_once(' ').map(|(airline, _)| airline);
+    let flight = number.replacen(' ', "", 1);
+    (airline.and_then(airline_code), flight_number(flight))
 }
 
 /// The date of a local time such as `2027-02-04 19:05`, or of `2027-02-04`.

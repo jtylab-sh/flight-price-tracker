@@ -94,6 +94,7 @@ pub enum Field {
     CheckIntervalMinutes,
     MaxStops,
     MaxTravelMinutes,
+    DepartureWeekdays,
     ReturnWeekdays,
     Passengers,
     /// The notification URLs.
@@ -135,6 +136,8 @@ pub enum Rule {
     StayLongerThanWindow,
     /// No trip of the shortest stay leaves today or later.
     InThePast,
+    /// No dates in the window fit the trip's weekdays and stay.
+    NoDates,
     /// The window starts further ahead than the server allows.
     TooFarAhead,
     /// Not of the form `scheme://...`, too long, or with spaces in it.
@@ -216,6 +219,7 @@ impl Rule {
             Self::InThePast => {
                 "the window is over: no trip of the shortest stay leaves today or later"
             }
+            Self::NoDates => "no dates in the window fit the weekdays and the stay",
             Self::TooFarAhead => "the window must start within 365 days",
             Self::NotAnAppriseUrl => "not an Apprise URL of the form scheme://...",
             Self::SchemeNotAllowed => "generic webhook URLs (json, xml, form, apprise) are refused",
