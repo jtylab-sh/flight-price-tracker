@@ -80,8 +80,11 @@ async function pickDays(page: Page) {
   await window.getByRole("button", { name: form.openCalendar }).click();
   const calendar = page.getByRole("dialog");
   await calendar.getByRole("button", { name: form.nextMonth }).click();
-  await calendar.getByText("10", { exact: true }).click();
-  await calendar.getByText("24", { exact: true }).click();
+  // The grid also shows the last days of the month before: a 24 of its own in
+  // some months.
+  const month = calendar.locator("[role=button]:not([data-outside-month])");
+  await month.filter({ hasText: /^10$/ }).click();
+  await month.filter({ hasText: /^24$/ }).click();
   await calendar.waitFor({ state: "hidden" });
 }
 
