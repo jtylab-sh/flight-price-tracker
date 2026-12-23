@@ -78,6 +78,13 @@ test.describe("someone who is not the admin", () => {
     await expect(address).toHaveValue("ntfy://127.0.0.1/walk");
     await pressOnce(save, "top");
     await page.getByText(notifications.saved, { exact: true }).waitFor();
+    // The button goes with the addresses, and the focus not to the page's top.
+    const removeAll = { name: notifications.remove, exact: true };
+    await page.getByRole("button", removeAll).click();
+    await page.getByRole("alertdialog").getByRole("button", removeAll).click();
+    await expect(
+      page.getByRole("heading", { name: notifications.title, exact: true }),
+    ).toBeFocused();
 
     const code = /\/assets\/PasskeysSection.*\.js$/;
     await page.route(code, (route) => route.abort());

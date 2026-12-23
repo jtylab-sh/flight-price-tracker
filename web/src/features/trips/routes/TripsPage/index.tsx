@@ -2,11 +2,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { loadTripPage } from "../../../../app/routeModules";
+import { focusMain } from "../../../../app/shell/Shell";
 import { logger } from "../../../../lib/logger";
 import { ButtonLink } from "../../../../ui/ButtonLink";
 import { GlobeLayout } from "../../../../ui/GlobeLayout";
 import { EmptyTrips } from "../../components/EmptyTrips";
 import { LoadError } from "../../../../ui/LoadError";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { NoSourceNotice } from "../../components/NoSourceNotice";
 import { TripCard } from "../../components/TripCard";
 import { TripListSkeleton } from "../../components/TripListSkeleton";
@@ -26,7 +28,7 @@ export function TripsPage() {
       labelledBy="trips-title"
       header={
         <>
-          <h1 id="trips-title">{t("title")}</h1>
+          <PageTitle id="trips-title">{t("title")}</PageTitle>
           {trips.data && trips.data.length > 0 && (
             <ButtonLink to="/trips/new">{t("add")}</ButtonLink>
           )}
@@ -41,7 +43,10 @@ export function TripsPage() {
         <LoadError
           message={t("loadFailed")}
           retryLabel={t("retry")}
-          onRetry={() => void trips.refetch()}
+          onRetry={() => {
+            focusMain();
+            void trips.refetch();
+          }}
         />
       ) : trips.data.length === 0 ? (
         <EmptyTrips />

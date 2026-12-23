@@ -97,7 +97,9 @@ function readStay(value: string, limits: ExploreLimits) {
 /**
  * The search in the address (`?from=MXP,LIN&month=2027-02&stay=5-7&price=150&direct=1`).
  * A part that is missing is left to the defaults, and so is one that cannot
- * be used, which is reported: a month that is over is one of those.
+ * be used, which is reported: a month that is over is one of those. Only the
+ * month that has just ended becomes the current one, as the page may have
+ * been open since.
  */
 export function readSearch(
   params: URLSearchParams,
@@ -120,9 +122,12 @@ export function readSearch(
     const origins = readOrigins(value, limits);
     return origins && { origins };
   });
-  read("month", (month) =>
-    monthChoices(today, limits).includes(month) ? { month } : null,
-  );
+  read("month", (value) => {
+    const current = today.slice(0, 7);
+    const ended = addDays(`${current}-01`, -1).slice(0, 7);
+    const month = value === ended ? current : value;
+    return monthChoices(today, limits).includes(month) ? { month } : null;
+  });
   read("stay", (value) => readStay(value, limits));
   read("price", (value) =>
     WHOLE.test(value) ? { maxPrice: Number(value) } : null,

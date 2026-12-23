@@ -5,6 +5,7 @@ import {
   checkRepeat,
   checkUsername,
   passkeyProblem,
+  signInProblem,
   submitProblem,
   usernameRefusal,
 } from "./validation";
@@ -50,6 +51,16 @@ describe("submitProblem", () => {
     expect(problem(new ApiError(503, undefined))).toBe("busy");
     expect(problem(new ApiError(500, undefined))).toBe("generic");
     expect(problem(new TypeError("offline"))).toBe("generic");
+  });
+});
+
+describe("signInProblem", () => {
+  it("answers a name no account can have like one nobody has", () => {
+    for (const status of [401, 422])
+      expect(signInProblem(new ApiError(status, undefined))).toBe(
+        "wrongCredentials",
+      );
+    expect(signInProblem(new ApiError(429, undefined))).toBe("throttled");
   });
 });
 

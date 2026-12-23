@@ -316,13 +316,15 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   each kind of trip; days typed and picked on the calendar; saved. Then the
   trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
-  city, its edit form, saved.
+  city, its edit form, saved. Then a long list that fails once: Try again,
+  its last trip, back to the same place, Check now refused and accepted,
+  Pause on the trip after it was deleted elsewhere.
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track
   this trip", and Cancel back to Explore.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
   switch, dark, Italian and back. Then someone who is not the admin: sent
   from People to Settings, a notification address saved after an empty one
-  was refused, the passkeys part failing to download, Reload, sign out.
+  was refused and then removed, the passkeys part failing to download, Reload, sign out.
 - `invite.walk.ts`: an invite the server refuses, then two others opened in
   the same tab, a reload, the last one used to make an account; an invite
   opened by someone signed in, who goes to Trips, then signs out to use it.

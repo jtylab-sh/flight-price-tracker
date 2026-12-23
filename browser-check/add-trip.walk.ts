@@ -7,7 +7,7 @@ import {
   typeSlowly,
   useEverything,
 } from "./hands.ts";
-import { en, test } from "./watch.ts";
+import { en, expect, test } from "./watch.ts";
 
 const form = en.tripForm;
 const trip = en.trip;
@@ -68,7 +68,13 @@ async function useLocation(page: Page) {
 /** The days typed, then others picked on the calendar. */
 async function pickDays(page: Page) {
   const window = page.getByRole("group", { name: form.window, exact: true });
-  await window.getByRole("spinbutton").first().click();
+  const parts = window.getByRole("spinbutton");
+  await parts.first().click();
+  // A day that does not exist is corrected, and its year stays as typed.
+  const year = day(365).slice(-4);
+  await typeSlowly(page, `0230${year}`);
+  await expect(parts.nth(2)).toHaveText(year);
+  await parts.first().click();
   await typeSlowly(page, day(21) + day(63));
   await window.getByRole("button", { name: form.openCalendar }).click();
   const calendar = page.getByRole("dialog");

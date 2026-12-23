@@ -1,5 +1,5 @@
 import { arrive, typeSlowly } from "./hands.ts";
-import { en, it, test } from "./watch.ts";
+import { en, expect, it, test } from "./watch.ts";
 
 // Its own session: signing out ends only this one.
 test.use({
@@ -19,6 +19,7 @@ test("sign in and out", async ({ page }) => {
   await typeSlowly(page, process.env.FPT_PASSWORD ?? "");
   await page.keyboard.press("Enter");
   await page.waitForURL("**/trips");
+  await expect(page.locator("main")).toBeFocused();
 
   // By address, not by name: the account's language may be either while
   // another walk switches it.

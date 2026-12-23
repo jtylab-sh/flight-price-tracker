@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import {
   NavigationType,
   Outlet,
+  ScrollRestoration,
   useLocation,
   useNavigationType,
 } from "react-router";
@@ -13,6 +14,14 @@ import styles from "./index.module.css";
 /** Navigation state that moves the focus to the new page, even on REPLACE. */
 export const focusPageState = { focusPage: true };
 
+/**
+ * Moves the focus to the page when what had it goes away: left alone, it
+ * falls back to the top of the document. The page does not scroll for it.
+ */
+export function focusMain(): void {
+  document.getElementById("main")?.focus({ preventScroll: true });
+}
+
 function hasFocusRequest(state: unknown): boolean {
   return typeof state === "object" && state !== null && "focusPage" in state;
 }
@@ -20,21 +29,20 @@ function hasFocusRequest(state: unknown): boolean {
 /** The app layout: top bar, navigation and the current page. */
 export function Shell() {
   const t = useTranslations("app");
-  const main = useRef<HTMLElement>(null);
   const location = useLocation();
   const { pathname } = location;
   const navigationType = useNavigationType();
-  const shownPath = useRef(pathname);
+  const asked = hasFocusRequest(location.state as unknown);
+  const shownPath = useRef(asked ? null : pathname);
 
   // After a navigation, keyboard and screen reader users land on the new page.
   // Redirects (REPLACE) and the first render keep focus where it is, unless
-  // the navigation asks for it (`focusPageState`), as after saving a form.
-  const asked = hasFocusRequest(location.state as unknown);
+  // the navigation asks for it (`focusPageState`), as after saving a form or
+  // signing in.
   useEffect(() => {
     if (shownPath.current === pathname) return;
     shownPath.current = pathname;
-    if (navigationType !== NavigationType.Replace || asked)
-      main.current?.focus();
+    if (navigationType !== NavigationType.Replace || asked) focusMain();
   }, [pathname, navigationType, asked]);
 
   return (
@@ -44,9 +52,11 @@ export function Shell() {
       </a>
       <TopBar />
       <Navigation />
-      <main id="main" ref={main} className={styles.main} tabIndex={-1}>
+      <main id="main" className={styles.main} tabIndex={-1}>
         <Outlet />
       </main>
+      {/* A new page starts at its top, back returns to where one was. */}
+      <ScrollRestoration />
     </div>
   );
 }

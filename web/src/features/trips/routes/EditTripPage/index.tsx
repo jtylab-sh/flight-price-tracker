@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { focusPageState } from "../../../../app/shell/Shell";
 import { LoadError } from "../../../../ui/LoadError";
+import { PageTitle } from "../../../../ui/PageTitle";
 import { TripForm } from "../../components/TripForm";
 import { TripNotFound } from "../../components/TripNotFound";
 import { notificationsQuery } from "../../../settings/queries";
@@ -31,7 +32,7 @@ function EditTrip({ id }: { id: number }) {
   const failed = trip.isError || server.isError;
   return (
     <section className={styles.page} aria-labelledby="edit-trip-title">
-      <h1 id="edit-trip-title">{t("editTitle")}</h1>
+      <PageTitle id="edit-trip-title">{t("editTitle")}</PageTitle>
       {/* Not from the list's copy: the form keeps what it starts with. */}
       {trip.data && !trip.isPlaceholderData && server.data ? (
         <TripForm
