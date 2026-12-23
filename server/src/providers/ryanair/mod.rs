@@ -163,4 +163,4 @@ impl Provider for Ryanair {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

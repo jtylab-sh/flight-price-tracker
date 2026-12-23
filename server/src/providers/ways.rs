@@ -70,7 +70,7 @@ mod tests {
     use time::macros::date;
 
     use super::*;
-    use crate::providers::testing::{madeira, tokyo};
+    use crate::providers::testing::{madeira, one_way, tokyo};
 
     #[test]
     fn each_type_asks_its_own_ways() {
@@ -85,12 +85,7 @@ mod tests {
             february.one_way_months(),
             [("MXP", "FNC", feb), ("FNC", "MXP", feb)]
         );
-        let one_way = Query {
-            trip_type: TripType::OneWay,
-            min_stay_days: 0,
-            max_stay_days: 0,
-            ..february
-        };
+        let one_way = one_way(february);
         assert_eq!(one_way.one_way_months(), [("MXP", "FNC", feb)]);
         assert_eq!(one_way.way_back(), None);
         // Out to Tokyo in April, back from Osaka in April or May.

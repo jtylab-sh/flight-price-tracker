@@ -8,7 +8,10 @@ use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 use super::{Checker, MAX_SLEEP, save};
 use crate::{
     airports, dates, db,
-    providers::{Engine, Provider, Quote, testing::travelpayouts},
+    providers::{
+        Engine, Provider, Quote, Source,
+        testing::{self, travelpayouts},
+    },
     state::AppState,
     trips::TripSettings,
 };
@@ -135,13 +138,11 @@ async fn a_failed_check_keeps_the_old_prices_and_backs_off() {
 /// A Travelpayouts quote from Malpensa, leaving and back `out` and `back`
 /// days from today, kept 48 hours.
 fn quote(out: i64, back: i64, price: i64, observed_at: i64) -> Quote {
-    serde_json::from_value(json!({
-        "origin": "MXP", "destination": "FNC",
-        "departure_date": day(out), "return_date": day(back),
-        "price": price, "currency": "EUR", "observed_at": observed_at,
-        "expires_at": observed_at + 48 * 3600, "source": "travelpayouts",
-    }))
-    .unwrap()
+    Quote {
+        observed_at,
+        expires_at: observed_at + 48 * 3600,
+        ..testing::quote(Source::Travelpayouts, day(out), day(back), price)
+    }
 }
 
 /// How tests save a check: the 3 cheapest options kept, alerts on.

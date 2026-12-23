@@ -9,8 +9,8 @@ use wiremock::{
 
 use super::*;
 use crate::providers::{
-    Ask, Cause, CheckFailure, SkipReason, SourceCheck, TripType,
-    testing::{madeira, ryanair},
+    Ask, Cause, CheckFailure, SkipReason, SourceCheck,
+    testing::{madeira, one_way, ryanair},
     tests::{check, engine},
 };
 
@@ -20,6 +20,23 @@ const MXP_FNC: &str = include_str!("../../../tests/fixtures/ryanair/mxp-fnc-2027
 const FNC_MXP: &str = include_str!("../../../tests/fixtures/ryanair/fnc-mxp-2027-02.json");
 /// Bergamo to Madeira, a route Ryanair does not fly: every day unavailable.
 const NOT_FLOWN: &str = include_str!("../../../tests/fixtures/ryanair/bgy-fnc-2027-02.json");
+
+/// Ryanair's answers for February 2027: fares between Malpensa and Madeira,
+/// every other route and month unavailable.
+pub async fn february_fares() -> MockServer {
+    let server = MockServer::start().await;
+    for (route, body) in [("MXP/FNC", MXP_FNC), ("FNC/MXP", FNC_MXP)] {
+        let path = path(format!("/farfnd/v4/oneWayFares/{route}/cheapestPerDay"));
+        let in_february = query_param("outboundMonthOfDate", "2027-02-01");
+        let answer = ResponseTemplate::new(200).set_body_string(body);
+        let mock = Mock::given(path).and(in_february).respond_with(answer);
+        mock.mount(&server).await;
+    }
+    let unavailable = ResponseTemplate::new(200).set_body_string(NOT_FLOWN);
+    let other = Mock::given(method("GET")).respond_with(unavailable);
+    other.with_priority(10).mount(&server).await;
+    server
+}
 
 /// Makes every cached answer `secs` older.
 async fn age(db: &SqlitePool, secs: i64) {
@@ -86,15 +103,7 @@ fn fares_are_read_in_the_asked_currency_only() {
 
 #[tokio::test]
 async fn fares_pair_into_round_trips_and_a_route_not_flown_is_no_data() {
-    let server = MockServer::start().await;
-    for (route, body) in [("MXP/FNC", MXP_FNC), ("FNC/MXP", FNC_MXP)] {
-        let path = path(format!("/farfnd/v4/oneWayFares/{route}/cheapestPerDay"));
-        let answer = ResponseTemplate::new(200).set_body_string(body);
-        Mock::given(path).respond_with(answer).mount(&server).await;
-    }
-    let not_flown = ResponseTemplate::new(200).set_body_string(NOT_FLOWN);
-    let other = Mock::given(method("GET")).respond_with(not_flown);
-    other.with_priority(10).mount(&server).await;
+    let server = february_fares().await;
     let (mut engine, db) = engine(vec![ryanair(&server.uri())]).await;
 
     let checked = check(&mut engine, &february()).await;
@@ -142,23 +151,11 @@ async fn fares_pair_into_round_trips_and_a_route_not_flown_is_no_data() {
 
 #[tokio::test]
 async fn a_one_way_fare_is_booked_one_way() {
-    let server = MockServer::start().await;
-    let route = path("/farfnd/v4/oneWayFares/MXP/FNC/cheapestPerDay");
-    let answer = ResponseTemplate::new(200).set_body_string(MXP_FNC);
-    Mock::given(route).respond_with(answer).mount(&server).await;
-    let not_flown = ResponseTemplate::new(200).set_body_string(NOT_FLOWN);
-    let other = Mock::given(method("GET")).respond_with(not_flown);
-    other.with_priority(10).mount(&server).await;
+    let server = february_fares().await;
     let (mut engine, _) = engine(vec![ryanair(&server.uri())]).await;
-    let one_way = Query {
-        trip_type: TripType::OneWay,
-        min_stay_days: 0,
-        max_stay_days: 0,
-        ..february()
-    };
 
     // Out from Malpensa and from Bergamo, and no way back asked.
-    let checked = check(&mut engine, &one_way).await;
+    let checked = check(&mut engine, &one_way(february())).await;
     assert_eq!((checked.calls, checked.quotes.len()), (2, 4));
     let link = checked.quotes[0].booking_url.as_deref().unwrap();
     let one_way = link.contains("isReturn=false") && !link.contains("dateIn");
@@ -221,18 +218,8 @@ async fn a_refusal_a_redirect_or_a_page_holds_ryanair_at_the_first_call() {
 
 #[tokio::test]
 async fn a_month_without_fares_on_a_route_with_fares_is_asked_again_next_day() {
-    let server = MockServer::start().await;
-    for (route, body) in [("MXP/FNC", MXP_FNC), ("FNC/MXP", FNC_MXP)] {
-        let path = path(format!("/farfnd/v4/oneWayFares/{route}/cheapestPerDay"));
-        let in_february = query_param("outboundMonthOfDate", "2027-02-01");
-        let answer = ResponseTemplate::new(200).set_body_string(body);
-        let mock = Mock::given(path).and(in_february).respond_with(answer);
-        mock.mount(&server).await;
-    }
     // March is not on sale yet: every day unavailable.
-    let not_on_sale = ResponseTemplate::new(200).set_body_string(NOT_FLOWN);
-    let other = Mock::given(method("GET")).respond_with(not_on_sale);
-    other.with_priority(10).mount(&server).await;
+    let server = february_fares().await;
     let (mut engine, db) = engine(vec![ryanair(&server.uri())]).await;
     let into_march = Query {
         origins: vec!["MXP".into()],

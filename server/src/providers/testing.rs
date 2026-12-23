@@ -1,7 +1,6 @@
 //! Sources for tests: the real ones at a mock server's address, and a fake.
 
 use std::{
-    future::ready,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU32, Ordering},
@@ -9,6 +8,7 @@ use std::{
     time::Duration,
 };
 
+use time::Date;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -18,13 +18,59 @@ use url::Url;
 
 use super::{
     Answer, BoxFuture, Capabilities, CheckFailure, DatePair, FetchError, Limits, Provider, Query,
-    Quote, Request, Source,
+    Quote, Request, Source, TripType,
 };
 pub use super::{
     explore::checked_quote,
     query::tests::{madeira, tokyo},
     travelpayouts::tests::{SAMPLE, quotes as travelpayouts_quotes},
 };
+use crate::money::Currency;
+
+/// `query` as a one-way trip.
+pub fn one_way(query: Query) -> Query {
+    Query {
+        trip_type: TripType::OneWay,
+        min_stay_days: 0,
+        max_stay_days: 0,
+        ..query
+    }
+}
+
+/// The dates of a round trip.
+pub fn pair(departure: Date, back: Date) -> DatePair {
+    DatePair {
+        departure,
+        back: Some(back),
+    }
+}
+
+/// A round trip from Malpensa to Madeira that says nothing but its price.
+pub fn quote(source: Source, out: Date, back: Date, price: i64) -> Quote {
+    Quote {
+        origin: "MXP".into(),
+        destination: "FNC".into(),
+        departure_date: out,
+        return_date: Some(back),
+        return_route: None,
+        return_ticket: None,
+        return_airline: None,
+        return_flight_number: None,
+        price,
+        currency: Currency::Eur,
+        airline: None,
+        other_airlines: Vec::new(),
+        flight_number: None,
+        stops_out: None,
+        stops_back: None,
+        duration_out_minutes: None,
+        duration_back_minutes: None,
+        observed_at: 0,
+        expires_at: 0,
+        source,
+        booking_url: None,
+    }
+}
 
 /// Travelpayouts at a mock server's address.
 pub fn travelpayouts(base_url: &str) -> Box<dyn Provider> {
@@ -73,6 +119,8 @@ pub struct Fake {
     pub reply: Result<Vec<Quote>, FetchError>,
     pub calls: Arc<AtomicU32>,
     pub promising: Arc<Mutex<Vec<DatePair>>>,
+    /// What its first answer waits for.
+    pub meanwhile: Mutex<Option<BoxFuture<'static, ()>>>,
 }
 
 impl Fake {
@@ -85,6 +133,15 @@ impl Fake {
             reply: Ok(quotes),
             calls: Arc::default(),
             promising: Arc::default(),
+            meanwhile: Mutex::default(),
+        }
+    }
+
+    /// The same, its first answer only once `meanwhile` is over.
+    pub fn after(self, meanwhile: impl Future<Output = ()> + Send + 'static) -> Self {
+        Self {
+            meanwhile: Mutex::new(Some(Box::pin(meanwhile))),
+            ..self
         }
     }
 
@@ -145,13 +202,15 @@ impl Provider for Fake {
 
     fn fetch<'a>(&'a self, _request: &'a Request) -> BoxFuture<'a, Result<Answer, FetchError>> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        let reply = match &self.reply {
-            Ok(quotes) => Ok(Answer {
-                quotes: quotes.clone(),
+        let meanwhile = self.meanwhile.lock().unwrap().take();
+        Box::pin(async move {
+            if let Some(meanwhile) = meanwhile {
+                meanwhile.await;
+            }
+            self.reply.clone().map(|quotes| Answer {
+                quotes,
                 legs: Vec::new(),
-            }),
-            Err(error) => Err(error.clone()),
-        };
-        Box::pin(ready(reply))
+            })
+        })
     }
 }

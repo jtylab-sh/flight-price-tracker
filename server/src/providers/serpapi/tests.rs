@@ -5,14 +5,17 @@ mod filters;
 mod once;
 mod trip_types;
 
-use time::{Date, macros::date};
+use time::macros::date;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{method, query_param},
 };
 
 use super::*;
-use crate::providers::{CheckFailure, testing::madeira};
+use crate::providers::{
+    CheckFailure,
+    testing::{madeira, pair},
+};
 
 const FLIGHTS: &str = include_str!("../../../tests/fixtures/serpapi/flights.json");
 const CALENDAR: &str = include_str!("../../../tests/fixtures/serpapi/calendar.json");
@@ -23,13 +26,6 @@ const KEY: &str = "test-key";
 fn provider(base_url: &str) -> Serpapi {
     let capabilities = capabilities(250, Duration::from_secs(24 * 3600));
     Serpapi::new(KEY, &Url::parse(base_url).unwrap(), capabilities).unwrap()
-}
-
-fn pair(departure: Date, back: Date) -> DatePair {
-    DatePair {
-        departure,
-        back: Some(back),
-    }
 }
 
 /// The values of these query parameters of a request.

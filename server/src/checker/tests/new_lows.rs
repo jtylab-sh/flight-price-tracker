@@ -27,16 +27,24 @@ use crate::{
 /// Ada, her notification URL, and her trip from Malpensa to Madeira a month
 /// from now, made through the API; alerts go to `apprise`.
 pub(super) async fn ada(apprise: &MockServer) -> (Router, SqlitePool, String, Notifier) {
-    airports::init().unwrap();
-    let db = db::connect("sqlite::memory:").await.unwrap();
-    let state = AppState::new(db.clone(), None).with_trips(TripSettings::default());
-    let app = app(state, Path::new("missing"));
-    let ada = signed_in(&app, &db, "ada").await;
     let trip = json!({
         "origins": ["MXP"], "destinations": ["FNC"],
         "earliestDeparture": day(30), "latestReturn": day(45),
         "minStayDays": 5, "maxStayDays": 7,
     });
+    ada_with(trip, apprise).await
+}
+
+/// The same with a trip of her own.
+pub(super) async fn ada_with(
+    trip: Value,
+    apprise: &MockServer,
+) -> (Router, SqlitePool, String, Notifier) {
+    airports::init().unwrap();
+    let db = db::connect("sqlite::memory:").await.unwrap();
+    let state = AppState::new(db.clone(), None).with_trips(TripSettings::default());
+    let app = app(state, Path::new("missing"));
+    let ada = signed_in(&app, &db, "ada").await;
     let created = send(&app, "POST", "/api/trips", &ada, trip).await;
     assert_eq!(created.status(), StatusCode::CREATED);
     let urls = json!({ "urls": [SECRET_URL] });

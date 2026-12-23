@@ -1,14 +1,14 @@
 use std::collections::HashMap;
 
 use sqlx::SqlitePool;
-use time::{Date, macros::date};
+use time::macros::date;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{method, query_param},
 };
 
 use super::{
-    Ask, CheckFailure, Checked, Engine, Provider, Query, Quote, Source, SourceCheck,
+    Ask, CheckFailure, Checked, Engine, Provider, Query, Source, SourceCheck,
     testing::{SAMPLE, madeira, travelpayouts},
 };
 use crate::{airports, db, money::Currency};
@@ -34,33 +34,6 @@ pub(super) async fn check(engine: &mut Engine, query: &Query) -> Checked {
         last_skipped: &HashMap::new(),
     };
     engine.check(&ask).await.unwrap()
-}
-
-/// A round trip from Malpensa to Madeira.
-fn quote(source: Source, out: Date, back: Date, price: i64) -> Quote {
-    Quote {
-        origin: "MXP".into(),
-        destination: "FNC".into(),
-        departure_date: out,
-        return_date: Some(back),
-        return_route: None,
-        return_ticket: None,
-        return_airline: None,
-        return_flight_number: None,
-        price,
-        currency: Currency::Eur,
-        airline: None,
-        other_airlines: Vec::new(),
-        flight_number: None,
-        stops_out: None,
-        stops_back: None,
-        duration_out_minutes: None,
-        duration_back_minutes: None,
-        observed_at: 0,
-        expires_at: 0,
-        source,
-        booking_url: None,
-    }
 }
 
 fn sample() -> ResponseTemplate {
