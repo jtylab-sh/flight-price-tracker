@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE trips\n        SET last_checked_at = ?3, last_error = NULL, failures = 0, next_check_at = ?4\n        WHERE id = ?1 AND search_revision = ?2 AND NOT paused\n        RETURNING lowest_price AS \"lowest?: i64\", quiet_restart AS \"quiet!: bool\"",
+  "query": "UPDATE trips\n        SET last_checked_at = ?3, last_error = NULL, failures = 0, next_check_at = ?4\n        WHERE id = ?1 AND search_revision = ?2\n        RETURNING lowest_price AS \"lowest?: i64\", quiet_restart AS \"quiet!: bool\",\n            paused AS \"paused!: bool\"",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "quiet_restart"
           }
         }
+      },
+      {
+        "name": "paused!: bool",
+        "ordinal": 2,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "paused"
+          }
+        }
       }
     ],
     "parameters": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       true,
+      false,
       false
     ]
   },
-  "hash": "d1f3daeb2358d558b0275c07627c4c527a51df4ae1d7a12e04adc3ff66cf9f8b"
+  "hash": "57ef42abe0f3a36349550d23cb07c8eabfc17e934d40aedb98add4b2786f80c8"
 }

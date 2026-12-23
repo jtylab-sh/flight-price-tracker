@@ -7,10 +7,7 @@ use super::{
     secret::{digests_match, random_hex, sha256},
     user,
 };
-use crate::error::AppError;
-
-/// The target of this module's log lines, which `LOG_LEVEL` never hides.
-pub const TARGET: &str = module_path!();
+use crate::{error::AppError, telemetry::ALWAYS};
 
 /// A one-time code that proves whoever creates the first account can read
 /// the server's log. Without it, whoever reached a fresh install first (a
@@ -40,6 +37,7 @@ impl SetupCode {
         // the operator can read it, and it is useless once setup is done.
         // `telemetry` shows it whatever `LOG_LEVEL` says: the operator must act.
         warn!(
+            target: ALWAYS,
             setup_code = %code,
             "no account yet, open the web app and create the admin with this setup code"
         );

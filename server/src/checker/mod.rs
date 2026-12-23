@@ -113,10 +113,13 @@ impl Checker {
             }
         }
         let nothing = Checked::default();
-        if let Err(error) = self.failed(&due, CheckFailure::Internal, &nothing).await {
-            error!(error = %error, "failed price check not saved");
+        match self.failed(&due, CheckFailure::Internal, &nothing).await {
+            Ok(()) => Duration::ZERO,
+            Err(error) => {
+                error!(error = %error, "failed price check not saved");
+                ERROR_SLEEP
+            }
         }
-        ERROR_SLEEP
     }
 
     #[instrument(skip_all, fields(trip_id = trip.id, user_id = trip.user_id))]

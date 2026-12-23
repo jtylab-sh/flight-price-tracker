@@ -15,7 +15,7 @@ use sqlx::{
 
 use tracing::{info, warn};
 
-use crate::{error::BoxError, safety_lists};
+use crate::{error::BoxError, safety_lists, telemetry::ALWAYS};
 
 /// Opens the pool, creates the schema (`migrations/0001_schema.sql`) in a
 /// new database and stores the bundled safety lists the database does not
@@ -77,7 +77,8 @@ async fn open(url: &str, create: bool) -> Result<SqlitePool, BoxError> {
 /// is open: the two would ask the price sources twice and send every alert
 /// twice. The system lets go of it when the process ends, however it ends.
 /// It is a file beside the database, on which SQLite has locks of its own;
-/// none for a database in memory.
+/// none for a database in memory. Only another server's lock is an error:
+/// a file that cannot be opened, or a disk without locks, is a warning.
 pub fn lock(db: &SqlitePool) -> Result<Option<File>, BoxError> {
     let options = db.connect_options();
     // Through links, as SQLite opens it: one database, one lock.
@@ -86,16 +87,26 @@ pub fn lock(db: &SqlitePool) -> Result<Option<File>, BoxError> {
     };
     let database = database.display();
     let path = format!("{database}.lock");
-    let file = File::create(&path).map_err(|error| format!("cannot write {path}: {error}"))?;
-    match file.try_lock() {
-        Ok(()) => Ok(Some(file)),
+    // Read only is enough to lock one that another user made, such as root.
+    let locked = File::create(&path)
+        .or_else(|_| File::open(&path))
+        .map_err(TryLockError::Error)
+        .and_then(|file| file.try_lock().map(|()| file));
+    match locked {
+        Ok(file) => Ok(Some(file)),
         Err(TryLockError::WouldBlock) => Err(format!(
             "another server is running on the database {database}: stop it first, or give this \
             one a DATABASE_URL of its own"
         )
         .into()),
         Err(TryLockError::Error(error)) => {
-            warn!(path, error = %error, "cannot lock the database, run only one server on it");
+            warn!(
+                target: ALWAYS,
+                path,
+                error = %error,
+                hint = "if another user made this file, stop every server and delete it",
+                "cannot lock the database, run only one server on it"
+            );
             Ok(None)
         }
     }
@@ -109,6 +120,8 @@ pub async fn begin_write(db: &SqlitePool) -> Result<Transaction<'static, Sqlite>
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
     use crate::testing::TempDb;
 
@@ -156,6 +169,19 @@ mod tests {
         }
         drop(held);
         assert!(lock(&db).unwrap().is_some());
+
+        // A file this user cannot write, such as one a run as root left.
+        let path = format!("{}.lock", file.0);
+        let read_only = std::fs::Permissions::from_mode(0o444);
+        std::fs::set_permissions(&path, read_only).unwrap();
+        let held = lock(&db).unwrap();
+        assert!(held.is_some());
+        assert!(lock(&db).is_err());
+        drop(held);
+        // And one it cannot even open: the server starts without the lock.
+        std::fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink("/nowhere/lock", &path).unwrap();
+        assert!(lock(&db).unwrap().is_none());
 
         let memory = connect("sqlite::memory:").await.unwrap();
         assert!(lock(&memory).unwrap().is_none());

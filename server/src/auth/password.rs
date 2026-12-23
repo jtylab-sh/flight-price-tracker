@@ -25,7 +25,7 @@ static UNKNOWN_USER: LazyLock<String> =
     LazyLock::new(|| password_auth::generate_hash("no account has this password"));
 
 /// One of the hashes that may run at once.
-pub type Turn = SemaphorePermit<'static>;
+type Turn = SemaphorePermit<'static>;
 
 /// Waits for a turn to hash; `Busy` when it takes too long.
 pub async fn turn() -> Result<Turn, AppError> {

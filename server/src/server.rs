@@ -136,7 +136,7 @@ mod tests {
     use tokio::{io::AsyncWriteExt, net::TcpStream, time::timeout};
 
     use super::*;
-    use crate::testing::TempDb;
+    use crate::{healthcheck, testing::TempDb};
 
     #[tokio::test]
     async fn a_request_that_never_ends_does_not_keep_the_server_up() {
@@ -155,11 +155,16 @@ mod tests {
         answered.unwrap().unwrap();
     }
 
+    fn config(port: u16, file: &TempDb) -> Config {
+        let (port, url) = (port.to_string(), file.url());
+        let offline = ["--safety-list-refresh-days", "0"];
+        let config = ["fpt", "--port", &port, "--database-url", &url];
+        Config::try_parse_from([&config[..], &offline].concat()).unwrap()
+    }
+
     /// Why a server on `port` and the database in `file` does not start.
     async fn refused(port: u16, file: &TempDb) -> String {
-        let (port, url) = (port.to_string(), file.url());
-        let config = ["fpt", "--port", &port, "--database-url", &url];
-        let config = Config::try_parse_from(config).unwrap();
+        let config = config(port, file);
         let served = timeout(Duration::from_secs(60), serve(&config)).await;
         served.expect("it started").unwrap_err().to_string()
     }
@@ -175,10 +180,19 @@ mod tests {
             !std::fs::exists(&file.0).unwrap(),
             "the database comes later"
         );
+        drop(first);
 
-        let db = db::connect(&file.url()).await.unwrap();
-        let _held = db::lock(&db).unwrap();
-        let error = refused(0, &file).await;
+        let config = config(port, &file);
+        let second = async {
+            while healthcheck::check(port).await.is_err() {
+                sleep(Duration::from_millis(20)).await;
+            }
+            refused(0, &file).await
+        };
+        let error = tokio::select! {
+            ended = serve(&config) => panic!("the first server ended: {ended:?}"),
+            error = second => error,
+        };
         assert!(error.contains("another server"), "{error}");
     }
 }

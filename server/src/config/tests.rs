@@ -18,21 +18,58 @@ fn base_urls_must_be_web_addresses_without_a_query() {
     assert!(http_url(with_password.as_str()).is_err());
 }
 
+fn read(option: &str, value: &str) -> Result<Config, String> {
+    Config::try_parse_from(["fpt", option, value]).map_err(|error| error.to_string())
+}
+
 #[test]
 fn the_app_and_apprise_need_a_web_address_or_none() {
     for option in ["--public-url", "--apprise-url"] {
-        let read = |value| {
-            let config = Config::try_parse_from(["fpt", option, value]).ok()?;
-            Some(match option {
-                "--public-url" => config.public_url.0,
-                _ => config.apprise_url.0,
-            })
-        };
-        assert_eq!(read(""), Some(None), "{option}");
-        assert!(read("https://flights.example.com").unwrap().is_some());
+        let none = read(option, "").unwrap();
+        assert!(none.public_url.0.is_none() && none.apprise_url.0.is_none());
+        assert!(read(option, "https://flights.example.com").is_ok());
         for bad in ["localhost:8080", "flights.example.com:443", "ftp://x", "x"] {
-            assert_eq!(read(bad), None, "{option} {bad}");
+            let error = read(option, bad).unwrap_err();
+            assert!(
+                error.contains("http:// or https://"),
+                "{option} {bad}: {error}"
+            );
         }
+    }
+}
+
+#[test]
+fn the_app_address_loses_what_a_link_has_no_use_for() {
+    // Built here: a URL with a password in the source looks like a leak.
+    let with_password = format!("https://ada:{}@flights.example.com/", "s3cret");
+    for value in [
+        "https://flights.example.com?",
+        "https://flights.example.com/?a=1",
+        "https://ada@flights.example.com",
+        &with_password,
+    ] {
+        let url = read("--public-url", value).unwrap().public_url.0.unwrap();
+        assert_eq!(url.as_str(), "https://flights.example.com/", "{value}");
+    }
+}
+
+#[test]
+fn a_refused_address_is_named_without_its_password() {
+    for (option, name) in [
+        ("--public-url", "PUBLIC_URL"),
+        ("--apprise-url", "APPRISE_URL"),
+        ("--serpapi-base-url", "SERPAPI_BASE_URL"),
+    ] {
+        let error = read(option, &format!("ftp://ada:{}@x", "s3cret")).unwrap_err();
+        assert!(error.contains(name), "{error}");
+        assert!(!error.contains("s3cret"), "{error}");
+    }
+}
+
+#[test]
+fn a_log_level_never_stops_the_server() {
+    for level in ["loud", "info ", "", "info;fpt=debug"] {
+        assert!(read("--log-level", level).is_ok(), "{level}");
     }
 }
 

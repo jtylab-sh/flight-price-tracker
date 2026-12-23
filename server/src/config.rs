@@ -3,7 +3,12 @@ use std::{fmt, path::PathBuf};
 use clap::{Parser, Subcommand, ValueEnum};
 use url::Url;
 
-use crate::{alerts::DigestConfig, money::Currency, safety_lists::SafetyListId, telemetry, trips};
+mod address;
+
+use address::{Address, http_url, optional_http_url, public_url};
+pub use address::{OptionalUrl, base_url};
+
+use crate::{alerts::DigestConfig, money::Currency, safety_lists::SafetyListId, trips};
 
 /// Self-hosted flight price tracker.
 ///
@@ -34,12 +39,12 @@ pub struct Config {
         env,
         default_value = "",
         hide_default_value = true,
-        value_parser = optional_http_url,
+        value_parser = Address(public_url),
     )]
     pub public_url: OptionalUrl,
 
     /// Log filter, for example `info` or `info,fpt=debug`.
-    #[arg(long, env, default_value = "info", value_parser = telemetry::check_level)]
+    #[arg(long, env, default_value = "info")]
     pub log_level: String,
 
     #[arg(long, env, value_enum, default_value_t = LogFormat::Pretty)]
@@ -50,7 +55,7 @@ pub struct Config {
     pub travelpayouts_token: Option<Secret>,
 
     /// Where the Travelpayouts API is, for tests and proxies. The token is sent there.
-    #[arg(long, env, default_value = "https://api.travelpayouts.com", value_parser = http_url)]
+    #[arg(long, env, default_value = "https://api.travelpayouts.com", value_parser = Address(http_url))]
     pub travelpayouts_base_url: Url,
 
     /// SerpApi key, for Google Flights prices. Without it SerpApi is not asked.
@@ -58,7 +63,7 @@ pub struct Config {
     pub serpapi_key: Option<Secret>,
 
     /// Where SerpApi is, for tests and proxies. The key is sent there.
-    #[arg(long, env, default_value = "https://serpapi.com", value_parser = http_url)]
+    #[arg(long, env, default_value = "https://serpapi.com", value_parser = Address(http_url))]
     pub serpapi_base_url: Url,
 
     /// SerpApi searches per calendar month (UTC) at most: your plan's (1 to 1000000).
@@ -85,7 +90,7 @@ pub struct Config {
     pub ryanair_enabled: bool,
 
     /// Where Ryanair's fare finder is, for tests and proxies.
-    #[arg(long, env, default_value = "https://services-api.ryanair.com", value_parser = http_url)]
+    #[arg(long, env, default_value = "https://services-api.ryanair.com", value_parser = Address(http_url))]
     pub ryanair_base_url: Url,
 
     /// Days between two reads of the official air safety lists (0 to 365).
@@ -122,48 +127,12 @@ pub struct Config {
         env,
         default_value = "",
         hide_default_value = true,
-        value_parser = optional_http_url,
+        value_parser = Address(optional_http_url),
     )]
     pub apprise_url: OptionalUrl,
 
     #[command(flatten)]
     pub digest: DigestConfig,
-}
-
-/// `url` as a base that paths join onto. A proxy may serve an API under a
-/// path, and `Url::join` replaces a last segment that has no trailing slash.
-pub fn base_url(url: &Url) -> Url {
-    let mut url = url.clone();
-    if !url.path().ends_with('/') {
-        let path = format!("{}/", url.path());
-        url.set_path(&path);
-    }
-    url
-}
-
-/// A URL that may be left empty.
-#[derive(Debug, Clone)]
-pub struct OptionalUrl(pub Option<Url>);
-
-/// Like `http_url`, but empty means none, so `APPRISE_URL=` turns alerts off.
-fn optional_http_url(value: &str) -> Result<OptionalUrl, String> {
-    if value.trim().is_empty() {
-        return Ok(OptionalUrl(None));
-    }
-    http_url(value).map(|url| OptionalUrl(Some(url)))
-}
-
-/// An `http` or `https` URL that paths can be added to. Credentials are
-/// refused: they would end up in logs and error messages.
-fn http_url(value: &str) -> Result<Url, String> {
-    let usable = |url: &Url| {
-        let web = matches!(url.scheme(), "http" | "https") && url.has_host();
-        web && url.query().is_none() && url.username().is_empty() && url.password().is_none()
-    };
-    Url::parse(value).ok().filter(usable).ok_or_else(|| {
-        "expected an address that starts with http:// or https://, without a query or credentials"
-            .to_owned()
-    })
 }
 
 /// A secret from the environment. It never shows in `Debug` output, so a

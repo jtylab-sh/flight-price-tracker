@@ -43,9 +43,11 @@ pub struct Saved {
 /// remain. Then a history point records the best option, the lowest price
 /// follows it, a new lowest price records its alert and what each source
 /// did is recorded, all in one transaction: a source with a quota is never
-/// marked asked without its prices. None when the trip's search changed, or
-/// the trip was paused or deleted, during the check: the quotes answer a
-/// question nobody asks now, and only when each source was asked is kept.
+/// marked asked without its prices. A trip paused during the check keeps its
+/// prices, which may have cost a search, but sends no alert. None when the
+/// trip's search changed or the trip was deleted during the check: the quotes
+/// answer a question nobody asks now, and only when each source was asked is
+/// kept.
 pub async fn quotes(
     db: &SqlitePool,
     trip: &DueTrip,
@@ -65,8 +67,9 @@ pub async fn quotes(
     let before = sqlx::query!(
         r#"UPDATE trips
         SET last_checked_at = ?3, last_error = NULL, failures = 0, next_check_at = ?4
-        WHERE id = ?1 AND search_revision = ?2 AND NOT paused
-        RETURNING lowest_price AS "lowest?: i64", quiet_restart AS "quiet!: bool""#,
+        WHERE id = ?1 AND search_revision = ?2
+        RETURNING lowest_price AS "lowest?: i64", quiet_restart AS "quiet!: bool",
+            paused AS "paused!: bool""#,
         trip.id,
         trip.search_revision,
         now,
@@ -91,7 +94,8 @@ pub async fn quotes(
     let lowest_before = before.lowest;
     // A restart for a new list of blocked airlines starts without a word.
     let quiet = |kind: &AlertKind| before.quiet && *kind == AlertKind::FirstPrice;
-    let alert = alerts::kind(lowest_before, best).filter(|kind| record_alerts && !quiet(kind));
+    let alert = alerts::kind(lowest_before, best)
+        .filter(|kind| record_alerts && !before.paused && !quiet(kind));
     if let Some(kind) = alert {
         alerts::record(&mut transaction, trip.id, kind, lowest_before, now).await?;
     }

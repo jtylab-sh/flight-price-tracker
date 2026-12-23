@@ -26,7 +26,8 @@ async fn right_passwords_at_the_same_moment_are_never_throttled() {
 #[tokio::test]
 async fn a_sign_in_answered_busy_is_not_a_failed_one() {
     let (app, _, _) = with_admin(None).await;
-    let turns = (password::turn().await, password::turn().await);
+    let first = password::turn().await.unwrap();
+    let turns = (first, password::turn().await.unwrap());
     // No waiting for real: the clock jumps to the end of each wait.
     time::pause();
     for _ in 0..6 {

@@ -30,7 +30,10 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   take no lock.
 - **Config**: one clap struct (`config.rs`) read from the environment.
 - **Logs**: `tracing`, set up once in `telemetry.rs`, written to stderr.
-  The first-run setup code shows whatever `LOG_LEVEL` says.
+  What an operator cannot do without (the first-run setup code, why the
+  server stopped) is logged for the target `telemetry::ALWAYS`, which no
+  `LOG_LEVEL` hides. A `LOG_LEVEL` it does not understand is `info`, and says
+  so.
 - **Errors**: one `AppError` type, answered as `application/problem+json`,
   with stable codes for the web app to word (`error/codes.rs`).
 - **Accounts** (`auth/`): argon2id passwords, sessions in SQLite (only a
@@ -517,14 +520,16 @@ source sees one caller; requests never check prices themselves.
   the next try is 15 minutes later, doubling with each failure in a row up to
   the interval. A panic inside a check is caught, logged as an error and
   recorded as an `internal` failure; the checker goes on. So is a check
-  that the database refuses to save: the trips after it get their turn.
+  that the database refuses to save. The trips after it get their turn at
+  once.
 - **Changes during a check**: each trip has a search revision, bumped when its
   airports, dates, stay, currency or filters change, or its owner's blocked
-  airlines do. A check whose trip changed, was paused or was
-  deleted meanwhile is not saved and sends nothing; a paused trip is due as
-  soon as it is resumed, so a low found meanwhile is found again. Trip ids
-  are never given again
-  (`AUTOINCREMENT`), so a check cannot save into a newer trip. An interval
+  airlines do. A check whose trip changed or was deleted meanwhile is not
+  saved and sends nothing. A trip paused meanwhile keeps the prices, which
+  may have cost a search, but no alert is sent for them, also not after it is
+  resumed: they are on the trip, and the next alert is for a lower price.
+  Trip ids are never given again (`AUTOINCREMENT`), so a check cannot save
+  into a newer trip. An interval
   changed meanwhile already plans the next check.
 - **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
   cut short is not saved and runs again at the next start. Open requests get

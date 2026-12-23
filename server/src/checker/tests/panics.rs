@@ -3,11 +3,8 @@ use std::time::Duration;
 use url::Url;
 
 use super::{checker, meanwhile::source, scalar};
-use crate::{
-    checker::ERROR_SLEEP,
-    providers::{
-        Answer, BoxFuture, Capabilities, DatePair, FetchError, Provider, Query, Request, Source,
-    },
+use crate::providers::{
+    Answer, BoxFuture, Capabilities, DatePair, FetchError, Provider, Query, Request, Source,
 };
 
 /// A source with a bug: every call panics.
@@ -50,7 +47,7 @@ impl Provider for Panicking {
 async fn a_panic_fails_the_check_and_the_checker_carries_on() {
     let (mut checker, db) = checker(Box::new(Panicking)).await;
 
-    assert_eq!(checker.step().await, ERROR_SLEEP);
+    assert_eq!(checker.step().await, Duration::ZERO);
     let error: String = sqlx::query_scalar("SELECT last_error FROM trips")
         .fetch_one(&db)
         .await
@@ -75,7 +72,8 @@ async fn a_check_that_cannot_be_saved_lets_the_other_trips_go_on() {
         sqlx::query(sql).execute(&db).await.unwrap();
     }
 
-    assert_eq!(checker.step().await, ERROR_SLEEP);
+    // Nobody waits for the trip that failed.
+    assert_eq!(checker.step().await, Duration::ZERO);
     assert_eq!(checker.step().await, Duration::ZERO);
     let failed = "SELECT failures FROM trips WHERE id = 1 AND last_error = 'internal'";
     assert_eq!(scalar(&db, failed).await, 1);

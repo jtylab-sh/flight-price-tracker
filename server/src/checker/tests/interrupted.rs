@@ -20,53 +20,40 @@ use super::{
 };
 use crate::{
     checker::Checker,
-    dates, mcp,
+    dates,
     providers::{Engine, Source, testing::Fake},
     state::AppState,
-    testing::{TempDb, new_key, notifier, send, send_with_key},
+    testing::{TempDb, notifier, send},
 };
 
 #[tokio::test]
-async fn a_trip_paused_during_its_check_saves_and_sends_nothing() {
-    for way in ["session", "key", "agent"] {
-        let apprise = MockServer::start().await;
-        let (app, db, cookie, first) = ada(&apprise).await;
-        let key = new_key(&app, &cookie, "change").await;
-        let (web, ada) = (app.clone(), cookie.clone());
-        let pause = async move {
-            let paused = json!({ "paused": true });
-            let path = "/api/trips/1";
-            let status = match way {
-                "session" => send(&web, "PATCH", path, &ada, paused).await.status(),
-                "key" => send_with_key(&web, "PATCH", path, &key, paused)
-                    .await
-                    .status(),
-                _ => {
-                    let arguments = json!({ "tripId": 1, "changes": paused });
-                    mcp::tests::call(&web, &key, "change_trip", arguments).await;
-                    StatusCode::OK
-                }
-            };
-            assert_eq!(status, StatusCode::OK, "{way}");
-        };
-        check(&db, first, source(true), pause).await;
-        assert!(recorded(&db).await.is_empty(), "{way}");
-        for nothing in [
-            "SELECT COUNT(*) FROM trip_options",
-            "SELECT COUNT(*) FROM price_history",
-            "SELECT COUNT(*) FROM trips WHERE last_checked_at IS NOT NULL",
-        ] {
-            assert_eq!(scalar(&db, nothing).await, 0, "{way}: {nothing}");
-        }
+async fn a_trip_paused_during_its_check_keeps_the_price_without_an_alert() {
+    let apprise = MockServer::start().await;
+    let (app, db, cookie, first) = ada(&apprise).await;
+    let (web, ada) = (app.clone(), cookie.clone());
+    let pause = async move {
+        let paused = json!({ "paused": true });
+        let answer = send(&web, "PATCH", "/api/trips/1", &ada, paused).await;
+        assert_eq!(answer.status(), StatusCode::OK);
+    };
+    check(&db, first, source(true), pause).await;
+    // The search may have been paid for: its price is there once resumed.
+    let price = "SELECT lowest_price FROM trips WHERE last_checked_at IS NOT NULL";
+    assert_eq!(scalar(&db, price).await, 14_200);
+    assert_eq!(scalar(&db, "SELECT COUNT(*) FROM trip_options").await, 1);
+    assert!(recorded(&db).await.is_empty());
 
-        // Resumed, the price is news again.
-        let resumed = json!({ "paused": false });
-        let response = send(&app, "PATCH", "/api/trips/1", &cookie, resumed).await;
-        assert_eq!(response.status(), StatusCode::OK);
-        check(&db, notifier(&apprise), source(true), async {}).await;
-        let first_price = [("first_price".to_owned(), 14_200, None)];
-        assert_eq!(recorded(&db).await, first_price, "{way}");
-    }
+    let resumed = json!({ "paused": false });
+    let response = send(&app, "PATCH", "/api/trips/1", &cookie, resumed).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    // A lower price is news again.
+    let due = "UPDATE trips SET next_check_at = 0";
+    sqlx::query(due).execute(&db).await.unwrap();
+    let found = vec![quote(31, 37, 12_000, dates::now())];
+    let lower = Fake::answering(Source::Travelpayouts, found);
+    check(&db, notifier(&apprise), lower, async {}).await;
+    let new_low = [("new_low".to_owned(), 12_000, Some(14_200))];
+    assert_eq!(recorded(&db).await, new_low);
 }
 
 #[tokio::test]

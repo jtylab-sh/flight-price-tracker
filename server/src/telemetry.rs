@@ -1,4 +1,4 @@
-use tracing::Metadata;
+use tracing::{Metadata, warn};
 use tracing_subscriber::{
     EnvFilter,
     filter::{FilterFn, LevelFilter, filter_fn},
@@ -7,7 +7,14 @@ use tracing_subscriber::{
     util::SubscriberInitExt,
 };
 
-use crate::{auth::SETUP_CODE_TARGET, config::LogFormat, error::BoxError};
+use crate::{config::LogFormat, error::BoxError};
+
+/// The target of the lines an operator cannot do without, such as the setup
+/// code and why the server stopped: `LOG_LEVEL` never hides them.
+pub const ALWAYS: &str = "fpt::always";
+
+/// How the modules that log here begin: their names alone are a `LOG_LEVEL`.
+const MODULES: [&str; 7] = ["axum", "fpt", "h2", "hyper", "reqwest", "sqlx", "tower"];
 
 /// Installs the global subscriber. The only place that does.
 pub fn init(level: &str, format: LogFormat) -> Result<(), BoxError> {
@@ -20,29 +27,39 @@ pub fn init(level: &str, format: LogFormat) -> Result<(), BoxError> {
         LogFormat::Pretty => registry.with(layer.pretty()).try_init()?,
         LogFormat::Json => registry.with(layer.json().flatten_event(true)).try_init()?,
     }
+    if !understood(level) {
+        warn!(
+            target: ALWAYS,
+            value = level,
+            used = "info",
+            allowed = "error, warn, info, debug, trace or off, also by module: info,tower_http=debug",
+            "LOG_LEVEL not understood"
+        );
+    }
     Ok(())
 }
 
-/// `LOG_LEVEL`, if it can be read. A word that is no level is the name of a
-/// module to `EnvFilter`, which then drops everything else: a typo would
-/// leave the log empty.
-pub fn check_level(level: &str) -> Result<String, String> {
-    let known = |part: &str| part.contains('=') || part.parse::<LevelFilter>().is_ok();
-    if level.split(',').all(known) && EnvFilter::try_new(level).is_ok() {
-        return Ok(level.to_owned());
-    }
-    Err(
-        "expected error, warn, info, debug, trace or off, or levels by module such as \
-        info,tower_http=debug"
-            .to_owned(),
-    )
+/// What `LOG_LEVEL` lets through, `info` when it is not understood, and
+/// always the lines for `ALWAYS`.
+fn filter(level: &str) -> Result<EnvFilter, BoxError> {
+    let level = if understood(level) { level } else { "info" };
+    let always = format!("{ALWAYS}=warn").parse()?;
+    Ok(EnvFilter::try_new(level)?.add_directive(always))
 }
 
-/// What `LOG_LEVEL` lets through, and always the setup code: a new server
-/// cannot be used without it, and the log is the only place it shows.
-fn filter(level: &str) -> Result<EnvFilter, BoxError> {
-    let setup_code = format!("{SETUP_CODE_TARGET}=warn").parse()?;
-    Ok(EnvFilter::try_new(level)?.add_directive(setup_code))
+/// Whether some part of `level` lets log lines through on purpose. To
+/// `EnvFilter` a word that is no level names a module, and everything else
+/// is dropped: a typo would leave the log empty.
+fn understood(level: &str) -> bool {
+    let on_purpose = |part: &str| {
+        let module = part.split(['=', '[']).next().unwrap_or_default();
+        let is_path = module
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_:".contains(c));
+        let known = MODULES.iter().any(|known| module.starts_with(known));
+        part.parse::<LevelFilter>().is_ok() || is_path && (known || part.contains(['=', '[']))
+    };
+    level.split(',').any(on_purpose) && EnvFilter::try_new(level).is_ok()
 }
 
 /// webauthn-rs logs challenges and credentials at `trace`, and a client's
@@ -95,10 +112,10 @@ mod tests {
     }
 
     #[test]
-    fn the_setup_code_shows_whatever_the_level_says() {
-        for level in ["error", "off", "info,fpt=off", ""] {
+    fn what_an_operator_needs_shows_whatever_the_level_says() {
+        for level in ["error", "off", "0", "info,fpt=off", "tower_http=debug", ""] {
             let logged = logged(level, || {
-                tracing::warn!(target: SETUP_CODE_TARGET, "setup code");
+                tracing::warn!(target: ALWAYS, "setup code");
                 tracing::warn!(target: "fpt::auth", "another warning");
             });
             assert!(logged.contains("setup code"), "{level}: {logged}");
@@ -107,18 +124,42 @@ mod tests {
     }
 
     #[test]
-    fn a_level_that_cannot_be_read_is_refused() {
-        for fine in [
-            "error",
-            "WARN",
-            "off",
-            "",
-            "info,tower_http=debug,fpt=trace",
+    fn a_level_that_is_not_understood_is_info() {
+        let shows = |level: &str| {
+            let logged = logged(level, || {
+                tracing::info!(target: "fpt::server", "ours");
+                tracing::debug!(target: "tower_http::trace", "theirs");
+            });
+            (logged.contains("ours"), logged.contains("theirs"))
+        };
+        for typo in [
+            "loud",
+            "warning",
+            "info ",
+            "debug\r",
+            "info;tower_http=debug",
+            "info tower_http=debug",
+            "info, tower_http=debug",
+            "info,fpt=verbose",
         ] {
-            assert!(check_level(fine).is_ok(), "{fine}");
+            assert!(!understood(typo), "{typo}");
+            assert_eq!(shows(typo), (true, false), "{typo}");
         }
-        for typo in ["loud", "info,debgu", "info,fpt=verbose", "info, debug"] {
-            assert!(check_level(typo).is_err(), "{typo}");
+        // A module alone means everything it logs.
+        for (level, shown) in [
+            ("INFO", (true, false)),
+            ("3", (true, false)),
+            ("off", (false, false)),
+            ("info,tower_http", (true, true)),
+            ("info,[request]", (true, false)),
+            ("info,debgu", (true, false)),
+            ("fpt", (true, false)),
+            ("fpt::server", (true, false)),
+            ("tower_http", (false, true)),
+            ("tower_http=debug", (false, true)),
+        ] {
+            assert!(understood(level), "{level}");
+            assert_eq!(shows(level), shown, "{level}");
         }
     }
 
