@@ -2,7 +2,7 @@
 //! its documentation (Google Flights and Google Flights Calendar engines).
 
 mod filters;
-mod lost;
+mod once;
 mod trip_types;
 
 use time::{Date, macros::date};
@@ -12,12 +12,7 @@ use wiremock::{
 };
 
 use super::*;
-use crate::providers::{
-    CheckFailure,
-    testing::madeira,
-    tests::{check, engine},
-    usage,
-};
+use crate::providers::{CheckFailure, testing::madeira};
 
 const FLIGHTS: &str = include_str!("../../../tests/fixtures/serpapi/flights.json");
 const CALENDAR: &str = include_str!("../../../tests/fixtures/serpapi/calendar.json");
@@ -201,21 +196,6 @@ async fn failed_searches_are_free_and_no_results_is_no_data() {
     server.reset().await;
     answer(200, NO_RESULTS).mount(&server).await;
     assert!(provider.fetch(search).await.unwrap().quotes.is_empty());
-}
-
-#[tokio::test]
-async fn searches_that_failed_do_not_count_against_the_caps() {
-    let server = MockServer::start().await;
-    let busy = ResponseTemplate::new(503).insert_header("retry-after", "0");
-    let search = Mock::given(method("GET")).respond_with(busy).expect(3);
-    search.mount(&server).await;
-    let (mut engine, db) = engine(vec![Box::new(provider(&server.uri()))]).await;
-
-    let checked = check(&mut engine, &madeira()).await;
-    let failed = Some(CheckFailure::SourceError);
-    assert_eq!((checked.failure(), checked.calls), (failed, 3));
-    let used = usage::used(&db, dates::today()).await.unwrap();
-    assert_eq!(used[&Source::Serpapi], usage::Used::default());
 }
 
 #[tokio::test]

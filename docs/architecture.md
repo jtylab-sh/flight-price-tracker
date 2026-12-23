@@ -137,8 +137,9 @@ the same for every source:
   calls meanwhile), else for a day at most (a month not on sale yet)), pacing
   (`pacing.rs`: one call at a time, with a gap between them, and none before
   a short `Retry-After` the source sent, whichever trip it came from),
-  retries of rate limits and server errors, and filtering quotes to the
-  query's window and stay range.
+  retries of rate limits and server errors (never for a source with a
+  quota: a failed search may have been billed, so a check sends each one
+  once), and filtering quotes to the query's window and stay range.
   One-way legs become the trip type's options (`pairing.rs`): each one as
   it is for a one-way, else for each departure leg the cheapest return leg
   in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
@@ -167,7 +168,7 @@ the same for every source:
 - **Idle connections** (`http.rs`): a connection without calls for 4 seconds
   is not used again. A source closes an idle one when it likes, and a call
   sent at that moment gets no answer. Explore sends a call lost in its first
-  5 seconds again, once; SerpApi's is never repeated, as it may be billed.
+  5 seconds again, once.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not

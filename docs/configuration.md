@@ -56,14 +56,14 @@ A check fails only when no source answered and one of them failed; it then
 keeps the known prices and is retried after 15 minutes, then 30, 60 and so
 on, never later than the trip's interval; "Check now" waits for that retry.
 A rate-limited or failing call to a source is retried twice within the check
-first, unless it may have been billed (SerpApi) or the source has not
-answered since another request failed. When the source asks to wait
-(`Retry-After`), no trip calls it before then. A request the source refuses
-or answers in a way the server cannot read (one route or month) gives no
-prices and the rest of the check goes on. Answers are reused for an hour (a
-week for a Ryanair route without fares, a day for an empty month of a route
-with fares), so trips that ask the same thing share one call. An empty
-answer fails that call only.
+first, unless the source has not answered since another request failed. A
+SerpApi search is never retried: it may have been billed. When the source
+asks to wait (`Retry-After`), no trip calls it before then. A request the
+source refuses or answers in a way the server cannot read (one route or
+month) gives no prices and the rest of the check goes on. Answers are reused
+for an hour (a week for a Ryanair route without fares, a day for an empty
+month of a route with fares), so trips that ask the same thing share one
+call. An empty answer fails that call only.
 
 ## Price sources
 
@@ -160,7 +160,8 @@ is why it is off until you turn it on.
   length). Later checks search the 3 most promising date pairs the other
   sources and earlier checks found, each covering every origin and
   destination of the trip at once.
-- A failed search that was counted ends SerpApi's part of that check. A 429
+- A check never sends the same search twice, however it failed. A failed
+  search that was counted ends SerpApi's part of that check. A 429
   holds it for a day: SerpApi answers it when the plan's searches are used
   up, and also over its hourly limit, so a 429 of the hourly kind also
   waits a day.
