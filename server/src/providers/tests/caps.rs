@@ -19,7 +19,7 @@ use crate::{
 };
 
 #[tokio::test]
-async fn a_counted_failure_stops_a_capped_source_and_starts_its_interval() {
+async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
     let soon = Some(Duration::ZERO);
     let down = Fake::failing(Source::Serpapi, CheckFailure::SourceError, soon);
     let serpapi = capped(
@@ -47,8 +47,8 @@ async fn a_counted_failure_stops_a_capped_source_and_starts_its_interval() {
     assert_eq!(checked.report, [interval]);
     assert_eq!(calls(&serpapi_calls), 1);
 
-    // A failure the source says it did not bill is given back, and the
-    // other requests go on.
+    // After a refusal the source says it did not bill, the other requests
+    // go on. Nobody confirmed its word, so each one counts.
     let error = FetchError {
         free: true,
         ..FetchError::new(CheckFailure::BadAnswer, "no flights")
@@ -64,7 +64,24 @@ async fn a_counted_failure_stops_a_capped_source_and_starts_its_interval() {
     assert_eq!(checked.failure(), Some(CheckFailure::BadAnswer));
     assert_eq!(calls(&free_calls), 3);
     let used = usage::used(&db, dates::today()).await.unwrap();
-    assert_eq!(used[&Source::Serpapi].today, 0);
+    assert_eq!(used[&Source::Serpapi].today, 3);
+}
+
+#[tokio::test]
+async fn failed_calls_alone_use_up_a_cap() {
+    let failure = CheckFailure::SourceError;
+    let error = FetchError {
+        free: true,
+        ..FetchError::new(failure, "down")
+    };
+    let serpapi = capped(Fake::refusing(Source::Serpapi, error), 1);
+    let sent = serpapi.counter();
+    let (mut engine, _) = engine(vec![Box::new(serpapi)]).await;
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!((checked.failure(), calls(&sent)), (Some(failure), 1));
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    let used_up = SourceCheck::skipped(Source::Serpapi, SkipReason::MonthlyCap);
+    assert_eq!((checked.report, calls(&sent)), (vec![used_up], 1));
 }
 
 #[tokio::test]

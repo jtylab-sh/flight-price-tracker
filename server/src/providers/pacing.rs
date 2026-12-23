@@ -90,8 +90,7 @@ impl Paced {
         let (source, capabilities) = (self.source(), self.provider.capabilities());
         let mut attempt = 1;
         loop {
-            let day = dates::today();
-            usage::reserve(db, source, capabilities.limits, day)
+            usage::reserve(db, source, capabilities.limits, dates::today())
                 .await?
                 .map_err(Stop::Skipped)?;
             self.pace(capabilities.min_call_gap).await;
@@ -108,11 +107,8 @@ impl Paced {
                 let asked = Instant::now() + wait.min(MAX_RETRY_WAIT);
                 self.next_call = self.next_call.max(asked);
             }
-            if error.free {
-                usage::refund(db, source, day).await?;
-            }
             // A source with a quota may bill a failed call, even one its
-            // answer calls free: never sent again.
+            // answer calls free: it stays counted and is never sent again.
             let capped = capabilities.limits.is_some();
             let billed = capped && !error.free;
             if capped || self.failing || !retryable(&error, attempt) {

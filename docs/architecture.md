@@ -166,11 +166,11 @@ the same for every source:
   in the same currency within the stay range (see [Trip types](#trip-types)). A request the source refuses gives no quotes and the others go
   on; the source stops on a failure that hits every request (source down,
   rate limited, token refused, blocked) and, for a source with a quota, on
-  any failure that was counted, since it may have been billed. Each source's
-  result is its cheapest quote per route and departure day, and a report
-  (`SourceCheck`): answered with how many prices, skipped (monthly cap,
-  daily share, trip interval, currency) or failed (the failure kind, and
-  the hold when the source is held).
+  any other failure unless its answer says the call was not billed
+  (`FetchError::free`). Each source's result is its cheapest quote per route
+  and departure day, and a report (`SourceCheck`): answered with how many
+  prices, skipped (monthly cap, daily share, trip interval, currency) or
+  failed (the failure kind, and the hold when the source is held).
 - **Holds** (`holds.rs`, table `source_holds`): a source is held for the
   whole server, and not called until the hold ends, when it asks to wait
   longer than a minute (`Retry-After`, a day at most), when it refuses us
@@ -201,8 +201,9 @@ the same for every source:
   left of the monthly cap, divided by the days left in the month, rounded
   up, so the month's calls last the month. SQLite runs one write at a time,
   so two checks, or a check and a restarted server, can never both take the
-  last call. A failure the source says it did not bill (`FetchError::free`)
-  gives the call back. Rows older than the previous month are deleted.
+  last call. A failed call counts too, whatever the source says about
+  billing it, and so does one that never reached the source: at worst a cap
+  is reached early. Rows older than the previous month are deleted.
 - **Turns**: a source with a quota is asked for a trip at most once per
   trip interval, counted from when it was last asked (`trip_sources.tried_at`,
   answered or not, kept across edits). When the trips using it times its
@@ -234,9 +235,9 @@ checks.
   search); with them, a search per date pair (3 at most) covering every
   origin and destination. The key is added to the sent URL only, never to
   the cache key, an error detail or a log. SerpApi's documentation says
-  failed searches (`"status": "Error"`, or an HTTP error) are not billed, so
-  their call is given back. A 429 holds it for a day (the plan's searches,
-  or the hour's, are used up). Its prices are kept 12
+  failed searches (`"status": "Error"`, or an HTTP error) are not billed;
+  this is not confirmed, so they count like the others. A 429 holds it for a
+  day (the plan's searches, or the hour's, are used up). Its prices are kept 12
   hours longer than its trip interval, so they last until its next check.
   Written from SerpApi's public documentation, not yet run against the real
   service: what is not confirmed is listed in

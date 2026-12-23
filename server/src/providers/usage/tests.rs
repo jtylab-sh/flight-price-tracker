@@ -31,7 +31,7 @@ async fn caps_count_by_utc_day_and_start_over_each_month() {
     let february = used(&db, date!(2027 - 02 - 01)).await.unwrap();
     assert_eq!(february[&Source::Serpapi], Used { month: 1, today: 1 });
 
-    // A call the source did not bill is given back.
+    // A call that was not made is given back.
     refund(&db, Source::Serpapi, date!(2027 - 02 - 01))
         .await
         .unwrap();
