@@ -31,6 +31,7 @@ use super::{
 use crate::{
     airports, dates,
     error::{AppError, BoxError, Refusal},
+    limiter::Limiter,
     money::Currency,
 };
 
@@ -48,9 +49,8 @@ const RETRY_WITHIN: Duration = Duration::from_secs(5);
 pub struct Explorer {
     travelpayouts: travelpayouts::Travelpayouts,
     calls: Semaphore,
-    /// When each account's hour began, and its calls since. In memory: a
-    /// restart forgets it.
-    spent: Mutex<HashMap<i64, (Instant, u32)>>,
+    /// The calls each account caused.
+    limiter: Limiter,
     /// One lock per cache key being asked, with the failure of the last
     /// call while searches wait for it.
     asking: Mutex<HashMap<String, Arc<KeyLock<Option<Failure>>>>>,
@@ -61,7 +61,7 @@ impl Explorer {
         Ok(Self {
             travelpayouts: travelpayouts::Travelpayouts::new(token, base_url)?,
             calls: Semaphore::new(CALLS_AT_ONCE),
-            spent: Mutex::default(),
+            limiter: Limiter::new(CALLS_PER_HOUR, HOUR),
             asking: Mutex::default(),
         })
     }
@@ -102,7 +102,8 @@ impl Explorer {
             .acquire()
             .await
             .map_err(|error| AppError::Internal(error.into()))?;
-        self.spend(user_id, Instant::now())
+        self.limiter
+            .take(user_id, Instant::now())
             .map_err(|retry_after| AppError::TooSoon {
                 reason: Refusal::ExploreCallsUsed,
                 retry_after,
@@ -113,7 +114,8 @@ impl Explorer {
         let mut answer = self.travelpayouts.get(&request).await;
         // No connection, or an answer that ended early: a second try often works.
         let lost = matches!(&answer, Err(error) if error.failure == CheckFailure::Unreachable);
-        if lost && asked.elapsed() < RETRY_WITHIN && self.spend(user_id, Instant::now()).is_ok() {
+        let again = lost && asked.elapsed() < RETRY_WITHIN;
+        if again && self.limiter.take(user_id, Instant::now()).is_ok() {
             let _ = usage::reserve(db, SOURCE, None, dates::today()).await?;
             answer = self.travelpayouts.get(&request).await;
         }
@@ -136,21 +138,6 @@ impl Explorer {
         let fresh_for = travelpayouts::CAPABILITIES.fresh_for;
         cache::store(db, key, &answer, fresh_for).await?;
         Ok(answer.quotes)
-    }
-
-    /// Takes one of the account's calls of this hour, or says how long until
-    /// the next hour begins.
-    fn spend(&self, user_id: i64, now: Instant) -> Result<(), Duration> {
-        let mut spent = self.spent.lock().unwrap_or_else(PoisonError::into_inner);
-        let (since, calls) = spent.entry(user_id).or_insert((now, 0));
-        if now >= *since + HOUR {
-            (*since, *calls) = (now, 0);
-        }
-        if *calls == CALLS_PER_HOUR {
-            return Err(*since + HOUR - now);
-        }
-        *calls += 1;
-        Ok(())
     }
 
     /// The lock of `key`; locks nobody holds or waits for are dropped.

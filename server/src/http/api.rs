@@ -15,7 +15,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use super::{csrf, health};
 use crate::{
-    alerts, auth,
+    alerts, auth, describe,
     error::{AppError, BoxError},
     explore, mcp,
     state::AppState,
@@ -55,6 +55,7 @@ fn documented() -> (Router<AppState>, utoipa::openapi::OpenApi) {
         .merge(auth::routes())
         .merge(trips::routes())
         .merge(explore::routes())
+        .merge(describe::routes())
         .merge(alerts::routes())
         .split_for_parts();
     auth::describe_keys(&mut spec);

@@ -106,8 +106,8 @@ pub fn configured(config: &Config) -> Result<Setup, BoxError> {
     let hours = u64::from(config.serpapi_trip_interval_hours);
     let trip_interval = Duration::from_secs(hours * 3600);
     let searches = serpapi::capabilities(config.serpapi_monthly_searches, trip_interval);
-    let serpapi_key = secret(config.serpapi_key.as_ref());
-    let travelpayouts_token = secret(config.travelpayouts_token.as_ref());
+    let serpapi_key = Secret::given(config.serpapi_key.as_ref());
+    let travelpayouts_token = Secret::given(config.travelpayouts_token.as_ref());
     let mut providers: Vec<Box<dyn Provider>> = Vec::new();
     let mut explorer = None;
     if let Some(key) = serpapi_key {
@@ -148,13 +148,6 @@ pub fn configured(config: &Config) -> Result<Setup, BoxError> {
         sources,
         explorer,
     })
-}
-
-/// A secret that is set and not blank.
-fn secret(value: Option<&Secret>) -> Option<&str> {
-    value
-        .map(|secret| secret.expose().trim())
-        .filter(|secret| !secret.is_empty())
 }
 
 /// Every source with its use on `today` (UTC); the call counts only for

@@ -4,9 +4,10 @@ import { useFormat } from "../../app/i18n/useFormat";
 
 export type Action = "check" | "update" | "delete";
 
-/** Refusals of Explore, notification settings and accounts: a trip's answer never gives them. */
+/** Refusals of Explore, a trip's description, notification settings and accounts: a trip's answer never gives them. */
 const OTHER_REFUSALS = [
   "explore_calls_used",
+  "readings_used",
   "alerts_off",
   "no_notification_urls",
   "test_sent_recently",

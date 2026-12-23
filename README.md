@@ -65,10 +65,12 @@ against the real service yet.
   Price sources are contacted only once you turn them on:
   `api.travelpayouts.com` (`TRAVELPAYOUTS_TOKEN`), `serpapi.com`
   (`SERPAPI_KEY`) and `services-api.ryanair.com` (`RYANAIR_ENABLED=true`).
-  Alerts go to the Apprise sidecar, which contacts the services in people's
-  notification URLs (`APPRISE_URL=`, empty, turns alerts off). The globe's
-  map comes from OpenFreeMap, loaded by your browser (see
-  [The map](#the-map)).
+  So is `api.anthropic.com` (`DESCRIBE_API_KEY`), for the model that
+  [reads a trip you describe](docs/configuration.md#describe-your-trip) (in
+  the API; not in the app yet). Alerts go to the Apprise sidecar, which
+  contacts the services in people's notification URLs (`APPRISE_URL=`, empty,
+  turns alerts off). The globe's map comes from OpenFreeMap, loaded by your
+  browser (see [The map](#the-map)).
 - **Accounts by invite**: the first account is the admin, and nobody can
   sign up. The admin invites people with a link that works once, for a week;
   each person sees only their own trips, alerts and settings, and everyone

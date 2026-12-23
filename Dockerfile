@@ -15,7 +15,6 @@ COPY data/ ../data/
 COPY web/ ./
 # The API types are generated from the committed spec at build time.
 COPY docs/openapi.json ../docs/openapi.json
-# File times are kept: the server revalidates index.html by Last-Modified.
 RUN pnpm build
 
 # Server. Rust here matches server/rust-toolchain.toml and Node above matches

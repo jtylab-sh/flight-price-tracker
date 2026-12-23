@@ -46,6 +46,7 @@ pub use query::Ticket;
 pub use query::{Query, Quote};
 pub use setup::{SourceInfo, SourceSetup, configured, describe};
 pub use source::{SkipReason, Source, SourceCheck, SourceOutcome};
+pub use usage::reserve_reading;
 pub use ways::TripType;
 
 use crate::money::Currency;

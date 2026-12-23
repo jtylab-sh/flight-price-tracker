@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT SUM(calls) AS \"readings!: i64\" FROM source_usage\n        WHERE source = 'describe' AND day >= ?1",
+  "describe": {
+    "columns": [
+      {
+        "name": "readings!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "90289feddce197fde230698e98a692c1b81c8134a00c793d2a036a67459842a6"
+}

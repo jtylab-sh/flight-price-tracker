@@ -14,7 +14,7 @@ use crate::{
     alerts::{self, Notifier},
     checker,
     config::Config,
-    db,
+    db, describe,
     error::BoxError,
     http,
     providers::{self, Engine},
@@ -31,6 +31,7 @@ const GRACE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
 /// then stops the tasks and gives open requests `GRACE` to finish.
 pub async fn serve(config: &Config) -> Result<(), BoxError> {
     let schedule = config.digest.schedule()?;
+    let describer = describe::configured(&config.describe)?;
     let airports = airports::init()?;
     info!(airports, "airport data loaded");
     // First what another server may hold, the port and the database: one
@@ -48,7 +49,8 @@ pub async fn serve(config: &Config) -> Result<(), BoxError> {
     let mut state = AppState::new(db.clone(), config.public_url.0.as_ref())
         .with_trips(settings)
         .with_digest(schedule)
-        .with_explorer(setup.explorer);
+        .with_explorer(setup.explorer)
+        .with_describer(describer);
     match &config.apprise_url.0 {
         Some(apprise_url) => {
             let notifier = Notifier::new(apprise_url, config.public_url.0.as_ref())?;
