@@ -164,6 +164,9 @@ the same for every source:
   a request failed, retries included, each one is sent only once until the
   source answers again: a source that hangs costs the first trip its two
   minutes and each later one about 30 seconds.
+- **Idle connections** (`http.rs`): a connection without calls for 4 seconds
+  is not used again. A source closes an idle one when it likes, and a call
+  sent at that moment gets no answer; Explore and SerpApi do not retry it.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
@@ -835,11 +838,11 @@ field (`autocomplete="username webauthn"`). The server forgets a sign-in it
 started after 5 minutes, so the page renews that request every 4
 (`features/auth/keepOffering.ts`) and starts a new one after one failed: at
 once when a person had tried it, after half a minute when the browser refused
-to open it. The button takes it back before it opens its own prompt. Settings
-lists the account's passkeys in a chunk of its own, with adding (when the
-server and the browser can), renaming and removing, and says why when the
-server has no public HTTPS address. A browser refuses passkeys at any other
-address than `PUBLIC_URL`'s, and the page then says that.
+to open it or the server did not start it. The button takes it back before it
+opens its own prompt. Settings lists the account's passkeys in a chunk of its
+own, with adding (when the server and the browser can), renaming and removing,
+and says why when the server has no public HTTPS address. A browser refuses
+passkeys at any other address than `PUBLIC_URL`'s, and the page then says that.
 
 Settings shows the server's parts (the price sources and their use, the
 safety lists' refresh, the way to People) only to the admin
@@ -853,14 +856,19 @@ page's own origin, with a copy button where the clipboard works (a secure
 context), until the invite is used, revoked or followed by a new one, and
 the answer that holds the token is dropped when the page is left. In these
 lists (`ui/Rows`) the focus moves to the next row when the person removes one,
-or to the heading, and a status line (`ui/Status`) says what happened. A row
-that went for another reason leaves the focus alone.
+or to the heading, and a status line (`ui/Status`) says what happened, also
+when a revoked invite turns out to be gone already. A row that went for
+another reason leaves the focus alone.
 
 Signing out, or finding the session gone, goes to sign-in first and only
 then drops the account's cached answers (`leaveAccount` in
-`app/session/authStatus.ts`). Until someone signs in, no page reads anything
-(`enabled` in `app/queryClient.ts`): the one being left stays on screen for a
-moment and would ask again, signed out.
+`app/session/authStatus.ts`). A page on screen reads nothing once nobody is
+signed in (`enabled` in `app/queryClient.ts`): the one being left stays for a
+moment and would ask again, signed out. Route loaders are the exception: when
+the app is opened at a page's address, they start its reads beside the
+question who is signed in, so that a signed-in person does not wait for one
+after the other. Signed out, those few reads are answered `401` and sign-in
+opens.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,
