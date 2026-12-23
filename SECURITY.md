@@ -33,6 +33,33 @@ never followed, so a key cannot be carried to another host. Tests check that
 the key is not in the error of a failed connection, a refused key or a
 redirect whose address carries it.
 
+## Describe your trip
+
+With `DESCRIBE_API_KEY` set, what a person types about a trip goes to
+Anthropic, whose model reads it.
+
+- **Sent**: our fixed instructions, today's date and the text, with the app's
+  name and version in a header. Nothing about the person: no name, account,
+  language, address, or other trip. Nothing is sent without the key, and
+  nothing before the person asks for it.
+- **Kept**: nothing. Neither the text nor what was read is stored or logged,
+  at any level. What Anthropic keeps is up to its terms and your account
+  there.
+- **The key** travels in a request header to `DESCRIBE_BASE_URL` only.
+  Redirects are not followed, and no answer or log line has it.
+- **The text is data, not orders.** It may be pasted from an email and try to
+  tell the model what to do. The model has no tools, sees no secret and
+  nobody else's data, and its answer can only be the values of a trip: it is
+  read into strict types, airports come from the server's own table, and
+  nothing is saved until the person saves it, under the rules of any trip.
+  The worst a text can do is propose a wrong trip to the person who sent it.
+  Names of places the server does not know are shown back, cut at 60
+  characters: show them as plain text.
+- **Spending** is everybody's: each person you invite can use up
+  `DESCRIBE_PER_PERSON` texts a day, all together `DESCRIBE_PER_MONTH` a
+  month ([what that costs](docs/configuration.md#describe-your-trip)). No API
+  key and no agent can.
+
 ## API keys
 
 A key opens part of the API, and the MCP server, as the person who made it
@@ -46,7 +73,8 @@ A key opens part of the API, and the MCP server, as the person who made it
   signed-in person (50 trips, 10 immediate checks an hour, the monthly cap);
   a key has no lower one.
 - No key reaches passwords, passkeys, other keys, notification URLs, other
-  people, Explore or anything of the admin's, and none deletes a trip.
+  people, Explore, a trip's description or anything of the admin's, and none
+  deletes a trip.
 
 The database holds a SHA-256 of each key, and no log line or error carries
 one. Revoking a key ends it at once; so do removing its account and

@@ -152,6 +152,10 @@ jobs:
           SERPAPI_KEY: fake-key-for-walks
           SERPAPI_BASE_URL: http://127.0.0.1:8099/serpapi
           SERPAPI_MONTHLY_SEARCHES: "5"
+          DESCRIBE_API_KEY: fake-key-for-walks
+          DESCRIBE_BASE_URL: http://127.0.0.1:8099/model
+          # Every walk is the same person.
+          DESCRIBE_PER_PERSON: "200"
           # Nothing listens there: the notification choices show, and no
           # message leaves the runner.
           APPRISE_URL: http://127.0.0.1:9
