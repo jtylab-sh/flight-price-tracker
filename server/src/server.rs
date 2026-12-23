@@ -1,13 +1,13 @@
 use std::{io, net::Ipv4Addr, time::Duration};
 
-use axum::Router;
+use axum::{Router, serve::ListenerExt};
 use tokio::{
     net::TcpListener,
     signal::unix::{SignalKind, signal},
     sync::watch,
     time::sleep,
 };
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::{
     airports,
@@ -116,6 +116,12 @@ async fn answer(
     let shutdown = async move {
         let _ = stopped.changed().await;
     };
+    // Without this a file's body waits until its headers are confirmed, 40 ms.
+    let listener = listener.tap_io(|stream| {
+        if let Err(error) = stream.set_nodelay(true) {
+            debug!(%error, "nodelay not set");
+        }
+    });
     let server = axum::serve(listener, app).with_graceful_shutdown(shutdown);
     let overdue = async {
         let _ = stopping.changed().await;

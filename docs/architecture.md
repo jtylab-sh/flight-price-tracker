@@ -14,7 +14,9 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 
 - **HTTP**: axum. `http::app` builds the whole router: the API from
   `http/api.rs`, the web app from `http/static_files.rs`, then the shared
-  layers (security headers, request id, tracing).
+  layers (security headers, request id, tracing). Connections send at once
+  (`TCP_NODELAY`, `server.rs`): a file's body is not held back until the
+  browser confirms its headers.
 - **API description**: handlers are annotated with utoipa. The same router
   produces the OpenAPI description, so it cannot drift from the code. It is
   committed as `docs/openapi.json`.
@@ -693,7 +695,9 @@ both. Refusals (`4xx`) are never retried. While a trip's check is due the app
 reads it again after 5 seconds, then less often the longer the check is late,
 up to once a minute; otherwise it reads it when its next check is due and
 when the window gets the focus back. Reads send the ETag of the last answer
-and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
+and get 304 when nothing changed. Like every other address, `/` asks for its
+page's data and code, the trips', while the guard asks who it is; signed out,
+the server refuses them. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
 The app starts from three files (`codeSplitting` in `vite.config.ts`): the
@@ -894,8 +898,24 @@ after the other. Signed out, those few reads are answered `401` and sign-in
 opens.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
-`index.html` and other paths are revalidated on every load (`no-cache`,
-`Last-Modified`), so a new deploy shows up on the next page load.
+`index.html`, for every other path, is asked for again on every load
+(`no-cache`) and sent whole, about 1 KB, so a new deploy shows up on the next
+page load. It carries no date: after going back to an older release a browser
+would be told that its newer page is still good. A tab left open across a
+release asks for page files the server no longer has; `app/loadPage.ts` then
+loads the wanted address in full, once, while the server answers and after
+any save still on its way (`shell/FullLoad`). What is typed in a form stays
+until the person leaves its page. A page that does not load right after a
+full load shows the error page, never another reload. Only pages are covered:
+a part inside one (the form's calendar, the passkeys and price sources in
+Settings, the other language) fails on its own, as when offline, until the
+page is loaded again.
+
+Formatters (`lib/format`) are made once per locale and options: making one
+costs far more than using it, and a trip's page formats a date and a price
+for every check it shows. A date formatter keeps the time zone it was made
+in, so they are made in UTC and given the device's clock time, which stays
+right when the device changes zone.
 
 After a release people download the files whose names changed. A file's name
 carries a hash of its content, which includes the names of the files it
