@@ -385,7 +385,7 @@ call: [docs/api.md](docs/api.md#api-keys).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-api-keys-dark.png">
-  <img alt="Settings, API keys: two keys, Claude, which reads, adds, changes and checks trips, and Home dashboard, which reads trips and prices, each with Revoke; the form for a new key; under Connect an agent, the MCP address and the command for Claude Code with Copy command" src="docs/images/settings-api-keys-light.png" width="500">
+  <img alt="Settings, API keys: two keys, Claude, which reads, adds, changes and checks trips, and Home dashboard, which reads trips and prices, each with Revoke; the form for a new key; under Connect an agent, the MCP address and the command for Claude Code" src="docs/images/settings-api-keys-light.png" width="500">
 </picture>
 
 ## Configuration
