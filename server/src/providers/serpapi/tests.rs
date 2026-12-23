@@ -2,6 +2,7 @@
 //! its documentation (Google Flights and Google Flights Calendar engines).
 
 mod filters;
+mod lost;
 mod trip_types;
 
 use time::{Date, macros::date};

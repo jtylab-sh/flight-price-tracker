@@ -9,6 +9,11 @@ use std::{
     time::Duration,
 };
 
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    time::sleep,
+};
 use url::Url;
 
 use super::{
@@ -31,6 +36,30 @@ pub fn travelpayouts(base_url: &str) -> Box<dyn Provider> {
 pub fn ryanair(base_url: &str) -> Box<dyn Provider> {
     let base_url = Url::parse(base_url).unwrap();
     Box::new(super::ryanair::Ryanair::new(&base_url).unwrap())
+}
+
+/// The address of a source that loses its first calls, and the calls it got.
+/// For each of `lost` it waits, sends that many bytes of its answer and
+/// closes the connection. Later calls get all of `body`.
+pub async fn losing(lost: &'static [(Duration, usize)], body: &str) -> (String, Arc<AtomicU32>) {
+    let source = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", source.local_addr().unwrap());
+    let length = body.len();
+    let answer = format!("HTTP/1.1 200 OK\r\ncontent-length: {length}\r\n\r\n{body}");
+    let calls = Arc::new(AtomicU32::new(0));
+    let got = Arc::clone(&calls);
+    tokio::spawn(async move {
+        let whole = (Duration::ZERO, answer.len());
+        for (wait, sent) in lost.iter().copied().chain(std::iter::repeat(whole)) {
+            let (mut connection, _) = source.accept().await.unwrap();
+            assert_ne!(connection.read(&mut [0; 4096]).await.unwrap(), 0);
+            got.fetch_add(1, Ordering::SeqCst);
+            sleep(wait).await;
+            let answer = &answer.as_bytes()[..sent];
+            connection.write_all(answer).await.unwrap();
+        }
+    });
+    (address, calls)
 }
 
 /// A source that answers every request the same way, without a cache,

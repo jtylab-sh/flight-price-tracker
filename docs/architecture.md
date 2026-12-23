@@ -166,7 +166,8 @@ the same for every source:
   minutes and each later one about 30 seconds.
 - **Idle connections** (`http.rs`): a connection without calls for 4 seconds
   is not used again. A source closes an idle one when it likes, and a call
-  sent at that moment gets no answer; Explore and SerpApi do not retry it.
+  sent at that moment gets no answer. Explore sends a call lost in its first
+  5 seconds again, once; SerpApi's is never repeated, as it may be billed.
 - **Currency**: Ryanair answers some currencies in another one without a
   word. An answer with fares, none in the trip's currency, is no data for
   the trip, not a failure: the report says `currency`, and the trip does not
@@ -255,7 +256,7 @@ changed format, like any unreadable answer.
   when that call failed (kept only while searches wait, never a hold). The
   answer carries an ETag.
 - **Apart from the checker**: Explore calls from the request, with its own
-  client and no pacing or retries, so it never waits for a check or delays
+  client and no pacing, so it never waits for a check or delays
   one. At most two Explore calls run at once for the whole server, so a
   script cannot spend the shared token's 600 calls a minute. Its calls are
   counted in `source_usage` with the checker's (Travelpayouts has no cap).
