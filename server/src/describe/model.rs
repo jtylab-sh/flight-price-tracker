@@ -53,7 +53,7 @@ pub struct Usage {
 /// or the key, and no message of the provider, which can quote them.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
-    #[error("the provider answered {status} ({kind}){}", hint(*.status))]
+    #[error("the provider answered {} ({kind}){}", .status.as_u16(), hint(*.status))]
     Refused { status: StatusCode, kind: String },
     #[error("the provider did not answer in time")]
     Slow,

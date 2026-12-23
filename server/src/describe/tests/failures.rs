@@ -86,7 +86,7 @@ async fn a_provider_that_fails_is_asked_once_and_the_log_says_what_to_do() {
         let answer = ResponseTemplate::new(status).set_body_json(error);
         let log = unreadable(answer.insert_header("retry-after", "0"), kind).await;
         assert!(log.contains("WARN"), "{log}");
-        assert!(log.contains(&format!("{status}")), "{log}");
+        assert!(log.contains(&format!("answered {status} (")), "{log}");
         assert!(log.contains(kind) && log.contains(hint), "{log}");
         assert_eq!(log.contains(": check"), !hint.is_empty(), "{log}");
         assert!(!log.contains("Madeira"), "{log}");
