@@ -1,4 +1,4 @@
-//! The digest as the checker loop runs it, with the clock given: when it is
+//! The digest as the sender runs it, with the clock given: when it is
 //! due, at most once a week, what it reads, what a failure leaves.
 
 use serde_json::Value;
@@ -188,7 +188,8 @@ async fn a_failing_digest_is_retried_for_a_day_then_shown_and_dropped() {
     let failed = Some((monday() + DAY, SendError::Failed));
     assert_eq!(store::last_failure(&db, 1).await.unwrap(), failed);
     run_at(&db, &notifier, monday() + DAY + HOUR).await;
-    assert_eq!(messages(&apprise).await.len(), 2);
+    // A day old, it was given up without another try.
+    assert_eq!(messages(&apprise).await.len(), 1);
 }
 
 #[tokio::test]

@@ -24,8 +24,8 @@ use crate::{
 
 /// The trips and what it takes to read and fill them in. The account, its
 /// settings, where its alerts go and deleting stay with a sign-in, and so
-/// does Explore: nothing limits how often one person makes it call its
-/// source, and a script in a loop would.
+/// does Explore: a script in a loop would use up its person's searches of
+/// the hour.
 const OPEN_TO_KEYS: [(Method, &str, KeyKind); 10] = [
     (Method::GET, "/api/health", KeyKind::Read),
     (Method::GET, "/api/openapi.json", KeyKind::Read),

@@ -140,15 +140,18 @@ fn an_answer_in_another_currency_or_unreadable_is_refused() {
     let changed = br#"{"success":true,"data":{"2027-02-13":{"cost":410}}}"#;
     let changed = round_trips(changed, Currency::Eur, 0).unwrap_err();
     assert_eq!(changed.failure, CheckFailure::BadAnswer);
-    assert_eq!(changed.cause, Cause::Unreadable);
-    let shape = round_trips(br#"{"success":"yes"}"#, Currency::Eur, 0).unwrap_err();
-    assert_eq!(shape.cause, Cause::Unreadable);
-    // An empty body (a 204, say) fails this call only: no hold.
-    let empty = round_trips(b"", Currency::Eur, 0).unwrap_err();
-    assert_eq!(
-        (empty.failure, empty.cause),
-        (CheckFailure::BadAnswer, Cause::Plain)
-    );
+    // Another shape, no data, or an empty body (a 204, say).
+    for body in [
+        r#"{"success":"yes","data":[]}"#,
+        r#"{"success":true}"#,
+        r#"{"success":true,"data":null}"#,
+        r#"{"success":true,"data":"maintenance"}"#,
+        "",
+    ] {
+        let bad = round_trips(body.as_bytes(), Currency::Eur, 0).unwrap_err();
+        let expected = (CheckFailure::BadAnswer, Cause::Plain);
+        assert_eq!((bad.failure, bad.cause), expected, "{body}");
+    }
     let empty = round_trips(br#"{"success":true,"data":[]}"#, Currency::Eur, 0).unwrap();
     assert!(empty.is_empty());
 }

@@ -107,7 +107,9 @@ pub async fn insert(
 /// change between the read and the write would be undone. A new search
 /// starts over (`start_over`) and its lowest price is forgotten, and its
 /// first price is announced again. Alerts turned off drop the one waiting.
-/// A shorter interval brings the next check closer; nothing else moves it.
+/// A shorter interval brings the next check closer. A new search that is due
+/// already waits an interval like a new trip: checking it at once costs an
+/// immediate check, also while the old search is being checked.
 pub async fn update(
     db: &SqlitePool,
     user_id: i64,
@@ -137,7 +139,8 @@ pub async fn update(
             passengers = ?19, new_low_alerts = COALESCE(?20, new_low_alerts),
             weekly_digest = COALESCE(?21, weekly_digest), trip_type = ?22,
             return_origins = ?23, return_destinations = ?24,
-            next_check_at = MIN(next_check_at, unixepoch() + ?13)
+            next_check_at = CASE WHEN ?25 AND next_check_at <= unixepoch()
+                THEN unixepoch() + ?13 ELSE MIN(next_check_at, unixepoch() + ?13) END
         WHERE user_id = ?1 AND id = ?2",
         user_id,
         id,
@@ -163,6 +166,7 @@ pub async fn update(
         search.trip_type,
         way_back.0,
         way_back.1,
+        new_search,
     )
     .execute(&mut *transaction)
     .await?;

@@ -76,6 +76,8 @@
     "noSourceDocs": "Come configurarlo",
     "unavailableTitle": "Travelpayouts non risponde",
     "unavailableBody": "Non è raggiungibile, è lento o ci ha chiesto di aspettare un po'.",
+    "limitTitle": "Hai fatto molte ricerche",
+    "limitBody": "Questo server interroga Travelpayouts solo un certo numero di volte all'ora per ogni persona. Le ricerche dell'ultima ora si aprono ancora.",
     "retryAt": "Riprova {time}.",
     "refusedTitle": "Questa ricerca non si può fare",
     "refusedBody": "Il server l'ha rifiutata. Controlla gli aeroporti, il mese e la durata.",

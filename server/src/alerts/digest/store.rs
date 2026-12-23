@@ -5,6 +5,7 @@ use sqlx::SqlitePool;
 use super::schedule::GAP;
 use crate::{
     alerts::{
+        apprise::SendError,
         message::Message,
         round::{Attempt, Ending},
     },
@@ -25,8 +26,8 @@ pub struct Pending {
     pub body: String,
     pub created_at: i64,
     pub done_urls: String,
-    pub failed_urls: String,
     pub refused_urls: i64,
+    pub last_error: Option<SendError>,
     pub apprise_urls: Option<String>,
 }
 
@@ -71,18 +72,17 @@ pub async fn record(
 }
 
 /// The digests due for a round at `now`, oldest first.
-pub async fn due(db: &SqlitePool, now: i64, limit: i64) -> Result<Vec<Pending>, sqlx::Error> {
+pub async fn due(db: &SqlitePool, now: i64) -> Result<Vec<Pending>, sqlx::Error> {
     sqlx::query_as!(
         Pending,
         r#"SELECT d.id AS "id!", d.user_id AS "user_id!", d.title AS "title!",
             d.body AS "body!", d.created_at AS "created_at!", d.done_urls AS "done_urls!",
-            d.failed_urls AS "failed_urls!", d.refused_urls AS "refused_urls!",
+            d.refused_urls AS "refused_urls!", d.last_error AS "last_error?: SendError",
             u.apprise_urls AS "apprise_urls?"
         FROM digests d JOIN users u ON u.id = d.user_id
         WHERE d.sent_at IS NULL AND d.failed_at IS NULL AND d.next_attempt_at <= ?1
-        ORDER BY d.next_attempt_at, d.id LIMIT ?2"#,
+        ORDER BY d.next_attempt_at, d.id"#,
         now,
-        limit,
     )
     .fetch_all(db)
     .await
@@ -106,12 +106,11 @@ pub async fn finish(
     ending: &Ending,
 ) -> Result<(), sqlx::Error> {
     sqlx::query!(
-        "UPDATE digests SET done_urls = ?2, failed_urls = ?3, refused_urls = ?4,
-            last_error = ?5, next_attempt_at = ?6, sent_at = ?7, failed_at = ?8
+        "UPDATE digests SET done_urls = ?2, refused_urls = ?3, last_error = ?4,
+            next_attempt_at = ?5, sent_at = ?6, failed_at = ?7
         WHERE id = ?1",
         id,
         attempt.done_urls,
-        attempt.failed_urls,
         attempt.refused_urls,
         ending.last_error,
         ending.next_attempt_at,

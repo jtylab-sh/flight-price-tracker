@@ -2,6 +2,7 @@ mod airlines;
 mod airports;
 mod alerts;
 mod auth;
+mod background;
 mod checker;
 mod config;
 mod dates;
@@ -21,8 +22,6 @@ mod telemetry;
 mod testing;
 mod trips;
 
-use std::process::ExitCode;
-
 use clap::Parser;
 
 use crate::{
@@ -31,7 +30,7 @@ use crate::{
 };
 
 #[tokio::main]
-async fn main() -> Result<ExitCode, BoxError> {
+async fn main() -> Result<(), BoxError> {
     let config = Config::parse();
     telemetry::init(&config.log_level, config.log_format)?;
     let result = match config.command {
@@ -45,11 +44,13 @@ async fn main() -> Result<ExitCode, BoxError> {
             auth::reset_password(&config.database_url, &username).await
         }
     };
-    Ok(match result {
-        Ok(()) => ExitCode::SUCCESS,
+    let code = match result {
+        Ok(()) => 0,
         Err(error) => {
             tracing::error!(error = %error, "exiting");
-            ExitCode::FAILURE
+            1
         }
-    })
+    };
+    // Returning would wait for name lookups that hang.
+    std::process::exit(code)
 }

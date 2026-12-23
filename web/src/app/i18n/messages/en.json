@@ -76,6 +76,8 @@
     "noSourceDocs": "How to set it up",
     "unavailableTitle": "Travelpayouts is not answering",
     "unavailableBody": "It is down, slow, or asked us to wait a little.",
+    "limitTitle": "That was a lot of searches",
+    "limitBody": "This server asks Travelpayouts only so many times an hour for each person. Searches you made in the last hour still open.",
     "retryAt": "Try again {time}.",
     "refusedTitle": "This search cannot be run",
     "refusedBody": "The server refused it. Check the airports, the month and the stay.",

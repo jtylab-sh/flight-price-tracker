@@ -183,6 +183,43 @@ async fn a_pair_the_source_refuses_does_not_fail_the_others() {
     assert_eq!(checked.failure(), Some(CheckFailure::BadAnswer));
 }
 
+#[tokio::test]
+async fn a_route_that_fails_does_not_keep_the_source_from_other_trips() {
+    let priceless = r#"{"success":true,"data":{"2027-02-04":{"price":null}}}"#;
+    // Three calls each: one per month, and one with its retries.
+    for (failure, broken) in [
+        (
+            CheckFailure::BadAnswer,
+            ResponseTemplate::new(200).set_body_string(priceless),
+        ),
+        (
+            CheckFailure::SourceError,
+            ResponseTemplate::new(500).insert_header("retry-after", "0"),
+        ),
+    ] {
+        let server = MockServer::start().await;
+        for (origin, answer) in [("LIN", broken), ("MXP", sample())] {
+            Mock::given(query_param("origin", origin))
+                .respond_with(answer)
+                .mount(&server)
+                .await;
+        }
+        let (mut engine, _) = engine(vec![travelpayouts(&server.uri())]).await;
+
+        let linate = Query {
+            origins: vec!["LIN".into()],
+            ..madeira()
+        };
+        let checked = check(&mut engine, &linate).await;
+        assert_eq!((checked.failure(), checked.calls), (Some(failure), 3));
+        let another_trip = check(&mut engine, &from_malpensa()).await;
+        assert_eq!(another_trip.failure(), None);
+        assert_eq!(another_trip.quotes.len(), 4);
+        // It answered since: a failure is retried again.
+        assert_eq!(check(&mut engine, &linate).await.calls, 3);
+    }
+}
+
 #[test]
 fn long_waits_and_blocks_hold_the_source() {
     use std::time::Duration;

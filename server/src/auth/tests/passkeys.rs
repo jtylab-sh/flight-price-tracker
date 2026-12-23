@@ -13,7 +13,7 @@ use webauthn_authenticator_rs::{WebauthnAuthenticator, softpasskey::SoftPasskey}
 use super::{status, with_admin};
 use crate::testing::{body_json, send, session_cookie, signed_in};
 
-const SERVER: &str = "https://flights.example.com";
+pub(super) const SERVER: &str = "https://flights.example.com";
 
 /// A passkey a software authenticator made: its id here, and its
 /// credential id and user handle, base64url, as the browser shows them.
@@ -24,11 +24,16 @@ struct Added {
 }
 
 /// A software authenticator that says it verified the user.
-fn authenticator() -> SoftPasskey {
+pub(super) fn authenticator() -> SoftPasskey {
     SoftPasskey::new(true)
 }
 
-async fn add(app: &Router, cookie: &str, authenticator: &mut SoftPasskey) -> Added {
+/// Adds a passkey: the server's answer, and the credential and user handle.
+pub(super) async fn register(
+    app: &Router,
+    cookie: &str,
+    authenticator: &mut SoftPasskey,
+) -> (Response, Value, Value) {
     let path = "/api/me/passkeys/challenge";
     let challenge = body_json(send(app, "POST", path, cookie, Value::Null).await).await;
     let mut options = challenge["options"].clone();
@@ -44,13 +49,22 @@ async fn add(app: &Router, cookie: &str, authenticator: &mut SoftPasskey) -> Add
         "ceremonyId": challenge["ceremonyId"], "name": " Phone ", "credential": credential,
     });
     let response = send(app, "POST", "/api/me/passkeys", cookie, new).await;
+    (
+        response,
+        credential["rawId"].clone(),
+        options["user"]["id"].clone(),
+    )
+}
+
+async fn add(app: &Router, cookie: &str, authenticator: &mut SoftPasskey) -> Added {
+    let (response, credential_id, handle) = register(app, cookie, authenticator).await;
     assert_eq!(response.status(), StatusCode::CREATED);
     let saved = body_json(response).await;
     assert_eq!(saved["name"], "Phone");
     Added {
         id: saved["id"].as_i64().unwrap(),
-        credential_id: credential["rawId"].clone(),
-        handle: options["user"]["id"].clone(),
+        credential_id,
+        handle,
     }
 }
 

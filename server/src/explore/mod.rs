@@ -45,6 +45,7 @@ use crate::{
         (status = NOT_MODIFIED, description = "Same as the answer with the ETag in `If-None-Match`"),
         (status = BAD_REQUEST, description = "A parameter is missing or malformed", body = Problem, content_type = "application/problem+json"),
         (status = UNPROCESSABLE_ENTITY, description = "Values break rules (`errors` says which)", body = Problem, content_type = "application/problem+json"),
+        (status = TOO_MANY_REQUESTS, description = "The account's searches asked Travelpayouts too often in the last hour; `code`: `explore_calls_used`. Searches already answered in the hour still work", body = Problem, content_type = "application/problem+json", headers(("Retry-After" = u64, description = "Seconds until it is possible"))),
         (status = SERVICE_UNAVAILABLE, description = "The server has no Travelpayouts (`sources` in `GET /api/server`), it is held (it asked to wait or refused us) or it did not answer: `detail` says which, `Retry-After` when known", body = Problem, content_type = "application/problem+json", headers(("Retry-After" = u64, description = "Seconds until the hold ends, or the wait the source asked for; sent when known"))),
         SessionProblems,
     ),
@@ -63,7 +64,8 @@ pub async fn explore(
     })?;
     let currency = state.trips.default_currency;
     let asks = search.origins.iter().map(|origin| {
-        explorer.round_trips(&state.db, origin, search.month, currency, search.direct)
+        let (month, direct) = (search.month, search.direct);
+        explorer.round_trips(&state.db, user.id, origin, month, currency, direct)
     });
     // Every airport is asked to the end, so the answers that came are
     // cached even when another failed: a retry asks only that one.

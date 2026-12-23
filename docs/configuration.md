@@ -56,8 +56,10 @@ A check fails only when no source answered and one of them failed; it then
 keeps the known prices and is retried after 15 minutes, then 30, 60 and so
 on, never later than the trip's interval; "Check now" waits for that retry.
 A rate-limited or failing call to a source is retried twice within the check
-first, unless it may have been billed (SerpApi), and when the source asks to
-wait (`Retry-After`), no trip calls it before then. A request the source refuses (one route or month) gives no
+first, unless it may have been billed (SerpApi) or the source has not
+answered since another request failed. When the source asks to wait
+(`Retry-After`), no trip calls it before then. A request the source refuses
+or answers in a way the server cannot read (one route or month) gives no
 prices and the rest of the check goes on. Answers are reused for an hour (a
 week for a Ryanair route without fares, a day for an empty month of a route
 with fares), so trips that ask the same thing share one call. An empty
@@ -99,10 +101,19 @@ dates in the window fit the trip's days and stay, no source is asked.
 Details: [architecture](architecture.md#filters-and-passengers).
 
 A source that asks to wait longer than a minute (`Retry-After`) is held for
-every trip until then, a day at most. A source whose answers cannot be read
-twice in a row is held for a day and logged as an error: its format may have
-changed. A redirect, or a page in place of data, holds a source for an hour:
-it blocks this server or moved.
+every trip until then, a day at most. A redirect, or a page in place of
+data, holds a source for an hour: it blocks this server or moved. SerpApi is
+held for a day when it fails twice in a row and the second answer cannot be
+read, since it may bill each one; this is logged as an error. A source that
+is only down is not held: every trip still asks it.
+
+A source whose format changed gives no prices. For Travelpayouts and
+Ryanair the log then has a `price requests without a usable answer` line for
+check after check; one now and then is only an odd route.
+
+Explore asks only Travelpayouts, at most 144 times an hour for each account
+(a year of months from 12 airports). Beyond that a search answered in the
+last hour still opens, and a new one waits.
 
 **Travelpayouts** prices are a guide, not a quote: days nobody searched have
 no price, and the fare may have changed when you book.
@@ -221,13 +232,14 @@ for Travelpayouts, Ryanair and SerpApi's price calendar, which price one
 adult; SerpApi's flight searches are asked for the whole party, and the
 price per person is rounded up, so the total is never understated.
 
-The alert is saved together with the check's prices, then the checker sends
-it through Apprise, to each URL on its own. A URL that fails (the service
-refuses it, or Apprise gets no answer from it within 30 seconds) is tried
-again after 1 minute, then 2, 4 and so on up to once an hour, for a day; the
-URLs that already have the alert are not sent it again, and the ones that
-failed are tried after the others, so a slow mail server does not hold them
-up. A URL Apprise cannot use ends the alert at once. A given up alert shows
+The alert is saved together with the check's prices, then sent through
+Apprise, to each URL on its own and to all of them at once, so a slow mail
+server holds up neither the other URLs nor the price checks. A URL that
+fails (the service refuses it, or Apprise gets no answer from it within 30
+seconds) is tried again after 1 minute, then 2, 4 and so on up to once an
+hour; the URLs that already have the alert are not sent it again. An alert
+a day old is out of date, so it is given up, also when the server was off
+meanwhile. A URL Apprise cannot use ends the alert at once. A given up alert shows
 in Settings ("the last alert or summary could not be delivered") and in the log, until
 the URLs are saved again or a test message reaches all of them. Each URL
 gets each alert at least once: when an answer from Apprise is lost (a
@@ -291,8 +303,7 @@ image and a bare install keep the same hour, summer time included. A change
 of a country's rules reaches the server with an update of that crate. An
 hour that summer time skips comes at the end of the gap; an hour that
 happens twice is sent at the first. Settings shows the time of the next
-summary in the reader's own time zone. The summary is sent by the price
-checker, so a server without a price source sends none.
+summary in the reader's own time zone.
 
 ## Safety lists
 

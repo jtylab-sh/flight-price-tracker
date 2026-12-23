@@ -4,78 +4,75 @@
 //! is old, from a minute up to an hour, and a day after it was recorded one
 //! still not delivered is given up.
 
+use futures_util::future::join_all;
+
 use super::{Notifier, apprise::SendError, message::Message, urls};
 
 const MIN_RETRY_SECS: i64 = 60;
 const MAX_RETRY_SECS: i64 = 3600;
-/// How long a message is tried, whatever went wrong.
+/// How long a message is tried, whatever went wrong. An older one is out of
+/// date, so it is not sent even when nobody tried it: the server was off.
 const MAX_AGE_SECS: i64 = 24 * 3600;
 /// Delivered and given up messages are kept this long, then deleted.
 pub const KEPT_SECS: i64 = 30 * 24 * 3600;
 
-/// What the row knows from the rounds before: hashes of the URLs that need
-/// nothing more and of the ones whose last call failed, one per line.
+/// What the row knows from the rounds before.
 pub struct Progress<'a> {
+    pub created_at: i64,
+    /// Hashes of the URLs that need nothing more, one per line.
     pub done_urls: &'a str,
-    pub failed_urls: &'a str,
     pub refused_urls: i64,
+    pub last_error: Option<SendError>,
 }
 
 /// What one round did.
 pub struct Attempt {
     pub done_urls: String,
-    pub failed_urls: String,
     pub refused_urls: i64,
-    /// The last failure, unless Apprise refused the URL.
+    /// The last failure, unless Apprise refused the URL: a URL still waits
+    /// for the message.
     pub error: Option<SendError>,
-    /// Whether a URL still waits for the message.
-    remaining: bool,
 }
 
-/// One call per URL still waiting, the ones that failed before last, so a
-/// slow one (a mail server that drops packets) does not hold up the others.
-/// After an unreachable Apprise, no more calls.
+/// One call per URL still waiting, all at once, so a slow one (a mail
+/// server that drops packets) does not hold up the others.
 pub async fn attempt(
     notifier: &Notifier,
     text: &Message,
     progress: &Progress<'_>,
     urls: &[String],
+    now: i64,
 ) -> Attempt {
     let mut done: Vec<String> = progress.done_urls.lines().map(str::to_owned).collect();
-    let mut failed: Vec<String> = progress.failed_urls.lines().map(str::to_owned).collect();
-    let mut waiting: Vec<(&str, String)> = urls
+    let waiting: Vec<(&String, String)> = urls
         .iter()
-        .map(|url| (url.as_str(), urls::hash(url)))
+        .map(|url| (url, urls::hash(url)))
         .filter(|(_, hash)| !done.contains(hash))
         .collect();
-    waiting.sort_by_key(|(_, hash)| failed.contains(hash));
+    let answers = if now - progress.created_at >= MAX_AGE_SECS {
+        let failure = progress.last_error.unwrap_or(SendError::Failed);
+        vec![Err(failure); waiting.len()]
+    } else {
+        let sends = waiting
+            .iter()
+            .map(|(url, _)| notifier.apprise.send(url, text));
+        join_all(sends).await
+    };
     let (mut refused_urls, mut error) = (progress.refused_urls, None);
-    for (url, hash) in &waiting {
-        if error == Some(SendError::Unreachable) {
-            break;
-        }
-        match notifier.apprise.send(url, text).await {
-            Ok(()) => done.push(hash.clone()),
+    for ((_, hash), answer) in waiting.into_iter().zip(answers) {
+        match answer {
+            Ok(()) => done.push(hash),
             Err(SendError::Refused) => {
-                done.push(hash.clone());
+                done.push(hash);
                 refused_urls += 1;
             }
-            Err(failure) => {
-                error = Some(failure);
-                if failure == SendError::Failed && !failed.contains(hash) {
-                    failed.push(hash.clone());
-                }
-            }
+            Err(failure) => error = Some(failure),
         }
     }
-    failed.retain(|hash| !done.contains(hash));
-    let remaining = waiting.iter().any(|(_, hash)| !done.contains(hash));
     Attempt {
         done_urls: done.join("\n"),
-        failed_urls: failed.join("\n"),
         refused_urls,
         error,
-        remaining,
     }
 }
 
@@ -105,14 +102,11 @@ impl Attempt {
     /// `created_at`.
     pub fn ending(&self, now: i64, created_at: i64) -> Ending {
         let age = now - created_at;
-        let (outcome, last_error) = if !self.remaining && self.refused_urls == 0 {
-            (Outcome::Sent, self.error)
-        } else if !self.remaining {
-            (Outcome::Refused, Some(SendError::Refused))
-        } else if age >= MAX_AGE_SECS {
-            (Outcome::GivenUp, self.error)
-        } else {
-            (Outcome::Retry, self.error)
+        let (outcome, last_error) = match self.error {
+            None if self.refused_urls == 0 => (Outcome::Sent, None),
+            None => (Outcome::Refused, Some(SendError::Refused)),
+            Some(_) if age >= MAX_AGE_SECS => (Outcome::GivenUp, self.error),
+            Some(_) => (Outcome::Retry, self.error),
         };
         let next_attempt_at = match outcome {
             Outcome::Retry => now + age.clamp(MIN_RETRY_SECS, MAX_RETRY_SECS),
@@ -133,20 +127,17 @@ impl Attempt {
 mod tests {
     use super::*;
 
-    fn attempt(remaining: bool, refused_urls: i64, error: Option<SendError>) -> Attempt {
-        let (done_urls, failed_urls) = (String::new(), String::new());
+    fn attempt(refused_urls: i64, error: Option<SendError>) -> Attempt {
         Attempt {
-            done_urls,
-            failed_urls,
+            done_urls: String::new(),
             refused_urls,
             error,
-            remaining,
         }
     }
 
     #[test]
     fn retries_wait_as_long_as_the_message_is_old_for_a_day() {
-        let failed = attempt(true, 0, Some(SendError::Failed));
+        let failed = attempt(0, Some(SendError::Failed));
         let early = failed.ending(1000, 1000);
         assert_eq!(
             (early.outcome, early.next_attempt_at),
@@ -162,12 +153,12 @@ mod tests {
 
     #[test]
     fn a_refused_url_ends_the_message_at_once() {
-        let sent = attempt(false, 0, None).ending(5, 0);
+        let sent = attempt(0, None).ending(5, 0);
         assert_eq!(
             (sent.outcome, sent.sent_at, sent.failed_at),
             (Outcome::Sent, Some(5), None)
         );
-        let refused = attempt(false, 1, None).ending(5, 0);
+        let refused = attempt(1, None).ending(5, 0);
         assert_eq!(refused.outcome, Outcome::Refused);
         assert_eq!(refused.last_error, Some(SendError::Refused));
         assert_eq!(refused.failed_at, Some(5));

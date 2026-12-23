@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE digests SET done_urls = ?2, refused_urls = ?3, last_error = ?4,\n            next_attempt_at = ?5, sent_at = ?6, failed_at = ?7\n        WHERE id = ?1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "4f2a5d3c9cc7532cd61f0b5df5a3b587f751eedef552b5ed6359fb45e311a654"
+}

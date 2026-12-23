@@ -84,6 +84,33 @@ async fn check_now_costs_nothing_on_a_trip_that_is_due() {
 }
 
 #[tokio::test]
+async fn a_search_changed_while_it_is_checked_costs_a_check_or_waits() {
+    let file = TempDb::new("changed");
+    let (app, db, ada) = ada_at(&file.url(), true).await;
+    // Due, as it stays until its check is saved.
+    let trip = create(&app, &ada, madeira()).await;
+    let wait = || async {
+        let sql = "SELECT next_check_at - unixepoch() FROM trips";
+        sqlx::query_scalar::<_, i64>(sql)
+            .fetch_one(&db)
+            .await
+            .unwrap()
+    };
+    for stay in [6, 5, 6, 5, 6, 5, 6, 5, 6] {
+        send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": stay })).await;
+        assert!(wait().await <= 0);
+    }
+    assert_eq!(taken(&db).await, 10);
+    // Another name costs nothing and leaves the check due.
+    send(&app, "PATCH", &trip, &ada, json!({ "name": "Funchal" })).await;
+    assert!(wait().await <= 0);
+
+    send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": 5 })).await;
+    let wait = wait().await;
+    assert!((21_590..=21_600).contains(&wait), "{wait}");
+}
+
+#[tokio::test]
 async fn check_now_while_the_check_is_being_saved_costs_nothing() {
     let file = TempDb::new("save");
     let (app, db, ada) = ada_at(&file.url(), true).await;

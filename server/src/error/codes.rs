@@ -22,6 +22,9 @@ pub enum Refusal {
     RetryScheduled,
     /// The account's immediate checks for this hour are used up.
     HourlyChecksUsed,
+    /// The account's Explore searches asked the price source too often this
+    /// hour.
+    ExploreCallsUsed,
     /// The server has no Apprise (`APPRISE_URL`), so it sends no alerts.
     AlertsOff,
     /// The account has no notification URLs to send to.
@@ -51,6 +54,7 @@ impl Refusal {
             Self::CheckedRecently => "the trip was checked a moment ago, try again later",
             Self::RetryScheduled => "the last checks failed and a retry is scheduled",
             Self::HourlyChecksUsed => "the immediate checks of this hour are used up",
+            Self::ExploreCallsUsed => "too many searches this hour, try again later",
             Self::AlertsOff => "this server sends no alerts: it has no Apprise",
             Self::NoNotificationUrls => "the account has no notification URLs",
             Self::TestSentRecently => "a message was sent a moment ago, try again later",

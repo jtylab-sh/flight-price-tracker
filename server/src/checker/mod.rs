@@ -16,11 +16,12 @@ use std::{any::Any, panic::AssertUnwindSafe, sync::Arc, time::Duration};
 
 use futures_util::FutureExt;
 use sqlx::SqlitePool;
-use tokio::{sync::watch, task::JoinHandle, time::sleep};
+use tokio::{sync::watch, task::JoinHandle, time::timeout};
 use tracing::{error, info, instrument, warn};
 
 use crate::{
-    alerts::{self, Notifier, Schedule},
+    alerts::Notifier,
+    background::{ERROR_SLEEP, MAX_SLEEP, until},
     dates,
     providers::{CheckFailure, Checked, Engine, Query, Source},
     state::AppState,
@@ -28,18 +29,12 @@ use crate::{
 };
 use save::{Check, DueTrip};
 
-/// The longest nap: a changed clock is noticed within the hour.
-const MAX_SLEEP: Duration = Duration::from_secs(3600);
-/// The pause after a database error.
-const ERROR_SLEEP: Duration = Duration::from_secs(60);
-
 pub struct Checker {
     engine: Engine,
     db: SqlitePool,
     settings: Arc<TripSettings>,
-    /// Delivers alerts between checks; none without Apprise.
+    /// Sends the alerts the checks record; none without Apprise.
     notifier: Option<Arc<Notifier>>,
-    digest: Arc<Schedule>,
 }
 
 /// Starts the checker. It stops when `stop` changes; a check cut short is
@@ -50,18 +45,16 @@ pub fn spawn(engine: Engine, state: &AppState, mut stop: watch::Receiver<bool>) 
     tokio::spawn(async move {
         let sources = Source::join(&checker.engine.sources());
         info!(sources = %sources, "price checker started");
-        loop {
-            let wait = tokio::select! {
-                _ = stop.changed() => break,
-                wait = checker.step() => wait,
-            };
-            tokio::select! {
-                _ = stop.changed() => break,
-                () = wake.notified() => {}
-                () = sleep(wait) => {}
+        let work = async {
+            loop {
+                let wait = checker.step().await;
+                let _ = timeout(wait, wake.notified()).await;
             }
+        };
+        tokio::select! {
+            _ = stop.changed() => info!("price checker stopped"),
+            () = work => {}
         }
-        info!("price checker stopped");
     })
 }
 
@@ -72,51 +65,13 @@ impl Checker {
             db: state.db.clone(),
             settings: Arc::clone(&state.trips),
             notifier: state.notifier.clone(),
-            digest: Arc::clone(&state.digest),
         }
     }
 
-    /// Delivers the alerts and digests that are due, then checks the trip
-    /// that is due first, if it is due. Returns how long to wait before the
-    /// next step; a request that makes a trip due sooner wakes the checker
-    /// early.
+    /// Checks the trip that is due first, if it is due. Returns how long to
+    /// wait before the next step; a request that makes a trip due sooner
+    /// wakes the checker early.
     pub async fn step(&mut self) -> Duration {
-        let next_alert = self.deliver_alerts().await;
-        let next_digest = self.send_digests().await;
-        self.check_due().await.min(next_alert).min(next_digest)
-    }
-
-    /// Records the weekly summarys when they are due and sends them; how long
-    /// until the next is due.
-    async fn send_digests(&self) -> Duration {
-        let Some(notifier) = &self.notifier else {
-            return MAX_SLEEP;
-        };
-        match alerts::send_digests(&self.db, notifier, &self.digest, dates::now()).await {
-            Ok(next) => until(next),
-            Err(error) => {
-                error!(error = %error, "digests not sent");
-                ERROR_SLEEP
-            }
-        }
-    }
-
-    /// Sends due alerts; how long until the next one is due.
-    async fn deliver_alerts(&self) -> Duration {
-        let Some(notifier) = &self.notifier else {
-            return MAX_SLEEP;
-        };
-        match alerts::deliver(&self.db, notifier).await {
-            Ok(Some(next)) => until(next),
-            Ok(None) => MAX_SLEEP,
-            Err(error) => {
-                error!(error = %error, "alerts not delivered");
-                ERROR_SLEEP
-            }
-        }
-    }
-
-    async fn check_due(&mut self) -> Duration {
         let due = match save::next_due(&self.db).await {
             Ok(Some(trip)) => trip,
             Ok(None) => return MAX_SLEEP,
@@ -131,7 +86,13 @@ impl Checker {
         // A bug in a check must not stop the checker: the trip is marked
         // failed and backs off like any failure, and the rest carry on.
         match AssertUnwindSafe(self.check(&due)).catch_unwind().await {
-            Ok(Ok(())) => Duration::ZERO,
+            Ok(Ok(())) => {
+                // It may have recorded an alert.
+                if let Some(notifier) = &self.notifier {
+                    notifier.wake();
+                }
+                Duration::ZERO
+            }
             Ok(Err(error)) => {
                 error!(error = %error, "price check not saved");
                 ERROR_SLEEP
@@ -210,12 +171,6 @@ impl Checker {
         let now = dates::now();
         save::failure(&self.db, trip, checked, failure, now, default_interval).await
     }
-}
-
-/// From now until `at` (Unix seconds), at most `MAX_SLEEP`.
-fn until(at: i64) -> Duration {
-    let wait = at.saturating_sub(dates::now()).max(0);
-    Duration::from_secs(wait.unsigned_abs()).min(MAX_SLEEP)
 }
 
 /// The message of a panic, when it has one.

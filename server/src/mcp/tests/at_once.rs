@@ -2,7 +2,7 @@
 //! account removed while its agent works.
 
 use axum::http::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{ada, ada_at, call, refused};
 use crate::testing::{TempDb, madeira, new_key, send, send_with_key};
@@ -41,19 +41,49 @@ async fn changes_by_two_tools_a_script_and_the_person_are_all_kept() {
 }
 
 #[tokio::test]
-async fn an_agent_that_keeps_checking_takes_one_check() {
+async fn an_agent_and_a_script_that_keep_checking_take_one_check() {
     let file = TempDb::new("checks");
     let (app, db, ada) = ada_at(&file.url()).await;
     let key = new_key(&app, &ada, "change").await;
     let trip = call(&app, &key, "create_trip", madeira()).await["trip"]["id"].take();
     // Of the ten of this hour the new trip took one, and is due.
     let check = || call(&app, &key, "check_trip", json!({ "tripId": trip }));
+    let path = format!("/api/trips/{trip}/check");
     for _ in 0..6 {
-        tokio::join!(check(), check());
+        let script = send_with_key(&app, "POST", &path, &key, Value::Null);
+        let (_, _, script) = tokio::join!(check(), check(), script);
+        assert_eq!(script.status(), StatusCode::ACCEPTED);
     }
     let taken = "SELECT COUNT(*) FROM immediate_checks";
     let taken: i64 = sqlx::query_scalar(taken).fetch_one(&db).await.unwrap();
     assert_eq!(taken, 1);
+}
+
+#[tokio::test]
+async fn a_search_an_agent_or_a_script_changes_costs_a_check_or_waits() {
+    let (app, db, ada) = ada().await;
+    let key = new_key(&app, &ada, "change").await;
+    let trip = call(&app, &key, "create_trip", madeira()).await["trip"]["id"].take();
+    let path = format!("/api/trips/{trip}");
+    let read = |sql: &'static str| sqlx::query_scalar::<_, i64>(sql).fetch_one(&db);
+    let taken = "SELECT COUNT(*) FROM immediate_checks";
+    let wait = "SELECT next_check_at - unixepoch() FROM trips";
+    // The new trip took one of the ten of this hour. It stays due, as while
+    // it is being checked.
+    for (round, stay) in [6, 5].into_iter().cycle().take(11).enumerate() {
+        let due = "UPDATE trips SET next_check_at = 0";
+        sqlx::query(due).execute(&db).await.unwrap();
+        let changes = json!({ "maxStayDays": stay });
+        if round % 2 == 0 {
+            let changes = json!({ "tripId": trip, "changes": changes });
+            call(&app, &key, "change_trip", changes).await;
+        } else {
+            send_with_key(&app, "PATCH", &path, &key, changes).await;
+        }
+        let left = read(wait).await.unwrap();
+        assert_eq!(left > 21_500, round >= 9, "round {round}: {left}");
+    }
+    assert_eq!(read(taken).await.unwrap(), 10);
 }
 
 #[tokio::test]

@@ -3,9 +3,12 @@ import { api, ApiError, unwrap } from "../../api";
 import { retryRead } from "../../app/queryClient";
 import { exploreParams, type ExploreSearch } from "./search";
 
-/** The source is missing, held or not answering: retrying now would not help. */
+/**
+ * The source is missing, held or not answering, or this account asked it too
+ * often: retrying now would not help.
+ */
 export const isUnavailable = (error: unknown): error is ApiError =>
-  error instanceof ApiError && error.status === 503;
+  error instanceof ApiError && (error.status === 503 || error.status === 429);
 
 /**
  * The cheapest round trip per destination for a search, cached by the

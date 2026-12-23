@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT d.id AS \"id!\", d.user_id AS \"user_id!\", d.title AS \"title!\",\n            d.body AS \"body!\", d.created_at AS \"created_at!\", d.done_urls AS \"done_urls!\",\n            d.failed_urls AS \"failed_urls!\", d.refused_urls AS \"refused_urls!\",\n            u.apprise_urls AS \"apprise_urls?\"\n        FROM digests d JOIN users u ON u.id = d.user_id\n        WHERE d.sent_at IS NULL AND d.failed_at IS NULL AND d.next_attempt_at <= ?1\n        ORDER BY d.next_attempt_at, d.id LIMIT ?2",
+  "query": "SELECT d.id AS \"id!\", d.user_id AS \"user_id!\", d.title AS \"title!\",\n            d.body AS \"body!\", d.created_at AS \"created_at!\", d.done_urls AS \"done_urls!\",\n            d.refused_urls AS \"refused_urls!\", d.last_error AS \"last_error?: SendError\",\n            u.apprise_urls AS \"apprise_urls?\"\n        FROM digests d JOIN users u ON u.id = d.user_id\n        WHERE d.sent_at IS NULL AND d.failed_at IS NULL AND d.next_attempt_at <= ?1\n        ORDER BY d.next_attempt_at, d.id",
   "describe": {
     "columns": [
       {
@@ -70,24 +70,24 @@
         }
       },
       {
-        "name": "failed_urls!",
-        "ordinal": 6,
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "digests",
-            "name": "failed_urls"
-          }
-        }
-      },
-      {
         "name": "refused_urls!",
-        "ordinal": 7,
+        "ordinal": 6,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "digests",
             "name": "refused_urls"
+          }
+        }
+      },
+      {
+        "name": "last_error?: SendError",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "digests",
+            "name": "last_error"
           }
         }
       },
@@ -104,7 +104,7 @@
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 1
     },
     "nullable": [
       false,
@@ -114,9 +114,9 @@
       false,
       false,
       false,
-      false,
+      true,
       true
     ]
   },
-  "hash": "d6e7893e089a5ca8b3cdf40b703855f1c118a98c3fd80188a6db1c9b0a9aa733"
+  "hash": "daad211f48ec4db14f9835ee5b9420180cdcfe82b3ee660e9f599e9f74e53d7b"
 }

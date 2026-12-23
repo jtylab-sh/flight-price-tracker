@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use axum::{Json, extract::State};
+use futures_util::future::join_all;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use tracing::{info, warn};
@@ -208,15 +209,9 @@ pub async fn send_now(
         });
     }
     // One call per URL, so a URL Apprise cannot use is not skipped quietly.
-    let mut error = None;
-    for url in urls {
-        if let Err(failure) = notifier.apprise.send(url, text).await {
-            error = Some(failure);
-            if failure == SendError::Unreachable {
-                break;
-            }
-        }
-    }
+    let sends = urls.iter().map(|url| notifier.apprise.send(url, text));
+    let mut errors = join_all(sends).await.into_iter().filter_map(Result::err);
+    let error = errors.next_back();
     match error {
         None => {
             store::clear_failures(&state.db, user_id).await?;

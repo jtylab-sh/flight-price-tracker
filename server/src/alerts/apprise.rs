@@ -18,8 +18,8 @@ use super::message::Message;
 use crate::{config, error::BoxError};
 
 /// Apprise answers once the service has, and its email plugin alone waits
-/// 15 s to connect. A call that times out fails that one URL; only a
-/// connection that the sidecar refuses ends a round. Short in tests.
+/// 15 s to connect. A call that times out fails that one URL. Short in
+/// tests.
 const TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 30 });
 
 pub struct Apprise {

@@ -1,7 +1,7 @@
 //! Sources held for the whole server: one that asked to wait a long time,
-//! refuses us or answers in a shape we cannot read is not called until its
-//! hold ends. Kept in the database, so a restart keeps them and the API can
-//! show them.
+//! refuses us, or bills answers we cannot read is not called until its hold
+//! ends. Kept in the database, so a restart keeps them and the API can show
+//! them.
 
 use std::collections::HashMap;
 
@@ -20,7 +20,8 @@ pub struct Hold {
     #[serde(with = "time::serde::rfc3339")]
     pub until: OffsetDateTime,
     /// Why: `rate_limited` (it asked to wait, its quota is used up, or it
-    /// blocks this server) or `bad_answer` (answers we cannot read).
+    /// blocks this server), `source_error` (an error that asked to wait) or
+    /// `bad_answer` (it bills answers we cannot read).
     pub reason: CheckFailure,
 }
 

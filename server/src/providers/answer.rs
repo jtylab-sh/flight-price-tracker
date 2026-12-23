@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use time::Date;
 use tracing::warn;
 
-use super::{Cause, CheckFailure, FetchError, Quote, Source};
+use super::{CheckFailure, FetchError, Quote, Source};
 use crate::money::Currency;
 
 /// The prices of one call: round trips, or one-way fares the engine turns
@@ -76,8 +76,7 @@ pub fn readable<E, T>(
             "none of the {total} {} entries is readable",
             source.as_str()
         );
-        let error = FetchError::new(CheckFailure::BadAnswer, detail);
-        return Err(error.caused(Cause::Unreadable));
+        return Err(FetchError::new(CheckFailure::BadAnswer, detail));
     }
     let skipped = total - read.len();
     if skipped > 0 {
