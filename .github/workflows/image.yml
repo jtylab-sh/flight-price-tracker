@@ -121,7 +121,7 @@ jobs:
           docker tag fpt:test "$image"
           readme "cp .env.example .env"
           readme "docker compose up -d"
-          app=$(docker compose ps -q app)
+          app=$(docker compose ps -aq app)
           [ "$(docker inspect -f '{{.Image}}' "$app")" = "$(docker image inspect -f '{{.Id}}' fpt:test)" ] || { echo "::error::Compose does not run the image just built"; exit 1; }
           curl -fsS -o /dev/null --max-time 5 --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080
           readme "docker compose logs app | grep setup_code"
