@@ -13,7 +13,7 @@ use crate::{config::LogFormat, error::BoxError};
 pub fn init(level: &str, format: LogFormat) -> Result<(), BoxError> {
     let registry = tracing_subscriber::registry()
         .with(EnvFilter::try_new(level)?)
-        .with(no_webauthn());
+        .with(quiet_libraries());
     // stderr, so command output on stdout (`fpt openapi`) stays clean.
     let layer = fmt::layer().with_writer(std::io::stderr);
     match format {
@@ -27,9 +27,14 @@ pub fn init(level: &str, format: LogFormat) -> Result<(), BoxError> {
 /// bad answer at `error`. The passkey handlers log what an operator needs,
 /// so the library's events are off whatever `LOG_LEVEL` says: a filter of
 /// its own on every target of the webauthn crates, which no `LOG_LEVEL`
-/// directive, however precise, can turn back on.
-fn no_webauthn() -> FilterFn<fn(&Metadata<'_>) -> bool> {
-    filter_fn(|metadata| !metadata.target().starts_with("webauthn"))
+/// directive, however precise, can turn back on. The same for rmcp: it logs
+/// what a client sent at `trace`, and each client mistake at `warn` with an
+/// id of the client's choice, however long.
+fn quiet_libraries() -> FilterFn<fn(&Metadata<'_>) -> bool> {
+    filter_fn(|metadata| {
+        let from = |library: &str| metadata.target().starts_with(library);
+        !from("webauthn") && !from("rmcp")
+    })
 }
 
 #[cfg(test)]
@@ -55,18 +60,19 @@ mod tests {
     }
 
     #[test]
-    fn webauthn_logs_stay_off_whatever_the_level_says() {
+    fn library_logs_stay_off_whatever_the_level_says() {
         let captured = Captured::default();
         let writer = captured.clone();
         let layer = fmt::layer().with_writer(move || writer.clone());
-        let level = "trace,webauthn_rs_core=trace,webauthn_rs_core::core=trace";
+        let level = "trace,rmcp=trace,webauthn_rs_core=trace,webauthn_rs_core::core=trace";
         let subscriber = tracing_subscriber::registry()
             .with(EnvFilter::try_new(level).unwrap())
-            .with(no_webauthn())
+            .with(quiet_libraries())
             .with(layer);
         tracing::subscriber::with_default(subscriber, || {
             tracing::error!(target: "webauthn_rs_core::core", "challenge");
             tracing::trace!(target: "webauthn_rs::interface", "credential");
+            tracing::error!(target: "rmcp::service", "refused");
             tracing::trace!(target: "fpt::auth", "ours");
         });
 
@@ -74,5 +80,6 @@ mod tests {
         assert!(logged.contains("ours"), "{logged}");
         assert!(!logged.contains("challenge"), "{logged}");
         assert!(!logged.contains("credential"), "{logged}");
+        assert!(!logged.contains("refused"), "{logged}");
     }
 }

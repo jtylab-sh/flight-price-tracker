@@ -11,7 +11,7 @@ use crate::{
 const MAX_USERNAME_LENGTH: usize = 64;
 
 /// A signed-in account, as the API shows it.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct User {
     pub id: i64,
@@ -181,34 +181,6 @@ pub async fn set_locale(db: &SqlitePool, user_id: i64, locale: Locale) -> Result
     )
     .fetch_optional(db);
     changed.await?.ok_or(AppError::Unauthorized)
-}
-
-/// Replaces the password, ends the account's sessions and removes its
-/// passkeys: whoever took the account may have added one; `None` without
-/// such an account.
-pub async fn set_password(
-    db: &SqlitePool,
-    username: &str,
-    password_hash: &str,
-) -> Result<Option<i64>, AppError> {
-    let mut transaction = db.begin().await?;
-    let user_id = sqlx::query_scalar!(
-        r#"UPDATE users SET password_hash = ?1 WHERE username = ?2 RETURNING id AS "id!""#,
-        password_hash,
-        username,
-    )
-    .fetch_optional(&mut *transaction)
-    .await?;
-    if let Some(user_id) = user_id {
-        sqlx::query!("DELETE FROM sessions WHERE user_id = ?1", user_id)
-            .execute(&mut *transaction)
-            .await?;
-        sqlx::query!("DELETE FROM passkeys WHERE user_id = ?1", user_id)
-            .execute(&mut *transaction)
-            .await?;
-    }
-    transaction.commit().await?;
-    Ok(user_id)
 }
 
 #[cfg(test)]

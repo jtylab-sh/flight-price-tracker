@@ -37,6 +37,13 @@ pub enum AppError {
     PasskeyRefused,
     #[error("cross-origin request refused")]
     CrossOrigin,
+    /// The same answer for every API key that does not work.
+    #[error("no valid API key: it is missing, wrong or was revoked")]
+    BadApiKey,
+    #[error("API keys cannot do this: sign in to the app")]
+    ClosedToKeys,
+    #[error("this API key can only read")]
+    ReadOnlyKey,
     #[error("only the admin can do this")]
     AdminOnly,
     #[error("the first account already exists")]
@@ -148,8 +155,11 @@ impl AppError {
             | Self::BadCredentials
             | Self::BadInvite
             | Self::PasskeyRefused
+            | Self::BadApiKey
             | Self::WrongSetupCode => StatusCode::UNAUTHORIZED,
-            Self::CrossOrigin | Self::AdminOnly => StatusCode::FORBIDDEN,
+            Self::CrossOrigin | Self::AdminOnly | Self::ClosedToKeys | Self::ReadOnlyKey => {
+                StatusCode::FORBIDDEN
+            }
             Self::SetupDone | Self::Conflict(_) => StatusCode::CONFLICT,
             Self::Throttled { .. } | Self::TooSoon { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::Invalid(_) | Self::Rules(_) => StatusCode::UNPROCESSABLE_ENTITY,
@@ -158,15 +168,21 @@ impl AppError {
             Self::Database(_) | Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
+
+    /// Logs what is broken on the server; what a client did wrong is only
+    /// answered.
+    pub fn log(&self) {
+        // A source that failed is logged where it failed, as a warning.
+        if self.status().is_server_error() && !matches!(self, Self::Unavailable { .. }) {
+            tracing::error!(error = ?self, "request failed");
+        }
+    }
 }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
+        self.log();
         let status = self.status();
-        // A source that failed is logged where it failed, as a warning.
-        if status.is_server_error() && !matches!(self, Self::Unavailable { .. }) {
-            tracing::error!(error = ?self, "request failed");
-        }
         let retry_after = match &self {
             Self::Throttled { retry_after } | Self::TooSoon { retry_after, .. } => {
                 Some(retry_after.as_millis().div_ceil(1000))
@@ -177,6 +193,8 @@ impl IntoResponse for AppError {
             }
             _ => None,
         };
+        let challenge =
+            matches!(self, Self::BadApiKey).then_some([(header::WWW_AUTHENTICATE, "Bearer")]);
         let detail = self.to_string();
         let (code, errors) = match self {
             Self::Conflict(reason) | Self::TooSoon { reason, .. } => (Some(reason), Vec::new()),
@@ -192,6 +210,6 @@ impl IntoResponse for AppError {
         };
         let content_type = [(header::CONTENT_TYPE, "application/problem+json")];
         let retry_after = retry_after.map(|seconds| [(header::RETRY_AFTER, seconds.to_string())]);
-        (status, content_type, retry_after, Json(problem)).into_response()
+        (status, content_type, retry_after, challenge, Json(problem)).into_response()
     }
 }

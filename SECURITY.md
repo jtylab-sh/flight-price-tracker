@@ -14,6 +14,28 @@ never followed, so a key cannot be carried to another host. Tests check that
 the key is not in the error of a failed connection, a refused key or a
 redirect whose address carries it.
 
+## API keys
+
+A key opens part of the API, and the MCP server, as the person who made it
+([what a key may do](docs/api.md#api-keys)):
+
+- A **read** key reads the person's trips with their prices, the airlines
+  they block, and the server's settings and limits.
+- A **change** key also adds, changes and checks trips. So it can **use up
+  the server's paid searches**: one key in a loop can spend the day's share
+  of SerpApi, for everybody on the server. The limits are those of a
+  signed-in person (50 trips, 10 immediate checks an hour, the monthly cap);
+  a key has no lower one.
+- No key reaches passwords, passkeys, other keys, notification URLs, other
+  people, Explore or anything of the admin's, and none deletes a trip.
+
+The database holds a SHA-256 of each key, and no log line or error carries
+one. Revoking a key ends it at once; so do removing its account and
+`fpt reset-password`.
+
+An agent reads what it is given, and may be talked into things by a text it
+finds elsewhere. Give it a read key unless it should change trips.
+
 ## Notification URLs
 
 Alerts are sent by the Apprise API next to the app. Each account's

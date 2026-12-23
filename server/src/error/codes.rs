@@ -37,6 +37,8 @@ pub enum Refusal {
     LastAdmin,
     /// Passkeys need `PUBLIC_URL` set to the server's https address.
     PasskeysOff,
+    /// The account has as many API keys as the server allows.
+    TooManyApiKeys,
 }
 
 impl Refusal {
@@ -58,6 +60,7 @@ impl Refusal {
             Self::PasskeysOff => {
                 "passkeys are off: they need PUBLIC_URL set to the server's https address"
             }
+            Self::TooManyApiKeys => "the account has as many API keys as the server allows",
         }
     }
 }
@@ -152,7 +155,7 @@ pub enum Rule {
 
 impl Violation {
     /// The English text of the rule, for `detail`.
-    fn message(self) -> &'static str {
+    pub fn message(self) -> &'static str {
         match (self.field, self.code) {
             (Field::MaxStops, Rule::NotAChoice) => "the most stops must be 0, 1 or 2",
             (Field::MaxTravelMinutes, Rule::OutOfRange) => {

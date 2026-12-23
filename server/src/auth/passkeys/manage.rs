@@ -11,9 +11,9 @@ use sqlx::SqlitePool;
 use tracing::info;
 use utoipa::ToSchema;
 
-use super::{check_name, store, store::PasskeyInfo};
+use super::{store, store::PasskeyInfo};
 use crate::{
-    auth::{cookie, current_user::CurrentUser},
+    auth::{check_name, cookie, current_user::CurrentUser},
     error::{AppError, Problem, SessionProblems, WriteProblems},
     http::{Id, JsonBody},
 };

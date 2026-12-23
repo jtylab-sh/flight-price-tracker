@@ -10,9 +10,9 @@ use utoipa::ToSchema;
 use webauthn_rs::prelude::RegisterPublicKeyCredential;
 use webauthn_rs_proto::{PublicKeyCredentialCreationOptions, ResidentKeyRequirement};
 
-use super::{Registration, check_name, passkeys, store, store::PasskeyInfo};
+use super::{Registration, passkeys, store, store::PasskeyInfo};
 use crate::{
-    auth::current_user::CurrentUser,
+    auth::{check_name, current_user::CurrentUser},
     error::{AppError, Problem, SessionProblems, WriteProblems},
     http::JsonBody,
     state::AppState,

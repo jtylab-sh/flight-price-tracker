@@ -2,6 +2,7 @@
 //! setup, is the admin; the admin invites everyone else. Every query goes
 //! through a user id.
 
+mod api_keys;
 mod cookie;
 pub(crate) mod current_user;
 mod handlers;
@@ -24,17 +25,19 @@ use axum::extract::DefaultBodyLimit;
 use url::Url;
 use utoipa_axum::{router::OpenApiRouter, routes};
 
+pub use api_keys::{KeyHolder, KeyKind, admit as admit_keys, describe as describe_keys};
 use passkeys::Passkeys;
 pub use reset::reset_password;
 use setup_code::SetupCode;
 use throttle::Throttle;
 pub use user::Locale;
 
-use crate::state::AppState;
+use crate::{error::AppError, state::AppState};
 
 /// Auth bodies are a few short strings; a small limit keeps big ones from
 /// costing memory before they are refused.
 const BODY_LIMIT: usize = 4 * 1024;
+const MAX_NAME_LENGTH: usize = 64;
 
 pub struct Auth {
     pub setup_code: SetupCode,
@@ -61,6 +64,19 @@ impl Auth {
     }
 }
 
+/// The name of a passkey or an API key trimmed, if it has 1 to 64
+/// characters and no control characters.
+fn check_name(name: &str) -> Result<&str, AppError> {
+    let name = name.trim();
+    let length = name.chars().count();
+    if length == 0 || length > MAX_NAME_LENGTH || name.chars().any(char::is_control) {
+        return Err(AppError::Invalid(
+            "a name needs 1 to 64 characters, without control characters",
+        ));
+    }
+    Ok(name)
+}
+
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(handlers::status))
@@ -68,6 +84,8 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(handlers::login))
         .routes(routes!(handlers::logout))
         .routes(routes!(me::update_me))
+        .routes(routes!(api_keys::list, api_keys::create))
+        .routes(routes!(api_keys::revoke))
         .routes(routes!(invites::accept))
         .routes(routes!(invites::list, invites::create))
         .routes(routes!(invites::revoke))

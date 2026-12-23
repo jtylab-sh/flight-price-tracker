@@ -30,6 +30,7 @@ pub struct NewTrip {
     /// the trip's origins. Refused for the other types.
     #[serde(default)]
     pub return_destinations: Vec<String>,
+    /// The first day the trip may leave, `YYYY-MM-DD`.
     pub earliest_departure: Date,
     /// The last day the trip may come back; for a one-way, the last day it
     /// may leave.
@@ -68,12 +69,12 @@ pub struct NewTrip {
     #[serde(default)]
     pub paused: bool,
     /// Alerts for a new lowest price. Missing: the account's default for new
-    /// trips (`newLowAlerts` in `GET /api/me/notifications`).
+    /// trips.
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = bool)]
     pub new_low_alerts: Option<bool>,
     /// A place in the weekly summary. Missing: the account's default for new
-    /// trips (`weeklyDigest` in `GET /api/me/notifications`).
+    /// trips.
     #[serde(default, deserialize_with = "not_null")]
     #[schema(value_type = bool)]
     pub weekly_digest: Option<bool>,

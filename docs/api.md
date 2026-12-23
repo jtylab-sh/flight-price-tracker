@@ -41,44 +41,50 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 "Signed in" endpoints work on the account's own things only: another
 account's trip or passkey answers `404`, as if it did not exist (see
 [Accounts](#accounts)). "Admin" endpoints answer `403` to other accounts.
+"Key" is what an [API key](#api-keys) needs to be to call it: `read` (any
+key), `change`, or `no`, never.
 
-| Method and path | Who | What it does |
-|---|---|---|
-| `GET /api/health` | anyone | `200 {"status":"ok"}` when the server is up and the database answers. |
-| `GET /api/openapi.json` | anyone | The OpenAPI description. |
-| `GET /api/auth/status` | anyone | Whether the first account still has to be created, who is signed in, and whether passkey sign-in works here (`passkeys`, see [Accounts](#accounts)). |
-| `POST /api/auth/setup` | anyone, with the setup code | Creates the admin account with the setup code from the log, and signs it in. |
-| `POST /api/auth/login` | anyone | Signs in with username and password. |
-| `POST /api/auth/accept-invite` | anyone, with an invite | Creates an account with an invite (`token`, `username`, `password`, `locale`, the same rules as setup) and signs it in, `201`. The invite is used up. `401` without a code for any invite that does not work (unknown, used, revoked or expired: the answer does not say which); `409 username_taken`. |
-| `POST /api/auth/passkey/challenge` | anyone | Starts a passkey sign-in: `ceremonyId` and `options` (WebAuthn request options as JSON, with no `allowCredentials`: the browser offers any passkey it has for this server). `409 passkeys_off`. |
-| `POST /api/auth/passkey` | anyone | Finishes it with `ceremonyId` and `credential` (what `navigator.credentials.get()` gave, as its `toJSON()`) and signs the passkey's owner in, answering like login. `401` without a code whatever failed. |
-| `POST /api/auth/logout` | signed in | Ends this browser's session. |
-| `PATCH /api/me` | signed in | Changes the signed-in account's language. |
-| `GET /api/me/passkeys` | signed in | The account's passkeys: `id`, `name`, `createdAt` and `lastUsedAt` (null until it signs someone in). Works with passkeys off. |
-| `POST /api/me/passkeys/challenge` | signed in | Starts adding a passkey: `ceremonyId` and `options` (WebAuthn creation options as JSON: a discoverable credential, user verification required, the account's passkeys excluded). `409 passkeys_off`. |
-| `POST /api/me/passkeys` | signed in | Finishes it with `ceremonyId`, `name` (1 to 64 characters, trimmed, no control characters) and `credential` (what `navigator.credentials.create()` gave, as its `toJSON()`): `201` with the passkey. `422` when the ceremony expired, was used or is another account's, when the passkey cannot be verified, or when it was added already. |
-| `PATCH /api/me/passkeys/{id}` | signed in | Renames one of the account's passkeys (`name`). `404` for any other. |
-| `DELETE /api/me/passkeys/{id}` | signed in | Removes one of the account's passkeys; it signs nobody in any more, and every other session of the account ends. `404` for any other. |
-| `GET /api/trips` | signed in | The signed-in user's trips, each with its status, last and next check and best price. |
-| `POST /api/trips` | signed in | Adds a trip (type, origins, destinations, an open jaw's way back, window, stay range, optional name, currency, interval, sources, filters, passengers and what it sends, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
-| `GET /api/trips/{id}` | signed in | One trip with its cheapest options that have not left yet (one per route and departure day, each with its `source`), its price history, and `sources`: what each source did in the last check, in the order asked. |
-| `PATCH /api/trips/{id}` | signed in | Changes a trip, pauses or resumes it; the result must meet the rules of its type, so a round trip becomes a one-way with `minStayDays`, `maxStayDays` and `returnWeekdays` cleared (`null`, `null`, `[]`), and any type other than an open jaw with `returnOrigins` and `returnDestinations` cleared (`[]`). A new search (type, airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources`, `passengers`, `newLowAlerts` or `weeklyDigest` is not a new search. `409 trip_over` when resuming a trip that is over. |
-| `DELETE /api/trips/{id}` | signed in | Deletes a trip and its prices. |
-| `POST /api/trips/{id}/check` | signed in | Checks a trip as soon as the checker is free. Takes one of the account's immediate checks of this hour, or none when the trip is due already or being checked. `409` with `no_price_source` (no source on this server prices the trip's type), `trip_over` or `trip_paused`; `429` with `checked_recently` (within an hour of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`. |
-| `GET /api/me/notifications` | signed in | Whether the server sends alerts (`alertsAvailable`, false without `APPRISE_URL`), whether the account has notification URLs, what a new trip starts with (`newLowAlerts`, `weeklyDigest`, both on at first), each URL masked as its scheme and a hash fingerprint (`ntfy://… #3f9a1c`), and `lastFailure` (`{at, error}`) when the latest finished alert or weekly summary could not be delivered. URLs are never answered in full. |
-| `PUT /api/me/notifications` | signed in | Changes the notification settings and answers like the `GET`; a field left out stays as it is. `urls` replaces the account's notification URLs (a URL given twice kept once; an empty list removes them) and clears `lastFailure`; `newLowAlerts` and `weeklyDigest` set what a new trip starts with, and change no existing trip. |
-| `POST /api/me/notifications/test` | signed in | Sends a test message to each of the account's URLs on its own: `200 {"delivered": true, "error": null}`, or `delivered: false` with the last `error`: `unreachable` (no connection to Apprise), `refused` (Apprise cannot use a URL) or `failed` (a service did not take it or did not answer within 30 s). Delivered to every URL, it clears `lastFailure`, as saving the URLs does. `409` with `alerts_off` or `no_notification_urls`; `429 test_sent_recently` within 30 seconds of the last test or summary sent now. |
-| `POST /api/me/notifications/digest` | signed in | Sends the account's weekly summary now, as it would be at this moment; it does not count as the week's. Answers like the test, with the same limit (one test or summary every 30 seconds, `429 test_sent_recently`); `409` with `alerts_off`, `no_notification_urls` or `no_active_trips` (no trip that is active, not paused or over, has the weekly summary on, or there is no trip). |
-| `GET /api/explore` | signed in | Where to go cheaply: the cheapest round trip to each destination airport from `origins` (IATA codes joined by commas, at most 12), leaving in `month` (`YYYY-MM`), with a stay of `minStayDays` to `maxStayDays`, optionally at most `maxPrice` (minor units) and `direct=true`. Cheapest first, one option per destination, in the trip options' shape (`origin`, `destination`, dates, `price`, `airline`, `airlineName`, stops, travel times, `source`, `bookingUrl`, `observedAt`), in the server's currency. The account's blocked airlines and safety lists apply. Prices are Travelpayouts' cached fares (found by Aviasales users over the last days, not a live search), reused for an hour. `503` without a `code` when the server has no Travelpayouts (see `sources` in `GET /api/server`), when it is held (it asked to wait or refused us; Explore holds it too, for checks as well) or when it did not answer (or not within 20 seconds), `detail` saying which, with `Retry-After` when known; the source returns 1000 fares per airport at most, the dearest cut beyond; `400` for a missing or malformed parameter; `422` for broken rules (see below). |
-| `GET /api/airlines` | signed in | Every airline in service as `{code, name}`, sorted by code, for choosing blocked ones. Sent with an ETag and cached a day: it changes only with a new server version. |
-| `GET /api/me/blocked-airlines` | signed in | The account's blocked airlines and the official safety lists, `{"airlines": [{"code": "FR", "name": "Ryanair"}], "safetyLists": [{"id": "eu", "date": "2026-12-11", "airlines": 53, "link": "https://...", "checkedAt": "2026-12-22T09:00:00Z", "failingSince": null, "on": true}]}`, with an ETag. `name` is null for an airline no longer in `GET /api/airlines`. Each list the server keeps a copy of: the date of the official file it was made from, how many of its airlines have an IATA code (the ones left out), the official page, the last read of the official file that was used (null before the first or with the refresh off), since when reads could not be used (null when the last one was; the stored copy still applies), and whether the account leaves its airlines out (on for an account made since the lists came, off for older ones). |
-| `PUT /api/me/blocked-airlines` | signed in | Changes them and answers like the `GET`; a field left out stays as it is. `airlines` replaces the block list (codes in any case, each kept once, an empty list for none); `safetyLists` the lists turned on (`["eu"]`, an empty list for none). What the account leaves out is the block list plus every airline on the lists turned on. When that changes, every trip of the account that is not over starts again, like a new search: the unpaused ones are due at once, without using the account's immediate checks, and a trip that had a price sends no "tracking started" alert. `422` with `field` `airlines` and `unknown_airline` for a code neither in `GET /api/airlines` nor already blocked; an unknown list is refused like any malformed body. |
-| `GET /api/server` | signed in | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, every limit the trip form needs, `defaultSources` (the order a trip without its own uses), `sources`, one entry per source (see below), when the weekly summary goes out next (`nextDigestAt`, an instant in UTC; then every week at the same local hour) and the server's time zone (`timeZone`), and whether passkeys work here (`passkeys`). |
-| `GET /api/users` | admin | Every account: `id`, `username`, `isAdmin`, `createdAt`. |
-| `DELETE /api/users/{id}` | admin | Removes an account with everything of it: trips, prices, history, alerts, weekly summaries, settings, sessions and passkeys. Its sessions end at once. `409 last_admin` for the only admin; `404` for no such account. |
-| `GET /api/invites` | admin | The invites that can still be used: `id`, `createdAt`, `expiresAt`. Expired ones are deleted here. |
-| `POST /api/invites` | admin | A new invite, `201`: as in the list, plus its `token`, answered only this once. It works once, for 7 days. |
-| `DELETE /api/invites/{id}` | admin | Revokes an invite that can still be used. `404` for any other. |
+| Method and path | Who | Key | What it does |
+|---|---|---|---|
+| `GET /api/health` | anyone | read | `200 {"status":"ok"}` when the server is up and the database answers. |
+| `GET /api/openapi.json` | anyone | read | The OpenAPI description. |
+| `GET /api/auth/status` | anyone | no | Whether the first account still has to be created, who is signed in, and whether passkey sign-in works here (`passkeys`, see [Accounts](#accounts)). |
+| `POST /api/auth/setup` | anyone, with the setup code | no | Creates the admin account with the setup code from the log, and signs it in. |
+| `POST /api/auth/login` | anyone | no | Signs in with username and password. |
+| `POST /api/auth/accept-invite` | anyone, with an invite | no | Creates an account with an invite (`token`, `username`, `password`, `locale`, the same rules as setup) and signs it in, `201`. The invite is used up. `401` without a code for any invite that does not work (unknown, used, revoked or expired: the answer does not say which); `409 username_taken`. |
+| `POST /api/auth/passkey/challenge` | anyone | no | Starts a passkey sign-in: `ceremonyId` and `options` (WebAuthn request options as JSON, with no `allowCredentials`: the browser offers any passkey it has for this server). `409 passkeys_off`. |
+| `POST /api/auth/passkey` | anyone | no | Finishes it with `ceremonyId` and `credential` (what `navigator.credentials.get()` gave, as its `toJSON()`) and signs the passkey's owner in, answering like login. `401` without a code whatever failed. |
+| `POST /api/auth/logout` | signed in | no | Ends this browser's session. |
+| `PATCH /api/me` | signed in | no | Changes the signed-in account's language. |
+| `GET /api/me/passkeys` | signed in | no | The account's passkeys: `id`, `name`, `createdAt` and `lastUsedAt` (null until it signs someone in). Works with passkeys off. |
+| `POST /api/me/passkeys/challenge` | signed in | no | Starts adding a passkey: `ceremonyId` and `options` (WebAuthn creation options as JSON: a discoverable credential, user verification required, the account's passkeys excluded). `409 passkeys_off`. |
+| `POST /api/me/passkeys` | signed in | no | Finishes it with `ceremonyId`, `name` (1 to 64 characters, trimmed, no control characters) and `credential` (what `navigator.credentials.create()` gave, as its `toJSON()`): `201` with the passkey. `422` when the ceremony expired, was used or is another account's, when the passkey cannot be verified, or when it was added already. |
+| `PATCH /api/me/passkeys/{id}` | signed in | no | Renames one of the account's passkeys (`name`). `404` for any other. |
+| `DELETE /api/me/passkeys/{id}` | signed in | no | Removes one of the account's passkeys; it signs nobody in any more, and every other session of the account ends. `404` for any other. |
+| `GET /api/me/api-keys` | signed in | no | The account's API keys: `id`, `name`, `kind` (`read` or `change`), `createdAt` and `lastUsedAt` (to the hour, null until it is used). |
+| `POST /api/me/api-keys` | signed in | no | Makes one from a `name` (1 to 64 characters, trimmed, no control characters) and a `kind`: `201`, as in the list, plus the `key`, answered only this once. `409 too_many_api_keys` at 20 keys. |
+| `DELETE /api/me/api-keys/{id}` | signed in | no | Revokes one of the account's API keys: it stops working at once. `404` for any other. |
+| `GET /api/trips` | signed in | read | The signed-in user's trips, each with its status, last and next check and best price. |
+| `POST /api/trips` | signed in | change | Adds a trip (type, origins, destinations, an open jaw's way back, window, stay range, optional name, currency, interval, sources, filters, passengers and what it sends, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. |
+| `GET /api/trips/{id}` | signed in | read | One trip with its cheapest options that have not left yet (one per route and departure day, each with its `source`), its price history, and `sources`: what each source did in the last check, in the order asked. |
+| `PATCH /api/trips/{id}` | signed in | change | Changes a trip, pauses or resumes it; the result must meet the rules of its type, so a round trip becomes a one-way with `minStayDays`, `maxStayDays` and `returnWeekdays` cleared (`null`, `null`, `[]`), and any type other than an open jaw with `returnOrigins` and `returnDestinations` cleared (`[]`). A new search (type, airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources`, `passengers`, `newLowAlerts` or `weeklyDigest` is not a new search. `409 trip_over` when resuming a trip that is over. |
+| `DELETE /api/trips/{id}` | signed in | no | Deletes a trip and its prices. |
+| `POST /api/trips/{id}/check` | signed in | change | Checks a trip as soon as the checker is free. Takes one of the account's immediate checks of this hour, or none when the trip is due already or being checked. `409` with `no_price_source` (no source on this server prices the trip's type), `trip_over` or `trip_paused`; `429` with `checked_recently` (within an hour of the last check), `retry_scheduled` (failing, a retry is planned) or `hourly_checks_used`. |
+| `GET /api/me/notifications` | signed in | no | Whether the server sends alerts (`alertsAvailable`, false without `APPRISE_URL`), whether the account has notification URLs, what a new trip starts with (`newLowAlerts`, `weeklyDigest`, both on at first), each URL masked as its scheme and a hash fingerprint (`ntfy://… #3f9a1c`), and `lastFailure` (`{at, error}`) when the latest finished alert or weekly summary could not be delivered. URLs are never answered in full. |
+| `PUT /api/me/notifications` | signed in | no | Changes the notification settings and answers like the `GET`; a field left out stays as it is. `urls` replaces the account's notification URLs (a URL given twice kept once; an empty list removes them) and clears `lastFailure`; `newLowAlerts` and `weeklyDigest` set what a new trip starts with, and change no existing trip. |
+| `POST /api/me/notifications/test` | signed in | no | Sends a test message to each of the account's URLs on its own: `200 {"delivered": true, "error": null}`, or `delivered: false` with the last `error`: `unreachable` (no connection to Apprise), `refused` (Apprise cannot use a URL) or `failed` (a service did not take it or did not answer within 30 s). Delivered to every URL, it clears `lastFailure`, as saving the URLs does. `409` with `alerts_off` or `no_notification_urls`; `429 test_sent_recently` within 30 seconds of the last test or summary sent now. |
+| `POST /api/me/notifications/digest` | signed in | no | Sends the account's weekly summary now, as it would be at this moment; it does not count as the week's. Answers like the test, with the same limit (one test or summary every 30 seconds, `429 test_sent_recently`); `409` with `alerts_off`, `no_notification_urls` or `no_active_trips` (no trip that is active, not paused or over, has the weekly summary on, or there is no trip). |
+| `GET /api/explore` | signed in | no | Where to go cheaply: the cheapest round trip to each destination airport from `origins` (IATA codes joined by commas, at most 12), leaving in `month` (`YYYY-MM`), with a stay of `minStayDays` to `maxStayDays`, optionally at most `maxPrice` (minor units) and `direct=true`. Cheapest first, one option per destination, in the trip options' shape (`origin`, `destination`, dates, `price`, `airline`, `airlineName`, stops, travel times, `source`, `bookingUrl`, `observedAt`), in the server's currency. The account's blocked airlines and safety lists apply. Prices are Travelpayouts' cached fares (found by Aviasales users over the last days, not a live search), reused for an hour. `503` without a `code` when the server has no Travelpayouts (see `sources` in `GET /api/server`), when it is held (it asked to wait or refused us; Explore holds it too, for checks as well) or when it did not answer (or not within 20 seconds), `detail` saying which, with `Retry-After` when known; the source returns 1000 fares per airport at most, the dearest cut beyond; `400` for a missing or malformed parameter; `422` for broken rules (see below). |
+| `GET /api/airlines` | signed in | read | Every airline in service as `{code, name}`, sorted by code, for choosing blocked ones. Sent with an ETag and cached a day: it changes only with a new server version. |
+| `GET /api/me/blocked-airlines` | signed in | read | The account's blocked airlines and the official safety lists, `{"airlines": [{"code": "FR", "name": "Ryanair"}], "safetyLists": [{"id": "eu", "date": "2026-12-11", "airlines": 53, "link": "https://...", "checkedAt": "2026-12-22T09:00:00Z", "failingSince": null, "on": true}]}`, with an ETag. `name` is null for an airline no longer in `GET /api/airlines`. Each list the server keeps a copy of: the date of the official file it was made from, how many of its airlines have an IATA code (the ones left out), the official page, the last read of the official file that was used (null before the first or with the refresh off), since when reads could not be used (null when the last one was; the stored copy still applies), and whether the account leaves its airlines out (on for an account made since the lists came, off for older ones). |
+| `PUT /api/me/blocked-airlines` | signed in | no | Changes them and answers like the `GET`; a field left out stays as it is. `airlines` replaces the block list (codes in any case, each kept once, an empty list for none); `safetyLists` the lists turned on (`["eu"]`, an empty list for none). What the account leaves out is the block list plus every airline on the lists turned on. When that changes, every trip of the account that is not over starts again, like a new search: the unpaused ones are due at once, without using the account's immediate checks, and a trip that had a price sends no "tracking started" alert. `422` with `field` `airlines` and `unknown_airline` for a code neither in `GET /api/airlines` nor already blocked; an unknown list is refused like any malformed body. |
+| `GET /api/server` | signed in | read | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, every limit the trip form needs, `defaultSources` (the order a trip without its own uses), `sources`, one entry per source (see below), when the weekly summary goes out next (`nextDigestAt`, an instant in UTC; then every week at the same local hour) and the server's time zone (`timeZone`), whether passkeys work here (`passkeys`), and where agents connect (`mcpUrl`, from `PUBLIC_URL`; `null` without it, then it is `/api/mcp` at the address the app is open at). |
+| `POST /api/mcp` | anyone, with an API key | read | The [MCP server](#mcp) for AI agents. It takes a key only, no session: `401` without one that works. |
+| `GET /api/users` | admin | no | Every account: `id`, `username`, `isAdmin`, `createdAt`. |
+| `DELETE /api/users/{id}` | admin | no | Removes an account with everything of it: trips, prices, history, alerts, weekly summaries, settings, sessions, passkeys and API keys. Its sessions and keys end at once. `409 last_admin` for the only admin; `404` for no such account. |
+| `GET /api/invites` | admin | no | The invites that can still be used: `id`, `createdAt`, `expiresAt`. Expired ones are deleted here. |
+| `POST /api/invites` | admin | no | A new invite, `201`: as in the list, plus its `token`, answered only this once. It works once, for 7 days. |
+| `DELETE /api/invites/{id}` | admin | no | Revokes an invite that can still be used. `404` for any other. |
 
 ### Accounts
 
@@ -95,8 +101,8 @@ characters, no `ada.` next to `ada`). Setup, invites and sign-in answer
 
 **What is whose.** Each account has its own trips (with their options,
 price history and sources), alerts and weekly summaries, notification URLs
-and defaults, blocked airlines and safety list choices, language, sessions
-and passkeys. Every query is scoped to the signed-in account, so another
+and defaults, blocked airlines and safety list choices, language, sessions,
+passkeys and API keys. Every query is scoped to the signed-in account, so another
 account's thing answers `404`. These are the server's, the same for
 everyone: the source configuration and holds, the safety lists' copies and
 their refresh (both set by the environment), the price cache and Explore
@@ -133,7 +139,7 @@ added and when it last signed someone in. A signature counter that goes
 backwards is refused. Every failed passkey sign-in answers the same `401`.
 Removing a passkey ends every other session of the account, since one may
 have been opened with it; `fpt reset-password` ends them all and removes
-the account's passkeys.
+the account's passkeys and API keys.
 
 **Throttling.** Failed passkey signatures are slowed like wrong
 passwords: 5 free failures, then a wait of 30 seconds that doubles per
@@ -143,7 +149,8 @@ passkeys per account, apart from its password. Only a signature checked
 against one of the account's passkeys counts: an answer to a ceremony the
 server no longer has (unknown, expired, or pushed out by a flood of
 others) or naming a passkey it does not have is refused without counting
-against anyone. Invites are not throttled: a token cannot be guessed, and
+against anyone. Wrong API keys share one count, which never holds back a
+key that works (see [API keys](#api-keys)). Invites are not throttled: a token cannot be guessed, and
 a count shared by everyone would let anyone hold back a real invitee, so a
 valid invite always goes through.
 
@@ -152,6 +159,72 @@ valid invite always goes through.
 | Accepting an invite with a username another account has (`409`) | `username_taken` |
 | Removing the only admin (`409`) | `last_admin` |
 | A passkey challenge without an `https` `PUBLIC_URL` (`409`) | `passkeys_off` |
+| An API key more than the account may have (`409`) | `too_many_api_keys` |
+
+### API keys
+
+A key lets a script or an agent use the API as the person who made it,
+without their password: `Authorization: Bearer fpt_...`. It is `fpt_` and 64
+hex characters (32 random bytes). The server shows it once and keeps only
+its SHA-256, with its name, its kind, when it was made and when it was last
+used (written at most once an hour).
+
+- A **read** key reads trips, prices and what a trip form needs, blocked
+  airlines included. A **change** key also adds, changes, pauses, resumes
+  and checks trips, within the limits of a signed-in person: it can use up
+  the server's paid searches ([Security](../SECURITY.md#api-keys)). The
+  "Key" column above is the whole list, and the OpenAPI description names
+  the kind on each operation (the `apiKey` scheme).
+- Everything else needs a sign-in, and answers any key `403`: signing in
+  and out, passkeys, the keys themselves, people and invites, the account's
+  settings, where its alerts go, deleting a trip, and Explore, since
+  nothing limits how often one person calls it. An endpoint added
+  later is closed to keys until somebody opens it (`auth/api_keys/access.rs`).
+- A key is never an admin, whoever made it: `GET /api/server` answers it
+  without the call counts.
+- With a key the request's cookies do not count, and no cookie is set. The
+  cross-origin check stays: a request that carries another site's `Origin`
+  is refused. Answers are `Cache-Control: private` as for a session. A
+  bearer token that does not start with `fpt_` is not a key and is ignored,
+  so a proxy that adds its own does not sign anybody out.
+- A wrong key and a revoked one get the same `401` on every endpoint, with
+  `WWW-Authenticate: Bearer`. After 5 of them the server answers `429` with
+  `Retry-After`, waiting as it does for passwords. All wrong keys share that
+  count and keys that work are not held back by it: a key cannot be
+  guessed, so the wait only slows a flood.
+
+### MCP
+
+`POST /api/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server over Streamable HTTP: an agent such as Claude connects to it with an
+[API key](#api-keys) in the `Authorization` header and gets tools for the
+key's person. It is not in `openapi.json`, since MCP describes itself.
+How to connect: [README](../README.md#connect-an-agent).
+
+| Tool | Key | Arguments | What it does |
+|---|---|---|---|
+| `find_airports` | read | `query` | Airports by city, name or IATA code, at most 12, best match first. |
+| `list_trips` | read | none | The person's trips, as `GET /api/trips`. |
+| `get_trip` | read | `tripId` | One trip, as `GET /api/trips/{id}` without the price history. |
+| `create_trip` | change | as `POST /api/trips` | Adds a trip. |
+| `change_trip` | change | `tripId`, `changes` (as `PATCH /api/trips/{id}`) | Changes, pauses or resumes a trip. |
+| `check_trip` | change | `tripId` | Queues a check of a trip, as `POST /api/trips/{id}/check`. |
+
+- A tool runs the same code as the endpoint next to it, with the same
+  limits. No tool deletes anything. A read key is not offered the change
+  tools, and is refused when it calls one.
+- Every answer is the data in the shapes of this API, as
+  `structuredContent` and as JSON text. A refusal is a tool result with
+  `isError` and a sentence that says what to fix, for example `origins:
+  unknown airport code (find_airports has the codes)`.
+- It speaks the protocol of 2026-07-28 and the earlier ones that start with
+  `initialize`, without sessions: a restart interrupts nobody, `GET` and
+  `DELETE` answer `405`.
+- There is no OAuth before 1.0: a client that can only sign in with OAuth
+  cannot connect.
+- Another site's page cannot use it: a request with a foreign `Origin` gets
+  `403`, and a page that reaches the server under another name (DNS
+  rebinding) has no key.
 
 ### Sources
 

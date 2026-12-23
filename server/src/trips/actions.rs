@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use axum::{
     Json,
     extract::State,
@@ -13,10 +11,8 @@ use utoipa::ToSchema;
 
 use super::{
     IMMEDIATE_CHECKS_PER_HOUR, INTERVAL_CHOICES, MAX_TRIPS,
-    handlers::{detail, stored},
-    immediate,
     model::TripDetail,
-    row::StoredTrip,
+    service,
     validate::{
         MAX_AIRPORT_PAIRS, MAX_DAYS_AHEAD, MAX_NAME_LENGTH, MAX_STAY_DAYS, MAX_WINDOW_DAYS,
         PASSENGERS, STOP_CHOICES, TRAVEL_MINUTES,
@@ -25,9 +21,9 @@ use super::{
 use crate::{
     auth::current_user::CurrentUser,
     dates,
-    db::begin_write,
-    error::{AppError, Problem, Refusal, SessionProblems},
+    error::{AppError, Problem, SessionProblems},
     http::{Id, etag},
+    mcp,
     money::Currency,
     providers::{self, Source, SourceInfo},
     state::AppState,
@@ -86,6 +82,10 @@ pub struct ServerInfo {
     /// Whether people can add passkeys and sign in with them: `PUBLIC_URL`
     /// is set to the server's https address.
     passkeys: bool,
+    /// Where agents connect with an API key (MCP), from `PUBLIC_URL`. Null
+    /// without it: then it is `/api/mcp` at the address the app is open at.
+    #[schema(required = true)]
+    mcp_url: Option<String>,
 }
 
 /// Checks the trip as soon as the checker is free, instead of at its next
@@ -112,61 +112,8 @@ pub async fn check_now(
     CurrentUser(user): CurrentUser,
     Id(id): Id,
 ) -> Result<(StatusCode, Json<TripDetail>), AppError> {
-    let mut transaction = begin_write(&state.db).await?;
-    let trip = stored(&mut *transaction, user.id, id).await?;
-    refuse(&state, &trip)?;
-    // One that is due already is waiting for the checker, or being checked.
-    if trip.next_check_at > dates::now() {
-        let taken = immediate::take_immediate_check(&mut transaction, user.id).await?;
-        taken.map_err(|retry_after| AppError::TooSoon {
-            reason: Refusal::HourlyChecksUsed,
-            retry_after,
-        })?;
-        immediate::check_soon(&mut transaction, user.id, id).await?;
-    }
-    transaction.commit().await?;
-    state.checker.notify_one();
-    Ok((
-        StatusCode::ACCEPTED,
-        Json(detail(&state, user.id, id).await?),
-    ))
-}
-
-/// Why the trip cannot be checked now, if it cannot. A failing trip waits
-/// for its retry, so Check now keeps its backoff.
-fn refuse(state: &AppState, trip: &StoredTrip) -> Result<(), AppError> {
-    let conflict = if !state.trips.prices(trip.trip_type) {
-        Some(Refusal::NoPriceSource)
-    } else if trip.is_over() {
-        Some(Refusal::TripOver)
-    } else if trip.paused {
-        Some(Refusal::TripPaused)
-    } else {
-        None
-    };
-    if let Some(reason) = conflict {
-        return Err(AppError::Conflict(reason));
-    }
-    let now = dates::now();
-    let gap = i64::try_from(state.trips.check_now_gap.as_secs()).unwrap_or(i64::MAX);
-    if let Some(last) = trip.last_checked_at {
-        too_soon(last.saturating_add(gap) - now, Refusal::CheckedRecently)?;
-    }
-    if trip.last_error.is_some() {
-        too_soon(trip.next_check_at - now, Refusal::RetryScheduled)?;
-    }
-    Ok(())
-}
-
-fn too_soon(wait_secs: i64, reason: Refusal) -> Result<(), AppError> {
-    if wait_secs <= 0 {
-        return Ok(());
-    }
-    let retry_after = Duration::from_secs(wait_secs.unsigned_abs());
-    Err(AppError::TooSoon {
-        reason,
-        retry_after,
-    })
+    let queued = service::check_now(&state, user.id, id).await?;
+    Ok((StatusCode::ACCEPTED, Json(queued)))
 }
 
 /// The server's trip settings and limits, for the forms of the web app.
@@ -223,6 +170,7 @@ pub async fn server_info(
             .map(|(_, next)| dates::instant(next)),
         time_zone: state.digest.zone.name.clone(),
         passkeys: state.auth.passkeys_on(),
+        mcp_url: mcp::url(&state),
     };
     etag::json(&headers, &info)
 }

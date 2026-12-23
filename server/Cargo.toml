@@ -18,20 +18,28 @@ clap = { version = "4.6.10", features = ["derive", "env"] }
 # Only for `catch_unwind` on a check; already in the tree through axum and sqlx.
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 getrandom = "0.4.4"
+# Accents off airport names for the search; already in the tree through url.
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 # Time zones for the weekly summary's hour, with its own tz database so every
 # host (the distroless image, a bare install) uses the same rules.
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 password-auth = "2.0.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+# The official MCP SDK: the protocol's versions, headers and errors, over
+# Streamable HTTP. No default features: tools only, no client.
+rmcp = { version = "3.17.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+# Names the field in the errors of a tool's arguments; already in the tree
+# through axum.
+serde_path_to_error = "0.1.20"
 sha2 = "0.11.3"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "macros", "migrate", "time"] }
 thiserror = "2.0.21"
 time = { version = "0.3.55", features = ["macros", "serde-human-readable"] }
 tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time", "io-util"] }
 # 0.6, not 0.7: axum and reqwest depend on the 0.6 line, so one copy stays in the tree.
-tower-http = { version = "0.6.11", features = ["compression-br", "compression-gzip", "fs", "request-id", "set-header", "trace"] }
+tower-http = { version = "0.6.11", features = ["compression-br", "compression-gzip", "fs", "request-id", "set-header", "timeout", "trace"] }
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
 url = "2.5.9"

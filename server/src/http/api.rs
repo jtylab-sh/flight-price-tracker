@@ -9,7 +9,7 @@ use axum::{
 use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
 use utoipa::{
     Modify, OpenApi,
-    openapi::security::{ApiKey, ApiKeyValue, SecurityScheme},
+    openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme},
 };
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -17,41 +17,48 @@ use super::{csrf, health};
 use crate::{
     alerts, auth,
     error::{AppError, BoxError},
-    explore,
+    explore, mcp,
     state::AppState,
     trips,
 };
 
 #[derive(OpenApi)]
-#[openapi(info(title = "Flight Price Tracker"), modifiers(&SessionCookie))]
+#[openapi(info(title = "Flight Price Tracker"), modifiers(&SignIns))]
 struct ApiDoc;
 
-/// The `session` security scheme that protected endpoints name.
-struct SessionCookie;
+/// The security schemes that protected endpoints name.
+struct SignIns;
 
-impl Modify for SessionCookie {
+impl Modify for SignIns {
     fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
         let cookie = ApiKeyValue::with_description(
             "__Host-fpt_session",
             "Set by sign-in. Named `fpt_session` when the app is served over plain HTTP.",
         );
-        let scheme = SecurityScheme::ApiKey(ApiKey::Cookie(cookie));
-        openapi
-            .components
-            .get_or_insert_with(Default::default)
-            .add_security_scheme("session", scheme);
+        let key = HttpBuilder::new()
+            .scheme(HttpAuthScheme::Bearer)
+            .description(Some(
+                "An API key of `/api/me/api-keys`, starting with `fpt_`. An operation names the \
+            kind it takes: `read` (either kind) or `change`; the other operations answer any \
+            key 403. A wrong or revoked key gets 401, and 429 after several.",
+            ));
+        let components = openapi.components.get_or_insert_with(Default::default);
+        components.add_security_scheme("session", SecurityScheme::ApiKey(ApiKey::Cookie(cookie)));
+        components.add_security_scheme("apiKey", SecurityScheme::Http(key.build()));
     }
 }
 
 /// Documented routes and the OpenAPI description built from them.
 fn documented() -> (Router<AppState>, utoipa::openapi::OpenApi) {
-    OpenApiRouter::with_openapi(ApiDoc::openapi())
+    let (router, mut spec) = OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(health::health))
         .merge(auth::routes())
         .merge(trips::routes())
         .merge(explore::routes())
         .merge(alerts::routes())
-        .split_for_parts()
+        .split_for_parts();
+    auth::describe_keys(&mut spec);
+    (router, spec)
 }
 
 /// Everything under `/api`: compressed, never cached by shared caches, and
@@ -65,6 +72,9 @@ pub fn router(state: AppState) -> Router {
         .route("/api", any(not_found))
         .route("/api/", any(not_found))
         .route("/api/{*rest}", any(not_found))
+        .layer(from_fn_with_state(state.clone(), auth::admit_keys))
+        // After the layer above: it takes keys only, and looks at them itself.
+        .route(mcp::PATH, mcp::endpoint())
         .layer(from_fn_with_state(state.clone(), csrf::refuse_cross_origin))
         .layer(CompressionLayer::new())
         .layer(SetResponseHeaderLayer::if_not_present(

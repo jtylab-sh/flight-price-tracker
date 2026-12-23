@@ -13,6 +13,7 @@ const OTHER_REFUSALS = [
   "username_taken",
   "last_admin",
   "passkeys_off",
+  "too_many_api_keys",
 ] as const;
 
 type TripRefusal = Exclude<Schemas["Refusal"], (typeof OTHER_REFUSALS)[number]>;

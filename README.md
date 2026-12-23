@@ -8,12 +8,13 @@ when; it watches the prices and notifies you when a new lowest price shows up.
   <img alt="A trip page for two passengers with filters: the best price now per person and about the total for two, with its dates, flights and booking link, the price history as a chart, and the cheapest options, each with the source that found it" src="docs/images/trip-light.png">
 </picture>
 
-**Status: early (0.x).** It works for one person on a home server: trips,
-price checks from three sources (each trip can pick its own, and shows what
-each source did), history, alerts and a weekly summary are all there. The
-SerpApi source is written from SerpApi's public documentation and has not
-been run against the real service yet. More people can join by invite and
-sign in with passkeys; access for AI agents comes next.
+**Status: early (0.x).** It runs on a home server for one person or a few:
+trips, price checks from three sources (each trip can pick its own, and
+shows what each source did), history, alerts and a weekly summary are all
+there. More people can join by invite and sign in with a password or a
+passkey, and each can let an AI agent work with their trips. The SerpApi
+source is written from SerpApi's public documentation and has not been run
+against the real service yet.
 
 ## Features
 
@@ -67,7 +68,11 @@ sign in with passkeys; access for AI agents comes next.
   shares the server's source budgets. Sign in with a password or a passkey
   (passkeys need `PUBLIC_URL` on https). See
   [People and passkeys](#people-and-passkeys).
-- **An open API**, described in [OpenAPI](docs/api.md).
+- **For AI agents too**: an MCP server in the same container lets Claude, or
+  any MCP client, find airports, add and change your trips and read their
+  best prices (see [Connect an agent](#connect-an-agent)).
+- **An open API**, described in [OpenAPI](docs/api.md), with keys for your
+  own scripts.
 
 ## How it works
 
@@ -309,7 +314,7 @@ behind a reverse proxy that rewrites the `Host` header it is needed for
 sign-in too.
 Lost the password? `docker compose exec app /app/fpt reset-password <username>`
 prints a new one; it also signs the account out everywhere and removes its
-passkeys.
+passkeys and API keys.
 
 Before 1.0 databases are not upgraded: when a new version changes the
 schema, the app stops at start, logs the database file and keeps
@@ -337,6 +342,52 @@ docker run --rm -v flights_data:/data:ro -v "$PWD":/backup alpine \
   tar czf /backup/fpt-backup.tgz -C /data .
 docker compose start app
 ```
+
+## Connect an agent
+
+Claude, or any client that speaks MCP over HTTP, can work with your trips:
+"add a trip from Milan to Madeira, 5 to 7 days, any time in February, and
+tell me the best price". It acts as you, with a key you make for it.
+
+1. **Make a key.** Settings has no screen for this yet. Sign in to the app,
+   open the browser's developer tools (F12), and in the Console run this
+   (Chrome may ask you to type `allow pasting` first). Never do this with a
+   text you do not trust: what you paste there acts as you. This one sends a
+   single request, to your own server:
+
+   ```js
+   await (await fetch("/api/me/api-keys", {
+     method: "POST",
+     headers: { "content-type": "application/json" },
+     body: JSON.stringify({ name: "Claude", kind: "change" }),
+   })).json()
+   ```
+
+   The answer has the `key`, which starts with `fpt_`. It is shown only this
+   once: the server keeps a hash. `kind` is `"change"` for an agent that may
+   add, change and check trips, or `"read"` for one that may only look.
+2. **Connect.** For Claude Code, with your address and your key:
+
+   ```sh
+   claude mcp add --transport http --scope user flights \
+     https://flights.example.com/api/mcp \
+     --header "Authorization: Bearer fpt_your-key"
+   ```
+
+   Any other client needs the same two things: the address with `/api/mcp`
+   at the end, and that header. A client that can only sign in with OAuth
+   cannot connect: there is no OAuth before 1.0.
+3. **Ask.** The agent finds the airports, adds the trip and, once its first
+   check is done, a minute or two later, reads the prices. The trip is in the
+   app like any other.
+
+An agent sees only your trips, and cannot delete one, read or change your
+notification addresses, or do anything an admin does, even with an admin's
+key. Treat a key like a password, and use https outside your own machine:
+over plain http anyone on the way can read it. To take one back, run
+`await (await fetch("/api/me/api-keys")).json()` in the same Console to find
+its `id`, then `await fetch("/api/me/api-keys/ID", { method: "DELETE" })`.
+What each kind may call: [docs/api.md](docs/api.md#api-keys).
 
 ## Configuration
 

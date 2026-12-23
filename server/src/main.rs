@@ -10,6 +10,7 @@ mod error;
 mod explore;
 mod healthcheck;
 mod http;
+mod mcp;
 mod money;
 mod providers;
 mod safety_lists;

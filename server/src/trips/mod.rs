@@ -10,6 +10,7 @@ mod option;
 mod prices;
 mod restart;
 mod row;
+pub mod service;
 mod store;
 pub mod validate;
 
@@ -17,7 +18,8 @@ pub mod validate;
 mod tests;
 
 pub use blocked::left_out;
-pub use model::PriceOption;
+pub use input::{NewTrip, TripChanges};
+pub use model::{PriceOption, TripDetail};
 pub use prices::best as best_prices;
 pub use restart::forget_airlines;
 

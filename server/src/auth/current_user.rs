@@ -4,11 +4,13 @@ use axum::{
 };
 use tracing::Span;
 
-use super::{cookie, session, user::User};
+use super::{api_keys::KeyHolder, cookie, session, user::User};
 use crate::{error::AppError, state::AppState};
 
-/// The signed-in account. As an extractor it answers 401 without a valid
-/// session; `Option<CurrentUser>` is for routes that work either way.
+/// The signed-in account, or the one an API key acts for (`api_keys` lets
+/// keys through only where they may go). As an extractor it answers 401
+/// without a valid session; `Option<CurrentUser>` is for routes that work
+/// either way.
 pub struct CurrentUser(pub User);
 
 impl OptionalFromRequestParts<AppState> for CurrentUser {
@@ -18,6 +20,9 @@ impl OptionalFromRequestParts<AppState> for CurrentUser {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Option<Self>, AppError> {
+        if let Some(holder) = parts.extensions.get::<KeyHolder>() {
+            return Ok(Some(Self(holder.user.clone())));
+        }
         let Some(token) = cookie::token(&parts.headers) else {
             return Ok(None);
         };

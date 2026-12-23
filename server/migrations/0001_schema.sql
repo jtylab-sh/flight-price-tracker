@@ -74,6 +74,20 @@ CREATE TABLE passkeys (
 
 CREATE INDEX passkeys_user_id ON passkeys (user_id);
 
+-- Keys people made for scripts and agents, which act as them. Only a
+-- SHA-256 of the key is stored, so a copy of the database opens nothing.
+CREATE TABLE api_keys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('read', 'change')),
+    key_hash BLOB NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+    last_used_at INTEGER
+);
+
+CREATE INDEX api_keys_user_id ON api_keys (user_id);
+
 -- Trips to watch: round trips, one-way trips and open jaws (out from A to B,
 -- back from C to D). Airports are IATA codes joined by commas.
 -- AUTOINCREMENT, so the id of a deleted trip is never given to another: a

@@ -80,6 +80,11 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       }
@@ -1276,6 +1281,240 @@
         ]
       }
     },
+    "/api/me/api-keys": {
+      "get": {
+        "tags": [
+          "api keys"
+        ],
+        "summary": "The signed-in account's API keys, oldest first.",
+        "operationId": "list_api_keys",
+        "responses": {
+          "200": {
+            "description": "The keys, without their secrets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiKey"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "api keys"
+        ],
+        "summary": "Makes an API key for the signed-in account.",
+        "operationId": "create_api_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewApiKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The key, shown only now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedApiKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session: sign in",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account has as many keys as the server allows (`code`: `too_many_api_keys`)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than the endpoint accepts.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not `application/json`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body does not match the schema, or values break rules (`errors` says which).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/me/api-keys/{id}": {
+      "delete": {
+        "tags": [
+          "api keys"
+        ],
+        "summary": "Revokes one of the signed-in account's API keys: it stops working at once.",
+        "operationId": "revoke_api_key",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The key",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked"
+          },
+          "401": {
+            "description": "No valid session: sign in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sent from another site's page (the cross-origin check)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such key, or not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something broke on the server; its log says what.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/me/blocked-airlines": {
       "get": {
         "tags": [
@@ -1343,6 +1582,11 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -2266,6 +2510,11 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       }
@@ -2340,6 +2589,11 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -2454,6 +2708,11 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "apiKey": [
+              "change"
+            ]
           }
         ]
       }
@@ -2545,6 +2804,11 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "apiKey": [
+              "read"
+            ]
           }
         ]
       },
@@ -2750,6 +3014,11 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "apiKey": [
+              "change"
+            ]
           }
         ]
       }
@@ -2858,6 +3127,11 @@
         "security": [
           {
             "session": []
+          },
+          {
+            "apiKey": [
+              "change"
+            ]
           }
         ]
       }
@@ -3063,6 +3337,41 @@
           }
         }
       },
+      "ApiKey": {
+        "type": "object",
+        "description": "An API key, without its secret.",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "createdAt",
+          "lastUsedAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/KeyKind"
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "To the hour; null until the key is first used."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "AuthStatus": {
         "type": "object",
         "required": [
@@ -3126,6 +3435,26 @@
           "bad_answer",
           "internal"
         ]
+      },
+      "CreatedApiKey": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ApiKey"
+          },
+          {
+            "type": "object",
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The key itself, to send as `Authorization: Bearer <key>`."
+              }
+            }
+          }
+        ],
+        "description": "A new API key with its secret, answered only once."
       },
       "CreationChallenge": {
         "type": "object",
@@ -3312,6 +3641,14 @@
         },
         "additionalProperties": false
       },
+      "KeyKind": {
+        "type": "string",
+        "description": "What a key may do. The later kind may do all the earlier one may.",
+        "enum": [
+          "read",
+          "change"
+        ]
+      },
       "LastFailure": {
         "type": "object",
         "description": "An alert that was given up: Apprise refused a URL, or it still failed a\nday after the new low was found.",
@@ -3379,6 +3716,23 @@
             "type": "string"
           }
         }
+      },
+      "NewApiKey": {
+        "type": "object",
+        "required": [
+          "name",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/KeyKind"
+          },
+          "name": {
+            "type": "string",
+            "description": "1 to 64 characters, trimmed, no control characters."
+          }
+        },
+        "additionalProperties": false
       },
       "NewBlockedAirlines": {
         "type": "object",
@@ -3487,7 +3841,8 @@
           },
           "earliestDeparture": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "The first day the trip may leave, `YYYY-MM-DD`."
           },
           "latestReturn": {
             "type": "string",
@@ -3539,7 +3894,7 @@
           },
           "newLowAlerts": {
             "type": "boolean",
-            "description": "Alerts for a new lowest price. Missing: the account's default for new\ntrips (`newLowAlerts` in `GET /api/me/notifications`)."
+            "description": "Alerts for a new lowest price. Missing: the account's default for new\ntrips."
           },
           "origins": {
             "type": "array",
@@ -3594,7 +3949,7 @@
           },
           "weeklyDigest": {
             "type": "boolean",
-            "description": "A place in the weekly summary. Missing: the account's default for new\ntrips (`weeklyDigest` in `GET /api/me/notifications`)."
+            "description": "A place in the weekly summary. Missing: the account's default for new\ntrips."
           }
         },
         "additionalProperties": false
@@ -3955,7 +4310,8 @@
           "no_active_trips",
           "username_taken",
           "last_admin",
-          "passkeys_off"
+          "passkeys_off",
+          "too_many_api_keys"
         ]
       },
       "ReturnTicket": {
@@ -4101,7 +4457,8 @@
           "maxPassengers",
           "nextDigestAt",
           "timeZone",
-          "passkeys"
+          "passkeys",
+          "mcpUrl"
         ],
         "properties": {
           "cheapestOptions": {
@@ -4192,6 +4549,13 @@
             "type": "integer",
             "format": "int64",
             "description": "From the first departure day to the last return day, at most."
+          },
+          "mcpUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where agents connect with an API key (MCP), from `PUBLIC_URL`. Null\nwithout it: then it is `/api/mcp` at the address the app is open at."
           },
           "minTravelMinutes": {
             "type": "integer",
@@ -4973,6 +5337,11 @@
       }
     },
     "securitySchemes": {
+      "apiKey": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An API key of `/api/me/api-keys`, starting with `fpt_`. An operation names the kind it takes: `read` (either kind) or `change`; the other operations answer any key 403. A wrong or revoked key gets 401, and 429 after several."
+      },
       "session": {
         "type": "apiKey",
         "in": "cookie",

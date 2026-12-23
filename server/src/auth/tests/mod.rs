@@ -1,3 +1,4 @@
+mod api_keys;
 mod invites;
 mod isolation;
 mod passkeys;
@@ -16,6 +17,7 @@ use sqlx::SqlitePool;
 use tower::ServiceExt;
 use url::Url;
 
+use super::check_name;
 use crate::{
     db,
     http::app,
@@ -205,4 +207,12 @@ async fn passkeys_are_off_without_an_https_public_url() {
     let (app, _, ada) = with_admin(Some("https://flights.example.com")).await;
     let server = body_json(send(&app, "GET", "/api/server", &ada, Value::Null).await).await;
     assert_eq!(server["passkeys"], true);
+}
+
+#[test]
+fn names_are_trimmed_and_short() {
+    assert_eq!(check_name("  Phone ").unwrap(), "Phone");
+    assert!(check_name(" ").is_err());
+    assert!(check_name(&"a".repeat(65)).is_err());
+    assert!(check_name("a\u{7}b").is_err());
 }

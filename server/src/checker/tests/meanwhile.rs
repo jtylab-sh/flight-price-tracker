@@ -12,13 +12,13 @@ use super::{check_at, checker, checker_at, day, found, new_lows::ada, quote, sca
 use crate::{
     alerts::Notifier,
     checker::{Checker, save},
-    dates, db,
+    dates, db, mcp,
     providers::{
         Answer, BoxFuture, Capabilities, CheckFailure, DatePair, Engine, FetchError, Provider,
         Query, Request, Source, testing::Fake,
     },
     state::AppState,
-    testing::{TempDb, send, signed_in},
+    testing::{TempDb, new_key, send, signed_in},
 };
 
 /// A fake source whose first answer waits for what happens meanwhile.
@@ -128,6 +128,31 @@ async fn an_interval_changed_during_a_check_plans_the_next_one() {
 
         let wait = scalar(&db, "SELECT next_check_at - last_checked_at FROM trips").await;
         assert!((3600..=3780).contains(&wait), "{wait}, answers: {answers}");
+    }
+}
+
+#[tokio::test]
+async fn a_change_by_an_agent_during_a_check_counts() {
+    for (changes, expected) in [
+        (
+            json!({ "checkIntervalMinutes": 60 }),
+            "SELECT next_check_at - last_checked_at BETWEEN 3600 AND 3780 FROM trips",
+        ),
+        // Another search: what the check found is dropped, and it is due.
+        (
+            json!({ "maxStayDays": 6 }),
+            "SELECT last_checked_at IS NULL AND lowest_price IS NULL
+                AND next_check_at <= unixepoch() FROM trips",
+        ),
+    ] {
+        let (app, db, ada, notifier) = ada(&MockServer::start().await).await;
+        let key = new_key(&app, &ada, "change").await;
+        let change = async move {
+            let arguments = json!({ "tripId": 1, "changes": changes });
+            mcp::tests::call(&app, &key, "change_trip", arguments).await;
+        };
+        check(&db, notifier, source(true), change).await;
+        assert_eq!(scalar(&db, expected).await, 1, "{expected}");
     }
 }
 

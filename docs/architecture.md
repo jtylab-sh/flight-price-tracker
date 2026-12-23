@@ -44,15 +44,15 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   digits, dots, underscores and hyphens, starting and ending with a letter
   or digit, unique without regard to case (`COLLATE NOCASE`), so no two
   look alike. The throttle keeps one count per
-  username, one per account for failed passkey signatures and one for wrong
-  setup codes; its own keys start with a control character, so no username
+  username, one per account for failed passkey signatures, one for wrong
+  setup codes and one for wrong API keys; its own keys start with a control character, so no username
   meets them. Invites are not throttled: their tokens cannot be guessed, and
   a shared count would let anyone hold back a real invitee. Refusals anyone
   can cause without an account (a made-up invite, an unknown ceremony or
   passkey) are logged at `debug`, so they cannot fill the log. Removing a
   passkey ends the account's other sessions, and `fpt reset-password` ends
-  them all and removes the passkeys, so no one who took over the account
-  stays in.
+  them all and removes the passkeys and API keys, so no one who took over
+  the account stays in.
 - **Passkeys** (`auth/passkeys/`): webauthn-rs (pure Rust, RustCrypto; no
   OpenSSL) does every ceremony and cryptographic check; this code keeps the
   state. It is on only when `PUBLIC_URL` is `https` with a host name (or
@@ -75,11 +75,29 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   expired, or pushed out of the store by a flood of others, fails without
   counting against anyone: only a signature checked against one of the
   account's passkeys counts.
-- **Trips** (`trips/`): the trips API, its validation and queries. Every
-  query takes the user id, and another user's trip answers 404. An edit reads
-  the trip and saves it in one transaction, so two edits of different fields
-  at the same moment are both kept. Reads send a weak ETag (`http/etag.rs`)
-  and answer `304` to `If-None-Match`.
+- **API keys** (`auth/api_keys/`): random, shown once, stored as a SHA-256.
+  One table in `access.rs` lists every endpoint a key may call and the kind
+  it takes; a layer over the whole API refuses a request with a key
+  anywhere else and hands the person the key acts for, never as an admin,
+  to the same `CurrentUser` the handlers use for a session. So handlers do
+  not know about keys, and a new endpoint is closed to them until it is in
+  the table. The OpenAPI description is completed from it. What a key may
+  do and why: [api.md](api.md#api-keys).
+- **MCP server** (`mcp/`): one endpoint, `/api/mcp`, with six tools for AI
+  agents. [rmcp](https://github.com/modelcontextprotocol/rust-sdk), the
+  official SDK, does the protocol (its versions, headers and errors)
+  without sessions, so nothing is kept between requests; `mcp/tools.rs`
+  says what each tool is and calls `trips/service.rs`, as the HTTP handlers
+  do. The arguments' schemas come from the types and comments the OpenAPI
+  description is made of (`mcp/schema.rs`). rmcp logs a client's
+  mistakes with whatever the client sent, so `telemetry.rs` drops all its
+  events, as it does for webauthn.
+- **Trips** (`trips/`): the trips API, its validation and queries. What can
+  be done with a trip is in `trips/service.rs`, for the HTTP handlers and
+  the MCP tools alike. Every query takes the user id, and another user's
+  trip answers 404. An edit reads the trip and saves it in one transaction,
+  so two edits of different fields at the same moment are both kept. Reads
+  send a weak ETag (`http/etag.rs`) and answer `304` to `If-None-Match`.
 - **Price sources** (`providers/`): see below.
 - **Limits** (`trips/`): at most 50 trips per account, a new search must
   start within 365 days, and 10 immediate checks (Check now, a new trip, a

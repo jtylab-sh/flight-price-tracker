@@ -15,7 +15,7 @@ use crate::{
     http::app,
     providers,
     state::AppState,
-    testing::{body_json, send, signed_in},
+    testing::{body_json, new_key, send, send_with_key, signed_in},
     trips::TripSettings,
 };
 
@@ -170,6 +170,10 @@ async fn the_server_reports_every_source_with_its_caps_and_calls() {
     );
     assert_eq!(calls, (&Value::Null, &Value::Null, &Value::Null));
     assert_eq!(info["sources"][0]["monthlyCap"], 100);
+    // An admin's key is no admin.
+    let key = new_key(&app, &ada, "read").await;
+    let keys_info = send_with_key(&app, "GET", "/api/server", &key, Value::Null).await;
+    assert_eq!(body_json(keys_info).await["sources"], info["sources"]);
     let ryanair = &info["sources"][1];
     assert_eq!(ryanair["configured"], true);
     assert_eq!(ryanair["monthlyCap"], Value::Null);

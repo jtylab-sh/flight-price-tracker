@@ -22,6 +22,8 @@ const OVERFLOW: &str = "";
 /// The key wrong setup codes are counted under. Usernames are letters,
 /// digits, dots, underscores and hyphens, so no key here meets one.
 pub const SETUP: &str = "\0setup";
+/// The key every wrong API key is counted under.
+pub const API_KEYS: &str = "\0api keys";
 
 /// The key an account's failed passkey signatures are counted under, apart
 /// from its password's: neither locks out the other.
@@ -29,8 +31,8 @@ pub fn passkey(user_id: i64) -> String {
     format!("\0passkey {user_id}")
 }
 
-/// Slows password guessing per username (and wrong setup codes and passkey
-/// signatures under their own keys), in memory: a restart forgets it.
+/// Slows password guessing per username (and wrong setup codes, API keys and
+/// passkey signatures under their own keys), in memory: a restart forgets it.
 /// Keyed by username, not by address, because behind a reverse proxy every
 /// request comes from the proxy's address. The cost: someone who keeps
 /// guessing delays the owner's sign-in while they do (sessions already open

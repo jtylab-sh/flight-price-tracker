@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO api_keys (user_id, name, kind, key_hash)\n        SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM api_keys WHERE user_id = ?1) < ?5\n        RETURNING id AS \"id!\", name AS \"name!\", created_at AS \"created_at!\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "created_at!",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "97a6cb3a4f1f210554ea27aa87e1e5cbe0febac222615b1b02c5463572080d5d"
+}

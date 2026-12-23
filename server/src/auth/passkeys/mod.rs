@@ -28,7 +28,6 @@ use crate::{
 
 /// An answer from an authenticator is a few kilobytes at most.
 const BODY_LIMIT: usize = 16 * 1024;
-const MAX_NAME_LENGTH: usize = 64;
 
 pub struct Passkeys {
     webauthn: Webauthn,
@@ -99,19 +98,6 @@ fn passkeys(state: &AppState) -> Result<&Passkeys, AppError> {
         .ok_or(AppError::Conflict(Refusal::PasskeysOff))
 }
 
-/// A passkey's name trimmed, if it has 1 to 64 characters and no control
-/// characters.
-fn check_name(name: &str) -> Result<&str, AppError> {
-    let name = name.trim();
-    let length = name.chars().count();
-    if length == 0 || length > MAX_NAME_LENGTH || name.chars().any(char::is_control) {
-        return Err(AppError::Invalid(
-            "a passkey name needs 1 to 64 characters, without control characters",
-        ));
-    }
-    Ok(name)
-}
-
 pub fn routes() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(manage::list, register::add))
@@ -139,13 +125,5 @@ mod tests {
         ] {
             assert_eq!(rp(off), None, "{off}");
         }
-    }
-
-    #[test]
-    fn names_are_trimmed_and_short() {
-        assert_eq!(check_name("  Phone ").unwrap(), "Phone");
-        assert!(check_name(" ").is_err());
-        assert!(check_name(&"a".repeat(65)).is_err());
-        assert!(check_name("a\u{7}b").is_err());
     }
 }

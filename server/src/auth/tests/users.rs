@@ -9,9 +9,11 @@ use tower::ServiceExt;
 use super::{log_in, with_admin};
 use crate::{
     airports,
-    auth::{password, user},
+    auth::{password, reset},
     dates,
-    testing::{PASSWORD, body_json, request, send, session_cookie, signed_in},
+    testing::{
+        PASSWORD, body_json, new_key, request, send, send_with_key, session_cookie, signed_in,
+    },
 };
 
 /// The tables with a `user_id` column: everything that belongs to an account.
@@ -57,6 +59,8 @@ async fn fill(db: &SqlitePool, user_id: i64) {
         VALUES (?1, 1, 'title', 'body', 1, 1)",
         "INSERT INTO passkeys (user_id, credential_id, name, credential)
         VALUES (?1, randomblob(16), 'Phone', '{}')",
+        "INSERT INTO api_keys (user_id, name, kind, key_hash)
+        VALUES (?1, 'Claude', 'read', randomblob(32))",
     ];
     for sql in rows {
         sqlx::query(sql)
@@ -86,6 +90,7 @@ async fn removing_an_account_takes_everything_of_it_and_nothing_else() {
     for user_id in [1, 2] {
         fill(&db, user_id).await;
     }
+    let bobs_key = new_key(&app, &bob, "read").await;
     let tables = owned_tables(&db).await;
     for table in &tables {
         // A table added later fails here until this test fills it too.
@@ -101,8 +106,10 @@ async fn removing_an_account_takes_everything_of_it_and_nothing_else() {
         assert_eq!(rows_of(&db, table, 2).await, 0, "{table}");
         assert!(rows_of(&db, table, 1).await > 0, "{table}");
     }
-    // His session ended with him.
+    // His session and his key ended with him.
     let after = send(&app, "GET", "/api/trips", &bob, Value::Null).await;
+    assert_eq!(after.status(), StatusCode::UNAUTHORIZED);
+    let after = send_with_key(&app, "GET", "/api/trips", &bobs_key, Value::Null).await;
     assert_eq!(after.status(), StatusCode::UNAUTHORIZED);
     let accounts = body_json(send(&app, "GET", "/api/users", &ada, Value::Null).await).await;
     assert_eq!(accounts.as_array().unwrap().len(), 1);
@@ -132,6 +139,17 @@ async fn an_account_removed_during_its_request_is_signed_out() {
     let change = request("PATCH", "/api/me", &bob).body(Body::from_stream(body));
     let answer = app.oneshot(change.unwrap()).await.unwrap();
     assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn an_account_removed_while_it_makes_a_key_is_signed_out() {
+    let (app, db, ada) = with_admin(None).await;
+    let gone = "CREATE TRIGGER gone BEFORE INSERT ON api_keys
+        BEGIN DELETE FROM users WHERE id = NEW.user_id; END";
+    sqlx::query(gone).execute(&db).await.unwrap();
+    let new = json!({ "name": "Claude", "kind": "read" });
+    let made = send(&app, "POST", "/api/me/api-keys", &ada, new).await;
+    assert_eq!(made.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -182,13 +200,15 @@ async fn removing_a_passkey_or_resetting_the_password_shuts_others_out() {
     assert_eq!(trips(&here).await.status(), StatusCode::OK);
 
     // A reset is the way back in after a takeover: it removes the passkeys
-    // an intruder may have added, and ends every session.
+    // and API keys an intruder may have added, and ends every session.
     passkey_of(&db, 1).await;
+    new_key(&app, &here, "change").await;
     let hash = password::hash("a new password".to_owned()).await.unwrap();
     assert_eq!(
-        user::set_password(&db, "ADA", &hash).await.unwrap(),
+        reset::set_password(&db, "ADA", &hash).await.unwrap(),
         Some(1)
     );
     assert_eq!(rows_of(&db, "passkeys", 1).await, 0);
+    assert_eq!(rows_of(&db, "api_keys", 1).await, 0);
     assert_eq!(trips(&here).await.status(), StatusCode::UNAUTHORIZED);
 }

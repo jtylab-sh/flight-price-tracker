@@ -19,7 +19,7 @@ use tracing_subscriber::EnvFilter;
 use url::Url;
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers};
 
-use crate::alerts::Notifier;
+use crate::{alerts::Notifier, dates};
 
 pub const PASSWORD: &str = "correct horse battery";
 
@@ -36,6 +36,44 @@ pub async fn send(app: &Router, method: &str, path: &str, cookie: &str, body: Va
         .body(Body::from(body.to_string()))
         .unwrap();
     app.clone().oneshot(request).await.unwrap()
+}
+
+/// A request as a script or an agent sends it: an API key, no cookie.
+pub async fn send_with_key(
+    app: &Router,
+    method: &str,
+    path: &str,
+    key: &str,
+    body: Value,
+) -> Response {
+    let request = Request::builder()
+        .method(method)
+        .uri(path)
+        .header(header::AUTHORIZATION, format!("Bearer {key}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    app.clone().oneshot(request).await.unwrap()
+}
+
+/// A new API key of the account signed in with `cookie`.
+pub async fn new_key(app: &Router, cookie: &str, kind: &str) -> String {
+    let body = json!({ "name": "Claude", "kind": kind });
+    let response = send(app, "POST", "/api/me/api-keys", cookie, body).await;
+    body_json(response).await["key"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// A trip as a client sends it.
+pub fn madeira() -> Value {
+    let day = |days| dates::add_days(dates::today(), days).unwrap().to_string();
+    json!({
+        "name": "Madeira", "origins": ["MXP", "LIN"], "destinations": ["FNC"],
+        "earliestDeparture": day(30), "latestReturn": day(45),
+        "minStayDays": 5, "maxStayDays": 7,
+    })
 }
 
 pub async fn body_json(response: Response) -> Value {
