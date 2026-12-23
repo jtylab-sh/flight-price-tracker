@@ -25,31 +25,29 @@ static UNKNOWN_USER: LazyLock<String> =
     LazyLock::new(|| password_auth::generate_hash("no account has this password"));
 
 /// One of the hashes that may run at once.
-pub struct Turn(#[expect(dead_code, reason = "held, never read")] SemaphorePermit<'static>);
+pub type Turn = SemaphorePermit<'static>;
 
 /// Waits for a turn to hash; `Busy` when it takes too long.
 pub async fn turn() -> Result<Turn, AppError> {
-    let permit = timeout(MAX_WAIT, HASHING.acquire())
+    timeout(MAX_WAIT, HASHING.acquire())
         .await
         .map_err(|_| AppError::Busy)?
-        .map_err(|error| AppError::Internal(error.into()))?;
-    Ok(Turn(permit))
+        .map_err(|error| AppError::Internal(error.into()))
 }
 
 /// The PHC string (algorithm, parameters, salt, hash) to store.
 pub async fn hash(password: String) -> Result<String, AppError> {
-    let hash = move || password_auth::generate_hash(password);
-    Ok(off_thread(turn().await?, hash).await?.0)
+    let turn = turn().await?;
+    off_thread(turn, move || password_auth::generate_hash(password)).await
 }
 
 /// Constant-time check of `password` against a stored hash, or against a
-/// throwaway hash when there is no account. The turn comes back, for the
-/// caller to keep until it has acted on the result.
+/// throwaway hash when there is no account.
 pub async fn verify(
     turn: Turn,
     password: String,
     stored: Option<String>,
-) -> Result<(bool, Turn), AppError> {
+) -> Result<bool, AppError> {
     off_thread(turn, move || {
         let stored = stored.as_deref().unwrap_or(&UNKNOWN_USER);
         password_auth::verify_password(password, stored).is_ok()
@@ -63,8 +61,11 @@ pub async fn verify(
 async fn off_thread<T: Send + 'static>(
     turn: Turn,
     job: impl FnOnce() -> T + Send + 'static,
-) -> Result<(T, Turn), AppError> {
-    spawn_blocking(move || (job(), turn))
-        .await
-        .map_err(|error| AppError::Internal(error.into()))
+) -> Result<T, AppError> {
+    spawn_blocking(move || {
+        let _turn = turn;
+        job()
+    })
+    .await
+    .map_err(|error| AppError::Internal(error.into()))
 }

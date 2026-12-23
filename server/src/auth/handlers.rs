@@ -164,14 +164,13 @@ pub async fn login(
             );
             AppError::Throttled { retry_after }
         })?;
-    let (valid, turn) = password::verify(turn, credentials.password, hash.clone()).await?;
+    let valid = password::verify(turn, credentials.password, hash.clone()).await?;
     // The username is not logged: people sometimes type their password there.
     let Some(stored) = stored.filter(|_| valid) else {
         info!("sign-in failed");
         return Err(AppError::BadCredentials);
     };
     state.auth.throttle.succeeded(count);
-    drop(turn);
     info!(user_id = stored.user.id, "signed in");
     sign_in(&state, &headers, stored.user, StatusCode::OK).await
 }
