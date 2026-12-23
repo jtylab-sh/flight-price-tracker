@@ -3,13 +3,12 @@ import {
   arrive,
   arrowAround,
   choose,
+  comeBack,
   escapeList,
-  hold,
   typeSlowly,
   useEverything,
 } from "./hands.ts";
-import { SIGNED_OUT, test } from "./guests.ts";
-import { en, expect } from "./watch.ts";
+import { en, expect, test } from "./watch.ts";
 
 const form = en.tripForm;
 const trip = en.trip;
@@ -179,30 +178,21 @@ test("add a trip, typed key by key, use its page, delete it", async ({
   await useTripPage(page);
 });
 
-test.describe("on an account of its own", () => {
-  test.use({ storageState: SIGNED_OUT });
+test.describe("the notification defaults cannot be read", () => {
+  test.use({ expected: [/^403 GET \/api\/me\/notifications$/] });
 
-  test("add a trip after its defaults changed elsewhere", async ({
-    page,
-    admin,
-  }) => {
-    await admin.guest(page);
-    const digest = page.getByRole("checkbox", { name: form.weeklyDigest });
+  test("the form opens, and keeps what is typed", async ({ page }) => {
+    const defaults = "**/api/me/notifications";
+    await page.route(defaults, (route) => route.fulfill({ status: 403 }));
     await page.goto("/trips/new");
-    await expect(digest).toBeChecked();
-    await page.getByRole("link", { name: form.cancel, exact: true }).click();
-    await arrive(page, "/trips", en.trips.title);
-
-    const elsewhere = await page.request.put("/api/me/notifications", {
-      data: { weeklyDigest: false },
-    });
-    expect(elsewhere.ok()).toBe(true);
-    const defaults = await hold(page, "**/api/me/notifications");
-    await page.getByRole("link", { name: en.trips.add, exact: true }).click();
     await arrive(page, "/trips/new", form.addTitle);
-    await defaults.asked;
-    await expect(digest).toHaveCount(0);
-    defaults.release();
-    await expect(digest).toBeChecked({ checked: false });
+    const name = page.getByLabel(form.name, { exact: true });
+    await name.click();
+    await typeSlowly(page, "Aut");
+    const again = page.waitForResponse(defaults);
+    await comeBack(page);
+    await again;
+    await typeSlowly(page, "umn");
+    await expect(name).toHaveValue("Autumn");
   });
 });

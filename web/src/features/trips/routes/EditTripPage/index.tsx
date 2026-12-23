@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
 import { useTranslations } from "use-intl";
+import { isNotFound } from "../../../../api";
 import { PageSkeleton } from "../../../../app/shell/PageSkeleton";
 import { focusPageState } from "../../../../app/shell/Shell";
 import { LoadError } from "../../../../ui/LoadError";
@@ -10,8 +11,7 @@ import { notificationsQuery } from "../../../settings/queries";
 import { tripId } from "../../loaders";
 import { useUpdateTrip } from "../../mutations";
 import { serverInfoQuery, useTrip } from "../../queries";
-import { isNotFound, toFormValues, toNewTrip } from "../../trips";
-import { useOpened } from "../../useOpened";
+import { toFormValues, toNewTrip } from "../../trips";
 import { useSubmitProblems } from "../../useSubmitProblems";
 import styles from "./index.module.css";
 
@@ -23,7 +23,6 @@ export function EditTripPage() {
 function EditTrip({ id }: { id: number }) {
   const t = useTranslations("tripForm");
   const navigate = useNavigate();
-  const opened = useOpened();
   const trip = useTrip(id);
   const server = useQuery(serverInfoQuery);
   const notifications = useQuery(notificationsQuery);
@@ -34,7 +33,8 @@ function EditTrip({ id }: { id: number }) {
   return (
     <section className={styles.page} aria-labelledby="edit-trip-title">
       <h1 id="edit-trip-title">{t("editTitle")}</h1>
-      {trip.data && trip.dataUpdatedAt >= opened && server.data ? (
+      {/* Not from the list's copy: the form keeps what it starts with. */}
+      {trip.data && !trip.isPlaceholderData && server.data ? (
         <TripForm
           initial={toFormValues(trip.data.trip)}
           alertsAvailable={notifications.data?.alertsAvailable ?? false}

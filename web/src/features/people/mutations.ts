@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, unwrap } from "../../api";
-import { isNotFound } from "../trips/trips";
+import { api, isNotFound, unwrap } from "../../api";
 import { invitesQuery, usersQuery } from "./queries";
 
 const path = (id: number) => ({ params: { path: { id } } });

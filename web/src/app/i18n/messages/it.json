@@ -566,7 +566,7 @@
     "revokeInvite": "Revoca l'invito creato il {date}",
     "revokeFailed": "Non è stato possibile revocare l'invito. Riprova.",
     "revoked": "Invito revocato.",
-    "alreadyGone": "Questo invito era già stato usato, revocato o scaduto.",
+    "alreadyGone": "Questo invito non era più valido: usato, revocato o scaduto.",
     "retry": "Riprova"
   }
 }

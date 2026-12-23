@@ -315,10 +315,9 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   closed with Escape, a chip removed; "Use my location" refused and allowed;
   each kind of trip; days typed and picked on the calendar; saved. Then the
   trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
-  Opened again after the notification defaults changed elsewhere.
+  Opened once more without the notification defaults, which are refused.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
-  city, its edit form, saved. A trip that changed elsewhere since its page
-  was opened, edited and saved.
+  city, its edit form, saved.
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track
   this trip", and Cancel back to Explore. An airport typed while the trips,
   refused at first, are read again.
@@ -336,7 +335,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   signed in.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
-  keyboard, also one that was already gone; an account removed, after Cancel.
+  keyboard; an account removed, after Cancel. Revoke pressed on an invite
+  that was already gone.
 - `pages.walk.ts`: every signed-in page in Italian, a page that does not
   exist and a trip that does not exist.
 - `sign-in.walk.ts`: signed out, sign-in typed in, sign out.

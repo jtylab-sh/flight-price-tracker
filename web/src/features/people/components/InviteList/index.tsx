@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslations } from "use-intl";
-import type { Schemas } from "../../../../api";
+import { isNotFound, type Schemas } from "../../../../api";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
 import { FormError } from "../../../../ui/FormError";
@@ -52,7 +52,9 @@ function InviteRow({ invite, setEnded }: RowProps) {
           >
             {t("revoke")}
           </Button>
-          {revoke.isError && <FormError>{t("revokeFailed")}</FormError>}
+          {revoke.isError && !isNotFound(revoke.error) && (
+            <FormError>{t("revokeFailed")}</FormError>
+          )}
         </>
       }
     />
