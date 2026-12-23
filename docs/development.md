@@ -275,7 +275,7 @@ pinned by commit, and each job gets only the permissions it needs.
 | Workflow | Runs when | What it does |
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
-| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/pages.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets. |
+| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/*.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets. |
 | `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`). `main`: also `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
 | `browser-check` | `web/`, `server/`, `data/`, `scripts/`, `browser-check/`, the fake price sources, `screenshots/map-host.ts` or `docs/openapi.json` changes | Walks the app in Firefox and Chromium, see [Browser check](#browser-check). |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
@@ -315,10 +315,12 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   closed with Escape, a chip removed; "Use my location" refused and allowed;
   each kind of trip; days typed and picked on the calendar; saved. Then the
   trip's page: Check now, Pause, Resume, Delete cancelled and confirmed.
+  Opened once more without the notification defaults, which are refused.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
   city, its edit form, saved.
 - `explore.walk.ts`: Explore, another month, a destination chosen, "Track
-  this trip", and Cancel back to Explore.
+  this trip", and Cancel back to Explore. An airport typed while the trips,
+  refused at first, are read again.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
   switch, dark, Italian and back. Then someone who is not the admin: sent
   from People to Settings, a notification address saved after an empty one
@@ -333,7 +335,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   signed in.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
-  keyboard; an account removed, after Cancel.
+  keyboard; an account removed, after Cancel. Revoke pressed on an invite
+  that was already gone.
 - `pages.walk.ts`: every signed-in page in Italian, a page that does not
   exist and a trip that does not exist.
 - `sign-in.walk.ts`: signed out, sign-in typed in, sign out.
@@ -376,7 +379,7 @@ Not covered:
 The walks type a few keys, pause, then type more, because that is when
 lists change while they are open: whole values pasted at once (Playwright's
 `fill`, as the screenshots do) miss that kind of bug. The whole job takes
-about ten minutes.
+six to nine minutes.
 
 When a run fails, its page on GitHub lists each failed walk with its
 browser and size, the step it stopped at and what it saw, with an error's
