@@ -23,7 +23,7 @@ use crate::{
     db,
     http::app,
     state::AppState,
-    testing::{PASSWORD, body_json, request, send, session_cookie},
+    testing::{PASSWORD, assert_wait, body_json, request, send, session_cookie},
 };
 
 /// A fresh install and its setup code.
@@ -205,7 +205,7 @@ async fn repeated_wrong_passwords_are_throttled() {
 
     let throttled = log_in(&app, "ada", PASSWORD).await;
     assert_eq!(throttled.status(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(throttled.headers()[header::RETRY_AFTER], "30");
+    assert_wait(&throttled, 30);
 }
 
 #[tokio::test]

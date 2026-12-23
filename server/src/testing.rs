@@ -81,6 +81,14 @@ pub async fn body_json(response: Response) -> Value {
     serde_json::from_slice(&body).unwrap()
 }
 
+/// Checks that the answer asks to wait `seconds`, or a little less: what is
+/// left is counted from the request before.
+pub fn assert_wait(response: &Response, seconds: u64) {
+    let left = response.headers()[header::RETRY_AFTER].to_str().unwrap();
+    let left: u64 = left.parse().unwrap();
+    assert!((seconds - 5..=seconds).contains(&left), "{left}");
+}
+
 pub fn session_cookie(response: &Response) -> String {
     let set_cookie = response.headers()[header::SET_COOKIE].to_str().unwrap();
     set_cookie.split(';').next().unwrap().to_owned()

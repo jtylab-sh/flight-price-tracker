@@ -6,11 +6,7 @@ mod money;
 
 use std::path::Path;
 
-use axum::{
-    Router,
-    http::{StatusCode, header},
-    response::Response,
-};
+use axum::{Router, http::StatusCode, response::Response};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use wiremock::MockServer;
@@ -20,7 +16,7 @@ use crate::{
     db,
     http::app,
     state::AppState,
-    testing::{Log, SECRET_URL, apprise, body_json, notifier, send, signed_in},
+    testing::{Log, SECRET_URL, apprise, assert_wait, body_json, notifier, send, signed_in},
 };
 
 /// The part of `SECRET_URL` that is the secret.
@@ -110,7 +106,7 @@ async fn a_test_message_goes_out_at_most_every_thirty_seconds() {
     assert_eq!(message["format"], "text");
 
     let again = send(&app, "POST", TEST, &ada, Value::Null).await;
-    assert_eq!(again.headers()[header::RETRY_AFTER], "30");
+    assert_wait(&again, 30);
     let again = answer(again, StatusCode::TOO_MANY_REQUESTS).await;
     assert_eq!(again["code"], "test_sent_recently");
 }

@@ -1,8 +1,8 @@
-use axum::http::{StatusCode, header};
+use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::{SETTINGS, TEST, ada, answer};
-use crate::testing::{SECRET_URL, apprise, send};
+use crate::testing::{SECRET_URL, apprise, assert_wait, send};
 
 const DIGEST: &str = "/api/me/notifications/digest";
 
@@ -73,7 +73,7 @@ async fn the_digest_is_sent_now_under_the_test_limit_and_not_recorded() {
 
     for path in [DIGEST, TEST] {
         let again = send(&app, "POST", path, &ada, Value::Null).await;
-        assert_eq!(again.headers()[header::RETRY_AFTER], "30");
+        assert_wait(&again, 30);
         let again = answer(again, StatusCode::TOO_MANY_REQUESTS).await;
         assert_eq!(again["code"], "test_sent_recently");
     }
