@@ -1,5 +1,5 @@
-import { arrive, typeSlowly } from "./hands.ts";
-import { en, it, test } from "./watch.ts";
+import { arrive, pressSignOut, typeSlowly } from "./hands.ts";
+import { en, test } from "./watch.ts";
 
 // Its own session: signing out ends only this one.
 test.use({
@@ -23,7 +23,7 @@ test("sign in and out", async ({ page }) => {
   // By address, not by name: the account's language may be either while
   // another walk switches it.
   await page.locator('nav a[href="/settings"]').click();
-  const signOut = new RegExp(`^(${en.auth.signOut}|${it.auth.signOut})$`);
-  await page.getByRole("button", { name: signOut }).click();
+  await page.waitForURL("**/settings");
+  await pressSignOut(page);
   await page.waitForURL("**/sign-in");
 });

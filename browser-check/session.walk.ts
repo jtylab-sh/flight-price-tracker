@@ -1,14 +1,14 @@
-import type { Page } from "@playwright/test";
-import { addTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
-import { arrive, navigate } from "./hands.ts";
+import type { Page, Route } from "@playwright/test";
+import { addTrip, fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
+import { arrive, navigate, pressSignOut } from "./hands.ts";
 import { en, expect } from "./watch.ts";
 
 const { auth } = en;
 
 test.use({
   storageState: SIGNED_OUT,
-  // Sessions that end while their page is open.
-  expected: [/^401 (GET|PATCH) \/api\//],
+  // Sessions that end while their page is open, and someone else's trip.
+  expected: [/^(401 (GET|PATCH)|404 GET) \/api\//],
 });
 
 const button = (page: Page, name: string) =>
@@ -18,6 +18,11 @@ async function signIn(page: Page, username: string) {
   await page.getByLabel(auth.username, { exact: true }).fill(username);
   await page.getByLabel(auth.password, { exact: true }).fill(PASSWORD);
   await button(page, auth.signIn).click();
+}
+
+async function signOut(page: Page) {
+  await pressSignOut(page);
+  await arrive(page, "/sign-in", auth.signInTitle);
 }
 
 const says = (page: Page, username: string) =>
@@ -41,14 +46,19 @@ test("a session that ends while a form is filled in", async ({
   await signIn(page, username);
   await arrive(page, `/trips/${id}/edit`, en.tripForm.editTitle);
 
-  // The same person finds the form as it was, and saves it.
+  // The same person finds the form as it was, on fresh data, and saves it.
   await name.fill("Half typed");
   await page.context().clearCookies();
   await button(page, en.tripForm.save).click();
   await page.getByText(auth.sessionEnded).waitFor();
   await expect(name).toBeHidden();
+  const read = page.waitForResponse(
+    (response) => response.ok() && response.url().endsWith(`/api/trips/${id}`),
+  );
   await signIn(page, username);
+  await read;
   await expect(name).toHaveValue("Half typed");
+  await expect(page.locator("main")).toBeFocused();
   await button(page, en.tripForm.save).click();
   await arrive(page, `/trips/${id}`, "Half typed");
 
@@ -87,8 +97,7 @@ test("another account signs in in another tab", async ({ page, admin }) => {
 
   const tab = await page.context().newPage();
   await tab.goto("/settings");
-  await button(tab, auth.signOut).click();
-  await arrive(tab, "/sign-in", auth.signInTitle);
+  await signOut(tab);
   await arrive(page, "/sign-in", auth.signInTitle);
   await page.getByText(auth.signedOutElsewhere).waitFor();
   await signIn(tab, other);
@@ -109,11 +118,117 @@ test("another account signs in in another tab", async ({ page, admin }) => {
   await page.getByText(auth.sessionEnded).waitFor();
   // Another tab brings the page back to its own person.
   await tab.goto("/settings");
-  await button(tab, auth.signOut).click();
+  await pressSignOut(tab);
   await arrive(page, "/sign-in", auth.signInTitle);
   await page.getByText(auth.signedOutElsewhere).waitFor();
   await expect(name).toHaveCount(0);
   await signIn(page, other);
   await arrive(page, "/trips", en.trips.title);
   await navigate(page, en, "settings");
+});
+
+test("signing out while a save and a part of Settings are late", async ({
+  page,
+  admin,
+}) => {
+  const other = await admin.guest(page);
+  await admin.guest(page);
+  let answer = () => {};
+  const late = new Promise<void>((resolve) => (answer = resolve));
+  const held = async (route: Route) => {
+    const response = await route.fetch();
+    await late;
+    await route.fulfill({ response }).catch(() => {});
+  };
+  await page.route("**/api/trips", (route) =>
+    route.request().method() === "POST" ? held(route) : route.fallback(),
+  );
+  await fillTrip(page, "Not for others");
+  const sent = page.waitForRequest((request) => request.method() === "POST");
+  await button(page, en.tripForm.save).click();
+  await sent;
+
+  // The passkeys' code comes while the sign-out runs: it asks for nothing.
+  let deliver = () => {};
+  const signingOut = new Promise<void>((resolve) => (deliver = resolve));
+  await page.route(/\/assets\/PasskeysSection.*\.js$/, async (route) => {
+    await signingOut;
+    await route.continue();
+  });
+  await page.route("**/api/auth/logout", async (route) => {
+    const response = await route.fetch();
+    deliver();
+    await page.getByRole("heading", { name: en.passkeys.title }).waitFor();
+    await route.fulfill({ response });
+  });
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/me/passkeys")) asked.push(request.url());
+  });
+  await navigate(page, en, "settings");
+  await button(page, auth.signOut).click();
+  await arrive(page, "/sign-in", auth.signInTitle);
+  expect(asked).toEqual([]);
+
+  await signIn(page, other);
+  await arrive(page, "/trips", en.trips.title);
+  answer();
+  await page.getByText(en.trips.emptyTitle).waitFor();
+  await navigate(page, en, "settings");
+  await navigate(page, en, "trips");
+  await page.getByText(en.trips.emptyTitle).waitFor();
+});
+
+test("the next person goes back in the same tab", async ({ page, admin }) => {
+  const other = await admin.guest(page);
+  await admin.guest(page);
+  const id = await addTrip(page.request, "Not for others");
+  const trip = `/trips/${id}`;
+
+  // To a page the last person had open: it is not where the next one starts.
+  await page.goto("/trips");
+  await page.getByRole("link", { name: "Not for others" }).click();
+  await arrive(page, trip, "Not for others");
+  await navigate(page, en, "settings");
+  await signOut(page);
+  await page.goBack();
+  await arrive(page, "/sign-in", auth.signInTitle);
+  await signIn(page, other);
+  await arrive(page, "/trips", en.trips.title);
+  await page.getByText(en.trips.emptyTitle).waitFor();
+});
+
+test("the next person goes back past another site", async ({
+  admin,
+  browser,
+  baseURL,
+}) => {
+  // The walks' answers for the map switch the browser's cache off, and this
+  // is about that cache: no answers here, and a proxy that leads nowhere
+  // keeps the page off the internet.
+  const context = await browser.newContext({
+    baseURL: baseURL!,
+    proxy: { server: "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" },
+  });
+  const page = await context.newPage();
+  const other = await admin.guest(page);
+  await admin.guest(page);
+  const id = await addTrip(page.request, "Not for others");
+  const trip = `/trips/${id}`;
+
+  // Back opens the trip anew, and the browser has its answers from before.
+  await page.goto(trip);
+  await arrive(page, trip, "Not for others");
+  await page.goto("about:blank");
+  await page.goto("/settings");
+  await signOut(page);
+  await signIn(page, other);
+  await arrive(page, "/trips", en.trips.title);
+  await page.reload();
+  await page.getByText(en.trips.emptyTitle).waitFor();
+  while (!page.url().endsWith(trip)) await page.goBack();
+  // The first thing shown: a later read would put a stranger's trip right.
+  const title = page.getByRole("heading", { level: 1 });
+  expect(await title.innerText()).toBe(en.trip.notFoundTitle);
+  await context.close();
 });

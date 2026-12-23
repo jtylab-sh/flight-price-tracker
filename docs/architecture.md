@@ -666,8 +666,11 @@ the two never disagree; a `404` (a trip deleted elsewhere) takes it out of
 both. Refusals (`4xx`) are never retried. While a trip's check is due the app
 reads it again after 5 seconds, then less often the longer the check is late,
 up to once a minute; otherwise it reads it when its next check is due and
-when the window gets the focus back. Reads send the ETag of the last answer
-and get 304 when nothing changed. Relative times ("checked 5 minutes ago")
+when the window gets the focus back. Every read asks the server
+(`cache: "no-cache"` in `src/api`), with the ETag of the last answer, and
+gets 304 when nothing changed: on Back a browser would otherwise show what it
+stored, also for the person before. Only the list of airlines, the same for
+everyone, is kept for its day. Relative times ("checked 5 minutes ago")
 come from one clock that ticks every half minute.
 
 The trip form, the chart, Explore and the airport list load only with the pages
@@ -858,22 +861,26 @@ with `401` when someone else is signed in: no page reads or changes another
 person's things, even when no tab told it. Signing out, here or in another
 tab, and a change of account open a new page (`startOver`), so nothing of the
 earlier person stays: no cached answer, no save still running, nothing typed.
+While someone signs out, the page reads nothing new.
 The sign-in page then says that another tab signed out, or who signed in
 there. Until someone signs in, no page reads anything (`enabled` in
 `app/queryClient.ts`). A session that ends while a page is open (a `401`)
 puts sign-in in place of the page, with the reason, and keeps the page behind
 it, hidden (`Activity` in `app/shell/Shell`): the same person signs in and
-goes on with what they had typed, anyone else gets a new page. A page opened
-signed out is kept in sign-in's address (`next`), which only takes plain paths
-of the app.
+goes on with what they had typed, anyone else gets a new page. A link opened
+signed out opens after sign-in (`linkedPage` in `app/session/guard.ts`). An
+address reached with Back or a reload does not: it may be the last person's.
 
 Calls that fail: the client (`src/api`) gives up on an answer after 25
 seconds, except when notifications are sent, which may take longer. Offline,
 a call fails at once and is never sent later, and every error adds that the
 device is offline (`ui/FormError`). A read that fails keeps what was on
-screen and says that it could not be refreshed. When a save gets no answer
-the server may have done it all the same: Add trip says to look in Trips
-first, and an invite tried again signs in to the account the first try made.
+screen; Trips and Explore also say that it could not be refreshed. When a
+save gets no answer the server may have done it all the same. So Add trip
+sends a key (`Idempotency-Key`), the same one when an unchanged form is saved
+again, and the server answers with the trip it made (`MadeTrips`, in memory
+for an hour; a restart forgets it). An invite tried again signs in to the
+account the first try made.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html` and other paths are revalidated on every load (`no-cache`,

@@ -1,6 +1,5 @@
 import type { Page } from "@playwright/test";
-import { MADEIRA } from "../scripts/demo.ts";
-import { addTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
+import { addTrip, fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
 import { arrive, choose, comeBack, navigate } from "./hands.ts";
 import { en, expect, it } from "./watch.ts";
 
@@ -14,25 +13,6 @@ test.use({
 
 const press = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();
-
-/** Add trip, filled in as Explore does. */
-async function filledIn(page: Page, name: string) {
-  await page.goto("/trips/new");
-  const trip = {
-    origins: MADEIRA.origins,
-    destinations: MADEIRA.destinations,
-    windowStart: MADEIRA.earliestDeparture,
-    windowEnd: MADEIRA.latestReturn,
-    minDays: MADEIRA.minStayDays,
-    maxDays: MADEIRA.maxStayDays,
-  };
-  await page.evaluate(
-    (usr) => history.replaceState({ usr, key: "x", idx: 0 }, ""),
-    { cancelTo: "/trips", trip },
-  );
-  await page.reload();
-  await page.getByLabel(tripForm.name, { exact: true }).fill(name);
-}
 
 const tripNames = async (page: Page) => {
   const trips = await (await page.request.get("/api/trips")).json();
@@ -55,6 +35,20 @@ test("a refresh that fails, and changes that fail", async ({ page, admin }) => {
   await expect(card).toBeVisible();
   await page.unroute("**/api/trips");
   await press(page, en.trips.retry);
+  await page.getByText(errors.refreshFailed).waitFor({ state: "hidden" });
+
+  // Offline too, until the line is back. The globe has all it needs by then.
+  await page.locator('[data-globe="ready"]').waitFor();
+  await page.clock.runFor("00:31");
+  await page.context().setOffline(true);
+  await comeBack(page);
+  // The app tries a few times first, a little later each time.
+  await expect(async () => {
+    await page.clock.runFor("00:02");
+    expect(await page.getByText(errors.offline).isVisible()).toBe(true);
+  }).toPass();
+  await expect(card).toBeVisible();
+  await page.context().setOffline(false);
   await page.getByText(errors.refreshFailed).waitFor({ state: "hidden" });
 
   // The same in Explore, whose results stay too.
@@ -98,6 +92,38 @@ test("a refresh that fails, and changes that fail", async ({ page, admin }) => {
   await page.getByText(it.trip.failed.update).waitFor();
 });
 
+test("a sign-out that fails while Settings loads", async ({ page, admin }) => {
+  await admin.guest(page);
+  let deliver = () => {};
+  const signingOut = new Promise<void>((resolve) => (deliver = resolve));
+  await page.route(/\/assets\/PasskeysSection.*\.js$/, async (route) => {
+    await signingOut;
+    await route.continue();
+  });
+  await page.route("**/api/auth/logout", async (route) => {
+    deliver();
+    await page.getByRole("heading", { name: en.passkeys.title }).waitFor();
+    await route.fulfill({ status: 500, json: {} });
+  });
+  await page.goto("/settings");
+  // The passkeys, not asked for while it ran, are read now.
+  const read = page.waitForResponse("**/api/me/passkeys");
+  await press(page, auth.signOut);
+  await page.getByText(auth.signOutFailed).waitFor();
+  await read;
+});
+
+test("an invite page whose sign-out fails", async ({ page, admin }) => {
+  await admin.guest(page);
+  const { token } = await admin.invite();
+  await page.route("**/api/auth/logout", (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await page.goto(`/invite#${token}`);
+  await press(page, auth.signOut);
+  await page.getByText(auth.signOutFailed).waitFor();
+});
+
 test("offline, and answers that get lost", async ({ page, admin }) => {
   const { token } = await admin.invite();
   /** The server does it, and its answer never comes. */
@@ -121,13 +147,16 @@ test("offline, and answers that get lost", async ({ page, admin }) => {
   await press(page, auth.createAccount);
   await arrive(page, "/trips", en.trips.title);
 
-  await filledIn(page, "Once");
+  await fillTrip(page, "Once");
   await loseAnswer("**/api/trips");
   await press(page, tripForm.save);
-  await page.getByText(tripForm.problems.unanswered).waitFor();
+  await page.getByText(tripForm.problems.generic).waitFor();
+  // The trip is there, so the second press opens it.
+  await press(page, tripForm.save);
+  await arrive(page, /^\/trips\/\d+$/, "Once");
   expect(await tripNames(page)).toEqual(["Once"]);
 
-  // Offline a save fails at once, and does not happen after Cancel.
+  // Offline a save fails at once, and does not happen later.
   await page.goto("/trips");
   await page.getByRole("link", { name: "Once", exact: true }).click();
   await arrive(page, /^\/trips\/\d+$/, "Once");
@@ -137,9 +166,10 @@ test("offline, and answers that get lost", async ({ page, admin }) => {
   await page.context().setOffline(true);
   await press(page, tripForm.save);
   await page.getByText(errors.offline).waitFor();
+  await page.context().setOffline(false);
+  await page.getByText(errors.offline).waitFor({ state: "hidden" });
   await page.getByRole("link", { name: tripForm.cancel }).click();
   await arrive(page, /^\/trips\/\d+$/, "Once");
-  await page.context().setOffline(false);
   // One more reading, so that a save kept for later would have been sent.
   await comeBack(page);
   await navigate(page, en, "trips");

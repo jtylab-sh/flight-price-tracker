@@ -340,10 +340,13 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
 - `session.walk.ts`: a link opened signed out; a session that ends while Edit
   trip is filled in, then the same person signs in, and then someone else;
   signing out and in as someone else in a second tab during a slow save, and
-  a change of account that no tab tells about.
-- `network.walk.ts`: a refresh of Trips and of Explore that fails; a sign out,
-  a language change and a late delete that fail; an invite and a new trip
-  whose answers get lost; a save offline, given up with Cancel.
+  a change of account that no tab tells about; signing out while a save and a
+  part of Settings are late; the next person going back to the last one's
+  pages, in the app and past another site.
+- `network.walk.ts`: a refresh of Trips and of Explore that fails, also
+  offline; a sign out (also while Settings loads, and on an invite), a
+  language change and a late delete that fail; an invite and a new trip whose
+  answers get lost, both tried again; a save offline, given up with Cancel.
 
 On Add trip, Edit trip, Explore and Settings the walk calls
 `useEverything` (`hands.ts`). It types into every field in sight, ticks a
@@ -436,7 +439,8 @@ A walk that has to be signed out, or someone else, starts with
 changes only what it made itself, or puts back what it changed. For an
 account of its own, take `test` from `guests.ts`: `admin.guest(page)` signs
 the page in as a new account, `admin.invite()` makes an invite, and what a
-walk made is removed when it ends.
+walk made is removed when it ends. Sign out with `pressSignOut` (`hands.ts`):
+it waits until Settings has stopped moving.
 
 ## Screenshots
 

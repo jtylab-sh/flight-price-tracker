@@ -1,7 +1,7 @@
 // What a person does with a page, for the walks: keys one at a time, lists
 // opened and closed, boxes ticked.
 import type { Locator, Page } from "@playwright/test";
-import { en, expect } from "./watch.ts";
+import { en, expect, it } from "./watch.ts";
 
 /** Typing speed of a person, and the pause after a few keys. */
 const KEY_DELAY = 120;
@@ -57,6 +57,20 @@ export async function navigate(
     .getByRole("link", { name: text.nav[to], exact: true })
     .click();
   await arrive(page, `/${to}`, text[to].title);
+}
+
+/**
+ * Presses "Sign out" in Settings once every part of the page is there: it is
+ * the last thing on the page, and a part that arrives pushes it away from
+ * under the press.
+ */
+export async function pressSignOut(page: Page) {
+  // In either language, which another walk may be switching.
+  const name = new RegExp(`^(${en.auth.signOut}|${it.auth.signOut})$`);
+  const button = page.getByRole("button", { name });
+  await button.waitFor();
+  await expect(page.locator('main [class*="skeleton"]')).toHaveCount(0);
+  await button.click();
 }
 
 /**
