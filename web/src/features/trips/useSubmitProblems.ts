@@ -1,5 +1,5 @@
 import { useTranslations } from "use-intl";
-import { ApiError } from "../../api";
+import { ApiError, isUnanswered } from "../../api";
 import { serverProblems, type TripField, type TripLimits } from "./form";
 import { useTripProblemText } from "./useTripProblemText";
 
@@ -39,7 +39,10 @@ export function useSubmitProblems(
       formError: t("too_many_trips", { max: limits?.maxTrips ?? 0 }),
     };
   if (!problem?.errors?.length)
-    return { fieldErrors: {}, formError: t("generic") };
+    return {
+      fieldErrors: {},
+      formError: t(isUnanswered(error) ? "unanswered" : "generic"),
+    };
   const problems = serverProblems(problem.errors);
   const fieldErrors: Partial<Record<TripField, string>> = {};
   for (const field of FIELDS_WITH_ERRORS)

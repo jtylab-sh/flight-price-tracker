@@ -139,6 +139,31 @@ async fn protected_routes_need_a_session() {
 }
 
 #[tokio::test]
+async fn a_page_that_shows_another_account_is_refused() {
+    let (app, code) = new_app().await;
+    let cookie = session_cookie(&set_up(&app, &code).await);
+    let id = status(&app, &cookie).await["user"]["id"].to_string();
+    for (shown, answer) in [
+        (id.as_str(), StatusCode::OK),
+        ("999", StatusCode::UNAUTHORIZED),
+        ("", StatusCode::UNAUTHORIZED),
+    ] {
+        for (method, path, body) in [
+            ("GET", "/api/trips", ""),
+            ("GET", "/api/users", ""),
+            ("PATCH", "/api/me", r#"{"locale":"en"}"#),
+        ] {
+            let request = request(method, path, &cookie)
+                .header("x-account-id", shown)
+                .body(Body::from(body))
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), answer, "{method} {path} as {shown:?}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn cross_site_sign_in_and_setup_are_refused() {
     let (app, code) = new_app().await;
     let credentials = json!({ "username": "ada", "password": PASSWORD });

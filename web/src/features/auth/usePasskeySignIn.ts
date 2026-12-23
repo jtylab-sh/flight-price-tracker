@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { api, unwrap } from "../../api";
-import { useEnterApp } from "../../app/session/session";
+import { useEnterApp } from "../../app/session/enter";
 import { logger } from "../../lib/logger";
 
 interface Request {

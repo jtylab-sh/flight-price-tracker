@@ -23,8 +23,8 @@ import {
   loadTripPage,
   loadTripsPage,
 } from "./routeModules";
-import { handleExpiredSessions } from "./session/expiry";
 import { guard } from "./session/guard";
+import { watchSession } from "./session/watch";
 import { RouteError } from "./shell/RouteError";
 import { Shell } from "./shell/Shell";
 import { ShellSkeleton } from "./shell/ShellSkeleton";
@@ -121,4 +121,4 @@ export const router = createBrowserRouter([
   },
 ]);
 
-handleExpiredSessions(() => router.navigate("/sign-in", { replace: true }));
+watchSession((to) => void router.navigate(to, { replace: true }));

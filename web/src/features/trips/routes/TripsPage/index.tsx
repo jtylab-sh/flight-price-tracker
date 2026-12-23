@@ -35,17 +35,17 @@ export function TripsPage() {
       globe={<TripsGlobe trips={trips.data} highlighted={highlighted} />}
     >
       {server.data?.priceSource === false && <NoSourceNotice />}
-      {trips.isPending ? (
-        <TripListSkeleton />
-      ) : trips.isError ? (
+      {trips.isError && (
         <LoadError
           message={t("loadFailed")}
           retryLabel={t("retry")}
           onRetry={() => void trips.refetch()}
+          stale={trips.data !== undefined}
         />
-      ) : trips.data.length === 0 ? (
-        <EmptyTrips />
-      ) : (
+      )}
+      {trips.isPending && <TripListSkeleton />}
+      {trips.data?.length === 0 && <EmptyTrips />}
+      {trips.data && trips.data.length > 0 && (
         <TripList trips={trips.data} onHighlight={setHighlighted} />
       )}
     </GlobeLayout>

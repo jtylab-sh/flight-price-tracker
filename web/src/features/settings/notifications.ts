@@ -32,17 +32,20 @@ export const useSaveUrls = () =>
 export const useSaveTripDefaults = () =>
   useSaveSettings((defaults: NotifyChoices) => defaults);
 
+/** With the browser's `fetch`: up to 30 seconds per URL is past our limit. */
+const slow = { fetch: (request: Request) => fetch(request) };
+
 /** Sends a test message to the saved URLs. */
 export function useSendTest() {
   return useMutation({
-    mutationFn: () => unwrap(api.POST("/api/me/notifications/test")),
+    mutationFn: () => unwrap(api.POST("/api/me/notifications/test", slow)),
   });
 }
 
 /** Sends this account's weekly digest now; it does not count as the week's. */
 export function useSendDigest() {
   return useMutation({
-    mutationFn: () => unwrap(api.POST("/api/me/notifications/digest")),
+    mutationFn: () => unwrap(api.POST("/api/me/notifications/digest", slow)),
   });
 }
 

@@ -4,11 +4,18 @@ import type { components, paths } from "./schema";
 export type Schemas = components["schemas"];
 export type Problem = Schemas["Problem"];
 
+/** How long an answer may take: Explore gives its source 20 seconds. */
+const TIMEOUT_MS = 25_000;
+
 /**
  * The one API client: typed from docs/openapi.json, cookies included. Wrap
  * every call in `unwrap` so all failures take the same path.
  */
-export const api = createClient<paths>({ credentials: "include" });
+export const api = createClient<paths>({
+  credentials: "include",
+  fetch: (request) =>
+    fetch(request, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+});
 
 /**
  * Any answer that is not a success. `problem` is the server's JSON problem;
@@ -31,6 +38,13 @@ export class ApiError extends Error {
     this.retryAfter = retryAfter;
   }
 }
+
+/**
+ * Whether the server may have done what was asked all the same: no answer
+ * came, or one that is not its own, as from a proxy that gave up on it.
+ */
+export const isUnanswered = (error: unknown) =>
+  !(error instanceof ApiError && error.problem);
 
 /** Seconds from a `Retry-After` header; the server sends only seconds. */
 function retryAfter(response: Response): number | null {

@@ -1,4 +1,4 @@
-import { replace } from "react-router";
+import { replace, type LoaderFunctionArgs } from "react-router";
 import { queryClient } from "../../app/queryClient";
 import { authStatusQuery } from "../../app/session/authStatus";
 import { guard } from "../../app/session/guard";
@@ -20,7 +20,7 @@ export function forgetInviteToken(): void {
  * and the history entry, and the bare address loads. Then someone signed in
  * is asked what to do with the invite, and others get the form.
  */
-export async function inviteLoader() {
+export async function inviteLoader(args: LoaderFunctionArgs) {
   const fromLink = window.location.hash.slice(1);
   if (fromLink) {
     heldToken = fromLink;
@@ -29,5 +29,7 @@ export async function inviteLoader() {
   }
   const { user } = await queryClient.query(authStatusQuery);
   if (user && heldToken) return { token: heldToken, signedInAs: user.username };
-  return (await guard("sign-in")()) ?? { token: heldToken, signedInAs: null };
+  return (
+    (await guard("sign-in")(args)) ?? { token: heldToken, signedInAs: null }
+  );
 }

@@ -1,9 +1,11 @@
+import { Link, useSearchParams } from "react-router";
 import { useTranslations } from "use-intl";
 import {
   browserHasPasskeys,
   usePasskeysOn,
+  useUser,
 } from "../../../../app/session/authStatus";
-import { useSignIn } from "../../../../app/session/session";
+import { useSignIn } from "../../../../app/session/enter";
 import { Button } from "../../../../ui/Button";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
@@ -18,13 +20,35 @@ import {
   submitProblem,
 } from "../../validation";
 
-export function SignInPage() {
+/**
+ * Sign-in, also in place of a page whose session ended (`ended`). With
+ * `?elsewhere` it first says what another tab did: signed out, or signed
+ * someone in, whose account this tab opens only when asked.
+ */
+export function SignInPage({ ended = false }) {
   const t = useTranslations("auth");
+  const tErrors = useTranslations("errors");
+  const elsewhere = useSearchParams()[0].has("elsewhere") && !ended;
+  const user = useUser();
   const problemText = useProblemText();
   const signIn = useSignIn();
   const passkeys = usePasskeysOn() && browserHasPasskeys();
+  if (elsewhere && user)
+    return (
+      <AuthCard title={t("signedInAs", { username: user.username })} focusTitle>
+        {/* A new page, in the language of that account. */}
+        <Link to="/trips" replace reloadDocument>
+          {tErrors("backToTrips")}
+        </Link>
+      </AuthCard>
+    );
+  const news = ended ? "sessionEnded" : elsewhere ? "signedOutElsewhere" : null;
   return (
-    <AuthCard title={t("signInTitle")}>
+    <AuthCard
+      title={t("signInTitle")}
+      intro={news ? t(news) : undefined}
+      focusTitle={news !== null}
+    >
       <Form
         onSubmit={(event) => {
           event.preventDefault();

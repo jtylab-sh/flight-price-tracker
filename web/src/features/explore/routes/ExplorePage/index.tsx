@@ -65,7 +65,7 @@ export function ExplorePage() {
       }
       globe={
         <ExploreGlobe
-          options={results.isError ? [] : options}
+          options={options ?? (results.isError ? [] : undefined)}
           highlighted={highlighted ?? chosen}
           onHighlight={setHighlighted}
           onChoose={(code) => {
@@ -80,15 +80,16 @@ export function ExplorePage() {
         />
       }
     >
-      {server.isError ? (
+      {server.isError && (
         <LoadError
           message={t("loadFailed")}
           retryLabel={t("retry")}
           onRetry={() => void server.refetch()}
+          stale={server.data !== undefined}
         />
-      ) : !server.data || !explore ? (
-        <PageSkeleton />
-      ) : (
+      )}
+      {server.isPending && <PageSkeleton />}
+      {server.data && explore && (
         <ExploreResults
           server={server.data}
           search={explore.searched}

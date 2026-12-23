@@ -151,6 +151,7 @@
       "passengersOutOfRange": "Usa da 1 a {max, number} passeggeri.",
       "stopsNotAChoice": "Scegli una delle opzioni di scali offerte.",
       "too_many_trips": "Hai già tutti i viaggi che questo server consente ({max}). Eliminane uno per aggiungerne un altro.",
+      "unanswered": "Il server non ha risposto. Il viaggio potrebbe essere salvato: guarda in Viaggi prima di riprovare.",
       "generic": "Qualcosa non ha funzionato. Riprova."
     },
     "loadFailed": "Non è stato possibile caricare il modulo.",
@@ -418,6 +419,8 @@
     "body": "Ricarica la pagina per riprovare.",
     "reload": "Ricarica",
     "loadError": "Non è stato possibile caricare questi dati.",
+    "refreshFailed": "Aggiornamento non riuscito: questi dati potrebbero essere vecchi.",
+    "offline": "Sei offline.",
     "notFoundTitle": "Pagina non trovata",
     "notFoundBody": "A questo indirizzo non c'è nulla.",
     "backToTrips": "Vai ai viaggi"
@@ -456,6 +459,9 @@
     "account": "Account",
     "signedInAs": "Accesso effettuato come {username}",
     "signOut": "Esci",
+    "signOutFailed": "Non sei uscito. Riprova.",
+    "signedOutElsewhere": "Uscita fatta in un'altra scheda.",
+    "sessionEnded": "La sessione è terminata. Accedi di nuovo per riprendere da dove eri.",
     "problems": {
       "required": "Compila questo campo.",
       "usernameTooLong": "Usa al massimo {max} caratteri.",

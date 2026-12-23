@@ -7,6 +7,11 @@ use tracing::Span;
 use super::{api_keys::KeyHolder, cookie, session, user::User};
 use crate::{error::AppError, state::AppState};
 
+/// The account a page of the web app shows, by its id. Tabs share the session
+/// cookie: when another tab has signed someone else in, this page is refused
+/// like one without a session, and neither reads nor changes their things.
+const SHOWN_ACCOUNT: &str = "x-account-id";
+
 /// The signed-in account, or the one an API key acts for (`api_keys` lets
 /// keys through only where they may go). As an extractor it answers 401
 /// without a valid session; `Option<CurrentUser>` is for routes that work
@@ -38,9 +43,14 @@ impl FromRequestParts<AppState> for CurrentUser {
     type Rejection = AppError;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
-        <Self as OptionalFromRequestParts<AppState>>::from_request_parts(parts, state)
-            .await?
-            .ok_or(AppError::Unauthorized)
+        let current =
+            <Self as OptionalFromRequestParts<AppState>>::from_request_parts(parts, state)
+                .await?
+                .ok_or(AppError::Unauthorized)?;
+        match parts.headers.get(SHOWN_ACCOUNT) {
+            Some(shown) if *shown != current.0.id.to_string() => Err(AppError::Unauthorized),
+            _ => Ok(current),
+        }
     }
 }
 

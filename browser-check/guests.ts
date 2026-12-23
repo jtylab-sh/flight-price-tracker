@@ -1,12 +1,22 @@
 // Second accounts for the walks: made by invite through the API, each walk's
 // own, and removed when it ends.
 import type { APIRequestContext, Page } from "@playwright/test";
+import { MADEIRA } from "../scripts/demo.ts";
 import { expect, test as base } from "./watch.ts";
 
 /** The password of every account the walks make, in a throwaway database. */
 export const PASSWORD = "walker-guest"; // betterleaks:allow
 
 export const SIGNED_OUT = { cookies: [], origins: [] };
+
+/** A trip of the account signed in where `request` is; its id. */
+export async function addTrip(request: APIRequestContext, name: string) {
+  const answer = await request.post("/api/trips", {
+    data: { ...MADEIRA, name },
+  });
+  expect(answer.ok(), "a trip added").toBe(true);
+  return ((await answer.json()) as { trip: { id: number } }).trip.id;
+}
 
 interface Invite {
   id: number;

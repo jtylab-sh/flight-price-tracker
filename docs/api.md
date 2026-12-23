@@ -32,6 +32,9 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   `fpt_session` over plain HTTP; see [configuration.md](configuration.md)).
   Endpoints that need it say so with the `session` security scheme and answer
   `401` without a valid session, as they do once the account is removed.
+- The web app sends the id of the account it shows as `x-account-id`. When
+  another account is signed in by then (the browser's tabs share the cookie),
+  the answer is `401`. Other clients can leave the header out.
 - Requests that change something (`POST`, `PATCH`, `PUT`, `DELETE`) are
   refused with `403` when a browser sends them from another site's page
   (`Sec-Fetch-Site`, or `Origin` against `Host` and `PUBLIC_URL`).

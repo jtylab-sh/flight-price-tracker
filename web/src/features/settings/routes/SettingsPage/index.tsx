@@ -8,6 +8,7 @@ import { THEME_PREFERENCES } from "../../../../app/theme/theme";
 import { useTheme } from "../../../../app/theme/useTheme";
 import { Button } from "../../../../ui/Button";
 import { ButtonLink } from "../../../../ui/ButtonLink";
+import { FormError } from "../../../../ui/FormError";
 import { Icon } from "../../../../ui/Icon";
 import { group } from "../../../../ui/icons";
 import { Select } from "../../../../ui/Select";
@@ -77,6 +78,7 @@ function Account() {
       >
         {t("signOut")}
       </Button>
+      {signOut.isError && <FormError>{t("signOutFailed")}</FormError>}
     </section>
   );
 }
@@ -114,6 +116,7 @@ export function SettingsPage() {
           saveLocale.mutate(next);
         }}
       />
+      {saveLocale.isError && <FormError>{t("trip.failed.update")}</FormError>}
       {settingsSections(user?.isAdmin ?? false).map((section) => {
         const Part = SECTIONS[section];
         return <Part key={section} />;

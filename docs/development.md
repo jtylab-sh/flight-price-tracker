@@ -337,6 +337,13 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
 - `pages.walk.ts`: every signed-in page in Italian, a page that does not
   exist and a trip that does not exist.
 - `sign-in.walk.ts`: signed out, sign-in typed in, sign out.
+- `session.walk.ts`: a link opened signed out; a session that ends while Edit
+  trip is filled in, then the same person signs in, and then someone else;
+  signing out and in as someone else in a second tab during a slow save, and
+  a change of account that no tab tells about.
+- `network.walk.ts`: a refresh of Trips and of Explore that fails; a sign out,
+  a language change and a late delete that fail; an invite and a new trip
+  whose answers get lost; a save offline, given up with Cancel.
 
 On Add trip, Edit trip, Explore and Settings the walk calls
 `useEverything` (`hands.ts`). It types into every field in sight, ticks a
@@ -367,8 +374,8 @@ Not covered:
 - pointing at, clicking or turning the globe. It is drawn on an empty map:
   answers for the map host come from `browser-check/map.ts`, not from the
   internet;
-- the empty and failed states: no trips, no price source, a server that
-  does not answer;
+- the empty and most failed states: no trips, no price source, the 25
+  seconds after which the app gives up on a server that does not answer;
 - what a page looks like or says, beyond its heading. The
   [screenshots](#screenshots) are for that;
 - Safari, and a real phone: the phone size is a small window with touch.
