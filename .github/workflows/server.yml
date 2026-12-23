@@ -21,7 +21,8 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Pinned, as browser-check.yml restores the Rust cache of this job.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
@@ -42,6 +43,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
+          # browser-check.yml restores this cache under the same key. The key
+          # has the runner's Ubuntu version (ImageOS): compiled macros and
+          # build scripts from one version may not load on another.
+          shared-key: server
+          env-vars: ImageOS
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Format

@@ -179,3 +179,12 @@ At 1.0 this rule ends and upgrades get a real migration path.
   price source or a paid API in tests.
 - No React component tests. Logic that lives in React (hooks, pure functions)
   is tested.
+- The browser check (`browser-check/`) uses the app like a person, in
+  Firefox and Chromium, and fails on any error the page shows or logs and
+  on any request to the app that fails. `docs/development.md` (Browser
+  check) lists what the walks cover and what they do not. A change to a
+  screen comes with its walk in the same PR: a new page, field, list or
+  button is typed into or pressed in a walk, a few keys at a time, the way
+  a person would. A unit test fails for a page of the router that has no
+  walk in `browser-check/pages.ts`. Few broad walks, no assertions about
+  what a page shows.

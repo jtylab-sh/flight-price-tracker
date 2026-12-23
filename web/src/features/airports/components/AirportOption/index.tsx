@@ -4,14 +4,20 @@ import { useLanguage } from "../../../../app/i18n/useLanguage";
 import { cityName, type Airport } from "../../airports";
 import styles from "./index.module.css";
 
+interface Props {
+  /** The airport's code: the list keys its options by this prop. */
+  id: string;
+  airport: Airport;
+}
+
 /** A search result: code and name, then the city it serves and the country. */
-export function AirportOption({ airport }: { airport: Airport }) {
+export function AirportOption({ id, airport }: Props) {
   const format = useFormat();
   const { language } = useLanguage();
   const place = [cityName(airport, language), format.region(airport.country)];
   return (
     <ListBoxItem
-      id={airport.code}
+      id={id}
       textValue={`${airport.code} ${airport.name}`}
       className={styles.option}
     >

@@ -3,9 +3,7 @@
 // machine.
 import type { BrowserContext, Page } from "playwright";
 import { MADEIRA } from "../scripts/demo.ts";
-
-/** The host the map's style, tiles and fonts come from. */
-export const MAP_HOST = "https://tiles.openfreemap.org/**";
+import { MAP_HOST } from "./map-host.ts";
 
 interface Saved {
   status: number;

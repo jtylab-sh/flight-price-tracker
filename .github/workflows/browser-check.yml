@@ -1,0 +1,197 @@
+name: browser-check
+
+# Walks the web app like a person, in Firefox and Chromium at a desktop and
+# a phone size, against the server built from the same commit with the demo
+# data. Fails on anything that goes wrong in the page or between it and the
+# server. See docs/development.md, Browser check.
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - "server/**"
+      - "data/**"
+      - "scripts/**"
+      - "screenshots/fake-*.ts"
+      - "screenshots/fixtures/**"
+      - "screenshots/map-host.ts"
+      - "docs/openapi.json"
+      - "browser-check/**"
+      - ".github/workflows/browser-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "server/**"
+      - "data/**"
+      - "scripts/**"
+      - "screenshots/fake-*.ts"
+      - "screenshots/fixtures/**"
+      - "screenshots/map-host.ts"
+      - "docs/openapi.json"
+      - "browser-check/**"
+      - ".github/workflows/browser-check.yml"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to walk. Empty means the branch this runs from.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# One group per pull request, so a newer push cancels the older run. Pushes to
+# main get one group per commit, so every merge is checked, and a run by hand
+# never shares a group with them.
+concurrency:
+  group: browser-check-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+env:
+  # Same as server.yml, so the Rust cache key matches the one it saves.
+  CARGO_TERM_COLOR: always
+
+jobs:
+  walk:
+    # The same image as server.yml, whose Rust cache this job restores, and
+    # one that Playwright supports.
+    runs-on: ubuntu-24.04
+    # The slow steps have limits of their own, so that when one is reached
+    # the steps after it still report. This one is the last resort.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Empty but for a run by hand: the commit that started the run. A
+          # branch name would take its newest commit instead.
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+          package-manager-cache: false
+
+      # The web workflow saves this store from main; this job only reads it.
+      - id: store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-
+
+      - name: Build the web app
+        working-directory: web
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - name: Install the walks
+        working-directory: browser-check
+        run: pnpm install --frozen-lockfile && pnpm typecheck
+
+      # Saved only from main, so a branch never writes a cache main restores.
+      - id: browsers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-walk-${{ runner.os }}-${{ hashFiles('browser-check/pnpm-lock.yaml') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        working-directory: browser-check
+        run: pnpm exec playwright install --only-shell chromium firefox
+      - if: github.ref == 'refs/heads/main' && !inputs.ref && steps.browsers.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browsers.outputs.cache-primary-key }}
+      # From the Ubuntu mirrors, which are slow at times: tried twice.
+      - name: Browser libraries
+        working-directory: browser-check
+        timeout-minutes: 8
+        run: pnpm exec playwright install-deps chromium firefox || pnpm exec playwright install-deps chromium firefox
+
+      # A debug build: the cache server.yml saves from main holds its
+      # dependencies, so only the server crate itself compiles here.
+      - name: Install the pinned toolchain
+        working-directory: server
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: server
+          shared-key: server
+          env-vars: ImageOS
+          save-if: false
+      - name: Build the server
+        working-directory: server
+        env:
+          SQLX_OFFLINE: "true"
+        run: cargo build --locked --bin fpt
+
+      # Prices come from the screenshots' fakes, never from a real source.
+      - name: Start the fake price sources
+        run: |
+          node screenshots/fake-sources.ts > "$RUNNER_TEMP/fake-sources.log" 2>&1 &
+          for _ in $(seq 20); do
+            curl -s -o /dev/null http://127.0.0.1:8099/ && break
+            sleep 0.5
+          done
+
+      - name: Start the server
+        env:
+          DATABASE_URL: sqlite://${{ runner.temp }}/fpt.db
+          WEB_DIST: ${{ github.workspace }}/web/dist
+          LOG_FORMAT: json
+          SAFETY_LIST_REFRESH_DAYS: "0"
+          TRAVELPAYOUTS_TOKEN: fake-token-for-walks
+          TRAVELPAYOUTS_BASE_URL: http://127.0.0.1:8099/travelpayouts
+          RYANAIR_ENABLED: "true"
+          RYANAIR_BASE_URL: http://127.0.0.1:8099/ryanair
+          SERPAPI_KEY: fake-key-for-walks
+          SERPAPI_BASE_URL: http://127.0.0.1:8099/serpapi
+          SERPAPI_MONTHLY_SEARCHES: "5"
+          # Nothing listens there: the notification choices show, and no
+          # message leaves the runner.
+          APPRISE_URL: http://127.0.0.1:9
+        run: |
+          server/target/debug/fpt > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 30); do
+            curl -fs -o /dev/null http://localhost:8080/api/health && break
+            sleep 1
+          done
+          curl -fsS -o /dev/null http://localhost:8080/api/health
+          code=$(jq -Rr 'fromjson? | .setup_code // .fields.setup_code // empty' "$RUNNER_TEMP/server.log" | tail -n 1)
+          [ -n "$code" ] || { echo "::error::No setup code in the server log"; exit 1; }
+          echo "SETUP_CODE=$code" >> "$GITHUB_ENV"
+
+      # Lives only in this run's throwaway database.
+      - name: Seed the demo data
+        env:
+          FPT_USERNAME: walker
+          FPT_PASSWORD: browser-check-password # betterleaks:allow
+        run: FPT_SETUP_CODE="$SETUP_CODE" node scripts/seed.ts
+
+      - name: Walk
+        working-directory: browser-check
+        # A little more than globalTimeout in playwright.config.ts.
+        timeout-minutes: 12
+        env:
+          FPT_USERNAME: walker
+          FPT_PASSWORD: browser-check-password # betterleaks:allow
+        run: pnpm walk
+
+      - name: Server log
+        if: failure()
+        run: |
+          mkdir -p browser-check/report
+          cp "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/fake-sources.log" browser-check/report/ || true
+          tail -n 100 "$RUNNER_TEMP/server.log" || true
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-check
+          path: browser-check/report
+          retention-days: 7

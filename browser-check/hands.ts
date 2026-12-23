@@ -1,0 +1,159 @@
+// What a person does with a page, for the walks: keys one at a time, lists
+// opened and closed, boxes ticked.
+import type { Locator, Page } from "@playwright/test";
+import { en, expect } from "./watch.ts";
+
+/** Typing speed of a person, and the pause after a few keys. */
+const KEY_DELAY = 120;
+const PAUSE = 400;
+
+/** Types `text` into the focused field one key at a time, then pauses. */
+export async function typeSlowly(page: Page, text: string) {
+  await page.keyboard.type(text, { delay: KEY_DELAY });
+  await page.waitForTimeout(PAUSE);
+}
+
+/** Moves through the open list with the arrow keys. */
+export async function arrowAround(page: Page) {
+  await page.getByRole("listbox").waitFor();
+  for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp"]) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(KEY_DELAY);
+  }
+}
+
+/** Closes the open list with Escape, and makes sure it is gone. */
+export async function escapeList(page: Page) {
+  await page.getByRole("listbox").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("listbox").waitFor({ state: "hidden" });
+}
+
+/**
+ * Waits for a page by its address and its own heading: the page being left
+ * has a heading too, and stays until the next one's code has arrived.
+ */
+export async function arrive(
+  page: Page,
+  path: string | RegExp,
+  heading: string,
+) {
+  await page.waitForURL(({ pathname }) =>
+    typeof path === "string" ? pathname === path : path.test(pathname),
+  );
+  await page
+    .getByRole("heading", { level: 1, name: heading, exact: true })
+    .waitFor();
+}
+
+/** Goes to a page through the navigation, as a person does. */
+export async function navigate(
+  page: Page,
+  text: typeof en,
+  to: "trips" | "explore" | "settings",
+) {
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: text.nav[to], exact: true })
+    .click();
+  await arrive(page, `/${to}`, text[to].title);
+}
+
+// A select's name is its value, then its label.
+const selectOf = (page: Page, label: string) =>
+  page.getByRole("button", { name: new RegExp(`${label}$`) });
+
+/** Opens a select and picks an option, by its name or its place in the list. */
+export async function choose(
+  page: Page,
+  label: string,
+  option: string | number,
+) {
+  await selectOf(page, label).click();
+  await (
+    typeof option === "number"
+      ? page.getByRole("option").nth(option)
+      : page.getByRole("option", { name: option, exact: true })
+  ).click();
+}
+
+/** What a page must have for `useEverything`, by the labels people see. */
+interface Controls {
+  /** Text fields, number fields and search boxes. */
+  fields: string[];
+  /** Groups of checkboxes. */
+  boxes: string[];
+  selects: string[];
+}
+
+const EDITABLE = ":not([readonly], [disabled])";
+const FIELDS = `main input:not([type=checkbox], [type=radio], [type=hidden], [type=file])${EDITABLE}, main textarea${EDITABLE}`;
+const BOXES = "main fieldset:has(input[type=checkbox]):not(:has(fieldset))";
+const SELECTS = "main button[aria-haspopup=listbox]";
+
+/**
+ * Uses every control in sight in the page's main area, then puts each back
+ * as it was: types into every field, ticks a box of every group, opens and
+ * walks every select. Waits for the controls named in `must` first, and
+ * fails without them, so it never passes on a page that has not loaded or
+ * is another one. Dates are left to the walks that know their format.
+ */
+export async function useEverything(page: Page, must: Controls) {
+  const main = page.locator("main");
+  for (const name of must.fields)
+    await expect(main.getByLabel(name, { exact: true })).toBeEditable();
+  for (const name of must.boxes)
+    await main.getByRole("group", { name, exact: true }).waitFor();
+  for (const name of must.selects) await selectOf(page, name).waitFor();
+  for (const [selector, hands] of [
+    [FIELDS, typeAndPutBack],
+    [BOXES, tickAndPutBack],
+    [SELECTS, openAndClose],
+  ] as const) {
+    const controls = page.locator(selector).filter({ visible: true });
+    const count = await controls.count();
+    for (let index = 0; index < count; index++) {
+      await hands(controls.nth(index));
+    }
+  }
+}
+
+async function typeAndPutBack(field: Locator) {
+  const page = field.page();
+  const before = await field.inputValue();
+  const isCombobox = (await field.getAttribute("role")) === "combobox";
+  const isNumber = /numeric|decimal/.test(
+    (await field.getAttribute("inputmode")) ?? "",
+  );
+  await field.click();
+  if (isNumber) await page.keyboard.press("ControlOrMeta+a");
+  else await page.keyboard.press("End");
+  // A few keys, then more: search boxes change their matches as keys land.
+  for (const keys of isNumber ? ["1", "2"] : ["ro", "m"])
+    await typeSlowly(page, keys);
+  await expect(field).toHaveValue(isNumber ? "12" : `${before}rom`);
+  if (isCombobox) {
+    await arrowAround(page);
+    await escapeList(page);
+  }
+  await field.fill(before);
+}
+
+async function tickAndPutBack(group: Locator) {
+  const box = group.getByRole("checkbox").first();
+  const before = await box.isChecked();
+  for (const ticked of [!before, before]) {
+    // The label is what people click; the box itself is drawn over.
+    await group.locator("label").first().click();
+    await expect(box).toBeChecked({ checked: ticked });
+    // Held while the change is saved, where ticking saves.
+    await expect(box).not.toHaveAttribute("aria-disabled", "true");
+  }
+}
+
+async function openAndClose(select: Locator) {
+  const page = select.page();
+  await select.click();
+  await arrowAround(page);
+  await escapeList(page);
+}

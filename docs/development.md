@@ -13,6 +13,7 @@ Read [`AGENTS.md`](../AGENTS.md) first: it has the rules every change follows.
 | `data/safety-lists/` | The airlines on each official safety list, one file per list. The server embeds them. |
 | `scripts/` | `update-airports.ts` and `update-airlines.ts`, which rebuild those files, and their shared helpers; `seed.ts` and its data, `demo.ts`. TypeScript that Node runs directly. |
 | `screenshots/` | The Playwright script that takes pictures of the web app, run in CI. |
+| `browser-check/` | The walks of the browser check: Playwright, run in CI on pull requests. |
 | `docs/` | These docs and `openapi.json`. |
 | `Dockerfile`, `compose.yaml`, `.env.example` | The container image and how people run it. |
 | `.github/workflows/` | CI, image builds and releases. |
@@ -95,6 +96,7 @@ These are the commands CI runs.
 |---|---|
 | `server/` | `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked`, `cargo deny check` |
 | `web/` | `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm build:measure && pnpm size` |
+| `browser-check/` | `pnpm typecheck`, `pnpm walk` (needs a running, seeded server: see [Browser check](#browser-check)) |
 
 The web commands first run `pnpm gen:api`, which writes the API types to
 `web/src/api/schema.d.ts` from `docs/openapi.json`. The generated file is not
@@ -266,15 +268,16 @@ of airlines.
 
 ## CI
 
-`server`, `web`, `image` and `secrets` run on pull requests and again on
+`server`, `web`, `browser-check`, `image` and `secrets` run on pull requests and again on
 `main` after the merge; `release` runs on `main` only. Third-party actions are
 pinned by commit, and each job gets only the permissions it needs.
 
 | Workflow | Runs when | What it does |
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
-| `web` | `web/`, `data/`, `screenshots/`, `scripts/` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets. |
+| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/pages.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets. |
 | `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`). `main`: also `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry access and checks that it starts healthy read-only, logs the setup code, serves the API and the web app. Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
+| `browser-check` | `web/`, `server/`, `data/`, `scripts/`, `browser-check/`, the fake price sources, `screenshots/map-host.ts` or `docs/openapi.json` changes | Walks the app in Firefox and Chromium, see [Browser check](#browser-check). |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
 | `release` | every push to `main` | release-please, see below. |
 | `screenshots` | on demand | Pictures of every screen, see [Screenshots](#screenshots). |
@@ -296,6 +299,128 @@ emulation). Pull requests and `main` build amd64 only, to spend fewer Actions
 minutes while the repository is private. To build arm64 on `main` too, change
 the `include:` line of the `build` job in `.github/workflows/image.yml` to
 always use the two-runner list.
+
+## Browser check
+
+Unit tests cover logic, and the screenshots show screens, but neither uses
+the app the way a person does. The `browser-check` workflow does: it
+builds the server (debug, its dependencies from the `server` workflow's
+cache) and the web app of the pull request, starts the server with the
+fake price sources of the screenshots, seeds it with `scripts/seed.ts` and
+runs the walks in `browser-check/`. Each walk runs in Firefox and in
+Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
+
+- `add-trip.walk.ts`: Add trip filled in key by key; airports picked by
+  mouse and by keyboard, a list closed with Escape, a chip removed; "Use my
+  location" refused and allowed; each kind of trip; days typed and picked on
+  the calendar; saved. Then the trip's page: Check now, Pause, Resume, Delete
+  cancelled and confirmed.
+- `edit-trip.walk.ts`: from the list to a trip that comes back from another
+  city, its edit form, saved.
+- `explore.walk.ts`: Explore, another month, a destination chosen, "Track
+  this trip", and Cancel back to Explore.
+- `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
+  switch, dark, Italian and back.
+- `pages.walk.ts`: every signed-in page in Italian, a page that does not
+  exist and a trip that does not exist.
+- `sign-in.walk.ts`: signed out, sign-in typed in, sign out.
+
+On Add trip, Edit trip, Explore and Settings the walk calls
+`useEverything` (`hands.ts`). It types into every field in sight, ticks a
+box in every group and opens every select, walks its options and closes it
+with Escape, then puts each back as it was. A field that does not hold what
+was typed fails the walk. The walk names the controls the
+page must have, so it waits for them and fails without them; a control
+added later to one of these pages is used without being named.
+
+A walk fails on:
+
+- an uncaught exception, a console error, a text that could not be
+  formatted (`message format failed`) or the app's error screen
+  ("Something went wrong");
+- a request to the app that is answered with a 4xx or 5xx status, or whose
+  connection drops. The few refusals a walk is meant to get are its
+  `expected`, such as the 404 of the trip that does not exist;
+- a step that cannot be done, such as a button that is not there.
+
+Not covered:
+
+- a request that never answers, unless a step waits for what it brings;
+- the setup page (only its redirect once there is an account) and a wrong
+  password;
+- saving or removing notification addresses, "Send a test" and "Send it
+  now";
+- pointing at, clicking or turning the globe. It is drawn on an empty map:
+  answers for the map host come from `browser-check/map.ts`, not from the
+  internet;
+- the empty and failed states: no trips, no price source, a server that
+  does not answer;
+- what a page looks like or says, beyond its heading. The
+  [screenshots](#screenshots) are for that;
+- Safari, and a real phone: the phone size is a small window with touch.
+
+The walks type a few keys, pause, then type more, because that is when
+lists change while they are open: whole values pasted at once (Playwright's
+`fill`, as the screenshots do) miss that kind of bug. The whole job takes
+about ten minutes.
+
+When a run fails, its page on GitHub lists each failed walk with its
+browser and size, the step it stopped at and what it saw, with an error's
+stack where the page logged one. The `browser-check` artifact has the Playwright report, a
+trace and a picture of each failed walk, and the server log:
+
+```sh
+gh run download <run id> -n browser-check -D browser-check/report
+cd browser-check && pnpm exec playwright show-report report
+pnpm exec playwright show-trace report/data/<trace>.zip   # or trace.playwright.dev
+```
+
+To walk a branch, tag or commit by hand:
+
+```sh
+gh workflow run browser-check.yml -f ref=my-branch
+```
+
+The walks run against any server that has the demo data, best a freshly
+seeded one: `FPT_URL` (default `http://localhost:8080`), `FPT_USERNAME` and
+`FPT_PASSWORD` of the seeded account, then `pnpm install && pnpm exec
+playwright install chromium firefox && pnpm walk` in `browser-check/`
+(`pnpm walk explore` for one walk). The type check needs the API types,
+which any `pnpm` command of [Checks](#checks) in `web/` writes. Without
+`APPRISE_URL` on the server the notification choices do not show, and the
+walks that use them fail: set it to an address where nothing listens, as
+the workflow does.
+
+### Adding to the walks
+
+A screen that changes gets its walk in the same pull request. A new field,
+group of boxes or select on a page that calls `useEverything` is used
+already; name it there, so the walk fails when it is missing. A button, a
+dialog or a list goes into the walk that passes by it, pressed the way a
+person would. Keep the walks few and broad; what they check is that nothing
+breaks, not what the page shows.
+
+A new page needs two things:
+
+1. a line in `browser-check/pages.ts`: its path as the router has it, and
+   the walk that opens it. Without it `web/src/app/router.test.ts` fails;
+2. steps that open it, in that walk or in a new `<name>.walk.ts` (found by
+   its name). Reach it by its link and wait for it with `arrive(page, path,
+   heading)`, then call `useEverything`.
+
+A walk that has to be signed out, or someone else, starts with
+`test.use({ storageState: { cookies: [], origins: [] } })`, as
+`sign-in.walk.ts` does. Walks run side by side on one account, so a walk
+changes only what it made itself, or puts back what it changed.
+
+Passkeys are off in the check: the server offers them only when
+`PUBLIC_URL` is set. To walk them, add `PUBLIC_URL: http://localhost:8080`,
+the address the walks open, to the "Start the server" step. Chromium can
+answer the passkey prompts itself: give the page a virtual authenticator
+with the `WebAuthn.enable` and `WebAuthn.addVirtualAuthenticator` commands
+of a DevTools session (`page.context().newCDPSession(page)`). Playwright
+has no such session for Firefox, so there a walk can go only as far as the
+prompt.
 
 ## Screenshots
 
@@ -469,7 +594,8 @@ again: it has no manual trigger, so re-run its latest run on `main`
 ## Dependency updates
 
 Dependabot opens grouped pull requests once a week: one for Rust crates, one
-for npm packages, and one for GitHub Actions and the Dockerfile's base images.
+each for the npm packages of `web/`, `screenshots/` and `browser-check/`,
+and one for GitHub Actions and the Dockerfile's base images.
 The `node` and `cargo-chef` images get digest updates only, because their
 versions are also pinned in `web/.node-version` and
 `server/rust-toolchain.toml`: bump each pair together, by hand.

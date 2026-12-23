@@ -2,7 +2,8 @@ import type { Page } from "playwright";
 import type { Language } from "../web/src/app/i18n/language.ts";
 import { searchAirline } from "./account.ts";
 import { chooseDestination } from "./explore.ts";
-import { clickArc, hoverTrip, MAP_HOST } from "./globe.ts";
+import { clickArc, hoverTrip } from "./globe.ts";
+import { MAP_HOST } from "./map-host.ts";
 import { LISBON, LISBON_PORTO } from "../scripts/demo.ts";
 import { CATALOGS, fillTrip, pickSources, setFilters } from "./trip.ts";
 

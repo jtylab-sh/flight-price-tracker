@@ -8,6 +8,7 @@ on:
       - "data/**"
       - "screenshots/**"
       - "scripts/**"
+      - "browser-check/pages.ts"
       - "docs/openapi.json"
       - ".github/workflows/web.yml"
   push:
@@ -17,6 +18,7 @@ on:
       - "data/**"
       - "screenshots/**"
       - "scripts/**"
+      - "browser-check/pages.ts"
       - "docs/openapi.json"
       - ".github/workflows/web.yml"
 

@@ -56,6 +56,7 @@ export function AirportSearch({
       onInputChange={setQuery}
       value={null}
       onChange={(code) => {
+        // Null when the list closes without a pick: the text stays.
         if (code === null) return;
         onAdd(String(code));
         setQuery("");
@@ -71,6 +72,10 @@ export function AirportSearch({
         ref={inputRef}
         className={styles.input}
         placeholder={t("placeholder")}
+        // With text left in the field React Aria opens the list again.
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setQuery("");
+        }}
       />
       {description && (
         <Text slot="description" className={styles.description}>
@@ -85,7 +90,13 @@ export function AirportSearch({
             <p className={styles.empty}>{data ? t("noMatch") : t("loading")}</p>
           )}
         >
-          {(airport: Airport) => <AirportOption airport={airport} />}
+          {(airport: Airport) => (
+            // The list keys each option by the id on this element. Without
+            // it, options are matched by position, and the next letter
+            // gives a mounted option another airport's id, which React Aria
+            // refuses ("Cannot change the id of an item").
+            <AirportOption id={airport.code} airport={airport} />
+          )}
         </ListBox>
       </Popover>
     </ComboBox>

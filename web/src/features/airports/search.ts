@@ -53,7 +53,9 @@ const allPrefix = (typed: string[], candidates: string[]) =>
 function rank(entry: SearchEntry, query: string, typed: string[]) {
   if (entry.codes.includes(query)) return 0;
   if (entry.cities.includes(query)) return 1;
-  if (allExact(typed, entry.allWords)) return 2;
+  // One letter is the start of a word, not a whole one: "m" is not the
+  // initial in "James M. Cox".
+  if (query.length > 1 && allExact(typed, entry.allWords)) return 2;
   // Short input is often both a code and the start of a city: "ro" offers
   // ROB and Rome together, ordered by size.
   if (entry.codes[0]?.startsWith(query) || allPrefix(typed, entry.cityWords))
@@ -64,9 +66,10 @@ function rank(entry: SearchEntry, query: string, typed: string[]) {
 
 /**
  * Airports for what the user typed: an airport or city code, then a whole
- * city name ("london" before East London), then whole words anywhere, then
- * code or city prefixes ("bari" lists Bari before Bariloche), then word
- * prefixes anywhere. Bigger airports first within each group.
+ * city name ("london" before East London), then whole words anywhere (not
+ * for a single letter), then code or city prefixes ("bari" lists Bari before
+ * Bariloche), then word prefixes anywhere. Bigger airports first within each
+ * group.
  */
 export function searchAirports(
   index: readonly SearchEntry[],

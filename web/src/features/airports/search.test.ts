@@ -54,6 +54,14 @@ describe("searchAirports", () => {
     expect(ro).toContain("ROB");
   });
 
+  it("ranks what starts with a single letter before initials", () => {
+    const m = searchAirports(data.searchIndex, "m");
+    expect(m).toHaveLength(8);
+    for (const { code, city, cityIt } of m) {
+      expect(`${code} ${city} ${cityIt}`).toMatch(/\bM/);
+    }
+  });
+
   it("matches the start of a word in the name", () => {
     expect(codes("malpe")).toEqual(["MXP"]);
   });
