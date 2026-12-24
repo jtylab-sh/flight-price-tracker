@@ -15,6 +15,8 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   lists every one in `errors`, each `{ "field": "latestReturn", "code":
   "in_the_past" }`; a `409` or `429` has a `code`, such as `trip_over` or
   `checked_recently`. A `429` says in `Retry-After` how many seconds to wait.
+- A request body that has not arrived whole after 30 seconds is answered
+  `408`.
 - Request bodies refuse unknown fields (`422`), so a misspelt field is never
   a change that silently does nothing; `null` is refused on fields that
   cannot be empty.
