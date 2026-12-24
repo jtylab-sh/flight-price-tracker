@@ -364,12 +364,14 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   trip is filled in, then the same person signs in, and then someone else;
   a save answered after the session ended;
   signing out and in as someone else in a second tab during a slow save, and
-  while the first tab still loads, and a change of account that no tab tells
-  about; signing out while a save and a part of Settings are late; the same
-  and the next person after a sign-out whose answer got lost, and going back
-  to the last one's pages, in the app and past another site; that the browser
-  keeps no answer. Not covered: a tab that the browser restores when it
-  starts, and Back to a page it kept whole in memory (below).
+  while the first tab still loads, over a line that holds its question of who
+  is signed in (`line.ts`); a session that ends unheard while a tab loads; a
+  change of account that no tab tells about; signing out while a save and a
+  part of Settings are late; the same and the next person after a sign-out
+  whose answer got lost, and going back to the last one's pages, in the app
+  and past another site; that the browser keeps no answer. Not covered: a tab
+  that the browser restores when it starts, and Back to a page it kept whole
+  in memory (below).
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose
@@ -416,14 +418,18 @@ Not covered:
   [screenshots](#screenshots) are for that;
 - Safari, and a real phone: the phone size is a small window with touch;
 - Back to a page that the browser kept whole in memory (its back/forward
-  cache): Playwright starts both browsers without it. By hand, in a browser
-  as people use it: open a trip, type another site's address in the same
-  tab, have an admin remove the account from another browser, and go Back.
-  Sign-in must take the trip's place at once. With the session still there,
-  a half filled form must come back as it was. A script can do it with the
-  full Chromium (`channel: "chromium"`) and `ignoreDefaultArgs:
-  ["--disable-back-forward-cache"]`; the headless shell that CI installs
-  keeps no page.
+  cache): Playwright starts both browsers without it, and the headless shell
+  that CI installs has none. By hand, in a browser as people use it: open a
+  trip, type another site's address in the same tab, have an admin remove the
+  account from another browser, and go Back. The page must stay blank until
+  sign-in takes the trip's place, also on a slow line (the network tools of
+  the browser can slow it down). With the session still there, a half filled
+  form must come back as it was, also with the server stopped. A script can do
+  it with the full Chromium (`channel: "chromium"`) and `ignoreDefaultArgs:
+  ["--disable-back-forward-cache"]`, or with Playwright's Firefox and the
+  preferences `browser.sessionhistory.max_total_viewers` 8 and
+  `fission.bfcacheInParent` true. That the page was kept shows in the
+  `pageshow` event: its `persisted` is true.
 
 The walks type a few keys, pause, then type more, because that is when
 lists change while they are open: whole values pasted at once (Playwright's

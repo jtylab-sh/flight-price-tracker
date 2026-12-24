@@ -1,17 +1,20 @@
 import type { Page, Route } from "@playwright/test";
 import { fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
 import { arrive, comeBack, hold, navigate, pressSignOut } from "./hands.ts";
+import { test as slowTest } from "./line.ts";
 import { addTrip, answer, button } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
 const { auth } = en;
 
-test.use({
+const options = {
   storageState: SIGNED_OUT,
   // Sessions that end while their page is open, someone else's trip, and the
   // answer to a sign-out that gets lost.
   expected: [/^(401 (GET|PATCH)|404 GET|no answer POST \/api\/auth\/logout)/],
-});
+};
+test.use(options);
+slowTest.use(options);
 
 async function signIn(page: Page, username: string) {
   await page.getByLabel(auth.username, { exact: true }).fill(username);
@@ -162,30 +165,58 @@ test("another account signs in in another tab", async ({ page, admin }) => {
   await navigate(page, en, "settings");
 });
 
-test("the next person signs in while another tab loads", async ({
-  page,
-  admin,
-}) => {
-  const other = await admin.guest(page);
-  await admin.guest(page);
-  await addTrip(page, "Not for others");
-  const tab = await page.context().newPage();
-  await tab.goto("/settings");
+// What a tab reads before it knows who is signed in may be the last person's.
+// The request left with their cookie: a late answer names them, and one to a
+// request that was late itself names nobody, as the session had ended.
+for (const [path, late] of [
+  ["/trips", "answer"],
+  ["/trips", "request"],
+  ["/", "request"],
+] as const)
+  slowTest(
+    `another person signs in while ${path} loads, the ${late} late`,
+    async ({ page, admin, line }) => {
+      const other = await admin.guest(page);
+      await admin.guest(page);
+      await addTrip(page, "Not for others");
+      const tab = await page.context().newPage();
+      await tab.goto("/settings");
 
-  // The trips come before the answer of who is signed in.
-  const status = await hold(page, "**/api/auth/status");
-  const read = page.waitForResponse("**/api/trips");
-  await page.goto("/trips", { waitUntil: "commit" });
-  await status.asked;
-  await (await read).finished();
-  await signOut(tab);
-  await signIn(tab, other);
-  await arrive(tab, "/trips", en.trips.title);
-  status.release();
-  await says(page, other).waitFor();
-  await page.getByRole("link", { name: en.errors.backToTrips }).click();
-  await page.getByText(en.trips.emptyTitle).waitFor();
-});
+      const status = line.hold("/api/auth/status", late);
+      const read = page.waitForResponse("**/api/trips");
+      await page.goto(path, { waitUntil: "commit" });
+      await status.asked;
+      await (await read).finished();
+      await signOut(tab);
+      await signIn(tab, other);
+      await arrive(tab, "/trips", en.trips.title);
+      status.release();
+      await says(page, other).waitFor();
+      await page.getByRole("link", { name: en.errors.backToTrips }).click();
+      await page.getByText(en.trips.emptyTitle).waitFor();
+    },
+  );
+
+slowTest(
+  "a session that ends while a tab loads",
+  async ({ page, admin, line }) => {
+    const other = await admin.guest(page);
+    await admin.guest(page);
+    await addTrip(page, "Not for others");
+    const status = line.hold("/api/auth/status", "request");
+    const read = page.waitForResponse("**/api/trips");
+    await page.goto("/trips", { waitUntil: "commit" });
+    await status.asked;
+    await (await read).finished();
+    // No tab tells of it.
+    await page.request.post("/api/auth/logout");
+    status.release();
+    await arrive(page, "/sign-in", auth.signInTitle);
+    await signIn(page, other);
+    await arrive(page, "/trips", en.trips.title);
+    await page.getByText(en.trips.emptyTitle).waitFor();
+  },
+);
 
 test("signing out while a save and a part of Settings are late", async ({
   page,

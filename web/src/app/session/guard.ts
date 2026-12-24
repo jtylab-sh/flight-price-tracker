@@ -27,9 +27,9 @@ export function guard(area: Area) {
     const { pathname, search } = new URL(request.url);
     const status = await queryClient.query(authStatusQuery);
     const target = redirectFor(status, area);
-    // The sign-in page says who signed in elsewhere.
-    if (target === null || (area === "sign-in" && search === ELSEWHERE))
-      return null;
+    // The sign-in page says who signed in elsewhere; `/` has nothing to show.
+    const isTold = area === "sign-in" && search === ELSEWHERE;
+    if (target === null || (isTold && pathname !== "/")) return null;
     // Not after Back or a reload: signing out reloads, and either may bring
     // up the address of the person before. The router refuses an address that
     // starts with two slashes.
