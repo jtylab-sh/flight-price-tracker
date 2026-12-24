@@ -222,7 +222,12 @@ test.describe("a save the server refuses", () => {
     await expect(refusal).toHaveCount(0);
     await expect(fill(page)).toBeFocused();
 
-    // Saved while a text is read: the form that was saved stays.
+    // Saved while a text is read: the form that was saved stays, and shows its
+    // refusal also when the device's clock was set back meanwhile.
+    await page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() - 60_000;
+    });
     const reading = await hold(page, `**${READ}`);
     await fill(page).click();
     await reading.asked;

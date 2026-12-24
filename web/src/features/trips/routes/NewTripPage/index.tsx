@@ -30,17 +30,21 @@ export function NewTripPage() {
   const reading = useDescribeTrip();
   // The last text with a trip in it: the form starts again with each. Taken
   // from the result, since a callback is lost while sign-in hides the page.
-  const [filled, setFilled] = useState<typeof reading | null>(null);
-  if (
-    reading.data &&
-    saysTrip(reading.data) &&
-    reading.submittedAt !== filled?.submittedAt
-  )
-    setFilled(reading);
-  // A refusal from before is of another form.
-  const isRefused = create.submittedAt > (filled?.submittedAt ?? 0);
+  const [filled, setFilled] = useState<{
+    draft: Schemas["TripDraft"];
+    count: number;
+    /** The refusal there was before: it is of another form. */
+    refusal: Error | null;
+  } | null>(null);
+  const draft = reading.data;
+  if (draft && draft !== filled?.draft && saysTrip(draft))
+    setFilled({
+      draft,
+      count: (filled?.count ?? 0) + 1,
+      refusal: create.error,
+    });
   const problems = useSubmitProblems(
-    isRefused ? create.error : null,
+    create.error === filled?.refusal ? null : create.error,
     server.data,
   );
   // Also until the trip opens: Enter held down would add it again.
@@ -59,11 +63,11 @@ export function NewTripPage() {
           `isFetched` never turns false again, which would wipe what was typed. */}
       {server.data && defaults.isFetched ? (
         <TripForm
-          key={filled?.submittedAt}
+          key={filled?.count}
           initial={{
             ...newTripForm(defaults.data),
-            ...(filled?.data
-              ? fromDraft(filled.data, server.data.stopChoices)
+            ...(filled
+              ? fromDraft(filled.draft, server.data.stopChoices)
               : start?.trip),
           }}
           isFilled={filled !== null}
