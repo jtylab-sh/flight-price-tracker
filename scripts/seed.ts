@@ -3,14 +3,14 @@
 // first admin on a fresh server (or signs in), saves the notification
 // addresses and adds each demo trip the account does not have yet (by
 // name). A trip of a type no source of the server prices (an open jaw with
-// only SerpApi) is skipped with a note. Running it again changes nothing.
+// only SerpApi) is skipped with a note. Running it again adds nothing; it
+// saves the notification addresses again, which clears their last failure.
 // Plain Node, no dependencies;
 // everything secret comes from the environment:
 //   FPT_USERNAME=me FPT_PASSWORD=... FPT_SETUP_CODE=... node scripts/seed.ts
 // FPT_URL: the server, http://localhost:8080 by default, without a path.
 // FPT_SETUP_CODE: only needed on a fresh server; it is in the server's log.
 // FPT_NOTIFICATION_URLS: Apprise URLs separated by spaces, optional.
-import { createHash } from "node:crypto";
 import type { components } from "../web/src/api/schema.d.ts";
 import { TRIPS } from "./demo.ts";
 
@@ -68,13 +68,6 @@ async function call<T>(method: string, path: string, body?: unknown) {
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-/** A URL as the server masks it (`alerts/urls.rs`), to compare without seeing it. */
-function masked(url: string) {
-  const scheme = url.includes("://") ? url.split("://")[0] : "";
-  const hash = createHash("sha256").update(url).digest("hex");
-  return `${scheme}://… #${hash.slice(0, 6)}`;
-}
-
 async function signIn() {
   const username = required("FPT_USERNAME");
   const password = required("FPT_PASSWORD");
@@ -98,14 +91,8 @@ async function signIn() {
 async function saveNotificationUrls() {
   const urls = [...new Set(env("FPT_NOTIFICATION_URLS")?.split(/\s+/))];
   if (urls.length === 0) return;
-  const path = "/api/me/notifications";
-  const saved = await call<Schemas["NotificationSettings"]>("GET", path);
-  const same =
-    urls.length === saved.maskedUrls.length &&
-    urls.every((url) => saved.maskedUrls.includes(masked(url)));
-  if (same) return;
   const changes: Schemas["NotificationChanges"] = { urls };
-  await call("PUT", path, changes);
+  await call("PUT", "/api/me/notifications", changes);
   console.log(`saved the notification addresses (${urls.length})`);
 }
 

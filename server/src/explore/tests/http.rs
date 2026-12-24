@@ -1,7 +1,6 @@
 //! Explore through the HTTP app, against a mocked Travelpayouts.
 
 use std::{
-    path::Path,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -18,11 +17,10 @@ use wiremock::{
 };
 
 use crate::{
-    airports, dates, db,
-    http::app,
+    dates, db,
     providers::Explorer,
     state::AppState,
-    testing::{body_json, request, signed_in},
+    testing::{self, body_json, request, run, signed_in},
     trips::TripSettings,
 };
 
@@ -33,18 +31,15 @@ pub(super) async fn ada(source: Option<&MockServer>) -> (Router, SqlitePool, Str
 
 /// The same, with the source at this address.
 pub(super) async fn ada_at(source: Option<String>) -> (Router, SqlitePool, String) {
-    airports::init().unwrap();
     let db = db::connect("sqlite::memory:").await.unwrap();
     let explorer = source.map(|address| {
         let base_url = Url::parse(&address).unwrap();
         Explorer::new("test-token", &base_url).unwrap()
     });
-    let state = AppState::new(db.clone(), None)
+    let state = AppState::new(db, None)
         .with_trips(TripSettings::default())
         .with_explorer(explorer);
-    let app = app(state, Path::new("missing"));
-    let cookie = signed_in(&app, &db, "ada").await;
-    (app, db, cookie)
+    testing::ada(state).await
 }
 
 pub(super) async fn get(app: &Router, query: &str, cookie: &str) -> axum::response::Response {
@@ -100,10 +95,7 @@ async fn answers_are_reused_and_blocked_airlines_apply() {
     assert_eq!(answer[0]["airlineName"], "Ryanair");
     assert_eq!(answer[0]["source"], "travelpayouts");
     assert_eq!(answer[1]["destination"], "BCN");
-    sqlx::query("UPDATE users SET blocked_airlines = 'U2'")
-        .execute(&db)
-        .await
-        .unwrap();
+    run(&db, "UPDATE users SET blocked_airlines = 'U2'").await;
     // Another account, another stay: the same answer, from the cache.
     let bob = signed_in(&app, &db, "bob").await;
     let shorter = format!("origins=MXP&month={month}&minStayDays=5&maxStayDays=6");
@@ -204,10 +196,7 @@ async fn an_answer_is_asked_again_once_an_hour_old() {
             StatusCode::OK
         );
     }
-    sqlx::query("UPDATE price_cache SET fetched_at = fetched_at - 3600")
-        .execute(&db)
-        .await
-        .unwrap();
+    run(&db, "UPDATE price_cache SET fetched_at = fetched_at - 3600").await;
     assert_eq!(
         get(&app, &malpensa(&month), &cookie).await.status(),
         StatusCode::OK

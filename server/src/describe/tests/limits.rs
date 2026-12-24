@@ -10,7 +10,7 @@ use tokio::time::timeout;
 use super::*;
 use crate::{
     dates,
-    testing::{TempDb, body_json},
+    testing::{TempDb, body_json, scalar},
 };
 
 /// Checks that no reading is left and says in how many seconds one is.
@@ -24,7 +24,7 @@ async fn used_up(answer: Response) -> u64 {
 
 async fn readings(db: &SqlitePool) -> i64 {
     let sum = "SELECT COALESCE(SUM(calls), 0) FROM source_usage WHERE source = 'describe'";
-    sqlx::query_scalar(sum).fetch_one(db).await.unwrap()
+    scalar(db, sum).await
 }
 
 #[tokio::test]
