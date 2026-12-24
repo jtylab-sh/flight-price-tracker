@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::{ada, ada_at, call, refused};
-use crate::testing::{TempDb, body_json, madeira, new_key, send, send_with_key};
+use crate::testing::{TempDb, body_json, madeira, new_key, run, scalar, send, send_with_key};
 
 #[tokio::test]
 async fn changes_by_two_tools_a_script_and_the_person_are_all_kept() {
@@ -55,7 +55,7 @@ async fn an_agent_and_a_script_that_keep_checking_take_one_check() {
         assert_eq!(script.status(), StatusCode::ACCEPTED);
     }
     let taken = "SELECT COUNT(*) FROM immediate_checks";
-    let taken: i64 = sqlx::query_scalar(taken).fetch_one(&db).await.unwrap();
+    let taken = scalar(&db, taken).await;
     assert_eq!(taken, 1);
 }
 
@@ -65,14 +65,13 @@ async fn a_search_an_agent_or_a_script_changes_costs_a_check_or_waits() {
     let key = new_key(&app, &ada, "change").await;
     let trip = call(&app, &key, "create_trip", madeira()).await["trip"]["id"].take();
     let path = format!("/api/trips/{trip}");
-    let read = |sql: &'static str| sqlx::query_scalar::<_, i64>(sql).fetch_one(&db);
     let taken = "SELECT COUNT(*) FROM immediate_checks";
     let wait = "SELECT next_check_at - unixepoch() FROM trips";
     // The new trip took one of the ten of this hour. It stays due, as while
     // it is being checked.
     for (round, stay) in [6, 5].into_iter().cycle().take(11).enumerate() {
         let due = "UPDATE trips SET next_check_at = 0";
-        sqlx::query(due).execute(&db).await.unwrap();
+        run(&db, due).await;
         let changes = json!({ "maxStayDays": stay });
         if round % 2 == 0 {
             let changes = json!({ "tripId": trip, "changes": changes });
@@ -80,10 +79,10 @@ async fn a_search_an_agent_or_a_script_changes_costs_a_check_or_waits() {
         } else {
             send_with_key(&app, "PATCH", &path, &key, changes).await;
         }
-        let left = read(wait).await.unwrap();
+        let left = scalar(&db, wait).await;
         assert_eq!(left > 21_500, round >= 9, "round {round}: {left}");
     }
-    assert_eq!(read(taken).await.unwrap(), 10);
+    assert_eq!(scalar(&db, taken).await, 10);
 }
 
 #[tokio::test]
@@ -93,7 +92,7 @@ async fn a_key_whose_account_is_removed_meanwhile_is_refused() {
     // Gone once the trip was saved, before its immediate check is counted.
     let gone = "CREATE TRIGGER gone BEFORE INSERT ON immediate_checks
         BEGIN DELETE FROM users WHERE id = NEW.user_id; END";
-    sqlx::query(gone).execute(&db).await.unwrap();
+    run(&db, gone).await;
     let said = refused(&app, &key, "create_trip", madeira()).await;
     assert!(said.contains("no valid API key"), "{said}");
     let script = send_with_key(&app, "POST", "/api/trips", &key, madeira()).await;

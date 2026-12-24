@@ -4,8 +4,6 @@ mod digest_api;
 mod messages;
 mod money;
 
-use std::path::Path;
-
 use axum::{
     Router,
     http::{StatusCode, header},
@@ -18,9 +16,8 @@ use wiremock::MockServer;
 use super::{deliver, urls};
 use crate::{
     db,
-    http::app,
     state::AppState,
-    testing::{Log, SECRET_URL, apprise, body_json, notifier, send, signed_in},
+    testing::{self, Log, SECRET_URL, apprise, body_json, notifier, run, send},
 };
 
 /// The part of `SECRET_URL` that is the secret.
@@ -31,13 +28,11 @@ const TEST: &str = "/api/me/notifications/test";
 /// The app, with alerts through `apprise` when given, and Ada signed in.
 async fn ada(apprise: Option<&MockServer>) -> (Router, SqlitePool, String) {
     let db = db::connect("sqlite::memory:").await.unwrap();
-    let mut state = AppState::new(db.clone(), None);
+    let mut state = AppState::new(db, None);
     if let Some(apprise) = apprise {
         state = state.with_notifier(notifier(apprise));
     }
-    let app = app(state, Path::new("missing"));
-    let cookie = signed_in(&app, &db, "ada").await;
-    (app, db, cookie)
+    testing::ada(state).await
 }
 
 /// The answer's JSON, after checking its status; it never holds the secret.
@@ -135,7 +130,7 @@ async fn new_urls_or_a_delivered_test_clear_the_last_failure() {
     let failed = "UPDATE alerts SET failed_at = unixepoch(), last_error = 'failed'";
     for (method, path) in [("PUT", SETTINGS), ("POST", TEST)] {
         pending_alert(&db).await;
-        sqlx::query(failed).execute(&db).await.unwrap();
+        run(&db, failed).await;
         let read = send(&app, "GET", SETTINGS, &ada, Value::Null).await;
         let read = answer(read, StatusCode::OK).await;
         assert_eq!(read["lastFailure"]["error"], "failed");
@@ -161,7 +156,7 @@ async fn pending_alert(db: &SqlitePool) {
         VALUES (1, 1, 'first_price', 14200, 'EUR', 'MXP', 'FNC', '2027-01-23', '2027-01-30',
             unixepoch(), 0)",
     ] {
-        sqlx::query(sql).execute(db).await.unwrap();
+        run(db, sql).await;
     }
 }
 

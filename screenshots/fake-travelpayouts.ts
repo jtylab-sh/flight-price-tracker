@@ -4,7 +4,7 @@
 // the same question always gets the same answer, with local wall times and
 // their offsets as the real API sends them:
 // - `grouped_prices` (trips): the real sample's flights
-//   (fixtures/grouped-prices.json) moved to the asked route and days.
+//   (the one of the server's tests) moved to the asked route and days.
 // - `prices_for_dates` with a destination and `one_way=true` (one-ways and
 //   open jaws): one-way fares of the routes in ONE_WAY, see there.
 // - `prices_for_dates` without a destination (Explore): a few fares to each
@@ -16,7 +16,7 @@
 import type { IncomingHttpHeaders } from "node:http";
 import type { Reply } from "./fake-sources.ts";
 import explore from "./fixtures/explore-destinations.json" with { type: "json" };
-import sample from "./fixtures/grouped-prices.json" with { type: "json" };
+import sample from "../server/tests/fixtures/travelpayouts/grouped_prices.json" with { type: "json" };
 
 // Airports of the shots; any other is taken to be on UTC.
 const ZONES: Record<string, string> = {
