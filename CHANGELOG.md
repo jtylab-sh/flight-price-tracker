@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.7.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Features
+
+* read a described trip into a draft (server half) ([#13](https://github.com/jtylab-sh/flight-price-tracker/issues/13)) ([24b6281](https://github.com/jtylab-sh/flight-price-tracker/commit/24b628137ca2d4e25b67c4b7623a08a5c8d5ac0e))
+
+
+### Bug Fixes
+
+* a call to a price source is not lost on a connection it just closed ([#1](https://github.com/jtylab-sh/flight-price-tracker/issues/1)) ([e7e5722](https://github.com/jtylab-sh/flight-price-tracker/commit/e7e57225d5dd1daebc7ab41ab783eb71e9d9be8a))
+* a save changes only what the person changed, and says what it did ([#10](https://github.com/jtylab-sh/flight-price-tracker/issues/10)) ([8c2a2d2](https://github.com/jtylab-sh/flight-price-tracker/commit/8c2a2d230907d3cf0517cfebd0f954911ac6605a))
+* every paid search that was sent counts against the monthly cap ([#12](https://github.com/jtylab-sh/flight-price-tracker/issues/12)) ([f9870f5](https://github.com/jtylab-sh/flight-price-tracker/commit/f9870f5ddd4f337cd8fe731321d98c93889c5eb9))
+* every tab knows who is signed in, and nobody sees the last person's trips ([#15](https://github.com/jtylab-sh/flight-price-tracker/issues/15)) ([7005483](https://github.com/jtylab-sh/flight-price-tracker/commit/700548397342033e1d0c3305a32603f24906aba0))
+* Explore keeps typed text, and a used invite says so when revoked ([#2](https://github.com/jtylab-sh/flight-price-tracker/issues/2)) ([57e849a](https://github.com/jtylab-sh/flight-price-tracker/commit/57e849a7ede85bcdf9af3456564a36f5ac4da47c))
+* Explore retries a lost call once, and a paid search is never repeated ([#9](https://github.com/jtylab-sh/flight-price-tracker/issues/9)) ([51d673c](https://github.com/jtylab-sh/flight-price-tracker/commit/51d673cfb54ea89f3334786f60980a6e0116171e))
+* one server per database, setup code always shown, fair sign-in waits ([#6](https://github.com/jtylab-sh/flight-price-tracker/issues/6)) ([4b0eb1c](https://github.com/jtylab-sh/flight-price-tracker/commit/4b0eb1cb3a8403b2d26699895b05b0ac9531f974))
+* slow addresses and failing sources no longer hold up the checks ([#49](https://github.com/jtylab-sh/flight-price-tracker/issues/49)) ([3b9910b](https://github.com/jtylab-sh/flight-price-tracker/commit/3b9910b7285c649e15e023c26518c4400a5c4edf))
+* small things in the web app that got in the way ([#11](https://github.com/jtylab-sh/flight-price-tracker/issues/11)) ([dc6598f](https://github.com/jtylab-sh/flight-price-tracker/commit/dc6598fae6570f3adf1572ebf71b5d818ce4384c))
+
+
+### Performance Improvements
+
+* smaller first load, trip form and Settings ([#5](https://github.com/jtylab-sh/flight-price-tracker/issues/5)) ([dd7563c](https://github.com/jtylab-sh/flight-price-tracker/commit/dd7563c78811f73053c5c0d350a200dc9cf9249f))
+* trips show sooner, and an open tab survives a release ([#8](https://github.com/jtylab-sh/flight-price-tracker/issues/8)) ([382f9a6](https://github.com/jtylab-sh/flight-price-tracker/commit/382f9a6e937ed5a0e1424928da6b508756ad1f00))
+
 ## [0.6.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
