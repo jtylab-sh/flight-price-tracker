@@ -131,22 +131,28 @@ export async function comeBack(page: Page) {
   });
 }
 
-// A select's name is its value, then its label.
-const selectOf = (page: Page, label: string) =>
+/** A select. Its name is its value, then its label. */
+export const selectOf = (page: Page, label: string) =>
   page.getByRole("button", { name: new RegExp(`${label}$`) });
 
-/** Opens a select and picks an option, by its name or its place in the list. */
+/**
+ * Opens a select and picks an option, by its name or its place in the list.
+ * Playwright scrolls the page itself when it tries a click again, as while
+ * the list still opens. A walk that checks where the page is passes "none";
+ * the select and the option must then be in view.
+ */
 export async function choose(
   page: Page,
   label: string,
   option: string | number,
+  scroll: "auto" | "none" = "auto",
 ) {
-  await selectOf(page, label).click();
+  await selectOf(page, label).click({ scroll });
   await (
     typeof option === "number"
       ? page.getByRole("option").nth(option)
       : page.getByRole("option", { name: option, exact: true })
-  ).click();
+  ).click({ scroll });
 }
 
 /** What a page must have for `useEverything`, by the labels people see. */

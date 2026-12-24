@@ -5,6 +5,7 @@ import {
   comeBack,
   hold,
   navigate,
+  selectOf,
   typeSlowly,
   useEverything,
 } from "./hands.ts";
@@ -28,16 +29,15 @@ test("explore, then make a destination a trip", async ({ page }) => {
     selects: [explore.month],
   });
   await page.evaluate(() => scrollTo(0, 40));
-  const before = page.url();
-  await choose(page, explore.month, 2);
-  await page.waitForURL(({ href }) => href !== before);
-  // The new month's fares, not the last ones still on screen.
+  const month = selectOf(page, explore.month);
+  const before = (await month.textContent())!;
+  await choose(page, explore.month, 2, "none");
+  // The address changes before the page does: the last fares would pass for
+  // the new month's, and a jump to the top would come after the look.
+  await expect(month).not.toHaveText(before);
   const fare = page.locator("section[aria-busy=false] li button").first();
   await fare.waitFor();
-  expect(
-    await page.evaluate(() => scrollY),
-    "not back at the top",
-  ).toBeGreaterThan(0);
+  expect(await page.evaluate(() => scrollY), "the page stays put").toBe(40);
   await fare.click();
   await page.getByRole("link", { name: explore.track }).click();
   await arrive(page, "/trips/new", tripForm.addTitle);
