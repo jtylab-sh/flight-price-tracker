@@ -76,6 +76,18 @@ export const createApiKey = (
     },
   });
 
+/** A key made here: its secret for as long as it may be shown. */
+export type NewKey = Pick<Schemas["CreatedApiKey"], "id"> & {
+  key: string | null;
+};
+
+/**
+ * What the page keeps of a new key. Not its secret once the session ended:
+ * the page stays behind sign-in, where anyone at the browser could read it.
+ */
+export const keptKey = (made: NewKey | null, ended: boolean) =>
+  ended && made?.key ? { id: made.id, key: null } : made;
+
 /**
  * Why no key is shown: the account has all it may have, the answer was lost
  * and the key may exist, or anything else.

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
-import type { Schemas } from "../../../../api";
+import { useSessionEnded } from "../../../../app/session/authStatus";
 import { Button } from "../../../../ui/Button";
 import type { Checkboxes as CheckboxesType } from "../../../../ui/Checkboxes";
 import { CopyField } from "../../../../ui/CopyField";
@@ -16,6 +16,8 @@ import {
   createApiKey,
   createProblem,
   isCreating,
+  keptKey,
+  type NewKey,
   type Said,
 } from "../../apiKeys";
 import { useNameText } from "../../useNameText";
@@ -29,7 +31,7 @@ interface Props {
 
 /**
  * Makes a key and shows it this once, until the person is done with it, it
- * is revoked or followed by a new one, or the page is left.
+ * is revoked or followed by a new one, the session ends or the page is left.
  */
 export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
   const t = useTranslations("apiKeys");
@@ -41,19 +43,22 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
   const client = useQueryClient();
   const { data: keys } = useQuery(apiKeysQuery);
   // Not the mutation's own answer: that goes as soon as the next one starts.
-  const [made, setMade] = useState<Schemas["CreatedApiKey"] | null>(null);
+  const [made, setMade] = useState<NewKey | null>(null);
+  const kept = keptKey(made, useSessionEnded());
+  if (kept !== made) setMade(kept);
   const create = useMutation(
     createApiKey((created) => {
       // The only copy of the secret from here on.
-      setMade(created);
+      setMade({ id: created.id, key: created.key });
       create.reset();
       setName("");
       setAllowed([]);
       setSaid("created");
     }),
   );
-  const gone = keys && !keys.some(({ id }) => id === made?.id);
-  const secret = gone ? null : made?.key;
+  const gone = keys && !keys.some(({ id }) => id === kept?.id);
+  const secret = gone ? null : kept?.key;
+  const words = kept && !kept.key && !gone ? "forgotten" : said;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!secret) return;
@@ -107,7 +112,7 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
           </Button>
         </div>
       </Form>
-      <Status>{said && t(said)}</Status>
+      <Status>{words && t(words)}</Status>
       {secret && (
         <>
           <CopyField

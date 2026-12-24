@@ -54,11 +54,23 @@ const leftovers = (page: Page) =>
       { ...localStorage },
       { ...sessionStorage },
       document.documentElement.outerHTML,
+      [...document.querySelectorAll("input")].map(({ value }) => value),
       [client.getMutationCache(), client.getQueryCache()].map((cache) =>
         cache.getAll().map(({ state }) => state),
       ),
     ]);
   });
+
+/** Revokes a key from the list. */
+async function revokeByHand(page: Page, name: string) {
+  const label = apiKeys.revokeLabel.replace("{name}", name);
+  await page.getByRole("button", { name: label, exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: apiKeys.revoke, exact: true })
+    .click();
+  await page.getByText(apiKeys.revoked, { exact: true }).waitFor();
+}
 
 test("API keys made, copied, used, revoked and one too many", async ({
   page,
@@ -271,7 +283,6 @@ test("a key whose answer gets lost before the list has come", async ({
 });
 
 test("a session that ends while a key is made", async ({ page, admin }) => {
-  const other = await admin.guest(page);
   const username = await admin.guest(page);
   const address = "/api/me/api-keys";
   const { auth } = en;
@@ -280,14 +291,14 @@ test("a session that ends while a key is made", async ({ page, admin }) => {
   const made = page
     .getByRole("list", { name: apiKeys.title })
     .getByText("Late", { exact: true });
-  let arrived = () => {};
-  const saved = new Promise<void>((resolve) => (arrived = resolve));
+  let arrived = (_key: string) => {};
+  const saved = new Promise<string>((resolve) => (arrived = resolve));
   let release = () => {};
   const late = new Promise<void>((resolve) => (release = resolve));
   await page.route(`**${address}`, async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const response = await route.fetch();
-    arrived();
+    arrived(((await response.json()) as { key: string }).key);
     await late;
     await route.fulfill({ response });
   });
@@ -295,23 +306,40 @@ test("a session that ends while a key is made", async ({ page, admin }) => {
   await page.getByText(apiKeys.none, { exact: true }).waitFor();
   await name.fill("Late");
   await page.keyboard.press("Enter");
-  await saved;
+  const first = await saved;
   await page.context().clearCookies();
   await comeBack(page);
   await page.getByText(auth.sessionEnded).waitFor();
   await answer(page, { release }, address);
-  await expect(shown).toBeHidden();
+  // Nobody is signed in: the page behind sign-in must not have it.
+  expect(await leftovers(page)).not.toContain(first);
 
-  // The same person finds the key, and can make another.
+  // The same person is told, can revoke it, and make another.
   await signIn(page, username);
-  await expect(shown).toHaveValue(/^fpt_/);
   await made.waitFor();
-  const first = await shown.inputValue();
+  const forgotten = page.getByText(apiKeys.forgotten, { exact: true });
+  await forgotten.waitFor();
+  await revokeByHand(page, "Late");
+  await expect(forgotten).toHaveCount(0);
   await name.fill("Next");
   await page.keyboard.press("Enter");
-  await expect(shown).not.toHaveValue(first);
+  await expect(shown).toHaveValue(/^fpt_/);
+});
+
+test("a session that ends while a key is shown", async ({ page, admin }) => {
+  const other = await admin.guest(page);
+  await admin.guest(page);
+  const address = "/api/me/api-keys";
+  const { auth } = en;
+  const name = page.getByLabel(apiKeys.name, { exact: true });
+  const shown = page.getByLabel(apiKeys.key, { exact: true });
+  await page.goto("/settings");
+  await page.getByText(apiKeys.none, { exact: true }).waitFor();
+  await name.fill("Shown");
+  await page.keyboard.press("Enter");
   await expect(shown).toHaveValue(/^fpt_/);
   const secret = await shown.inputValue();
+  expect(await leftovers(page)).toContain(secret);
 
   // A key refused because the session is gone: nothing is asked after that.
   await page.waitForLoadState("networkidle");
@@ -327,6 +355,8 @@ test("a session that ends while a key is made", async ({ page, admin }) => {
   expect(asked.filter((line) => line.includes("/api/me"))).toEqual([
     `POST ${address}`,
   ]);
+  // Nobody is signed in: the page behind sign-in has forgotten the key.
+  expect(await leftovers(page)).not.toContain(secret);
 
   // Someone else gets a new page, with nothing of it.
   await signIn(page, other);

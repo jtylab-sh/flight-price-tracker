@@ -597,6 +597,7 @@
     "copied": "Copiato.",
     "failed": "Non è stato possibile copiare. Seleziona il testo e copialo tu.",
     "done": "Fatto",
+    "forgotten": "La tua nuova chiave non può più essere mostrata: la sessione è terminata. Se non l'hai copiata, revocala e creane un'altra.",
     "unanswered": "Non è arrivata una risposta. Se ora la chiave è nell'elenco, revocala e creane un'altra: non può più essere mostrata.",
     "tooMany": "Hai già tutte le chiavi possibili. Revocane una.",
     "revoke": "Revoca",

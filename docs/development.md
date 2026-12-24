@@ -359,7 +359,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   one revoked here and elsewhere, and one key too many refused, with the key
   on screen kept until it is revoked elsewhere. Then a key made before the
   list has come, which must not hide it, and a session that ends while a key
-  is made: the same person finds the key, someone else nothing of it. A key
+  is made, or shown: nothing in the page has the key any more, the same person
+  is told, someone else finds nothing of it. A key
   whose answer gets lost before the list has come is listed, to revoke.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by

@@ -597,6 +597,7 @@
     "copied": "Copied.",
     "failed": "It could not be copied. Select it and copy it yourself.",
     "done": "Done",
+    "forgotten": "Your new key cannot be shown any more: your session ended. If you have not copied it, revoke it and make another.",
     "unanswered": "No answer came. If the list has this key now, revoke it and make another: the key itself cannot be shown any more.",
     "tooMany": "You have all the keys you can. Revoke one first.",
     "revoke": "Revoke",

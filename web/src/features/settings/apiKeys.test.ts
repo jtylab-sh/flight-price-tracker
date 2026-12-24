@@ -7,6 +7,7 @@ import {
   claudeCommand,
   createApiKey,
   createProblem,
+  keptKey,
   mcpAddress,
   type ApiKey,
 } from "./apiKeys";
@@ -88,6 +89,17 @@ describe("a session that ended", () => {
     expect(queryClient.getQueryState(apiKeysQuery.queryKey)).toMatchObject({
       isInvalidated: false,
     });
+  });
+});
+
+describe("keptKey", () => {
+  it("forgets the secret when the session ends, not which key it was", () => {
+    const made = { id: 1, key: "fpt_secret" };
+    expect(keptKey(made, false)).toBe(made);
+    const kept = keptKey(made, true);
+    expect(kept).toEqual({ id: 1, key: null });
+    // The same again, or the page would draw itself without end.
+    expect(keptKey(kept, true)).toBe(kept);
   });
 });
 

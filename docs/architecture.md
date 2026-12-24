@@ -958,8 +958,10 @@ elsewhere) or the page is left; the list is kept without it. A read of the
 list that started before the key was made is dropped, or it would hide the
 key. The list is read again however the call ends, unless the session is gone:
 when the answer got lost, the key may exist, and the form says so. When the session ends, a key on
-screen or on its way waits behind sign-in like anything typed, for the same
-person only.
+screen or on its way is forgotten (`keptKey` in `features/settings/apiKeys.ts`):
+the page waits behind sign-in, where anyone at the browser could read it with
+its developer tools. Back again, the person is told to revoke it if they have
+no copy.
 
 Settings shows the server's parts (the price sources and their use, the
 safety lists' refresh, the way to People) only to the admin
