@@ -181,6 +181,8 @@ for (const [path, late] of [
       await addTrip(page, "Not for others");
       const tab = await page.context().newPage();
       await tab.goto("/settings");
+      // It has asked the same question by now.
+      await arrive(tab, "/settings", en.settings.title);
 
       const status = line.hold("/api/auth/status", late);
       const read = page.waitForResponse("**/api/trips");
@@ -214,6 +216,10 @@ slowTest(
     await arrive(page, "/sign-in", auth.signInTitle);
     await signIn(page, other);
     await arrive(page, "/trips", en.trips.title);
+    // Also not until the list is read again.
+    await expect(page.getByText("Not for others")).toHaveCount(0, {
+      timeout: 1,
+    });
     await page.getByText(en.trips.emptyTitle).waitFor();
   },
 );
