@@ -208,8 +208,8 @@ is why it is off until you turn it on.
   the daily share, in days. Its prices are kept as much longer, so they do
   not vanish between turns. `GET /api/server` shows the interval in use.
   The trips counted are those of every account, so one account with many
-  trips makes every trip wait longer for SerpApi. Accounts beyond the admin
-  arrive in a later version; a share per account is planned with them.
+  trips makes every trip wait longer for SerpApi. There is no share per
+  account.
 - A check spends at most 3 searches. The first check of a trip, with no
   prices known yet, reads Google's price calendar (one search covers 60
   departure days, for the first origin and destination and the middle stay
