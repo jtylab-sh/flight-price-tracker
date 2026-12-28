@@ -109,22 +109,45 @@ export async function announced(
     .toMatch(text);
 }
 
+/** Requests to `url` that wait, once `came` has noted one, for `release`. */
+export class Held {
+  readonly #url: string | RegExp;
+  #here = false;
+  release = () => {};
+  readonly released = new Promise<void>((resolve) => (this.release = resolve));
+
+  constructor(url: string | RegExp) {
+    this.#url = url;
+  }
+
+  came() {
+    this.#here = true;
+  }
+
+  /**
+   * Waits for a request. Its time starts here, not when the hold was set, as
+   * that of `waitForRequest` would.
+   */
+  get asked() {
+    const message = `a request to ${this.#url} came`;
+    return expect
+      .poll(() => this.#here, { message, intervals: [50], timeout: 30_000 })
+      .toBe(true);
+  }
+}
+
 /**
  * Holds the requests to `url` until `release`: what a step does before the
  * answer never depends on how fast the server is. `asked` waits for one.
  */
 export async function hold(page: Page, url: string | RegExp) {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  // Not `waitForRequest`, whose 10 seconds would start now.
-  let ask = () => {};
-  const asked = new Promise<void>((resolve) => (ask = resolve));
+  const held = new Held(url);
   await page.route(url, async (route) => {
-    ask();
-    await released;
+    held.came();
+    await held.released;
     await route.fallback();
   });
-  return { asked, release };
+  return held;
 }
 
 /** Comes back to the tab, which makes the app read again what is on screen. */
