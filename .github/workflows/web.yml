@@ -10,6 +10,8 @@ on:
       - "scripts/**"
       - "browser-check/*.ts"
       - "docs/openapi.json"
+      # A test holds its hashes against the web app.
+      - "server/src/http/content_security.rs"
       - ".github/workflows/web.yml"
   push:
     branches: [main]
@@ -20,6 +22,8 @@ on:
       - "scripts/**"
       - "browser-check/*.ts"
       - "docs/openapi.json"
+      # A test holds its hashes against the web app.
+      - "server/src/http/content_security.rs"
       - ".github/workflows/web.yml"
 
 permissions:

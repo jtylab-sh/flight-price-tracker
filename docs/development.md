@@ -278,7 +278,7 @@ pinned by commit, and each job gets only the permissions it needs.
 | Workflow | Runs when | What it does |
 |---|---|---|
 | `server` | `server/`, `data/` or `docs/openapi.json` changes | Format, clippy, tests, `.sqlx` and OpenAPI checks, cargo-deny. |
-| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/*.ts` or `docs/openapi.json` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets, and that a one-line change leaves the libraries' files as they are (`web/build/checkRelease.ts`). |
+| `web` | `web/`, `data/`, `screenshots/`, `scripts/`, `browser-check/*.ts`, `docs/openapi.json` or `server/src/http/content_security.rs` changes | Lint, type check (with the screenshot script and the data scripts), tests, build, size budgets, and that a one-line change leaves the libraries' files as they are (`web/build/checkRelease.ts`). |
 | `image` | Pull requests: what the build depends on changes (`Dockerfile`, `.dockerignore`, `data/`, the image workflow, `server/Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` or `build.rs`, `web/package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.node-version` or `patches/`), or the quick start does (`README.md`, `compose.yaml`, `.env.example`). `main`: what the build depends on, `LICENSE`, `docs/openapi.json`, `server/` or `web/` | Pull requests: builds the image with no registry login and checks that it starts healthy read-only, logs the setup code, serves the API and the web app, then runs the README's quick start with it through Compose (a step fails when the README no longer has the command it runs). Source changes alone are covered by `server` and `web`. `main`: pushes `edge` and `sha-<commit>`. |
 | `browser-check` | `web/`, `server/`, `data/`, `scripts/`, `browser-check/`, the fake price sources, `screenshots/map-host.ts` or `docs/openapi.json` changes | Walks the app in Firefox and Chromium, see [Browser check](#browser-check). |
 | `secrets` | always | TruffleHog scans the new commits for leaked credentials. |
@@ -332,7 +332,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   its last trip, back to the same place, "Skip to content" on another page,
   a page opened by its address. Then a trip's Check now refused and accepted,
   and Pause after the trip was deleted elsewhere.
-- `explore.walk.ts`: Explore, another month, a destination chosen, "Track
+- `explore.walk.ts`: the globe on Trips, until its worker asks for a tile of
+  the map; Explore, another month, a destination chosen, "Track
   this trip", and Cancel back to Explore; the price source down for a while,
   Try again. An airport typed while the trips, refused at first, are read
   again.
@@ -407,7 +408,8 @@ added later to one of these pages is used without being named.
 
 A walk fails on:
 
-- an uncaught exception, a console error, a text that could not be
+- an uncaught exception, a console error (anything the content security
+  policy refuses is one), a text that could not be
   formatted (`message format failed`) or the app's error screen
   ("Something went wrong");
 - a request to the app that is answered with a 4xx or 5xx status, or whose

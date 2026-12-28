@@ -15,7 +15,7 @@ use utoipa::{
 };
 use utoipa_axum::{router::OpenApiRouter, routes};
 
-use super::{csrf, health};
+use super::{content_security, csrf, health};
 use crate::{
     alerts, auth, describe,
     error::{AppError, BoxError},
@@ -64,8 +64,8 @@ fn documented() -> (Router<AppState>, utoipa::openapi::OpenApi) {
     (router, spec)
 }
 
-/// Everything under `/api`: compressed, never cached by shared caches, and
-/// closed to cross-origin writes.
+/// Everything under `/api`: compressed, never cached by shared caches, closed
+/// to cross-origin writes, and with nothing a browser may load.
 pub fn router(state: AppState) -> Router {
     let (router, spec) = documented();
     let spec = Json(spec);
@@ -82,6 +82,7 @@ pub fn router(state: AppState) -> Router {
         .layer(from_fn_with_state(state.clone(), csrf::refuse_cross_origin))
         .layer(CompressionLayer::new())
         .layer(from_fn(cache_control))
+        .layer(content_security::api())
         .with_state(state)
 }
 
