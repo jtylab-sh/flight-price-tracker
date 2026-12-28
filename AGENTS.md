@@ -92,9 +92,10 @@ At 1.0 this rule ends and upgrades get a real migration path.
   user-owned table carries `user_id` from day one. Prices are integers in
   minor units plus a currency code.
 - Endpoints that need an account take the `CurrentUser` extractor
-  (`auth::current_user`), which answers 401 without a session, and scope
-  every query to its user id. State-changing requests pass a cross-origin
-  check in `http/csrf.rs`; do not bypass it.
+  (`auth::current_user`), which answers 401 without a session or an API key
+  allowed there (`auth/api_keys/access.rs`), and scope every query to its
+  user id. State-changing requests pass a cross-origin check in
+  `http/csrf.rs`; do not bypass it.
 - Price sources implement one `Provider` trait and declare what they can do.
   Nothing outside `providers/` knows which source answered.
 - HTTP API is described with utoipa; the web app's types are generated from
@@ -117,7 +118,8 @@ At 1.0 this rule ends and upgrades get a real migration path.
   on. Do not repeat span fields in each event.
 - The per-request start and finish events are at `debug`
   (`LOG_LEVEL=info,tower_http=debug` shows them). Server errors (5xx) are
-  logged once, at `error`, by `AppError`.
+  logged once, at `error`, by `AppError`; only `AppError::Unavailable` (503)
+  is left to the code where the service failed.
 - Levels: `error` = needs a human, something is broken; `warn` = degraded but
   handled (a source failed and we fell back, a quota ran out); `info` = things
   an operator wants to see (startup, a check finished, an alert was sent);
@@ -139,8 +141,9 @@ At 1.0 this rule ends and upgrades get a real migration path.
   CSS-in-JS, no inline styles except computed values. Dark and light come from
   the tokens (`light-dark()`), not from per-component overrides.
 - API calls go through the one client in `src/api` (`api` plus `unwrap`, which
-  turns every failure into an `ApiError`). Its types are generated from
-  `docs/openapi.json` by `pnpm gen:api`; the generated file is not committed.
+  turns every answer that is not a success into an `ApiError`). Its types are
+  generated from `docs/openapi.json` by `pnpm gen:api`; the generated file is
+  not committed.
 - Server data lives in TanStack Query hooks, one place per resource. App-wide
   state (theme, language) lives in context. The session is the auth status
   query in `src/app/session` (`useUser`, the session actions, the route
@@ -163,9 +166,10 @@ At 1.0 this rule ends and upgrades get a real migration path.
 ## Caching rules
 
 - Hashed assets: one year, immutable. `index.html`: always revalidated.
-- API reads send ETags and answer 304. API responses are `private`, and the
-  web app lets the browser keep none of them (`no-store`), so nobody sees the
-  last person's; only the airline list, the same for everyone, is kept a day.
+- Six API reads send ETags and answer 304 (`docs/api.md`, Conventions).
+  Answers to reads are `private`, all others `no-store`, and the web app lets
+  the browser keep none of them (`no-store`), so nobody sees the last
+  person's; only the airline list, the same for everyone, is kept a day.
 - In the browser, prices stay fresh until the trip's next check; mutations
   invalidate only what they changed.
 - Stored prices are the cache for price sources. Trips that share a route
