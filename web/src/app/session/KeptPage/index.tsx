@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { createPortal } from "react-dom";
 import { useTranslations } from "use-intl";
 import { Button } from "../../../ui/Button";
 import { APP } from "../../../ui/PageTitle";
@@ -31,6 +31,7 @@ export function KeptPage() {
   const ended = useSessionEnded();
   const screen = useRef<HTMLDialogElement>(null);
   const isCovered = useRef(false);
+  const isAway = useRef(false);
   /** The page's own title, which may name a trip. */
   const title = useRef("");
   // An answer counts only in the visit that asked for it: the page may be
@@ -47,12 +48,7 @@ export function KeptPage() {
     const asked = visit.current;
     const isLate = () => asked !== visit.current || !isCovered.current;
     const giveUp = () => {
-      if (isLate()) return;
-      // At once: Firefox can lose what React had planned when the page was
-      // left, and React then waits for that before it draws anything else.
-      flushSync(() => {
-        setIsStuck(true);
-      });
+      if (!isLate()) setIsStuck(true);
     };
     const patience = setTimeout(giveUp, PATIENCE_MS);
     try {
@@ -77,6 +73,7 @@ export function KeptPage() {
 
   const leave = useEffectEvent(({ persisted }: PageTransitionEvent) => {
     visit.current++;
+    isAway.current = persisted;
     if (!persisted || isCovered.current || !session()?.user || ended) return;
     isCovered.current = true;
     title.current = document.title;
@@ -90,6 +87,7 @@ export function KeptPage() {
   });
 
   const comeBack = useEffectEvent(({ persisted }: PageTransitionEvent) => {
+    isAway.current = false;
     if (!persisted) return;
     // Left before it knew whose it is: what it has read may be anyone's.
     if (!session()) window.location.reload();
@@ -110,6 +108,17 @@ export function KeptPage() {
     on("pageshow", (event) => {
       comeBack(event);
     });
+    // A field that had the focus loses it after the page was left. React would
+    // plan work for that, Firefox drops the plan with the page it puts away,
+    // and React waits for it for good: it draws nothing more.
+    for (const type of ["change", "blur", "focusout"])
+      window.addEventListener(
+        type,
+        (event) => {
+          if (isAway.current) event.stopImmediatePropagation();
+        },
+        { capture: true, signal: listeners.signal },
+      );
     for (const type of ["online", "focus"] as const)
       on(type, () => {
         askAgain();

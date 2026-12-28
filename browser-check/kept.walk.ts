@@ -110,3 +110,35 @@ test("a kept page while the server is away", async ({ page, admin }) => {
   await page.evaluate(() => dispatchEvent(new Event("online")));
   await expect(name).toBeFocused();
 });
+
+test("a session that ends after a half filled field is left", async ({
+  page,
+  admin,
+}) => {
+  // Firefox drops what a page posts to itself once it is left, and React
+  // plans its work that way.
+  await page.addInitScript(() => {
+    let isAway = false;
+    addEventListener("pagehide", () => (isAway = true));
+    addEventListener("pageshow", () => (isAway = false));
+    const post = Reflect.get(MessagePort.prototype, "postMessage") as (
+      message: unknown,
+    ) => void;
+    MessagePort.prototype.postMessage = function (message: unknown) {
+      if (!isAway) post.call(this, message);
+    };
+  });
+  await admin.guest(page);
+  const id = await addTrip(page, "Secret");
+  await page.goto(`/trips/${id}/edit`);
+  const name = page.getByLabel(en.tripForm.name, { exact: true });
+  // Without the mouse: a real browser moves it only once the page is back.
+  await name.fill("half typed");
+  await page.waitForLoadState("networkidle");
+
+  await tell(page, "pagehide");
+  await page.request.post("/api/auth/logout");
+  await tell(page, "pageshow");
+  await arrive(page, `/trips/${id}/edit`, auth.signInTitle);
+  await expect(name).toBeHidden();
+});

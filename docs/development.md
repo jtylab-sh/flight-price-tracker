@@ -375,7 +375,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   it kept whole in memory (below).
 - `kept.walk.ts`: a trip and a half filled form that the browser kept whole and
   brings back: left again before the server's answer, the session over
-  meanwhile; the server away, "Try again" by keyboard, back online. The
+  meanwhile; the server away, "Try again" by keyboard, back online; left from
+  a half filled field, with what Firefox drops of a page it puts away. The
   browser's part is played by the walk (below).
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
