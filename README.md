@@ -303,9 +303,12 @@ image will follow.
    it, and passwords cross the network unencrypted. To use it beyond this
    machine or a network you trust, put a reverse proxy with HTTPS in front
    ([Security](SECURITY.md#open-connections)) and set `PUBLIC_URL` as below.
-   Port 8080 stays open beside the proxy: when the proxy runs on the same
-   machine, change `"8080:8080"` in `compose.yaml` to
-   `"127.0.0.1:8080:8080"`, else let only the proxy reach it with a firewall.
+   Port 8080 stays published beside the proxy until you change the app's
+   `ports:` in `compose.yaml`. If the proxy runs on the machine itself, write
+   `"127.0.0.1:8080:8080"` in place of `"8080:8080"`. If it runs in a
+   container, put both on one Docker network and remove the app's `ports:`.
+   Do not count on a host firewall such as ufw: it does not reliably block
+   ports that Docker publishes.
 4. Open http://localhost:8080 and create your account, the admin. It asks
    for a one-time setup code that the server prints to its log:
 
