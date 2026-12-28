@@ -66,6 +66,15 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
     // To copy by hand where the page may not (plain http).
     field.current?.select();
   }, [secret]);
+  // The key it speaks of was revoked, or there is room for one again.
+  const isOver =
+    create.isError &&
+    said === "revoked" &&
+    !keys?.some((key) => key.name === create.variables.name);
+  const { reset } = create;
+  useEffect(() => {
+    if (isOver) reset();
+  }, [isOver, reset]);
   const problem = create.error && createProblem(create.error);
   return (
     <>

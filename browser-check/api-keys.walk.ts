@@ -280,6 +280,8 @@ test("a key whose answer gets lost before the list has come", async ({
     .getByRole("list", { name: apiKeys.title })
     .getByText("Lost", { exact: true })
     .waitFor();
+  await revokeByHand(page, "Lost");
+  await expect(page.getByText(apiKeys.unanswered)).toHaveCount(0);
 });
 
 test("a session that ends while a key is made", async ({ page, admin }) => {
