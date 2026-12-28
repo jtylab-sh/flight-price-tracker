@@ -382,11 +382,13 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   the app and past another site; that the browser keeps no answer. Not
   covered: a tab that the browser restores when it starts, and Back to a page
   it kept whole in memory (below).
-- `kept.walk.ts`: a trip and a half filled form that the browser kept whole and
-  brings back: left again before the server's answer, the session over
-  meanwhile; the server away, "Try again" by keyboard, back online; left from
-  a half filled field, with what Firefox drops of a page it puts away. The
-  browser's part is played by the walk (below).
+- `kept.walk.ts`: a trip and a half filled form that the browser kept whole
+  and brings back: left again before the server's answer, the session over
+  meanwhile; two questions out at once; the server away, "Try again" by
+  keyboard, back online, and left once more; left from a half filled field; a
+  trip that arrives under the cover; left before the app is drawn. Two of them
+  drop what Firefox drops of a page it puts away. The browser's part is played
+  by the walk (below).
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose

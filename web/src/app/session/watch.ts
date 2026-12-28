@@ -28,11 +28,24 @@ export const tabs = new BroadcastChannel("session");
  * Opens `address` as a new page, so nothing of the account that was here
  * goes along: no answer it read, no save still running, nothing typed.
  */
-export function startOver(address: string): void {
+export function startOver(address: string, state: object | null = null): void {
   document.body.hidden = true;
-  window.history.replaceState(null, "", address);
+  window.history.replaceState(state, "", address);
   window.location.reload();
 }
+
+const [opening] = performance.getEntriesByType(
+  "navigation",
+) as PerformanceNavigationTiming[];
+
+/**
+ * Whether the page's address is a link that was opened. Not after Back or a
+ * reload: signing out reloads, and either may bring up the address of the
+ * person before. A link that started over while it loaded still is one.
+ */
+export const isLink = () =>
+  opening?.type === "navigate" ||
+  (window.history.state as { isLink?: true } | null)?.isLink === true;
 
 // Whose data a page may show. Its first reads leave in the same moment as the
 // question of who is signed in, so with the same cookie: they are answered for
@@ -47,7 +60,7 @@ export function startOver(address: string): void {
 // - a change without news (an expired session) shows as a refusal, because
 //   every call names the account of the page;
 // - a page the browser kept while it was left missed the news: it stays
-//   covered until the server has said whose session it is (`KeptPage`).
+//   covered until the server has said whose session it is (`kept.ts`).
 
 /** Drops all that was read, but who is signed in. */
 function dropReads(): void {
@@ -64,16 +77,20 @@ export function setSignedIn(user: User): void {
   else dropReads();
 }
 
-/** What another tab's news means for this one, which `go` can move. */
-function hear(user: User | null, go: (to: string) => void): void {
+/** What another tab's news means for this one; `goOn` once someone is in. */
+function hear(user: User | null, goOn: () => void): void {
   const status = session();
   const mine = status?.user;
-  if (!status && user) startOver(window.location.href);
-  else if (!status || (mine && mine.id !== user?.id))
-    startOver(`/sign-in${ELSEWHERE}`);
+  if (!status)
+    // The key, as `router.tsx` gives one to a page opened by its address.
+    startOver(
+      window.location.href,
+      isLink() ? { key: String(Date.now()), isLink: true } : null,
+    );
+  else if (mine && mine.id !== user?.id) startOver(`/sign-in${ELSEWHERE}`);
   else if (user) {
     setSignedIn(user);
-    if (!mine) go(ELSEWHERE);
+    if (!mine) goOn();
   }
 }
 
@@ -104,9 +121,9 @@ export function endsSession(status: number, schemaPath: string): boolean {
  * asks to sign in again (`Shell`), and keeps what was typed for the same
  * person only.
  */
-export function watchSession(go: (to: string) => void): void {
+export function watchSession(goOn: () => void): void {
   tabs.onmessage = ({ data }: MessageEvent<User | null>) => {
-    hear(data, go);
+    hear(data, goOn);
   };
   // Over once the calls that opening the page makes have left.
   let isFirstMoment = true;

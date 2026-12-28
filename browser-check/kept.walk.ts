@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test";
 import { SIGNED_OUT } from "./guests.ts";
-import { arrive } from "./hands.ts";
+import { arrive, hold } from "./hands.ts";
 import { test } from "./line.ts";
-import { addTrip, button } from "./saves.ts";
+import { addTrip, button, lateRead } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
 // A page the browser keeps whole while another site is open. The browsers of
@@ -35,6 +35,23 @@ async function isCovered(page: Page) {
   });
   await expect(page).toHaveTitle(en.app.name);
 }
+
+/**
+ * Firefox drops what a page posts to itself once it is left, and React plans
+ * its work that way.
+ */
+const dropMessages = (page: Page) =>
+  page.addInitScript(() => {
+    let isAway = false;
+    addEventListener("pagehide", () => (isAway = true));
+    addEventListener("pageshow", () => (isAway = false));
+    const post = Reflect.get(MessagePort.prototype, "postMessage") as (
+      message: unknown,
+    ) => void;
+    MessagePort.prototype.postMessage = function (message: unknown) {
+      if (!isAway) post.call(this, message);
+    };
+  });
 
 test("a kept page that is left again before the answer", async ({
   page,
@@ -115,19 +132,7 @@ test("a session that ends after a half filled field is left", async ({
   page,
   admin,
 }) => {
-  // Firefox drops what a page posts to itself once it is left, and React
-  // plans its work that way.
-  await page.addInitScript(() => {
-    let isAway = false;
-    addEventListener("pagehide", () => (isAway = true));
-    addEventListener("pageshow", () => (isAway = false));
-    const post = Reflect.get(MessagePort.prototype, "postMessage") as (
-      message: unknown,
-    ) => void;
-    MessagePort.prototype.postMessage = function (message: unknown) {
-      if (!isAway) post.call(this, message);
-    };
-  });
+  await dropMessages(page);
   await admin.guest(page);
   const id = await addTrip(page, "Secret");
   await page.goto(`/trips/${id}/edit`);
@@ -141,4 +146,101 @@ test("a session that ends after a half filled field is left", async ({
   await tell(page, "pageshow");
   await arrive(page, `/trips/${id}/edit`, auth.signInTitle);
   await expect(name).toBeHidden();
+});
+
+test("a kept page that is left again after the server was away", async ({
+  page,
+  admin,
+}) => {
+  await dropMessages(page);
+  await admin.guest(page);
+  const id = await addTrip(page, "Secret");
+  await page.goto(`/trips/${id}`);
+  await arrive(page, `/trips/${id}`, "Secret");
+  await page.route(`**${STATUS}`, (route) => route.abort());
+  await tell(page, "pagehide");
+  await tell(page, "pageshow");
+  const retry = button(page, errors.retry);
+  await retry.waitFor();
+  await page.unroute(`**${STATUS}`);
+  await retry.click();
+  await expect(retry).toBeHidden();
+  await arrive(page, `/trips/${id}`, "Secret");
+
+  await tell(page, "pagehide");
+  await page.request.post("/api/auth/logout");
+  await tell(page, "pageshow");
+  await arrive(page, `/trips/${id}`, auth.signInTitle);
+});
+
+test("a kept page that asks twice", async ({ page, admin, line }) => {
+  await admin.guest(page);
+  const id = await addTrip(page, "Secret");
+  await page.goto(`/trips/${id}`);
+  await arrive(page, `/trips/${id}`, "Secret");
+
+  await tell(page, "pagehide");
+  const first = line.hold(STATUS, "answer");
+  await tell(page, "pageshow");
+  await first.asked;
+  await page.request.post("/api/auth/logout");
+  const second = line.hold(STATUS, "answer");
+  await page.evaluate(() => dispatchEvent(new Event("focus")));
+  await second.asked;
+
+  // The first answer still names the page's person.
+  const answered = page.waitForResponse(`**${STATUS}`);
+  first.release();
+  await (await answered).finished();
+  await page.waitForTimeout(500);
+  await isCovered(page);
+  second.release();
+  await arrive(page, `/trips/${id}`, auth.signInTitle);
+});
+
+test("a trip that arrives while its page is covered", async ({
+  page,
+  admin,
+  line,
+}) => {
+  await admin.guest(page);
+  const id = await addTrip(page, "Secret");
+  const trip = await lateRead(page, `/api/trips/${id}`);
+  const known = page.waitForResponse(`**${STATUS}`);
+  await page.goto(`/trips/${id}`, { waitUntil: "commit" });
+  await trip.asked;
+  await (await known).finished();
+  // Left before it has taken that in, the page would start over.
+  await page.waitForTimeout(500);
+
+  await tell(page, "pagehide");
+  const status = line.hold(STATUS, "answer");
+  await tell(page, "pageshow");
+  await status.asked;
+  trip.release();
+  await page.getByText("Secret", { exact: true }).first().waitFor();
+  await page.waitForTimeout(500);
+  await isCovered(page);
+  status.release();
+  await expect(page).toHaveTitle(`Secret · ${en.app.name}`);
+  await expect(page.locator("dialog:modal")).toHaveCount(0);
+});
+
+test("a page that is left before it is drawn", async ({ page, admin }) => {
+  await admin.guest(page);
+  const id = await addTrip(page, "Secret");
+  const words = await hold(page, /\/assets\/en-.*\.js$/);
+  const reads = [STATUS, `/api/trips/${id}`].map((address) =>
+    page.waitForResponse(`**${address}`),
+  );
+  await page.goto(`/trips/${id}`, { waitUntil: "commit" });
+  await words.asked;
+  for (const read of reads) await (await read).finished();
+
+  await tell(page, "pagehide");
+  await page.request.post("/api/auth/logout");
+  await tell(page, "pageshow");
+  await isCovered(page);
+  words.release();
+  await arrive(page, `/trips/${id}`, auth.signInTitle);
 });

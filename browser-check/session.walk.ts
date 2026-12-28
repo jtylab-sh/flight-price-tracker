@@ -220,21 +220,29 @@ slowTest(
   },
 );
 
-slowTest(
-  "the same person signs in elsewhere while a link loads",
-  async ({ page, admin, line }) => {
-    const username = await admin.guest(page);
-    const id = await addTrip(page, "Holiday");
-    const status = line.hold("/api/auth/status", "request");
-    await page.goto(`/trips/${id}`, { waitUntil: "commit" });
-    await status.asked;
-    await page.request.post("/api/auth/logout");
-    const tab = await page.context().newPage();
-    await tab.goto("/sign-in");
-    await signIn(tab, username);
-    await arrive(page, `/trips/${id}`, "Holiday");
-  },
-);
+for (const isTold of [false, true])
+  slowTest(
+    `the same person signs in elsewhere while a link loads, the sign-out ${isTold ? "told" : "not told"}`,
+    async ({ page, admin, line }) => {
+      const username = await admin.guest(page);
+      const id = await addTrip(page, "Holiday");
+      const tab = await page.context().newPage();
+      await tab.goto("/settings");
+      await arrive(tab, "/settings", en.settings.title);
+      const status = line.hold("/api/auth/status", "request");
+      await page.goto(`/trips/${id}`, { waitUntil: "commit" });
+      await status.asked;
+      if (isTold) {
+        await signOut(tab);
+        await arrive(page, "/sign-in", auth.signInTitle);
+      } else {
+        await page.request.post("/api/auth/logout");
+        await tab.goto("/sign-in");
+      }
+      await signIn(tab, username);
+      await arrive(page, `/trips/${id}`, "Holiday");
+    },
+  );
 
 test("another person by the time a page asks again who is signed in", async ({
   page,

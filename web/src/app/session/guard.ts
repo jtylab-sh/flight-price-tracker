@@ -1,7 +1,7 @@
 import { redirect, type LoaderFunctionArgs } from "react-router";
 import { queryClient } from "../queryClient";
 import { authStatusQuery, type AuthStatus } from "./authStatus";
-import { ELSEWHERE } from "./watch";
+import { ELSEWHERE, isLink } from "./watch";
 
 /** The three kinds of route: first-run setup, sign-in, and the app itself. */
 export type Area = "setup" | "sign-in" | "app";
@@ -13,13 +13,14 @@ export function redirectFor(status: AuthStatus, area: Area): string | null {
   return area === "app" ? null : "/trips";
 }
 
-const [opening] = performance.getEntriesByType(
-  "navigation",
-) as PerformanceNavigationTiming[];
-let linked = "/trips";
+const LIST = "/trips";
+let linked = LIST;
 
 /** Where signing in leads: to the page a link asked for, else to the list. */
 export const linkedPage = () => linked;
+
+/** The page a link asked for, if one did. */
+export const linkWaiting = () => (linked === LIST ? null : linked);
 
 /** A route loader that redirects before anything of the route renders. */
 export function guard(area: Area) {
@@ -30,15 +31,9 @@ export function guard(area: Area) {
     // The sign-in page says who signed in elsewhere; `/` has nothing to show.
     const isTold = area === "sign-in" && search === ELSEWHERE;
     if (target === null || (isTold && pathname !== "/")) return null;
-    // Not after Back or a reload: signing out reloads, and either may bring
-    // up the address of the person before. The router refuses an address that
-    // starts with two slashes.
+    // The router refuses an address that starts with two slashes.
     const address = pathname.replace(/^\/+/, "/");
-    if (
-      target === "/sign-in" &&
-      address !== "/" &&
-      opening?.type === "navigate"
-    )
+    if (target === "/sign-in" && address !== "/" && isLink())
       linked = address + search;
     return redirect(target);
   };
