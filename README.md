@@ -310,9 +310,9 @@ image will follow.
    TRAVELPAYOUTS_TOKEN=your-token
    ```
 
-   Without it the app runs, but no prices are checked. For Google Flights prices add
-   `SERPAPI_KEY` and, if you like, `RYANAIR_ENABLED=true` (see
-   [Where the prices come from](#where-the-prices-come-from)).
+   For Google Flights prices add `SERPAPI_KEY` and, if you like,
+   `RYANAIR_ENABLED=true`. Without any of the three the app runs, but no
+   prices are checked (see [Where the prices come from](#where-the-prices-come-from)).
 3. Start it:
 
    ```sh
@@ -320,7 +320,11 @@ image will follow.
    ```
 
    This runs the app (a few MB of memory) and the Apprise API that sends the
-   alerts (about 150 MB). Only the app publishes a port, 8080.
+   alerts (about 150 MB). Only the app publishes a port, 8080: plain HTTP, on
+   every network interface of the machine. Anyone on your network can reach
+   it, and passwords cross the network unencrypted. To use it beyond this
+   machine or a network you trust, put a reverse proxy with HTTPS in front
+   ([Security](SECURITY.md#open-connections)) and set `PUBLIC_URL` as below.
 4. Open http://localhost:8080 and create your account, the admin. It asks
    for a one-time setup code that the server prints to its log:
 
@@ -370,10 +374,14 @@ To back up, stop the app and copy its volume, named after the folder
 
 ```sh
 docker compose stop app
-docker run --rm -v flights_data:/data:ro -v "$PWD":/backup alpine \
-  tar czf /backup/fpt-backup.tgz -C /data .
+docker run --rm -v flights_data:/data:ro -v "$PWD":/backup alpine sh -c \
+  'umask 077 && rm -f /backup/fpt-backup.tgz && tar czf /backup/fpt-backup.tgz -C /data .'
 docker compose start app
 ```
+
+The file holds everything, notification URLs with their passwords and tokens
+included. On Linux it belongs to root and only root can read it; keep copies
+of it just as private.
 
 ## Connect an agent
 
@@ -441,9 +449,10 @@ All of them, with how checks and alerts behave:
 The globe on the Trips and Explore screens is drawn by your browser with map data from
 [OpenFreeMap](https://openfreemap.org) (`tiles.openfreemap.org`): the
 browser, not the server, downloads the map's style, tiles and fonts from
-there, so OpenFreeMap sees your IP address and which part of the world the
-globe shows. It gets nothing else: no trips, no account, no key, not even
-the app's address (the app sends no referrer). When it
+there, so OpenFreeMap sees your IP address, which part of the world the
+globe shows and the address you open the app at, which browsers send along
+(the `Origin` header, without the page). It gets nothing else: no trips, no
+account, no key. When it
 cannot be reached (offline, blocked by a firewall or an ad blocker) the
 screens show a plain disc instead of the map and work as before.
 

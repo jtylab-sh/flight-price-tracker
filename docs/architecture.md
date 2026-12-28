@@ -20,7 +20,7 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   script of `index.html` and the two styles React Aria adds by their hashes,
   and the map's host; a test of the web app (`web/build/contentSecurity.test.ts`)
   fails when one of them changes there and not here. Connections send at once
-  (`TCP_NODELAY`, `server.rs`): a file's body is not held back until the
+  (`TCP_NODELAY`, `connections.rs`): a file's body is not held back until the
   browser confirms its headers.
 - **API description**: handlers are annotated with utoipa. The same router
   produces the OpenAPI description, so it cannot drift from the code. It is
@@ -471,13 +471,13 @@ trip compares its own filters.
     flight searches price them, within the source's searches per check
     (`run::gather`). The calendar is only sent when the caps leave every
     search the path needs; otherwise SerpApi is skipped for the cap. Dates
-    alone do not make an answer: a path cut short by a cap reports it. Filters are part of the cache key, after the
-    old key, so trips without filters share the cache as before.
+    alone do not make an answer: a path cut short by a cap reports it.
+    Filters are part of the cache key.
 - **Blocked airlines** (`trips/blocked/`): when what the account leaves out
   changes (its own list or a safety list turned on or off; blocking an
   airline a list already leaves out changes nothing), every trip
   of the account that is not over restarts, in one transaction, with the reset of a
-  new search (`store::start_over`). The stored choice is read in it too, so
+  new search (`restart::start_over`). The stored choice is read in it too, so
   the list and the safety lists changed at the same moment are both kept.
   Unpaused trips are due at once through
   the checker's schedule; the account's immediate checks ("Check now") are
@@ -586,7 +586,7 @@ source sees one caller; requests never check prices themselves.
   changed meanwhile already plans the next check.
 - **Shutdown**: on SIGTERM the checker stops with the HTTP server. A check
   cut short is not saved and runs again at the next start. Open requests get
-  5 seconds to finish (`GRACE` in `server.rs`), then they are cut, since
+  5 seconds to finish (`GRACE` in `connections.rs`), then they are cut, since
   Docker kills the container after 10. `main` ends the process itself, so a
   name lookup that hangs does not keep it up.
 - **Time**: trip dates are calendar dates without a time zone; the checker
@@ -746,7 +746,8 @@ when the window gets the focus back. The browser keeps no
 answer (`cache: "no-store"` in `src/api`): on Back, or in a tab it restores,
 it would show what it stored without asking, also to the next person. So the
 app's own reads are always answered whole. Only the list of airlines, the same
-for everyone, is kept for its day.
+for everyone, is kept: a day by the browser, and by an open tab until it
+closes.
 Like every other address, `/` asks for its
 page's data and code, the trips', while the guard asks who it is; signed out,
 the server refuses them. Relative times ("checked 5 minutes ago")
@@ -845,7 +846,7 @@ round trip per destination and shows the answer twice: as a ranked list,
 the way to every destination by keyboard and screen reader, and as
 markers on the globe labelled with their price. The address holds the
 search (`/explore?from=MXP,LIN&month=2027-02&stay=5-7&price=150&direct=1`,
-read and written with React Router's search params), so back and forward
+read from the location and written with `navigate`), so back and forward
 step through searches and a search can be bookmarked; a part that is
 missing takes its default (the most recent trip's airports, next month,
 5 to 7 days, any price) and a part that cannot be used (a month that is
@@ -913,7 +914,7 @@ the trip list says "per person". Settings lists the blocked airlines as
 chips; under the search box the matching airlines (name or code, case and
 accents aside, at most 8) are buttons, announced as they change, and Enter
 takes the only match. `GET /api/airlines` is read when the box is first
-used and kept for the session.
+used.
 
 Trip types (`features/trips/tripTypes.ts`, `legs.ts`) are a property of the
 one trip form: a React Aria radio group at the top chooses round trip, one

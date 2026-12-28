@@ -425,7 +425,8 @@ Not covered:
 - a request that never answers, unless a step waits for what it brings;
 - the setup page (only its redirect once there is an account) and a wrong
   password;
-- "Send a test" and "Send it now";
+- a message really delivered: the walk makes up the answers to "Send a test"
+  and "Send it now";
 - a passkey in Firefox: Playwright has no device that answers there, so
   that walk goes as far as the browser's own prompt;
 - pointing at, clicking or turning the globe. It is drawn on an empty map:

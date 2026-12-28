@@ -380,8 +380,7 @@ account gets nothing when none of its active trips has the weekly summary on.
 What a trip sends is its own choice: two switches on the trip, "New lowest
 price" (the alert, and the first price found) and "Weekly summary". Settings
 holds the account's defaults for new trips, both on at first; changing them
-changes no existing trip. Trips added before these switches existed have
-both on.
+changes no existing trip.
 
 "A week ago" is the best price of the last check at least seven days
 before, from the price history the trip page charts. The summary only reads

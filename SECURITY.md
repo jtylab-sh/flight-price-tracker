@@ -116,7 +116,8 @@ app ever have an injection bug:
   library adds, named by their hashes.
 - **Connections** go only to the app and to `tiles.openfreemap.org`, which
   serves the map. The app sends that host no data of its own, but it sees each
-  browser's address and which part of the map is looked at.
+  browser's IP address, the address the app is open at (in the `Origin`
+  header) and which part of the map is looked at.
 - No other site can show the app in a frame, the app's forms can only be sent
   to the app, and a page cannot hold a plugin or a frame.
 
