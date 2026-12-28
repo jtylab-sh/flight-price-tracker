@@ -170,6 +170,7 @@
     "label": "Con parole tue",
     "hint": "Da dove, per dove, quando e per quanti giorni. Il testo e la data di oggi vanno ad Anthropic, la cui IA li legge. Quello che trova sostituisce ciò che c'è nel modulo qui sotto.",
     "fill": "Compila il modulo",
+    "reading": "Lettura del testo in corso. Può richiedere fino a 20 secondi.",
     "done": "Il modulo è compilato. Controllalo, poi salva.",
     "places": "Scegli tu l'aeroporto per: {places}.",
     "nothing": "Nessun viaggio trovato in questo testo.",

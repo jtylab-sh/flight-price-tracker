@@ -170,6 +170,7 @@
     "label": "In your own words",
     "hint": "From where, to where, when and for how long. Your text and today's date go to Anthropic, whose AI reads it. What it finds replaces what is in the form below.",
     "fill": "Fill in the form",
+    "reading": "Reading your text. This can take up to 20 seconds.",
     "done": "The form is filled in. Check it, then save.",
     "places": "Pick the airport yourself for: {places}.",
     "nothing": "No trip found in this text.",

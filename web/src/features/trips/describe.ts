@@ -1,15 +1,18 @@
-import { useMutation } from "@tanstack/react-query";
+import { mutationOptions, useMutation } from "@tanstack/react-query";
 import { api, unwrap, type Schemas } from "../../api";
 import { emptyTripForm, type TripFormValues } from "./form";
 
 type TripDraft = Schemas["TripDraft"];
 
 /** Reads a text about a trip: each call is one to a model, and costs. */
-export const useDescribeTrip = () =>
-  useMutation({
-    mutationFn: (text: string) =>
-      unwrap(api.POST("/api/describe-trip", { body: { text } })),
-  });
+export const describeTripMutation = mutationOptions({
+  mutationFn: (text: string) =>
+    unwrap(api.POST("/api/describe-trip", { body: { text } })),
+  // What was typed is forgotten a second after the page is left.
+  gcTime: 1_000,
+});
+
+export const useDescribeTrip = () => useMutation(describeTripMutation);
 
 /** Whether a text said anything about a trip. */
 export const saysTrip = (draft: TripDraft) =>

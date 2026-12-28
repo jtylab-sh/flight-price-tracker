@@ -324,8 +324,9 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   button is pressed twice, saved. A text that leaves things out, then another
   while something is typed in the form. A model that fails, a text without a
   trip, no readings left, offline. A text read after a refused save, during
-  one, and after the page was left; a session that ends while one is read:
-  the same person finds it, someone else does not.
+  one, and after the page was left; the button pressed twice at once. A
+  session that ends while a text is read: the same person finds it, someone
+  else does not.
 - `edit-trip.walk.ts`: from the list to a trip that comes back from another
   city, its edit form, saved. Then a long list that fails once: Try again,
   its last trip, back to the same place, "Skip to content" on another page,

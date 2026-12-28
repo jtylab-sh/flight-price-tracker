@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { MutationObserver, QueryClient } from "@tanstack/react-query";
+import { describe, expect, it, vi } from "vitest";
 import type { Schemas } from "../../api";
-import { fromDraft, saysTrip } from "./describe";
+import { describeTripMutation, fromDraft, saysTrip } from "./describe";
 import { emptyTripForm } from "./form";
 
 const nothing: Schemas["TripDraft"] = {
@@ -76,5 +77,25 @@ describe("saysTrip", () => {
     expect(saysTrip(nothing)).toBe(false);
     expect(saysTrip({ ...nothing, maxStops: 0 })).toBe(true);
     expect(saysTrip({ ...nothing, notFound: ["Atlantis"] })).toBe(true);
+  });
+});
+
+describe("describeTripMutation", () => {
+  it("forgets the text once the page is left", async () => {
+    vi.useFakeTimers();
+    const client = new QueryClient();
+    const kept = () => client.getMutationCache().getAll().length;
+    const page = new MutationObserver(client, {
+      ...describeTripMutation,
+      mutationFn: () => Promise.resolve(nothing),
+    });
+    const leave = page.subscribe(vi.fn());
+    await page.mutate("Milan to Madeira");
+    vi.advanceTimersByTime(60_000);
+    expect(kept()).toBe(1);
+    leave();
+    vi.advanceTimersByTime(1_000);
+    expect(kept()).toBe(0);
+    vi.useRealTimers();
   });
 });

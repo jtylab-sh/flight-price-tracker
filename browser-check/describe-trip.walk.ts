@@ -59,8 +59,7 @@ test("a trip typed in one's own words fills the form", async ({
   await typeSlowly(page, EXAMPLE);
   expect(calls.sent, "nothing sent before the button").toBe(0);
   const reading = await hold(page, `**${READ}`);
-  await fill(page).click();
-  await reading.asked;
+  await announced(page, () => fill(page).click(), describeTrip.reading);
   // Pressed again while it reads: still one call.
   await fill(page).click({ force: true });
   await announced(page, async () => reading.release(), describeTrip.done);
@@ -160,6 +159,19 @@ test.describe("a text that is not read", () => {
     await expect(failed).toHaveCount(0);
     await isKept("Good morning");
 
+    // One message at a time: a text not sent takes away what was said.
+    const nothing = page.getByText(describeTrip.nothing, { exact: true });
+    await box(page).fill("a".repeat(501));
+    await page
+      .getByText(form.problems.too_long.replace("{max}", "500"))
+      .waitFor();
+    await expect(nothing).toHaveCount(0);
+    await box(page).fill("");
+    await fill(page).click();
+    await page.getByText(form.problems.required, { exact: true }).waitFor();
+    await box(page).fill("Good");
+    await expect(nothing).toHaveCount(0);
+
     await page.route(
       `**${READ}`,
       (route) =>
@@ -193,25 +205,52 @@ test.describe("a text that is not read", () => {
   });
 });
 
+const refuseSaves = (page: Page) =>
+  page.route(`**${TRIPS}`, (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 422,
+          json: {
+            status: 422,
+            detail: "refused by the walk",
+            errors: [{ field: "name", code: "control_characters" }],
+          },
+        })
+      : route.fallback(),
+  );
+
 test.describe("a save the server refuses", () => {
   test.use({ expected: [/^422 POST \/api\/trips$/] });
+
+  test("a button pressed twice sends one text", async ({ page, admin }) => {
+    await admin.guest(page);
+    const calls = await open(page);
+    await refuseSaves(page);
+    await describe(page, EXAMPLE, describeTrip.done);
+    const reading = await hold(page, `**${READ}`);
+    await fill(page).dblclick();
+    await reading.asked;
+    await page.waitForTimeout(500);
+    expect(calls.sent).toBe(2);
+
+    // The save drops that text, still being read: the button works again.
+    await button(page, form.save).click();
+    await page.getByText(form.problems.control_characters).waitFor();
+    await fill(page).focus();
+    for (let held = 0; held < 3; held++) await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await fill(page).click({ force: true });
+    await page.waitForTimeout(500);
+    expect(calls.sent).toBe(3);
+    await announced(page, async () => reading.release(), describeTrip.done);
+    expect(calls.sent).toBe(3);
+  });
 
   test("a text read before, during or after it", async ({ page, admin }) => {
     await admin.guest(page);
     await open(page);
     const refusal = page.getByText(form.problems.control_characters);
-    await page.route(`**${TRIPS}`, (route) =>
-      route.request().method() === "POST"
-        ? route.fulfill({
-            status: 422,
-            json: {
-              status: 422,
-              detail: "refused by the walk",
-              errors: [{ field: "name", code: "control_characters" }],
-            },
-          })
-        : route.fallback(),
-    );
+    await refuseSaves(page);
     await describe(page, EXAMPLE, describeTrip.done);
     await button(page, form.save).click();
     await refusal.waitFor();

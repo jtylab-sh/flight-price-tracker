@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { ApiError, type Schemas } from "../../../../api";
 import { useFormat } from "../../../../app/i18n/useFormat";
@@ -28,6 +28,9 @@ export function DescribeTrip({ reading, maxLength, isDisabled }: Props) {
   const failure = useFailure(reading);
   const [text, setText] = useState("");
   const [isMissing, setIsMissing] = useState(false);
+  // What the page showed at the last press. A second press can come before the
+  // page shows the first; each reading that ends or is dropped shows anew.
+  const pressed = useRef<Reading>(null);
   const length = Array.from(text.trim()).length;
   const problem =
     length > maxLength
@@ -49,9 +52,13 @@ export function DescribeTrip({ reading, maxLength, isDisabled }: Props) {
       onSubmit={(event) => {
         event.preventDefault();
         setIsMissing(length === 0);
-        if (length === 0 || problem)
+        if (length === 0 || problem) {
+          reading.reset();
           event.currentTarget.querySelector("textarea")?.focus();
-        else reading.mutate(text);
+        } else if (pressed.current !== reading) {
+          pressed.current = reading;
+          reading.mutate(text);
+        }
       }}
     >
       <h2 id="describe-title" className={styles.title}>
@@ -75,8 +82,12 @@ export function DescribeTrip({ reading, maxLength, isDisabled }: Props) {
           {t("fill")}
         </Button>
       </div>
-      <Status>{reading.data && <Result draft={reading.data} />}</Status>
-      {failure && <FormError>{failure}</FormError>}
+      <Status>
+        {reading.isPending
+          ? t("reading")
+          : !problem && reading.data && <Result draft={reading.data} />}
+      </Status>
+      {!problem && failure && <FormError>{failure}</FormError>}
     </Form>
   );
 }
