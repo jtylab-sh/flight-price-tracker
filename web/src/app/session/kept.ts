@@ -34,17 +34,17 @@ let isCovered = false;
 let question = 0;
 
 let isStuck = false;
-let tell = () => {};
+let tell: (() => void) | undefined;
 
 function setIsStuck(next: boolean): void {
   isStuck = next;
-  tell();
+  tell?.();
 }
 
 function onStuck(listener: () => void) {
   tell = listener;
   return () => {
-    tell = () => {};
+    tell = undefined;
   };
 }
 
