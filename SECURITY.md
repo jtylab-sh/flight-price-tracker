@@ -120,11 +120,14 @@ app ever have an injection bug:
 - No other site can show the app in a frame, the app's forms can only be sent
   to the app, and a page cannot hold a plugin or a frame.
 
-The policy does not stop a link or a page change to another site, nor a script
-that gets into the app's own files. API answers have a policy that allows
-nothing at all. There is no setting to loosen either one. A reverse proxy that
-adds a policy of its own can only narrow what is allowed, and may break the
-app; one that replaces the app's policy takes this protection away.
+The policy does not stop a link or a page change to another site, which can
+carry data in its address, requests to the map's host, WebRTC, or a script that
+gets into the app's own files. API answers have a policy that allows nothing at
+all. There is no setting to loosen either one.
+
+If a reverse proxy adds a policy of its own, the browser applies both: a
+stricter one, such as `default-src 'self'`, takes the map away. Leave this
+header to the app; a proxy that replaces it takes this protection away.
 
 ## Notification URLs
 

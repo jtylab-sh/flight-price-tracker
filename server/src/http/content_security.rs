@@ -91,20 +91,40 @@ mod tests {
         }
     }
 
+    /// What the app's policy may hold, and nothing else. The web app's test has
+    /// the values of the hashes.
     #[test]
-    fn the_apps_policy_stays_closed() {
-        let directives: Vec<&str> = APP.split("; ").collect();
-        for closed in [
-            "default-src 'none'",
-            "object-src 'none'",
-            "base-uri 'none'",
-            "form-action 'self'",
-            "frame-ancestors 'none'",
-        ] {
-            assert!(directives.contains(&closed), "{closed}");
-        }
-        for open in ["unsafe", "*", "data:", "blob:", "http:", "https: "] {
-            assert!(!APP.contains(open), "{open}");
-        }
+    fn the_apps_policy_is_no_wider_than_this() {
+        let directives: Vec<Vec<&str>> = APP
+            .split(';')
+            .map(|directive| {
+                let words = directive.split_whitespace();
+                words
+                    .map(|word| match word.strip_prefix("'sha256-") {
+                        Some(_) => "a hash",
+                        None => word,
+                    })
+                    .collect()
+            })
+            .collect();
+        let expected: [&[&str]; 11] = [
+            &["default-src", "'none'"],
+            &["script-src", "'self'", "a hash"],
+            &["worker-src", "'self'"],
+            &["style-src", "'self'", "a hash", "a hash"],
+            &["font-src", "'self'"],
+            &["img-src", "'self'"],
+            &["connect-src", "'self'", "https://tiles.openfreemap.org"],
+            &["object-src", "'none'"],
+            &["base-uri", "'none'"],
+            &["form-action", "'self'"],
+            &["frame-ancestors", "'none'"],
+        ];
+        assert_eq!(directives, expected);
+    }
+
+    #[test]
+    fn the_apis_policy_allows_nothing() {
+        assert_eq!(API, "default-src 'none'; frame-ancestors 'none'");
     }
 }

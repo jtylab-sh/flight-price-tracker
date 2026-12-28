@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { expect, test } from "vitest";
@@ -7,9 +7,10 @@ import { expect, test } from "vitest";
 // The server's policy names by hash what the page runs or styles inline, and
 // the map's host. The walks see one that went wrong only when their browsers
 // use it; Safari alone uses the style that stops the page from scrolling.
+// Line ends as a browser reads them, however the files were checked out.
 const read = (path: string) =>
-  readFileSync(join(import.meta.dirname, path), "utf8");
-const POLICY = read("../../server/src/http/content_security.rs");
+  readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+const here = (path: string) => read(join(import.meta.dirname, path));
 
 /** The first group of `pattern` in `text`. */
 function part(text: string, pattern: RegExp) {
@@ -18,33 +19,78 @@ function part(text: string, pattern: RegExp) {
   return found;
 }
 
+/** What a directive of the app's policy allows besides the app itself. */
+function allowed(directive: string) {
+  const policy = here("../../server/src/http/content_security.rs");
+  const lines = part(policy, /const APP: &str = concat!\((.*?)\n\);/s);
+  const text = [...lines.matchAll(/^ *"(.*)",$/gm)]
+    .map(([, at]) => at)
+    .join("");
+  const sources = part(text, new RegExp(`(?:^|; )${directive} ([^;]*)`));
+  return sources.split(" ").filter((source) => source && source !== "'self'");
+}
+
 const hashOf = (text: string) =>
   `'sha256-${createHash("sha256").update(text).digest("base64")}'`;
 
-test("the policy lets the theme script of index.html run", () => {
-  const script = part(read("../index.html"), /<script>(.*?)<\/script>/s);
-  expect(POLICY).toContain(hashOf(script));
+/** Every module of React Aria's packages, as installed. */
+function reactAriaModules() {
+  const components = createRequire(import.meta.url).resolve(
+    "react-aria-components/package.json",
+  );
+  const { resolve } = createRequire(components);
+  return [
+    components,
+    resolve("react-aria/package.json"),
+    resolve("react-stately/package.json"),
+  ].flatMap((found) => {
+    const modules = globSync("dist/**/*.mjs", { cwd: dirname(found) });
+    expect(modules.length).toBeGreaterThan(0);
+    return modules.map((path) => read(join(dirname(found), path)));
+  });
+}
+
+/** A `<style>` made by name, by JSX too, or any markup set as text. */
+const ADDS_STYLE =
+  /(?<!Attribute)\(\s*(["'`])style\1\s*[,)]|(?:inner|outer)HTML\s*[=:]|insertAdjacentHTML\(/g;
+
+/** The styles a module sets as text, with its constants filled in. */
+const stylesOf = (code: string) =>
+  [...code.matchAll(/\.textContent = `(.*?)`\.trim\(\)/gs)].map(([, style]) =>
+    style!
+      .replace(/\$\{([\w$]+)\}/g, (_, name: string) =>
+        part(
+          code,
+          new RegExp(`const ${name.replaceAll("$", "\\$")} = '(.*?)';`),
+        ),
+      )
+      .trim(),
+  );
+
+test("the only inline script is the theme's, in index.html", () => {
+  const script = part(here("../index.html"), /<script>(.*?)<\/script>/s);
+  expect(allowed("script-src")).toEqual([hashOf(script)]);
 });
 
-test.each(["interactions/usePress", "overlays/usePreventScroll"])(
-  "the policy allows the style React Aria adds in %s",
-  (name) => {
-    const components = createRequire(import.meta.url).resolve(
-      "react-aria-components",
-    );
-    const aria = createRequire(components).resolve("react-aria/package.json");
-    const code = readFileSync(
-      join(dirname(aria), `dist/private/${name}.mjs`),
-      "utf8",
-    );
-    const style = part(code, /style\.textContent = `(.*?)`\.trim\(\)/s)
-      .replace(/\$\{\S+PRESSABLE_ATTRIBUTE\}/, "data-react-aria-pressable")
-      .trim();
-    expect(POLICY).toContain(hashOf(style));
-  },
-);
+test("the only inline styles are those React Aria adds", () => {
+  const adding = reactAriaModules().filter(
+    (code) => code.search(ADDS_STYLE) >= 0,
+  );
+  const styles = adding.flatMap(stylesOf);
+  // One that this test cannot read is not one it may pass over.
+  expect(styles).toHaveLength(
+    adding.flatMap((code) => code.match(ADDS_STYLE)).length,
+  );
+  expect(allowed("style-src").sort()).toEqual(styles.map(hashOf).sort());
+}, 60_000);
 
-test("the policy lets the browser reach the map's host", () => {
-  const style = part(read("../src/ui/Globe/map.ts"), /light: "(.*?)"/);
-  expect(POLICY).toContain(` ${new URL(style).origin};`);
+test("the only other host is that of the map's styles", () => {
+  const map = here("../src/ui/Globe/map.ts");
+  const styles = part(map, /const STYLES: .*? = \{(.*?)\};/s);
+  const hosts = [...styles.matchAll(/^ *\w+: "(.*)",$/gm)].map(
+    ([, url]) => new URL(url!).origin,
+  );
+  // Every theme has an address, and this test has read each of them.
+  expect(hosts).toHaveLength(styles.trim().split("\n").length);
+  expect(allowed("connect-src")).toEqual([...new Set(hosts)]);
 });
