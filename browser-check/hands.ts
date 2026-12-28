@@ -129,7 +129,7 @@ export class Held {
    * that of `waitForRequest` would.
    */
   get asked() {
-    const message = `a request to ${this.#url} came`;
+    const message = `waited for a request to ${this.#url}`;
     return expect
       .poll(() => this.#here, { message, intervals: [50], timeout: 30_000 })
       .toBe(true);
