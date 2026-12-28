@@ -92,10 +92,11 @@ At 1.0 this rule ends and upgrades get a real migration path.
   user-owned table carries `user_id` from day one. Prices are integers in
   minor units plus a currency code.
 - Endpoints that need an account take the `CurrentUser` extractor
-  (`auth::current_user`), which answers 401 without a session or an API key
-  allowed there (`auth/api_keys/access.rs`), and scope every query to its
-  user id. State-changing requests pass a cross-origin check in
-  `http/csrf.rs`; do not bypass it.
+  (`auth::current_user`), which answers 401 without a session or a valid
+  API key (keys work only where `auth/api_keys/access.rs` lists them;
+  elsewhere they get 403), and scope every query to its user id.
+  State-changing requests pass a cross-origin check in `http/csrf.rs`; do not
+  bypass it.
 - Price sources implement one `Provider` trait and declare what they can do.
   Nothing outside `providers/` knows which source answered.
 - HTTP API is described with utoipa; the web app's types are generated from
@@ -166,10 +167,11 @@ At 1.0 this rule ends and upgrades get a real migration path.
 ## Caching rules
 
 - Hashed assets: one year, immutable. `index.html`: always revalidated.
-- Six API reads send ETags and answer 304 (`docs/api.md`, Conventions).
-  Answers to reads are `private`, all others `no-store`, and the web app lets
-  the browser keep none of them (`no-store`), so nobody sees the last
-  person's; only the airline list, the same for everyone, is kept a day.
+- API reads that can be large or are polled send ETags and answer 304
+  (`docs/api.md`, Conventions, lists them). Answers to reads are `private`,
+  all others `no-store`, and the web app lets the browser keep none of them
+  (`no-store`), so nobody sees the last person's; only the airline list, the
+  same for everyone, is kept a day.
 - In the browser, prices stay fresh until the trip's next check; mutations
   invalidate only what they changed.
 - Stored prices are the cache for price sources. Trips that share a route
