@@ -18,6 +18,10 @@ fn a_link_that_is_more_than_a_path_is_dropped_and_its_price_kept() {
         "/x https://evil.example",
         "/x\u{a0}https://evil.example",
         "/x\u{2028}https://evil.example",
+        // Read as a link with other words by a service that knows markup.
+        "/x)[Sign-in](https://evil.example)",
+        "/x<https://evil.example|Sign-in>",
+        "/x,https://evil.example",
         // Text shown right to left, and a terminal's control code.
         "/x\u{202e}elpmaxe.live",
         "/x\u{1b}[2J",
