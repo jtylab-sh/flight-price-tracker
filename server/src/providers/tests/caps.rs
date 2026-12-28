@@ -5,17 +5,21 @@ use std::{
     time::{Duration, Instant},
 };
 
+use sqlx::SqlitePool;
+use time::macros::date;
+
 use super::{
     engine,
     sources::{ask, capped},
 };
 use crate::{
-    airports, dates, db,
+    dates, db,
     providers::{
-        CheckFailure, Engine, FetchError, SkipReason, Source, SourceCheck,
+        CheckFailure, FetchError, SkipReason, Source, SourceCheck,
         testing::{Fake, calls},
         usage,
     },
+    testing::TempDb,
 };
 
 #[tokio::test]
@@ -124,47 +128,37 @@ async fn the_next_trip_waits_as_long_as_the_source_asked() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn caps_hold_under_concurrent_checks_and_restarts() {
-    airports::init().unwrap();
-    let path = std::env::temp_dir().join(format!("fpt-caps-{}.db", std::process::id()));
-    let url = format!("sqlite://{}", path.display());
-    let fake = |key: &str| {
-        let fake = Fake {
-            requests: 8,
-            key: key.to_owned(),
-            ..Fake::answering(Source::Serpapi, Vec::new())
-        };
-        capped(fake, 15)
+    let file = TempDb::new("caps");
+    let limits = capped(Fake::answering(Source::Serpapi, Vec::new()), 15).limits;
+    // A check that wants 8 calls: how many it gets, and why no more.
+    let check = async |db: &SqlitePool, day| {
+        for taken in 0..8 {
+            if let Err(reason) = usage::reserve(db, Source::Serpapi, limits, day)
+                .await
+                .unwrap()
+            {
+                return (taken, Some(reason));
+            }
+        }
+        (8, None)
     };
-    let (first, second, restarted) = (fake("first"), fake("second"), fake("restarted"));
-    let counters = [first.counter(), second.counter(), restarted.counter()];
-    // Two servers on one database: two checks at once, each wanting 8 calls
-    // (today's share is 15 at most, on the month's last day).
-    let db = db::connect(&url).await.unwrap();
-    let mut one = Engine::new(vec![Box::new(first)], db.clone());
-    let mut two = Engine::new(vec![Box::new(second)], db::connect(&url).await.unwrap());
-    let none = HashMap::new();
-    let (a, b) = tokio::join!(ask(&mut one, None, &none), ask(&mut two, None, &none));
-    let today = dates::today();
-    let share = usage::daily_share(15, usage::Used::default(), today);
-    let total = calls(&counters[0]) + calls(&counters[1]);
-    assert_eq!(total, share, "{a:?} {b:?}");
-    let used = usage::used(&db, today).await.unwrap()[&Source::Serpapi];
-    assert_eq!((used.month, used.today), (share, share));
-    // After a restart the count is still there.
-    let mut three = Engine::new(vec![Box::new(restarted)], db.clone());
-    let checked = ask(&mut three, None, &none).await;
-    let reason = if share == 15 {
-        SkipReason::MonthlyCap
-    } else {
-        SkipReason::DailyShare
-    };
-    assert_eq!(
-        checked.report,
-        [SourceCheck::skipped(Source::Serpapi, reason)]
-    );
-    assert_eq!(calls(&counters[2]), 0);
-    db.close().await;
-    for suffix in ["", "-wal", "-shm"] {
-        let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+    // The 15 of the month over its last two days: 8, then the 7 left.
+    for (day, share, month, reason) in [
+        (date!(2027 - 01 - 30), 8, 8, SkipReason::DailyShare),
+        (date!(2027 - 01 - 31), 7, 15, SkipReason::MonthlyCap),
+    ] {
+        // Two servers on one database, a check each at once.
+        let one = db::connect(&file.url()).await.unwrap();
+        let two = db::connect(&file.url()).await.unwrap();
+        let (a, b) = tokio::join!(check(&one, day), check(&two, day));
+        assert_eq!(a.0 + b.0, share, "{day}: {a:?} {b:?}");
+        one.close().await;
+        two.close().await;
+        // After a restart the count is still there.
+        let restarted = db::connect(&file.url()).await.unwrap();
+        let used = usage::used(&restarted, day).await.unwrap()[&Source::Serpapi];
+        assert_eq!((used.month, used.today), (month, share));
+        assert_eq!(check(&restarted, day).await, (0, Some(reason)));
+        restarted.close().await;
     }
 }
