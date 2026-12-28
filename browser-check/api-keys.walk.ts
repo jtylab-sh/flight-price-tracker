@@ -375,12 +375,12 @@ test("a session that ends while a key is made", async ({
 }) => {
   const username = await admin.guest(page);
   const address = "/api/me/api-keys";
+  const data = { name: "Other", kind: "read" };
+  await page.request.post(address, { data });
   const { auth } = en;
   const name = page.getByLabel(apiKeys.name, { exact: true });
   const shown = page.getByLabel(apiKeys.key, { exact: true });
-  const made = page
-    .getByRole("list", { name: apiKeys.title })
-    .getByText("Late", { exact: true });
+  const rows = page.getByRole("list", { name: apiKeys.title });
   let arrived = (_key: string) => {};
   const saved = new Promise<string>((resolve) => (arrived = resolve));
   let release = () => {};
@@ -393,7 +393,7 @@ test("a session that ends while a key is made", async ({
     await route.fulfill({ response });
   });
   await page.goto("/settings");
-  await page.getByText(apiKeys.none, { exact: true }).waitFor();
+  await rows.getByText("Other", { exact: true }).waitFor();
   await name.fill("Late");
   await page.keyboard.press("Enter");
   const first = await saved;
@@ -405,13 +405,10 @@ test("a session that ends while a key is made", async ({
 
   // The same person is told, can revoke it, and make another.
   await signIn(page, username);
-  await made.waitFor();
+  await rows.getByText("Late", { exact: true }).waitFor();
   const forgotten = page.getByText(apiKeys.forgotten, { exact: true });
   await forgotten.waitFor();
   // Another one revoked meanwhile is said beside it.
-  const data = { name: "Other", kind: "read" };
-  await page.request.post(address, { data });
-  await comeBack(page);
   await revokeByHand(page, "Other");
   await expect(forgotten).toBeVisible();
   await revokeByHand(page, "Late");
@@ -465,7 +462,9 @@ test("a session that ends while a key is shown", async ({
 
   // Someone else gets a new page, with nothing of it.
   await page.context().clearCookies();
-  await comeBack(page);
+  // Not `comeBack`: the lists may still be on their way from signing in, and
+  // are then not asked for again.
+  await page.getByRole("button", { name: apiKeys.add, exact: true }).click();
   await page.getByText(auth.sessionEnded).waitFor();
   await signIn(page, other);
   await arrive(page, "/trips", en.trips.title);
