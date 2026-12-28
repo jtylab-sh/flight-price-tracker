@@ -3,8 +3,8 @@ import { useRef } from "react";
 import { useTranslations } from "use-intl";
 import { Chips } from "../../../../ui/Chips";
 import { FormError } from "../../../../ui/FormError";
-import { LoadError } from "../../../../ui/LoadError";
-import { Skeleton } from "../../../../ui/Skeleton";
+import { Loaded } from "../../../../ui/Loaded";
+import { Section } from "../../../../ui/Section";
 import {
   blockedAirlinesQuery,
   saveFailure,
@@ -79,30 +79,14 @@ function BlockedAirlines({
 export function BlockedAirlinesSection() {
   const t = useTranslations("airlines");
   const blocked = useQuery(blockedAirlinesQuery);
-  let body;
-  if (blocked.data) {
-    body = (
-      <BlockedAirlines
-        blocked={blocked.data.airlines}
-        lists={blocked.data.safetyLists}
-      />
-    );
-  } else if (blocked.isError) {
-    body = (
-      <LoadError
-        message={t("loadError")}
-        retryLabel={t("retry")}
-        onRetry={() => {
-          void blocked.refetch();
-        }}
-      />
-    );
-  } else body = <Skeleton className={styles.skeleton} />;
   return (
-    <section className={styles.section} aria-labelledby="airlines-title">
-      <h2 id="airlines-title">{t("title")}</h2>
+    <Section title={t("title")} titleId="airlines-title">
       <p>{t("intro")}</p>
-      {body}
-    </section>
+      <Loaded read={blocked} failed={t("loadError")} skeleton={styles.skeleton}>
+        {({ airlines, safetyLists }) => (
+          <BlockedAirlines blocked={airlines} lists={safetyLists} />
+        )}
+      </Loaded>
+    </Section>
   );
 }

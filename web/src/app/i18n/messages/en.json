@@ -332,7 +332,6 @@
     "testSentRecently": "A message went out a moment ago. Wait 30 seconds, then try again.",
     "generic": "Something went wrong. Try again.",
     "loadError": "Could not load the notification settings.",
-    "retry": "Try again",
     "lastFailure": "The last alert or summary could not be delivered, {time}. {error, select, unreachable {Could not connect to Apprise.} refused {Apprise could not use one of the URLs.} other {A service did not take it or did not answer in time.}}",
     "removeTitle": "Remove all notification URLs?",
     "removeBody": "Alerts stop until you add a URL again. The saved URLs cannot be shown again, so keep a copy if you want them back.",
@@ -368,8 +367,7 @@
     },
     "listLinks": {
       "eu": "EU Air Safety List, official page (opens in a new tab)"
-    },
-    "retry": "Try again"
+    }
   },
   "sources": {
     "title": "Price sources",
@@ -426,14 +424,14 @@
     },
     "settingsIntro": "The admin sets the price sources with environment variables on the server.",
     "settingsDocs": "How to set them up",
-    "loadError": "Could not load the price sources.",
-    "retry": "Try again"
+    "loadError": "Could not load the price sources."
   },
   "errors": {
     "title": "Something went wrong",
     "body": "Reload the page to try again.",
     "reload": "Reload",
     "loadError": "This could not be loaded.",
+    "retry": "Try again",
     "refreshFailed": "This could not be refreshed: it may be out of date.",
     "offline": "You are offline.",
     "notFoundTitle": "Page not found",
@@ -543,7 +541,6 @@
     "offDocs": "How to set it (PUBLIC_URL)",
     "unsupported": "This browser cannot use passkeys.",
     "loadError": "Your passkeys could not be loaded.",
-    "retry": "Try again",
     "problems": {
       "required": "Fill in this field.",
       "tooLong": "Use at most {max} characters.",
@@ -588,8 +585,7 @@
     "revokeInvite": "Revoke the invite made {date}",
     "revokeFailed": "The invite could not be revoked. Try again.",
     "revoked": "Invite revoked.",
-    "alreadyGone": "This invite was already used, revoked or expired.",
-    "retry": "Try again"
+    "alreadyGone": "This invite was already used, revoked or expired."
   },
   "apiKeys": {
     "title": "API keys",

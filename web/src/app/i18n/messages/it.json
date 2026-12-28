@@ -332,7 +332,6 @@
     "testSentRecently": "Un messaggio è appena partito. Attendi 30 secondi, poi riprova.",
     "generic": "Qualcosa è andato storto. Riprova.",
     "loadError": "Impossibile caricare le impostazioni delle notifiche.",
-    "retry": "Riprova",
     "lastFailure": "L'ultimo avviso o riepilogo non è stato consegnato, {time}. {error, select, unreachable {Impossibile collegarsi ad Apprise.} refused {Apprise non ha potuto usare uno degli URL.} other {Un servizio non l'ha accettato o non ha risposto in tempo.}}",
     "removeTitle": "Rimuovere tutti gli URL di notifica?",
     "removeBody": "Gli avvisi si fermano finché non aggiungi di nuovo un URL. Gli URL salvati non possono essere mostrati di nuovo: tienine una copia se ti serviranno.",
@@ -368,8 +367,7 @@
     },
     "listLinks": {
       "eu": "Elenco UE per la sicurezza aerea, pagina ufficiale (si apre in una nuova scheda)"
-    },
-    "retry": "Riprova"
+    }
   },
   "sources": {
     "title": "Fonti dei prezzi",
@@ -426,14 +424,14 @@
     },
     "settingsIntro": "Chi amministra il server imposta le fonti dei prezzi con le variabili d'ambiente.",
     "settingsDocs": "Come impostarle",
-    "loadError": "Impossibile caricare le fonti dei prezzi.",
-    "retry": "Riprova"
+    "loadError": "Impossibile caricare le fonti dei prezzi."
   },
   "errors": {
     "title": "Qualcosa non ha funzionato",
     "body": "Ricarica la pagina per riprovare.",
     "reload": "Ricarica",
     "loadError": "Non è stato possibile caricare questi dati.",
+    "retry": "Riprova",
     "refreshFailed": "Aggiornamento non riuscito: questi dati potrebbero essere vecchi.",
     "offline": "Sei offline.",
     "notFoundTitle": "Pagina non trovata",
@@ -543,7 +541,6 @@
     "offDocs": "Come impostarlo (PUBLIC_URL)",
     "unsupported": "Questo browser non può usare le passkey.",
     "loadError": "Non è stato possibile caricare le tue passkey.",
-    "retry": "Riprova",
     "problems": {
       "required": "Compila questo campo.",
       "tooLong": "Usa al massimo {max} caratteri.",
@@ -588,8 +585,7 @@
     "revokeInvite": "Revoca l'invito creato il {date}",
     "revokeFailed": "Non è stato possibile revocare l'invito. Riprova.",
     "revoked": "Invito revocato.",
-    "alreadyGone": "Questo invito non era più valido: usato, revocato o scaduto.",
-    "retry": "Riprova"
+    "alreadyGone": "Questo invito non era più valido: usato, revocato o scaduto."
   },
   "apiKeys": {
     "title": "Chiavi API",

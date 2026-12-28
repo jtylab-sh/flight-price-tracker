@@ -1,5 +1,5 @@
 /** A part of the Settings page. */
-export type Section =
+export type SettingsPart =
   | "notifications"
   | "airlines"
   | "passkeys"
@@ -13,7 +13,7 @@ export type Section =
  * the server's (its price sources and their use, and the people on it)
  * only for the admin, who runs it.
  */
-export const settingsSections = (isAdmin: boolean): Section[] => [
+export const settingsSections = (isAdmin: boolean): SettingsPart[] => [
   "notifications",
   "airlines",
   "passkeys",

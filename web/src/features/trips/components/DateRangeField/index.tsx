@@ -1,11 +1,5 @@
 import { parseDate } from "@internationalized/date";
-import {
-  Component,
-  lazy,
-  Suspense,
-  type FocusEvent,
-  type ReactNode,
-} from "react";
+import { lazy, Suspense, type FocusEvent } from "react";
 import {
   Button,
   DateInput,
@@ -19,6 +13,7 @@ import {
 } from "react-aria-components";
 import { flushSync } from "react-dom";
 import { useTranslations } from "use-intl";
+import { Boundary } from "../../../../ui/Boundary";
 import { Icon } from "../../../../ui/Icon";
 import { arrowForward, calendarMonth } from "../../../../ui/icons";
 import { Popover } from "../../../../ui/Popover";
@@ -31,23 +26,6 @@ const RangeCalendar = lazy(async () => ({
 }));
 // A failed preload is shown, if at all, when the calendar opens.
 const preload = () => void loadCalendar().catch(() => undefined);
-
-/**
- * Keeps a calendar that could not load (offline, a new deploy) to its
- * popover: the form and what was typed stay.
- */
-class CalendarBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { failed: boolean }
-> {
-  override state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  override render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
 
 interface Props {
   label: string;
@@ -124,13 +102,14 @@ export function DateRangeField(props: Props) {
       <FieldError className={styles.error}>{error}</FieldError>
       <Popover>
         <Dialog className={styles.dialog}>
-          <CalendarBoundary
+          <Boundary
+            what="calendar"
             fallback={<p className={styles.failed}>{t("calendarFailed")}</p>}
           >
             <Suspense fallback={<Skeleton className={styles.loading} />}>
               <RangeCalendar minDay={props.minDay} />
             </Suspense>
-          </CalendarBoundary>
+          </Boundary>
         </Dialog>
       </Popover>
     </DateRangePicker>
