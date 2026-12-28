@@ -1,6 +1,6 @@
 //! The open connections, and how long a client may keep one waiting.
 
-use std::time::Duration;
+use std::{io, time::Duration};
 
 use axum::{
     Router,
@@ -12,8 +12,11 @@ use hyper_util::{
     server::graceful::GracefulShutdown,
     service::TowerToHyperService,
 };
-use socket2::SockRef;
-use tokio::{net::TcpListener, sync::watch, time::timeout};
+use tokio::{
+    net::{TcpListener, TcpStream},
+    sync::watch,
+    time::timeout,
+};
 use tracing::{debug, warn};
 
 /// How long open requests may take to finish once the server stops. Docker
@@ -39,8 +42,7 @@ pub async fn answer(listener: TcpListener, app: Router, mut stopping: watch::Rec
         if let Err(error) = stream.set_nodelay(true) {
             debug!(%error, "nodelay not set");
         }
-        // Linux's own limit (TCP_USER_TIMEOUT): hyper has none for writing.
-        if let Err(error) = SockRef::from(&*stream).set_tcp_user_timeout(Some(UNREAD_TIME)) {
+        if let Err(error) = limit_unread(stream, UNREAD_TIME) {
             debug!(%error, "no limit for unread answers");
         }
     });
@@ -67,6 +69,24 @@ pub async fn answer(listener: TcpListener, app: Router, mut stopping: watch::Rec
     drop(listener);
     if timeout(GRACE, open.shutdown()).await.is_err() {
         warn!("open requests cut short");
+    }
+}
+
+/// Closes the connection once an answer waits for the client this long. The
+/// system does it (TCP_USER_TIMEOUT), hyper has no limit for writing. Only
+/// these systems can, as socket2 has it; elsewhere there is no limit.
+fn limit_unread(stream: &TcpStream, time: Duration) -> io::Result<()> {
+    cfg_select! {
+        any(
+            target_os = "android",
+            target_os = "fuchsia",
+            target_os = "linux",
+            target_os = "cygwin",
+        ) => socket2::SockRef::from(stream).set_tcp_user_timeout(Some(time)),
+        _ => {
+            let _ = (stream, time);
+            Ok(())
+        }
     }
 }
 
@@ -118,6 +138,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn a_client_that_stops_reading_its_answer_is_cut_off() {
         const LENGTH: usize = 32 << 20;
