@@ -1,5 +1,6 @@
 mod api;
 mod body;
+mod content_security;
 mod csrf;
 pub mod etag;
 mod health;
@@ -39,10 +40,7 @@ pub fn app(state: AppState, web_dist: &Path) -> Router {
         .merge(static_files::router(web_dist))
         .layer(security_header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
         .layer(security_header(header::REFERRER_POLICY, "no-referrer"))
-        .layer(security_header(
-            header::CONTENT_SECURITY_POLICY,
-            "frame-ancestors 'none'",
-        ))
+        .layer(content_security::app())
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(
             TraceLayer::new_for_http()

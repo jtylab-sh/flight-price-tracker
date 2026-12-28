@@ -14,7 +14,12 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 
 - **HTTP**: axum. `http::app` builds the whole router: the API from
   `http/api.rs`, the web app from `http/static_files.rs`, then the shared
-  layers (security headers, request id, tracing). Connections send at once
+  layers (security headers, request id, tracing). The content security
+  policies are in `http/content_security.rs`: one for the web app's pages and
+  files, one that allows nothing for the API. The app's names the inline
+  script of `index.html` and the two styles React Aria adds by their hashes,
+  and the map's host; a test of the web app (`web/build/contentSecurity.test.ts`)
+  fails when one of them changes there and not here. Connections send at once
   (`TCP_NODELAY`, `server.rs`): a file's body is not held back until the
   browser confirms its headers.
 - **API description**: handlers are annotated with utoipa. The same router
@@ -797,7 +802,10 @@ CSS (`ui/Globe/map.ts`) load as one chunk, MapLibre's worker as a file of
 its own, and the airport list, only when there are trips to place; the map
 fades in once it has drawn its content. Its style, tiles and fonts come
 from OpenFreeMap (`positron` in light mode, `dark` in dark mode), straight
-from the browser. `ui/Globe/style.ts` rewrites every style MapLibre loads
+from the browser. The content security policy allows that host only, and the
+worker follows the policy that came with its own file, which browsers keep for
+a year: another host needs a change in both places and a new name for that
+file. `ui/Globe/style.ts` rewrites every style MapLibre loads
 (`transformStyle`): place names in the app's language, else in Latin
 letters, on one line; our arcs and markers in the colours of the design
 tokens. Marker labels that would overlap are left out, the marker's

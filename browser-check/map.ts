@@ -1,17 +1,23 @@
 import type { BrowserContext } from "@playwright/test";
 import { MAP_HOST } from "../screenshots/map-host.ts";
 
-// The smallest style the globe can draw its arcs and markers on.
+// The smallest style the globe can draw its arcs and markers on, and one
+// layer of tiles: the map's worker asks for those itself.
+const HOST = "https://tiles.openfreemap.org";
 const STYLE = {
   version: 8,
-  glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-  sources: {},
-  layers: [],
+  glyphs: `${HOST}/fonts/{fontstack}/{range}.pbf`,
+  sources: {
+    planet: { type: "vector", tiles: [`${HOST}/planet/{z}/{x}/{y}.pbf`] },
+  },
+  layers: [
+    { id: "water", type: "fill", source: "planet", "source-layer": "water" },
+  ],
 };
 
 /**
  * Answers for the map host, so no walk depends on a free service on the
- * internet: a style without a map, and fonts without letters.
+ * internet: a style with empty tiles, and fonts without letters.
  */
 export async function serveMap(context: BrowserContext) {
   await context.route(MAP_HOST, async (route) => {
