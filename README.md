@@ -57,13 +57,17 @@ against the real service yet.
 - **Explore**: where you can go cheaply from your airports in a month, for
   a trip length, ranked and priced on the globe; one destination becomes a
   tracked trip in two clicks (see [Explore](#explore)).
+- **Describe your trip**: type what you want in a sentence, and Add trip is
+  filled in for you to check and save. A model from Anthropic reads the
+  text, with your own API key; without a key it is off and not shown (see
+  [what it sends and costs](docs/configuration.md#describe-your-trip)).
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
   SQLite file. The server talks only to the price sources you turn on, with
   your own keys, to Apprise and, if you set a key for it, to the model that
-  [reads a trip you describe](docs/configuration.md#describe-your-trip) (in
-  the API; not in the app yet). The globe's map comes from OpenFreeMap,
-  loaded by your browser (see [The map](#the-map)).
+  [reads a trip you describe](docs/configuration.md#describe-your-trip).
+  The globe's map comes from OpenFreeMap, loaded by your browser (see
+  [The map](#the-map)).
 - **Accounts by invite**: the first account is the admin, and nobody can
   sign up. The admin invites people with a link that works once, for a week;
   each person sees only their own trips, alerts and settings, and everyone
