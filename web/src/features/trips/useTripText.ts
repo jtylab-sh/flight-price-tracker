@@ -2,7 +2,7 @@ import { useTranslations } from "use-intl";
 import type { Schemas } from "../../api";
 import { useFormat } from "../../app/i18n/useFormat";
 import { dayToDate } from "../../lib/dates";
-import type { Trip } from "./trips";
+import { ownLanding, type Trip } from "./trips";
 
 type TripRoute = Pick<
   Trip,
@@ -41,12 +41,8 @@ export function useTripText() {
     tripRoute: (trip: TripRoute) => {
       const out = route(trip.origins, trip.destinations);
       if (trip.tripType !== "open_jaw") return out;
-      const landing = trip.returnDestinations;
-      const home =
-        landing.length === 0 ||
-        (landing.length === trip.origins.length &&
-          landing.every((code) => trip.origins.includes(code)));
-      return t(home ? "routeBack" : "routeBackTo", {
+      const landing = ownLanding(trip.returnDestinations, trip.origins);
+      return t(landing.length === 0 ? "routeBack" : "routeBackTo", {
         route: out,
         from: format.list(trip.returnOrigins),
         to: format.list(landing),

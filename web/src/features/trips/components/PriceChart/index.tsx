@@ -1,7 +1,7 @@
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { minorPerMajor } from "../../../../lib/format";
-import { chartGeometry, type Box, type PricePoint } from "./scale";
+import { chartGeometry, type PricePoint } from "./scale";
 import styles from "./index.module.css";
 
 interface Props {
@@ -83,17 +83,6 @@ function HistoryTable({
   );
 }
 
-// The drawing's own units: it stretches to the plot, whose labels are
-// HTML, so their text keeps its size on every screen.
-const BOX: Box = {
-  width: 100,
-  height: 100,
-  left: 0,
-  right: 0,
-  top: 0,
-  bottom: 0,
-};
-
 interface DrawingProps {
   points: readonly PricePoint[];
   minStep: number;
@@ -102,7 +91,11 @@ interface DrawingProps {
   lastLabel: string;
 }
 
-/** The chart; hidden from assistive tech, which gets the caption and table. */
+/**
+ * The chart; hidden from assistive tech, which gets the caption and table.
+ * The drawing stretches to the plot, whose labels are HTML, so their text
+ * keeps its size on every screen.
+ */
 function ChartDrawing({
   points,
   minStep,
@@ -110,7 +103,7 @@ function ChartDrawing({
   firstLabel,
   lastLabel,
 }: DrawingProps) {
-  const geometry = chartGeometry(points, BOX, minStep);
+  const geometry = chartGeometry(points, minStep);
   return (
     <div className={styles.chart} aria-hidden="true">
       <ol className={styles.ticks}>

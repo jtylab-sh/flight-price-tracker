@@ -6,6 +6,7 @@ import { dayToDate } from "../../../../lib/dates";
 import { Checkboxes } from "../../../../ui/Checkboxes";
 import { FormError } from "../../../../ui/FormError";
 import { NumberField } from "../../../../ui/NumberField";
+import { orNull } from "../../../../ui/NumberField/orNull";
 import { Select } from "../../../../ui/Select";
 import { AirportPicker } from "../../../airports/components/AirportPicker";
 import { TripLengthFields } from "../../../trips/components/TripLengthFields";
@@ -81,7 +82,7 @@ export function ExploreForm(props: Props) {
         description={t("maxPriceHint")}
         value={search.maxPrice ?? NaN}
         onChange={(price) => {
-          adjust({ maxPrice: Number.isNaN(price) ? null : price });
+          adjust({ maxPrice: orNull(price) });
         }}
         minValue={1}
         formatOptions={{

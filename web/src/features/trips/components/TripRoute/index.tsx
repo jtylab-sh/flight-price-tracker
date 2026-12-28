@@ -5,10 +5,8 @@ import { AirportPicker } from "../../../airports/components/AirportPicker";
 import { pricesOpenJaws } from "../../../sources/sources";
 import type { TripType } from "../../form";
 import { backTo } from "../../tripTypes";
-import type { useTripForm } from "../TripForm/useTripForm";
+import type { TripFormState } from "../TripForm/useTripForm";
 import styles from "./index.module.css";
-
-type TripFormState = ReturnType<typeof useTripForm>;
 
 interface Props {
   form: TripFormState;

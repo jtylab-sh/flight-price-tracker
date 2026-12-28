@@ -23,7 +23,9 @@ export function forType(values: TripFormValues): TripFormValues {
 }
 
 /** Where an open jaw's way back lands: its own airports, else the origins. */
-export const backTo = (values: TripFormValues) =>
+export const backTo = (
+  values: Pick<TripFormValues, "origins" | "returnDestinations">,
+) =>
   values.returnDestinations.length > 0
     ? values.returnDestinations
     : values.origins;
