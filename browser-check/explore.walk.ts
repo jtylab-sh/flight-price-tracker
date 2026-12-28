@@ -9,6 +9,7 @@ import {
   typeSlowly,
   useEverything,
 } from "./hands.ts";
+import { openWithTiles } from "./map.ts";
 import { en, expect, test } from "./watch.ts";
 
 const { explore, tripForm } = en;
@@ -16,7 +17,7 @@ const { explore, tripForm } = en;
 test.use({ expected: [/^503 GET \/api\/explore$/] });
 
 test("explore, then make a destination a trip", async ({ page }) => {
-  await page.goto("/trips");
+  await openWithTiles(page, "/trips");
   await navigate(page, en, "explore");
   await useEverything(page, {
     fields: [

@@ -324,7 +324,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   its last trip, back to the same place, "Skip to content" on another page,
   a page opened by its address. Then a trip's Check now refused and accepted,
   and Pause after the trip was deleted elsewhere.
-- `explore.walk.ts`: Explore, another month, a destination chosen, "Track
+- `explore.walk.ts`: the globe on Trips, until its worker asks for a tile of
+  the map; Explore, another month, a destination chosen, "Track
   this trip", and Cancel back to Explore; the price source down for a while,
   Try again. An airport typed while the trips, refused at first, are read
   again.
