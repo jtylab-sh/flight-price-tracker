@@ -155,6 +155,16 @@
               }
             }
           },
+          "408": {
+            "description": "The body took too long to arrive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Another account has this username; `code`: `username_taken`",
             "content": {
@@ -276,6 +286,16 @@
           },
           "403": {
             "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The body took too long to arrive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -463,6 +483,16 @@
           },
           "403": {
             "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The body took too long to arrive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -661,6 +691,16 @@
               }
             }
           },
+          "408": {
+            "description": "The body took too long to arrive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "An account exists already: sign in instead",
             "content": {
@@ -831,6 +871,16 @@
           },
           "403": {
             "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The body took too long to arrive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1389,6 +1439,16 @@
               }
             }
           },
+          "408": {
+            "description": "The body took too long to arrive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is larger than the endpoint accepts.",
             "content": {
@@ -1534,6 +1594,16 @@
           },
           "403": {
             "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The body took too long to arrive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1803,6 +1873,16 @@
               }
             }
           },
+          "408": {
+            "description": "The body took too long to arrive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is larger than the endpoint accepts.",
             "content": {
@@ -1945,6 +2025,16 @@
           },
           "403": {
             "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The body took too long to arrive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2278,6 +2368,16 @@
               }
             }
           },
+          "408": {
+            "description": "The body took too long to arrive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Passkeys are off on this server; `code`: `passkeys_off`",
             "content": {
@@ -2551,6 +2651,16 @@
               }
             }
           },
+          "408": {
+            "description": "The body took too long to arrive.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "413": {
             "description": "The body is larger than the endpoint accepts.",
             "content": {
@@ -2816,6 +2926,16 @@
           },
           "403": {
             "description": "Sent from another site's page (the cross-origin check).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The body took too long to arrive.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3122,6 +3242,16 @@
           },
           "404": {
             "description": "No such trip, or not yours",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "The body took too long to arrive.",
             "content": {
               "application/problem+json": {
                 "schema": {

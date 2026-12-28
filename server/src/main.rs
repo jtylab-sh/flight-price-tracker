@@ -5,6 +5,7 @@ mod auth;
 mod background;
 mod checker;
 mod config;
+mod connections;
 mod dates;
 mod db;
 mod describe;
