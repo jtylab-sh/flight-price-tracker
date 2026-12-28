@@ -361,18 +361,18 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   must ask for the trips before the server has said who it is.
 - `sign-in.walk.ts`: signed out, sign-in typed in, sign out.
 - `session.walk.ts`: a link opened signed out; a session that ends while Edit
-  trip is filled in, then the same person signs in, and then someone else;
-  a save answered after the session ended;
-  signing out and in as someone else in a second tab during a slow save, and
-  while the first tab still loads, over a line that holds its question of who
-  is signed in (`line.ts`); a session that ends unheard while a tab loads; the
-  same person signing in elsewhere while a link loads; another person by the
-  time a page has to ask again who is signed in; a change of account that no
-  tab tells about; signing out while a save and a part of Settings are late; the same and the next person after a sign-out
-  whose answer got lost, and going back to the last one's pages, in the app
-  and past another site; that the browser keeps no answer. Not covered: a tab
-  that the browser restores when it starts, and Back to a page it kept whole
-  in memory (below).
+  trip is filled in, then the same person signs in, and then someone else; a
+  save answered after the session ended; signing out and in as someone else in
+  a second tab during a slow save, and while the first tab still loads, over a
+  line that holds its question of who is signed in (`line.ts`); a session that
+  ends unheard while a tab loads; the same person signing in elsewhere while a
+  link loads; another person by the time a page has to ask again who is signed
+  in; a change of account that no tab tells about; signing out while a save
+  and a part of Settings are late; the same and the next person after a
+  sign-out whose answer got lost, and going back to the last one's pages, in
+  the app and past another site; that the browser keeps no answer. Not
+  covered: a tab that the browser restores when it starts, and Back to a page
+  it kept whole in memory (below).
 - `kept.walk.ts`: a trip and a half filled form that the browser kept whole and
   brings back: left again before the server's answer, the session over
   meanwhile; the server away, "Try again" by keyboard, back online. The
