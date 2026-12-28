@@ -133,7 +133,9 @@ impl Travelpayouts {
             .url
             .query_pairs()
             .any(|pair| pair == ("one_way".into(), "true".into()));
+        let token = String::from_utf8_lossy(self.token.as_bytes());
         answer::read(&body, request.currency, dates::now(), one_way)
+            .map_err(|error| error.without(&token))
     }
 }
 

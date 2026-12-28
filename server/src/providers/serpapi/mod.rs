@@ -89,7 +89,8 @@ impl Serpapi {
         let body = http::read_body(SOURCE, response).await?;
         let observed_at = dates::now();
         let stamps = (observed_at, self.capabilities.expires_at(observed_at));
-        let quotes = answer::quotes(&body, &request.url, request.currency, stamps)?;
+        let quotes = answer::quotes(&body, &request.url, request.currency, stamps)
+            .map_err(|error| error.without(&self.key))?;
         Ok(Answer {
             quotes,
             legs: Vec::new(),

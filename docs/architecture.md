@@ -225,8 +225,9 @@ counts as a bad answer, so a change in the source's format shows as failed
 checks. A price per person below a small fixed amount (`Currency::is_fare`:
 1, 10, 100 or 1000 units by currency, well under any real fare, not a
 converted value) is an entry that cannot be read: as the lowest price seen it
-would alert, and keep every real low after it from alerting. What a failure quotes of an answer is
-cut to 200 characters and escaped before it is logged.
+would alert, and keep every real low after it from alerting. What a failure
+quotes of an answer is logged without our key or token, cut to 200 characters
+and escaped.
 
 - **Travelpayouts**: one `grouped_prices` call per origin, destination and
   departure month for a round trip; for a one-way or an open jaw one
