@@ -134,12 +134,16 @@ pub enum CheckFailure {
     Internal,
 }
 
+/// Characters of a failure's detail kept: a source's answer can be a megabyte.
+const DETAIL_CHARS: usize = 200;
+
 /// A failed call: what kind of failure, and details for the log.
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("{detail}")]
 pub struct FetchError {
     pub failure: CheckFailure,
-    /// What happened, without secrets.
+    /// What happened, without secrets, cut and escaped for the log: it may
+    /// quote the source.
     pub detail: String,
     /// When the source asked to be called again.
     pub retry_after: Option<Duration>,
@@ -166,7 +170,12 @@ impl FetchError {
     pub fn new(failure: CheckFailure, detail: impl Into<String>) -> Self {
         Self {
             failure,
-            detail: detail.into(),
+            detail: detail
+                .into()
+                .chars()
+                .take(DETAIL_CHARS)
+                .flat_map(char::escape_debug)
+                .collect(),
             retry_after: None,
             free: false,
             cause: Cause::Plain,
