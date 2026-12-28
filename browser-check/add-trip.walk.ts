@@ -160,6 +160,7 @@ test("add a trip, typed key by key, use its page, delete it", async ({
   await choose(page, form.sources, form.sourcesChosen);
   await useEverything(page, {
     fields: [
+      en.describeTrip.label,
       form.origins,
       form.destinations,
       form.minDays,

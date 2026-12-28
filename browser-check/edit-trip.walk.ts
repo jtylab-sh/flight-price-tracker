@@ -101,6 +101,8 @@ test.describe("someone else's trips", () => {
     await arrive(page, "/settings", en.settings.title);
     await signOut.waitFor();
     expect(await scrolled(page), "a page starts at its top").toBe(0);
+    // The account is removed next: no read may still be on its way.
+    await page.waitForLoadState("networkidle");
   });
 
   test("a trip checked, then deleted elsewhere", async ({ page, admin }) => {

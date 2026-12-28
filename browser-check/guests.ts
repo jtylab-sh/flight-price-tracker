@@ -2,12 +2,20 @@
 // own, and removed when it ends.
 import type { APIRequestContext, Page } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
+import { button } from "./saves.ts";
 import { en, expect, test as base } from "./watch.ts";
 
 /** The password of every account the walks make, in a throwaway database. */
 export const PASSWORD = "walker-guest"; // betterleaks:allow
 
 export const SIGNED_OUT = { cookies: [], origins: [] };
+
+/** Signs a guest in, on the sign-in page or where a session ended. */
+export async function signIn(page: Page, username: string) {
+  await page.getByLabel(en.auth.username, { exact: true }).fill(username);
+  await page.getByLabel(en.auth.password, { exact: true }).fill(PASSWORD);
+  await button(page, en.auth.signIn).click();
+}
 
 /** Add trip, filled in as Explore does. */
 export async function fillTrip(page: Page, name: string) {
