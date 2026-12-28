@@ -107,11 +107,26 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browsers.outputs.cache-primary-key }}
-      # From the Ubuntu mirrors, which are slow at times: tried twice.
+      # From the Ubuntu mirrors, where a download can crawl or stop. A try has
+      # 2 minutes (it takes 15 to 50 seconds), and the next one starts where it
+      # got to, without the runner's own mirror. All of it runs as root: only
+      # root can stop apt, which would hold its lock and block the next try.
       - name: Browser libraries
         working-directory: browser-check
-        timeout-minutes: 8
-        run: pnpm exec playwright install-deps chromium firefox || pnpm exec playwright install-deps chromium firefox
+        # More than the three tries together.
+        timeout-minutes: 9
+        run: |
+          for try in 1 2 3; do
+            if sudo timeout --kill-after=10 120 "$(command -v node)" node_modules/@playwright/test/cli.js install-deps chromium firefox; then
+              exit 0
+            fi
+            echo "::warning::Browser libraries: try $try failed or took too long"
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt || true
+            # A try stopped halfway through an install leaves it to be finished.
+            sudo timeout --kill-after=5 30 dpkg --configure -a || true
+          done
+          echo "::error::The browser libraries could not be installed"
+          exit 1
 
       # A debug build: the cache server.yml saves from main holds its
       # dependencies, so only the server crate itself compiles here.
