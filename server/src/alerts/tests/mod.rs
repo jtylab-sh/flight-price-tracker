@@ -4,11 +4,7 @@ mod digest_api;
 mod messages;
 mod money;
 
-use axum::{
-    Router,
-    http::{StatusCode, header},
-    response::Response,
-};
+use axum::{Router, http::StatusCode, response::Response};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use wiremock::MockServer;
@@ -17,7 +13,7 @@ use super::{deliver, urls};
 use crate::{
     db,
     state::AppState,
-    testing::{self, Log, SECRET_URL, apprise, body_json, notifier, run, send},
+    testing::{self, Log, SECRET_URL, apprise, assert_wait, body_json, notifier, run, send},
 };
 
 /// The part of `SECRET_URL` that is the secret.
@@ -105,7 +101,7 @@ async fn a_test_message_goes_out_at_most_every_thirty_seconds() {
     assert_eq!(message["format"], "text");
 
     let again = send(&app, "POST", TEST, &ada, Value::Null).await;
-    assert_eq!(again.headers()[header::RETRY_AFTER], "30");
+    assert_wait(&again, 30);
     let again = answer(again, StatusCode::TOO_MANY_REQUESTS).await;
     assert_eq!(again["code"], "test_sent_recently");
 }

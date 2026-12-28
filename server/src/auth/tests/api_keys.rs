@@ -10,7 +10,9 @@ use super::with_admin;
 use crate::{
     airports,
     auth::secret::sha256,
-    testing::{body_json, madeira, new_key, request, scalar, send, send_with_key, signed_in},
+    testing::{
+        assert_wait, body_json, madeira, new_key, request, scalar, send, send_with_key, signed_in,
+    },
 };
 
 const KEYS: &str = "/api/me/api-keys";
@@ -109,7 +111,7 @@ async fn wrong_keys_get_one_answer_then_wait_and_hold_nobody_back() {
     }
     let throttled = send_with_key(&app, "GET", "/api/trips", "fpt_wrong", Value::Null).await;
     assert_eq!(throttled.status(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(throttled.headers()[header::RETRY_AFTER], "30");
+    assert_wait(&throttled, 30);
     assert_eq!(
         status_of(&app, "GET", "/api/trips", &key).await,
         StatusCode::OK
