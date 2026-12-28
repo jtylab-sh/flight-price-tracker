@@ -4,13 +4,12 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use time::macros::date;
 
-use super::{engine, quote};
+use super::{engine, new_trip};
 use crate::{
     dates,
     providers::{
-        Ask, CheckFailure, Checked, DatePair, Engine, Limits, Provider, SkipReason, Source,
-        SourceCheck,
-        testing::{Fake, calls, madeira},
+        Ask, CheckFailure, Checked, Engine, Limits, Provider, SkipReason, Source, SourceCheck,
+        testing::{Fake, calls, madeira, pair, quote},
     },
 };
 
@@ -20,22 +19,12 @@ pub(super) async fn ask(
     chosen: Option<&[Source]>,
     last_tried: &HashMap<Source, i64>,
 ) -> Checked {
-    let query = madeira();
     let ask = Ask {
-        query: &query,
-        chosen,
-        known: &[],
-        last_tried,
-        last_skipped: &HashMap::new(),
+        chosen: chosen.map(<[Source]>::to_vec),
+        last_tried: last_tried.clone(),
+        ..new_trip(&madeira())
     };
     engine.check(&ask).await.unwrap()
-}
-
-fn pair(departure: time::Date, back: time::Date) -> DatePair {
-    DatePair {
-        departure,
-        back: Some(back),
-    }
 }
 
 pub(super) fn capped(fake: Fake, monthly: u32) -> Fake {

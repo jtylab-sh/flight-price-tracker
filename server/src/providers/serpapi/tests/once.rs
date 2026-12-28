@@ -58,3 +58,23 @@ async fn a_failed_search_is_not_sent_again_and_counts_against_the_caps() {
         assert_eq!(used[&Source::Serpapi].today, checked.calls, "{status}");
     }
 }
+
+#[tokio::test]
+async fn a_used_up_plan_waits_a_day_and_an_error_as_long_as_it_asked() {
+    // A 429 may mean the month's searches are used up: asked again after
+    // the few seconds it names, every trip would spend a search on it.
+    for (status, asked, held) in [(429, "5", 24 * 3600), (503, "7200", 2 * 3600)] {
+        let server = MockServer::start().await;
+        let failed = ResponseTemplate::new(status).insert_header("retry-after", asked);
+        let search = Mock::given(method("GET")).respond_with(failed);
+        search.expect(1).mount(&server).await;
+        let (mut engine, _) = engine(vec![Box::new(provider(&server.uri()))]).await;
+
+        let checked = check(&mut engine, &madeira()).await;
+        let hold = checked.report[0].hold.expect("held for the whole server");
+        let left = hold.until.unix_timestamp() - dates::now();
+        assert!((held - 60..=held + 60).contains(&left), "{status}: {left}");
+        // The next trip does not ask it.
+        assert_eq!(check(&mut engine, &madeira()).await.calls, 0, "{status}");
+    }
+}

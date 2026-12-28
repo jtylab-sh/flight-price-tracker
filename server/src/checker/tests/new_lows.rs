@@ -1,8 +1,6 @@
 //! Alerts from the checker's side: recorded with the check that found the
 //! low, delivered once to each URL.
 
-use std::path::Path;
-
 use axum::{Router, http::StatusCode};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
@@ -14,29 +12,33 @@ use wiremock::{
 
 use super::{check_at, day, quote, scalar, sources::found};
 use crate::{
-    airports,
     alerts::{self, Notifier},
     checker::save,
     dates, db,
-    http::app,
     state::AppState,
-    testing::{SECRET_URL, apprise, body_json, notifier, send, signed_in},
+    testing::{self, SECRET_URL, apprise, body_json, notifier, run, send},
     trips::TripSettings,
 };
 
 /// Ada, her notification URL, and her trip from Malpensa to Madeira a month
 /// from now, made through the API; alerts go to `apprise`.
 pub(super) async fn ada(apprise: &MockServer) -> (Router, SqlitePool, String, Notifier) {
-    airports::init().unwrap();
-    let db = db::connect("sqlite::memory:").await.unwrap();
-    let state = AppState::new(db.clone(), None).with_trips(TripSettings::default());
-    let app = app(state, Path::new("missing"));
-    let ada = signed_in(&app, &db, "ada").await;
     let trip = json!({
         "origins": ["MXP"], "destinations": ["FNC"],
         "earliestDeparture": day(30), "latestReturn": day(45),
         "minStayDays": 5, "maxStayDays": 7,
     });
+    ada_with(trip, apprise).await
+}
+
+/// The same with a trip of her own.
+pub(super) async fn ada_with(
+    trip: Value,
+    apprise: &MockServer,
+) -> (Router, SqlitePool, String, Notifier) {
+    let db = db::connect("sqlite::memory:").await.unwrap();
+    let state = AppState::new(db, None).with_trips(TripSettings::default());
+    let (app, db, ada) = testing::ada(state).await;
     let created = send(&app, "POST", "/api/trips", &ada, trip).await;
     assert_eq!(created.status(), StatusCode::CREATED);
     let urls = json!({ "urls": [SECRET_URL] });
@@ -51,10 +53,6 @@ pub(super) async fn check(db: &SqlitePool, price: i64) {
     let quotes = [quote(31, 37, price, now)];
     let saved = save::quotes(db, &trip, &found(&quotes), &check_at(today, now)).await;
     saved.unwrap().unwrap();
-}
-
-async fn run(db: &SqlitePool, sql: &'static str) {
-    sqlx::query(sql).execute(db).await.unwrap();
 }
 
 /// Each alert recorded: kind, price and the lowest price before it.

@@ -41,6 +41,31 @@ async fn a_part_that_unpacks_too_large_is_rejected_before_it_is_read() {
 }
 
 #[tokio::test]
+async fn a_long_text_that_cells_share_is_rejected_at_the_first_cell() {
+    // Within the size limits once in the file, but a copy for each cell
+    // that points to it would not be.
+    let shared = |length: usize| format!("<sst><si><t>{}</t></si></sst>", "a".repeat(length));
+    let cells = |rows: std::ops::Range<u32>| -> String {
+        rows.map(|row| format!(r#"<row r="{row}"><c r="A{row}" t="s"><v>0</v></c></row>"#))
+            .collect()
+    };
+    let table = sheet_data(HEADER, &good_rows());
+    let long = shared(1024 * 1024);
+    let file = package("Annex A", &(table.clone() + &cells(10..14)), Some(&long));
+    let too_large = |r: &Rejection| *r == Rejection::TooLarge("the text of sheet row 10".into());
+    rejected(download(file), too_large).await;
+    // Blank text is measured before it is trimmed away.
+    let blank = long
+        .replace('a', " ")
+        .replace("<t>", "<t xml:space=\"preserve\">");
+    let file = package("Annex A", &(table.clone() + &cells(10..14)), Some(&blank));
+    rejected(download(file), too_large).await;
+    // A text as long as an official one may be is read: only its row is wrong.
+    let file = package("Annex A", &(table + &cells(10..11)), Some(&shared(2000)));
+    rejected(download(file), |r| *r == Rejection::Incomplete(10)).await;
+}
+
+#[tokio::test]
 async fn a_second_table_under_the_first_is_rejected() {
     let mut rows = good_rows();
     rows.push(["", "", "", ""]);

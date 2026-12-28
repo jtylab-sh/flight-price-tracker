@@ -131,45 +131,38 @@ pub struct SourceCheck {
 }
 
 impl SourceCheck {
-    pub fn answered(source: Source, prices: usize) -> Self {
+    fn new(source: Source, outcome: SourceOutcome) -> Self {
         Self {
             source,
-            outcome: SourceOutcome::Answered,
+            outcome,
             skipped: None,
             failure: None,
             hold: None,
-            prices: u32::try_from(prices).unwrap_or(u32::MAX),
+            prices: 0,
             left_out: 0,
             fares_out: 0,
             fares_back: 0,
+        }
+    }
+
+    pub fn answered(source: Source, prices: usize) -> Self {
+        Self {
+            prices: u32::try_from(prices).unwrap_or(u32::MAX),
+            ..Self::new(source, SourceOutcome::Answered)
         }
     }
 
     pub fn skipped(source: Source, reason: SkipReason) -> Self {
         Self {
-            source,
-            outcome: SourceOutcome::Skipped,
             skipped: Some(reason),
-            failure: None,
-            hold: None,
-            prices: 0,
-            left_out: 0,
-            fares_out: 0,
-            fares_back: 0,
+            ..Self::new(source, SourceOutcome::Skipped)
         }
     }
 
     pub fn failed(source: Source, failure: CheckFailure) -> Self {
         Self {
-            source,
-            outcome: SourceOutcome::Failed,
-            skipped: None,
             failure: Some(failure),
-            hold: None,
-            prices: 0,
-            left_out: 0,
-            fares_out: 0,
-            fares_back: 0,
+            ..Self::new(source, SourceOutcome::Failed)
         }
     }
 

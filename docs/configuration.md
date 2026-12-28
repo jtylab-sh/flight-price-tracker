@@ -426,9 +426,9 @@ refresh is used only when every check passes:
   and the file opens as an Excel workbook of at most 100 parts, none
   unpacking past 2 MB and all together past 8 MB (counted as they unpack,
   before anything is read). The sheet is read cell by cell; a cell with
-  text outside columns A to D or rows 1 to 2000 rejects the file. The file
-  is read off the server's main tasks, and a crash while reading it is a
-  rejection.
+  text outside columns A to D or rows 1 to 2000, or with more than 2000
+  bytes of text, rejects the file. The file is read off the server's main
+  tasks, and a crash while reading it is a rejection.
 - Shape: the sheet `Annex A` exists; its header row names the airline, the
   certificate, the ICAO designator and the state, in that order; every row
   under it has a name and a state; a designator is three capital letters,

@@ -1,15 +1,50 @@
 //! The airports for what somebody typed.
 
+use std::time::Duration;
+
 use icu_normalizer::DecomposingNormalizerBorrowed;
+use tokio::{sync::Semaphore, task::spawn_blocking, time::timeout};
 
 use super::{Airport, read};
+use crate::error::AppError;
 
 const LIMIT: usize = 12;
+
+// A search reads the whole file: tens of milliseconds of a processor and a
+// few megabytes. Two at once still answer about a hundred a second, and leave
+// a small server with two processors room for everybody else's requests.
+static SEARCHES: Semaphore = Semaphore::const_new(2);
+const MAX_WAIT: Duration = Duration::from_secs(5);
+
+/// Searches off the threads that answer requests, once it is its turn;
+/// `Busy` when that takes too long.
+pub async fn find(query: String) -> Result<Vec<Airport>, AppError> {
+    in_turn(move || search(&query))
+        .await?
+        .map_err(|error| AppError::Internal(error.into()))
+}
+
+/// The turn moves into the job: when the client goes away the job still runs
+/// to the end, and still counts.
+async fn in_turn<T: Send + 'static>(
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, AppError> {
+    let turn = timeout(MAX_WAIT, SEARCHES.acquire())
+        .await
+        .map_err(|_| AppError::Busy)?
+        .map_err(|error| AppError::Internal(error.into()))?;
+    spawn_blocking(move || {
+        let _turn = turn;
+        job()
+    })
+    .await
+    .map_err(|error| AppError::Internal(error.into()))
+}
 
 /// An airport or city code first, then a whole city name ("london" before
 /// East London), then the airports with a word that starts with each one
 /// typed. Bigger airports first within each.
-pub fn search(query: &str) -> serde_json::Result<Vec<Airport>> {
+fn search(query: &str) -> serde_json::Result<Vec<Airport>> {
     let starts = |word: &str, typed: &str| word.starts_with(typed);
     let typed = words(query);
     if typed.is_empty() {
@@ -121,6 +156,20 @@ mod tests {
         assert!(codes("Milan, Italy").is_empty(), "no countries");
         assert!(codes(" - ").is_empty());
         assert!(codes("bali").contains(&"BPN".to_owned()), "still typing");
+    }
+
+    #[tokio::test]
+    async fn a_search_keeps_its_turn_until_it_is_done() {
+        let left = in_turn(|| SEARCHES.available_permits()).await.unwrap();
+        assert!(left < 2, "{left}");
+    }
+
+    /// The paused clock jumps ahead whenever everything waits.
+    #[tokio::test(start_paused = true)]
+    async fn a_search_that_waits_too_long_for_its_turn_gives_up() {
+        let _others = SEARCHES.acquire_many(2).await.unwrap();
+        let found = timeout(MAX_WAIT * 2, find("Milan".to_owned())).await;
+        assert!(matches!(found, Ok(Err(AppError::Busy))), "{found:?}");
     }
 
     #[test]

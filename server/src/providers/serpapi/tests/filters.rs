@@ -10,7 +10,7 @@ use wiremock::{
     matchers::{method, query_param},
 };
 
-use super::{CALENDAR, FLIGHTS, KEY, answer, pair, provider, values};
+use super::{CALENDAR, FLIGHTS, KEY, answer, provider, values};
 use crate::{
     dates,
     money::Currency,
@@ -18,7 +18,7 @@ use crate::{
         Filters, Provider, Query, SkipReason, Source, SourceCheck, SourceOutcome, Weekday,
         Weekdays,
         serpapi::{Serpapi, capabilities},
-        testing::madeira,
+        testing::{madeira, pair},
         tests::{check, engine},
         usage,
     },

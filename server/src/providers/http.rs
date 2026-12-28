@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use reqwest::{
-    Client, Response, StatusCode,
+    Client, RequestBuilder, Response, StatusCode,
     header::{HeaderMap, RETRY_AFTER},
     redirect,
 };
@@ -31,6 +31,22 @@ pub fn client() -> Result<Client, BoxError> {
         .pool_idle_timeout(MAX_IDLE)
         .redirect(redirect::Policy::none())
         .build()?)
+}
+
+/// Sends one call; its answer, unless its status says it failed (see
+/// `check_status`). A call that got no answer is `Unreachable`, which no
+/// status means.
+pub async fn send(
+    source: Source,
+    call: RequestBuilder,
+    rate_limit_wait: Duration,
+    token: bool,
+) -> Result<Response, FetchError> {
+    let sent = call.send().await;
+    let response = sent.map_err(|error| transport_error(source, error))?;
+    let (status, headers) = (response.status(), response.headers());
+    check_status(source, status, headers, rate_limit_wait, token)?;
+    Ok(response)
 }
 
 /// The body, up to `MAX_BODY_BYTES`.
@@ -60,7 +76,7 @@ pub async fn read_capped(
 }
 
 /// Without the URL: a source's key may be one of its query parameters.
-pub fn transport_error(source: Source, error: reqwest::Error) -> FetchError {
+fn transport_error(source: Source, error: reqwest::Error) -> FetchError {
     let error = error.without_url();
     debug!(provider = source.as_str(), error = %error, "price source unreachable");
     FetchError::new(CheckFailure::Unreachable, error.to_string())
@@ -70,7 +86,7 @@ pub fn transport_error(source: Source, error: reqwest::Error) -> FetchError {
 /// the source's `Retry-After`, or `rate_limit_wait` without one. A redirect,
 /// or a refusal when we send no `token`, means the source blocks us or
 /// moved: it is held like a rate limit. The detail never has the URL.
-pub fn check_status(
+fn check_status(
     source: Source,
     status: StatusCode,
     headers: &HeaderMap,
