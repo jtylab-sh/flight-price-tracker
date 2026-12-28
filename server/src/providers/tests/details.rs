@@ -32,6 +32,9 @@ async fn what_a_source_writes_is_cut_and_cannot_forge_a_log_line() {
         (travelpayouts(&server.uri()), currency),
         (travelpayouts(&server.uri()), shape),
     ];
+    // One airport: fewer calls, a second apart.
+    let mut query = madeira();
+    query.origins.truncate(1);
     for (provider, body) in cases {
         server.reset().await;
         Mock::given(method("GET"))
@@ -40,7 +43,7 @@ async fn what_a_source_writes_is_cut_and_cannot_forge_a_log_line() {
             .await;
         let (mut engine, _) = engine(vec![provider]).await;
         let log = Log::capture();
-        check(&mut engine, &madeira()).await;
+        check(&mut engine, &query).await;
         let log = log.text();
         assert!(log.contains("No more"), "{log:.2000}");
         assert!(!log.contains('\u{1b}'), "{log:.2000}");
