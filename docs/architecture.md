@@ -971,6 +971,24 @@ own, with adding (when the server and the browser can), renaming and removing,
 and says why when the server has no public HTTPS address. A browser refuses
 passkeys at any other address than `PUBLIC_URL`'s, and the page then says that.
 
+API keys (`features/settings/components/ApiKeysSection`) are a chunk of
+their own in Settings: the list, a form that makes one, and what an agent
+needs to connect (`mcpUrl`, or the page's own origin without it). A new
+key's secret is only in the answer that made it, which the form holds until
+the person is done with it, makes another, the key is revoked (here or
+elsewhere) or the page is left; the list is kept without it. A read of the
+list that started before the key was made is dropped, or it would hide the
+key. The list is read again however the call ends, unless the session is gone:
+when the answer got lost, the key may exist, and the form says so until that
+key is revoked or another is asked for. When the session ends, the page waits
+behind sign-in, where anyone at the browser can look into it with the
+developer tools, and React keeps what a component drew before. So the section
+then puts a new form in the old one's place (its `key`), and a key on screen
+or on its way goes with the old one. What was typed and the new key's id, never
+its secret, are the section's (`Making` in `features/settings/apiKeys.ts`): back
+again, the person goes on typing, and is told to revoke that key if they have
+no copy.
+
 Settings shows the server's parts (the price sources and their use, the
 safety lists' refresh, the way to People) only to the admin
 (`features/settings/sections.ts`); the sources section is a chunk of its own
@@ -983,7 +1001,8 @@ page's own origin, with a copy button where the clipboard works (a secure
 context), until the invite is used, revoked or followed by a new one, and
 the answer that holds the token is dropped when the page is left. In these
 lists (`ui/Rows`) the focus moves to the next row when the person removes one,
-or to the heading, and a status line (`ui/Status`) says what happened, also
+or to the heading (for API keys to the New key button, as a key's only
+button revokes it), and a status line (`ui/Status`) says what happened, also
 when a revoked invite turns out to be gone already. A row that went for
 another reason leaves the focus alone.
 

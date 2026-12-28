@@ -5,7 +5,7 @@ use std::time::Duration;
 use axum::http::{StatusCode, header};
 use futures_util::future::join_all;
 use time::{OffsetDateTime, Time};
-use tokio::time::timeout;
+use tokio::time::sleep;
 
 use super::*;
 use crate::{
@@ -89,14 +89,29 @@ async fn many_at_once_cannot_all_take_the_last_reading() {
 
 #[tokio::test]
 async fn a_reading_nobody_waits_for_counts() {
-    let slow = read(&madeira()).set_delay(Duration::from_secs(1));
+    let slow = read(&madeira()).set_delay(Duration::from_secs(10));
     let provider = provider(slow).await;
-    let (app, db, cookie) = ada(&provider, &["--describe-per-person", "1"]).await;
+    // A file, as on a server: a request cut short may close its connection,
+    // and an in-memory database would be gone with it.
+    let file = TempDb::new("describe-gone");
+    let db = db::connect(&file.url()).await.unwrap();
+    let one_a_day = settings(&provider.uri(), &["--describe-per-person", "1"]);
+    let app = app_on(&db, &one_a_day);
+    let ada = signed_in(&app, &db, "ada").await;
+    let asked = async {
+        while calls(&provider).await == 0 {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
     // Dropped halfway, as when the browser's tab is closed.
-    let gone = timeout(Duration::from_millis(300), describe(&app, &cookie, MADEIRA));
-    assert!(gone.await.is_err());
+    tokio::select! {
+        biased;
+        () = asked => {}
+        _ = describe(&app, &ada, MADEIRA) => panic!("nobody answered"),
+    }
     assert_eq!(readings(&db).await, 1);
-    used_up(describe(&app, &cookie, MADEIRA).await).await;
+    used_up(describe(&app, &ada, MADEIRA).await).await;
+    db.close().await;
 }
 
 #[tokio::test]

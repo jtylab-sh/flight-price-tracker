@@ -2,6 +2,7 @@
 // device meanwhile, and answers held on their way back.
 import type { Locator, Page, Request } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
+import { Held } from "./hands.ts";
 import { expect } from "./watch.ts";
 
 export const SETTINGS = "/api/me/notifications";
@@ -38,20 +39,22 @@ export async function replace(field: Locator, text: string) {
   await field.pressSequentially(text);
 }
 
-/** The next read of `address`, answered at once and held on its way back. */
+/**
+ * The next read of `address`, answered at once and held on its way back.
+ * `asked` waits until the server has answered it.
+ */
 export async function lateRead(page: Page, address: string) {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
+  const held = new Held(address);
   const isRead = (request: Request) =>
     request.method() === "GET" && request.url().endsWith(address);
-  const asked = page.waitForRequest(isRead);
   await page.route(`**${address}`, async (route) => {
     if (!isRead(route.request())) return route.fallback();
     const response = await route.fetch();
-    await released;
+    held.came();
+    await held.released;
     await route.fulfill({ response });
   });
-  return { asked, release };
+  return held;
 }
 
 /** Lets a held answer arrive, and the page do what it does with it. */

@@ -361,6 +361,18 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   button and with the browser's suggestion; the suggestion kept open for
   minutes and made again after a closed prompt, one at a time, none once
   signed in.
+- `api-keys.walk.ts`: an API key made (sent twice at once, and again on a
+  slow answer), copied, used and put away without a trace of its secret,
+  another revoked while it is shown, the first listed without its secret
+  after a reload and revoked by keyboard, the command for an agent copied,
+  one revoked here and elsewhere, and one key too many refused, with the key
+  on screen kept until it is revoked elsewhere. Then a key made before the
+  list has come, which must not hide it, and a session that ends while a key
+  is made, or shown: neither the page, nor what React keeps on its elements,
+  nor (in Chromium) a snapshot of its memory has the key any more, the same
+  person is told, someone else finds nothing of it. A key whose answer gets
+  lost, before the list has come or while it is late, is listed, to revoke,
+  and the warning stays until then.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
   keyboard; an account removed, after Cancel. Revoke pressed on an invite
@@ -595,6 +607,8 @@ as `trip-sources` does; a form section's legend works too
 (`trip-new-sources`). `block` lists URL patterns the page cannot reach,
 for that shot only: `trips-offline` blocks the map host to show the Trips
 page without its map.
+Before each API keys picture the guest's keys are removed and two made again,
+so every picture shows the same ones.
 
 The capture takes pictures; what the app does is checked by the tests and
 the [browser check](#browser-check). One thing is checked here, as the walks
@@ -658,7 +672,7 @@ for the chart, priced a little above the first.
 
 Pictures for the README are committed by hand, from a downloaded
 `screenshots` artifact, to `docs/images/`, resized to keep them small (the
-README's set stays under about 700 KB). Refresh them when a screen they show
+README's set stays under about 800 KB). Refresh them when a screen they show
 changes.
 
 ## Releases

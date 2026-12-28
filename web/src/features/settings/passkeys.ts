@@ -14,18 +14,6 @@ export const passkeysQuery = queryOptions({
   queryFn: () => unwrap(api.GET("/api/me/passkeys")),
 });
 
-export const PASSKEY_NAME_MAX_LENGTH = 64;
-
-export type NameProblem = "required" | "tooLong" | "controlCharacters";
-
-/** The server's rule for a passkey's name: 1 to 64 characters, trimmed, none of them control characters. */
-export function checkPasskeyName(value: string): NameProblem | null {
-  const name = value.trim();
-  if (!name) return "required";
-  if (Array.from(name).length > PASSKEY_NAME_MAX_LENGTH) return "tooLong";
-  return /\p{Cc}/u.test(name) ? "controlCharacters" : null;
-}
-
 /**
  * Makes a passkey on this device and saves it under `name`; null when the
  * person closed the browser's prompt.

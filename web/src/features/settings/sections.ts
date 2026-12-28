@@ -1,6 +1,12 @@
 /** A part of the Settings page. */
 export type Section =
-  "notifications" | "airlines" | "passkeys" | "sources" | "people" | "account";
+  | "notifications"
+  | "airlines"
+  | "passkeys"
+  | "apiKeys"
+  | "sources"
+  | "people"
+  | "account";
 
 /**
  * The parts of Settings, in order. Everyone's own settings for everyone;
@@ -11,6 +17,7 @@ export const settingsSections = (isAdmin: boolean): Section[] => [
   "notifications",
   "airlines",
   "passkeys",
+  "apiKeys",
   ...(isAdmin ? (["sources", "people"] as const) : []),
   "account",
 ];

@@ -123,3 +123,30 @@ export async function passkeysOff(page: Page) {
   await page.reload();
   await page.getByRole("heading", { level: 1 }).waitFor();
 }
+
+/** Two API keys in the list, the same in every variant. */
+export async function showApiKeys(page: Page, language: Language) {
+  const path = "/api/me/api-keys";
+  const listed = (await (await page.request.get(path)).json()) as {
+    id: number;
+  }[];
+  for (const { id } of listed) await page.request.delete(`${path}/${id}`);
+  for (const data of [
+    { name: "Claude", kind: "change" },
+    { name: "Home dashboard", kind: "read" },
+  ])
+    await page.request.post(path, { data });
+  await page.reload();
+  await page
+    .getByRole("list", { name: CATALOGS[language].apiKeys.title })
+    .waitFor();
+}
+
+/** A third key made on the screen, shown this once. */
+export async function createShownApiKey(page: Page, language: Language) {
+  const apiKeys = CATALOGS[language].apiKeys;
+  await showApiKeys(page, language);
+  await page.getByLabel(apiKeys.name, { exact: true }).fill("Laptop");
+  await page.getByRole("button", { name: apiKeys.add, exact: true }).click();
+  await page.getByLabel(apiKeys.key, { exact: true }).waitFor();
+}
