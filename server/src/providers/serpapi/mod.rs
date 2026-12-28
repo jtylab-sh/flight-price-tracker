@@ -73,32 +73,24 @@ impl Serpapi {
     async fn get(&self, request: &Request) -> Result<Answer, FetchError> {
         let mut url = request.url.clone();
         url.query_pairs_mut().append_pair("api_key", &self.key);
-        let response = self
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|error| http::transport_error(SOURCE, error))?;
+        let sent = http::send(SOURCE, self.client.get(url), RATE_LIMIT_WAIT, true).await;
         // SerpApi's documentation says a failed search is not billed (not
-        // confirmed against the service). A 429 (the plan's searches,
-        // or this hour's, are used up) holds it for a day whatever
-        // `Retry-After` says.
-        let status = response.status();
-        let headers = response.headers();
-        http::check_status(SOURCE, status, headers, RATE_LIMIT_WAIT, true).map_err(|error| {
+        // confirmed against the service); one that got no answer may be. A
+        // 429 (the plan's searches, or this hour's, are used up) holds it
+        // for a day whatever `Retry-After` says.
+        let response = sent.map_err(|error| {
             let quota = error.failure == CheckFailure::RateLimited;
             FetchError {
-                free: true,
+                free: error.failure != CheckFailure::Unreachable,
                 retry_after: quota.then_some(RATE_LIMIT_WAIT).or(error.retry_after),
                 ..error
             }
         })?;
         let body = http::read_body(SOURCE, response).await?;
         let observed_at = dates::now();
-        let stale_secs = i64::try_from(self.capabilities.stale_after.as_secs());
-        let expires_at = observed_at.saturating_add(stale_secs.unwrap_or(i64::MAX));
-        let stamps = (observed_at, expires_at);
-        let quotes = answer::quotes(&body, &request.url, request.currency, stamps)?;
+        let stamps = (observed_at, self.capabilities.expires_at(observed_at));
+        let quotes = answer::quotes(&body, &request.url, request.currency, stamps)
+            .map_err(|error| error.without(&self.key))?;
         Ok(Answer {
             quotes,
             legs: Vec::new(),

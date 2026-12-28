@@ -114,7 +114,7 @@ fn within(out: &Leg, back: &Leg, max: u32) -> bool {
 }
 
 /// A one-way fare as a one-way trip.
-fn one_way(out: &Leg) -> Quote {
+pub fn one_way(out: &Leg) -> Quote {
     Quote {
         origin: out.origin.clone(),
         destination: out.destination.clone(),

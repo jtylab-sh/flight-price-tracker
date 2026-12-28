@@ -58,7 +58,7 @@ pub struct Gathered {
 pub async fn run(
     paced: &mut Paced,
     db: &SqlitePool,
-    ask: &Ask<'_>,
+    ask: &Ask,
     promising: &[DatePair],
 ) -> Result<Ran, sqlx::Error> {
     let source = paced.source();
@@ -77,8 +77,8 @@ pub async fn run(
     if let Some(hold) = holds::current(db, source).await? {
         return Ok(Ran::not_asked(SourceCheck::held(source, hold)));
     }
-    let gathered = gather(paced, db, ask.query, promising).await?;
-    let mut ran = finish::finish(paced.provider(), ask.query, gathered, stretch);
+    let gathered = gather(paced, db, &ask.query, promising).await?;
+    let mut ran = finish::finish(paced.provider(), &ask.query, gathered, stretch);
     if ran.report.outcome == SourceOutcome::Failed {
         ran.report.hold = holds::current(db, source).await?;
     }
@@ -89,7 +89,7 @@ pub async fn run(
 /// the source does not quote its currency, or it was asked less than its
 /// per-trip interval ago.
 fn not_asked(
-    ask: &Ask<'_>,
+    ask: &Ask,
     source: Source,
     limits: Option<Limits>,
     stretch: Duration,

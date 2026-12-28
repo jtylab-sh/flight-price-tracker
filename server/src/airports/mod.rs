@@ -8,7 +8,7 @@ use std::{collections::HashSet, sync::OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-pub use search::{of_place, search};
+pub use search::{find, of_place};
 
 const DATA: &str = include_str!("../../../data/airports.json");
 

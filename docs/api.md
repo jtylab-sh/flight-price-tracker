@@ -15,6 +15,8 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   lists every one in `errors`, each `{ "field": "latestReturn", "code":
   "in_the_past" }`; a `409` or `429` has a `code`, such as `trip_over` or
   `checked_recently`. A `429` says in `Retry-After` how many seconds to wait.
+- A request body that has not arrived whole after 30 seconds is answered
+  `408`.
 - Request bodies refuse unknown fields (`422`), so a misspelt field is never
   a change that silently does nothing; `null` is refused on fields that
   cannot be empty.
@@ -32,7 +34,9 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   in `Allow`.
 - Every response carries an `x-request-id` header. The same id is on the
   server's log lines for that request.
-- API responses are `Cache-Control: private`. Reads that can be large or
+- Answers to reads are `Cache-Control: private`. All others are `no-store`:
+  some carry a secret that is shown once, as a new API key or an invite's
+  token. Reads that can be large or
   are polled (`GET /api/trips`, `GET /api/trips/{id}`, `GET /api/server`,
   `GET /api/explore`)
   send a weak `ETag` and answer `304 Not Modified` to a matching
@@ -80,7 +84,7 @@ key), `change`, or `no`, never.
 | `POST /api/me/api-keys` | signed in | no | Makes one from a `name` (1 to 64 characters, trimmed, no control characters) and a `kind`: `201`, as in the list, plus the `key`, answered only this once. `409 too_many_api_keys` at 20 keys. |
 | `DELETE /api/me/api-keys/{id}` | signed in | no | Revokes one of the account's API keys: it stops working at once. `404` for any other. |
 | `GET /api/trips` | signed in | read | The signed-in user's trips, each with its status, last and next check and best price. |
-| `POST /api/trips` | signed in | change | Adds a trip (type, origins, destinations, an open jaw's way back, window, stay range, optional name, currency, interval, sources, filters, passengers and what it sends, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. With an `Idempotency-Key` header (any text of up to 64 characters) the same request can be sent again after a lost answer: within an hour, and until the server restarts, it gets the trip the first one made. |
+| `POST /api/trips` | signed in | change | Adds a trip (type, origins, destinations, an open jaw's way back, window, stay range, optional name, currency, interval, sources, filters, passengers and what it sends, see below). It is checked right away while the account has immediate checks left this hour. `409 too_many_trips` at 50 trips. With an `Idempotency-Key` header (any text of up to 64 characters) the same request can be sent again after a lost answer: within an hour, and until the server restarts, it gets the trip the first one made. The server remembers the last 100 keys of each account. |
 | `POST /api/describe-trip` | signed in | no | Reads what a person typed about a trip (`{"text": "..."}`, trimmed, 1 to 500 characters) and answers a draft of it, to check and save with `POST /api/trips`. The draft has the names of a new trip: `tripType`, `earliestDeparture`, `latestReturn`, `minStayDays`, `maxStayDays`, `maxStops`, `maxTravelMinutes` and `passengers`, null when the text does not say, and the lists `origins`, `destinations`, `returnOrigins`, `returnDestinations` (IATA codes), `departureWeekdays` and `returnWeekdays`, empty then. `notFound` names the places whose airports are not clear: none has that name, or several countries have it. All null and empty when the text has no trip in it. The draft may break the [trip rules](#trip-rules) (dates in the past, too many airports): saving it checks them. Nothing is saved here. One call to a model each time ([what is sent](../SECURITY.md#describe-your-trip)). `422` with `field` `text` and `required` or `too_long`; `429 readings_used`, with `Retry-After`, when the account's texts of 24 hours or everybody's of the month are used up; `503` without a `code` when the server has no key for it (`maxDescriptionLength` in `GET /api/server` is null) or the text could not be read, which [counts as one](configuration.md#describe-your-trip). |
 | `GET /api/trips/{id}` | signed in | read | One trip with its cheapest options that have not left yet (one per route and departure day, each with its `source`), its price history, and `sources`: what each source did in the last check, in the order asked. |
 | `PATCH /api/trips/{id}` | signed in | change | Changes a trip, pauses or resumes it; the result must meet the rules of its type, so a round trip becomes a one-way with `minStayDays`, `maxStayDays` and `returnWeekdays` cleared (`null`, `null`, `[]`), and any type other than an open jaw with `returnOrigins` and `returnDestinations` cleared (`[]`). A new search (type, airports, dates, stay, currency or filters) drops its prices and is checked like a new trip; the order of the airports and weekdays does not count. Changing `sources`, `passengers`, `newLowAlerts` or `weeklyDigest` is not a new search. Airports can be [added and removed](#conventions) one by one; the rules hold for the list that makes, so removing the last one is refused. `409 trip_over` when resuming a trip that is over. |
@@ -203,7 +207,7 @@ used (written at most once an hour).
   without the call counts.
 - With a key the request's cookies do not count, and no cookie is set. The
   cross-origin check stays: a request that carries another site's `Origin`
-  is refused. Answers are `Cache-Control: private` as for a session. A
+  is refused. Answers have the same `Cache-Control` as for a session. A
   bearer token that does not start with `fpt_` is not a key and is ignored,
   so a proxy that adds its own does not sign anybody out.
 - A wrong key and a revoked one get the same `401` on every endpoint, with
@@ -222,7 +226,7 @@ How to connect: [README](../README.md#connect-an-agent).
 
 | Tool | Key | Arguments | What it does |
 |---|---|---|---|
-| `find_airports` | read | `query` | Airports by city, name or IATA code, at most 12, best match first. |
+| `find_airports` | read | `query` | Airports by city, name or IATA code, at most 12, best match first. A `query` has at most 100 characters. Two searches run at once on the server; one that waits 5 seconds for its turn is refused as busy. |
 | `list_trips` | read | none | The person's trips, as `GET /api/trips`. |
 | `get_trip` | read | `tripId` | One trip, as `GET /api/trips/{id}` without the price history. |
 | `create_trip` | change | as `POST /api/trips` | Adds a trip. |

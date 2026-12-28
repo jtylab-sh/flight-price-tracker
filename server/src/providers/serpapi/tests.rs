@@ -3,16 +3,20 @@
 
 mod filters;
 mod once;
+mod party;
 mod trip_types;
 
-use time::{Date, macros::date};
+use time::macros::date;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{method, query_param},
 };
 
 use super::*;
-use crate::providers::{CheckFailure, testing::madeira};
+use crate::providers::{
+    CheckFailure,
+    testing::{madeira, pair},
+};
 
 const FLIGHTS: &str = include_str!("../../../tests/fixtures/serpapi/flights.json");
 const CALENDAR: &str = include_str!("../../../tests/fixtures/serpapi/calendar.json");
@@ -23,13 +27,6 @@ const KEY: &str = "test-key";
 fn provider(base_url: &str) -> Serpapi {
     let capabilities = capabilities(250, Duration::from_secs(24 * 3600));
     Serpapi::new(KEY, &Url::parse(base_url).unwrap(), capabilities).unwrap()
-}
-
-fn pair(departure: Date, back: Date) -> DatePair {
-    DatePair {
-        departure,
-        back: Some(back),
-    }
 }
 
 /// The values of these query parameters of a request.
@@ -222,7 +219,8 @@ async fn the_key_never_shows_in_an_error() {
     let closed = provider("http://127.0.0.1:1/");
     let search = &closed.plan(&madeira(), &[])[0];
     let error = closed.fetch(search).await.unwrap_err();
-    assert_eq!(error.failure, CheckFailure::Unreachable);
+    let lost = (error.failure, error.free);
+    assert_eq!(lost, (CheckFailure::Unreachable, false), "may be billed");
     let error = shown(error);
     assert!(!error.contains(KEY), "{error}");
 }

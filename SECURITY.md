@@ -83,6 +83,27 @@ one. Revoking a key ends it at once; so do removing its account and
 An agent reads what it is given, and may be talked into things by a text it
 finds elsewhere. Give it a read key unless it should change trips.
 
+## Open connections
+
+A connection that does not send the whole head of a request within 150
+seconds is closed, and so is one that stays unused that long between two
+requests. A body has a size limit on every address and 30 seconds to arrive,
+after which the server answers `408` and closes the connection.
+
+A client that asks and then takes nothing of the answer for 150 seconds is cut
+off, where the server runs on Linux, as in the Docker image. So is one that
+reads extremely slowly: in our tests, steady readers at up to 300 bytes a
+second with the usual buffers, and in some setups at 1 KB a second. From 2 KB
+a second up all stayed, so somebody who reads just fast enough can keep a
+connection open.
+
+The server does not limit how many connections are open, or how many one
+address opens: a limit for all of them would let one visitor use it up and
+shut out everybody else, and behind a proxy every visitor has the proxy's
+address. When the server can be reached from the internet, put a reverse proxy
+in front (it is needed for HTTPS anyway) and set there how many connections
+an address may open, and how long a client may take to read an answer.
+
 ## Notification URLs
 
 Alerts are sent by the Apprise API next to the app. Each account's
