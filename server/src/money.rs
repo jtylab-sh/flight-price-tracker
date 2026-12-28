@@ -70,7 +70,8 @@ impl Currency {
         minor >= self.lowest_fare()
     }
 
-    /// In minor units, about one euro or less: below any fare on sale.
+    /// In minor units: a small round amount in each currency, not converted
+    /// from one, well under any real fare.
     fn lowest_fare(self) -> i64 {
         match self {
             Self::Jpy => 100,
@@ -101,6 +102,8 @@ pub struct Money {
 
 #[cfg(test)]
 mod tests {
+    use clap::ValueEnum;
+
     use super::*;
 
     #[test]
@@ -122,15 +125,26 @@ mod tests {
         assert_eq!(eur(1.0), Some(100));
         assert_eq!(eur(4.99), Some(499));
         assert_eq!(eur(1e12), Some(100_000_000_000_000));
-        // No minor unit, and little value in one unit.
-        for (currency, absurd, cheap) in [
-            (Currency::Jpy, 99.0, 100.0),
-            (Currency::Krw, 999.0, 1000.0),
-            (Currency::Huf, 99.99, 100.0),
-            (Currency::Inr, 9.99, 10.0),
-        ] {
-            assert_eq!(currency.minor_units(absurd), None, "{currency:?}");
-            assert!(currency.minor_units(cheap).is_some(), "{currency:?}");
+    }
+
+    #[test]
+    fn every_currency_has_its_floor() {
+        let floors = [
+            (1.0, "AUD BRL CAD CHF CNY EUR GBP ILS NZD PLN RON SGD USD"),
+            (10.0, "CZK DKK HKD INR MXN NOK SEK THB TRY ZAR"),
+            (100.0, "HUF JPY"),
+            (1000.0, "KRW"),
+        ];
+        let mut tested = 0;
+        for (floor, codes) in floors {
+            for code in codes.split(' ') {
+                let currency = Currency::from_str(code, false).unwrap();
+                let just_under = floor - 10_f64.powi(-currency.minor_digits());
+                assert_eq!(currency.minor_units(just_under), None, "{code}");
+                assert!(currency.minor_units(floor).is_some(), "{code}");
+                tested += 1;
+            }
         }
+        assert_eq!(tested, Currency::value_variants().len());
     }
 }
