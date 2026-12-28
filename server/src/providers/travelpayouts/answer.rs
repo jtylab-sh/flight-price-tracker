@@ -146,9 +146,16 @@ fn leg(entry: &Entry, currency: Currency, observed_at: i64) -> Option<Leg> {
         booking_url: entry
             .link
             .as_ref()
-            .filter(|link| link.starts_with('/') && link.len() <= MAX_LINK)
+            .filter(|link| is_path(link))
             .map(|link| format!("{BOOKING_SITE}{link}")),
     })
+}
+
+/// Whether a link is a path and nothing else. An alert shows it as text: a
+/// space or line break in it could add words or another link of its own.
+fn is_path(link: &str) -> bool {
+    let printable = link.bytes().all(|byte| byte.is_ascii_graphic());
+    link.starts_with('/') && link.len() <= MAX_LINK && printable
 }
 
 /// A round trip: the way out and the return the ticket includes.
