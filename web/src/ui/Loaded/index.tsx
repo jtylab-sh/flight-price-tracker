@@ -1,12 +1,11 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useTranslations } from "use-intl";
 import { LoadError } from "../LoadError";
 import { Skeleton } from "../Skeleton";
 
 interface Props<T> {
   read: UseQueryResult<T>;
-  /** What could not be read, when there is more to say than that. */
+  /** As `LoadError` says it. */
   failed?: string;
   /** Style of the skeleton: about the size of the data. */
   skeleton: string | undefined;
@@ -15,13 +14,11 @@ interface Props<T> {
 
 /** A read's data, or its skeleton, or its error with a retry. */
 export function Loaded<T>({ read, failed, skeleton, children }: Props<T>) {
-  const t = useTranslations("errors");
   if (read.data) return children(read.data);
   if (read.isError)
     return (
       <LoadError
-        message={failed ?? t("loadError")}
-        retryLabel={t("retry")}
+        message={failed}
         onRetry={() => {
           void read.refetch();
         }}

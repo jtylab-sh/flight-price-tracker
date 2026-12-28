@@ -1,9 +1,31 @@
-import { Suspense, type ReactNode } from "react";
+import { Component, Suspense, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
-import { Boundary } from "../../../../ui/Boundary";
+import { logger } from "../../../../lib/logger";
 import { LoadError } from "../../../../ui/LoadError";
 import { Skeleton } from "../../../../ui/Skeleton";
 import styles from "./index.module.css";
+
+interface BoundaryProps {
+  fallback: ReactNode;
+  children: ReactNode;
+}
+
+/** Keeps a failure of one section, such as its code not downloading, in that section. */
+class SectionBoundary extends Component<BoundaryProps, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: Error) {
+    logger.error("section failed", { error });
+  }
+
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
 
 interface Props {
   title: string;
@@ -16,8 +38,7 @@ interface Props {
 export function LazySection({ title, skeleton, children }: Props) {
   const t = useTranslations("errors");
   return (
-    <Boundary
-      what="section"
+    <SectionBoundary
       fallback={
         <section className={styles.failed}>
           <h2>{title}</h2>
@@ -35,6 +56,6 @@ export function LazySection({ title, skeleton, children }: Props) {
       <Suspense fallback={<Skeleton className={skeleton} />}>
         {children}
       </Suspense>
-    </Boundary>
+    </SectionBoundary>
   );
 }
