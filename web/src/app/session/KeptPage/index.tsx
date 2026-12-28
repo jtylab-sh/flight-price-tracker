@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useTranslations } from "use-intl";
 import { Button } from "../../../ui/Button";
 import { APP } from "../../../ui/PageTitle";
@@ -47,7 +47,12 @@ export function KeptPage() {
     const asked = visit.current;
     const isLate = () => asked !== visit.current || !isCovered.current;
     const giveUp = () => {
-      if (!isLate()) setIsStuck(true);
+      if (isLate()) return;
+      // At once: Firefox can lose what React had planned when the page was
+      // left, and React then waits for that before it draws anything else.
+      flushSync(() => {
+        setIsStuck(true);
+      });
     };
     const patience = setTimeout(giveUp, PATIENCE_MS);
     try {
