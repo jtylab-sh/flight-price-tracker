@@ -71,6 +71,22 @@ async fn sources_without_a_quota_are_counted_but_never_stopped() {
     assert_eq!(today, Used { month: 5, today: 5 });
 }
 
+#[tokio::test]
+async fn a_sources_calls_are_not_taken_from_anothers_share() {
+    let db = db::connect("sqlite::memory:").await.unwrap();
+    let today = date!(2027 - 01 - 30);
+    // Ryanair's calls alone pass SerpApi's month, before today and today.
+    for day in [date!(2027 - 01 - 29), today] {
+        for _ in 0..3 {
+            let taken = reserve(&db, Source::Ryanair, None, day).await.unwrap();
+            assert_eq!(taken, Ok(()));
+        }
+    }
+    let serpapi = || reserve(&db, Source::Serpapi, TWO_A_MONTH, today);
+    assert_eq!(serpapi().await.unwrap(), Ok(()));
+    assert_eq!(serpapi().await.unwrap(), Err(SkipReason::DailyShare));
+}
+
 #[test]
 fn a_days_share_is_what_is_left_spread_over_the_days_left() {
     let none = Used::default();
