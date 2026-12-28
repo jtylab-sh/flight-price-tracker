@@ -19,13 +19,15 @@ function part(text: string, pattern: RegExp) {
   return found;
 }
 
+/** The first group of every match of `pattern`, a global one, in `text`. */
+const parts = (text: string, pattern: RegExp) =>
+  [...text.matchAll(pattern)].flatMap(([, found]) => found ?? []);
+
 /** What a directive of the app's policy allows besides the app itself. */
 function allowed(directive: string) {
   const policy = here("../../server/src/http/content_security.rs");
   const lines = part(policy, /const APP: &str = concat!\((.*?)\n\);/s);
-  const text = [...lines.matchAll(/^ *"(.*)",$/gm)]
-    .map(([, at]) => at)
-    .join("");
+  const text = parts(lines, /^ *"(.*)",$/gm).join("");
   const sources = part(text, new RegExp(`(?:^|; )${directive} ([^;]*)`));
   return sources.split(" ").filter((source) => source && source !== "'self'");
 }
@@ -56,8 +58,8 @@ const ADDS_STYLE =
 
 /** The styles a module sets as text, with its constants filled in. */
 const stylesOf = (code: string) =>
-  [...code.matchAll(/\.textContent = `(.*?)`\.trim\(\)/gs)].map(([, style]) =>
-    style!
+  parts(code, /\.textContent = `(.*?)`\.trim\(\)/gs).map((style) =>
+    style
       .replace(/\$\{([\w$]+)\}/g, (_, name: string) =>
         part(
           code,
@@ -87,8 +89,8 @@ test("the only inline styles are those React Aria adds", () => {
 test("the only other host is that of the map's styles", () => {
   const map = here("../src/ui/Globe/map.ts");
   const styles = part(map, /const STYLES: .*? = \{(.*?)\};/s);
-  const hosts = [...styles.matchAll(/^ *\w+: "(.*)",$/gm)].map(
-    ([, url]) => new URL(url!).origin,
+  const hosts = parts(styles, /^ *\w+: "(.*)",$/gm).map(
+    (url) => new URL(url).origin,
   );
   // Every theme has an address, and this test has read each of them.
   expect(hosts).toHaveLength(styles.trim().split("\n").length);
