@@ -142,23 +142,26 @@ async fn caps_hold_under_concurrent_checks_and_restarts() {
         }
         (8, None)
     };
-    // The 15 of the month over its last two days: 8, then the 7 left.
-    for (day, share, month, reason) in [
-        (date!(2027 - 01 - 30), 8, 8, SkipReason::DailyShare),
-        (date!(2027 - 01 - 31), 7, 15, SkipReason::MonthlyCap),
-    ] {
-        // Two servers on one database, a check each at once.
-        let one = db::connect(&file.url()).await.unwrap();
-        let two = db::connect(&file.url()).await.unwrap();
+    // Two servers on one database, a check each at once, every day: the
+    // month's 15 calls are one a day over its last 15 days.
+    let one = db::connect(&file.url()).await.unwrap();
+    let two = db::connect(&file.url()).await.unwrap();
+    let last = date!(2027 - 01 - 31);
+    for (day, month) in (17..=31).zip(1..) {
+        let day = last.replace_day(day).unwrap();
         let (a, b) = tokio::join!(check(&one, day), check(&two, day));
-        assert_eq!(a.0 + b.0, share, "{day}: {a:?} {b:?}");
-        one.close().await;
-        two.close().await;
-        // After a restart the count is still there.
-        let restarted = db::connect(&file.url()).await.unwrap();
-        let used = usage::used(&restarted, day).await.unwrap()[&Source::Serpapi];
-        assert_eq!((used.month, used.today), (month, share));
-        assert_eq!(check(&restarted, day).await, (0, Some(reason)));
-        restarted.close().await;
+        assert_eq!(a.0 + b.0, 1, "{day}: {a:?} {b:?}");
+        let used = usage::used(&one, day).await.unwrap()[&Source::Serpapi];
+        assert_eq!((used.month, used.today), (month, 1), "{day}");
     }
+    one.close().await;
+    two.close().await;
+    // After a restart the count is still there.
+    let restarted = db::connect(&file.url()).await.unwrap();
+    let no_more = (0, Some(SkipReason::DailyShare));
+    let yesterday = date!(2027 - 01 - 30);
+    assert_eq!(check(&restarted, yesterday).await, no_more);
+    let used_up = (0, Some(SkipReason::MonthlyCap));
+    assert_eq!(check(&restarted, last).await, used_up);
+    restarted.close().await;
 }
