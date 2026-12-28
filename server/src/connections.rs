@@ -29,8 +29,9 @@ const GRACE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 });
 /// one could send a request just as it closes. Short in tests.
 const HEADER_TIME: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 150 });
 
-/// How long a client may take nothing of an answer that waits for it. One
-/// that reads slowly, but reads, starts it again each time. Short in tests.
+/// How long a client may take nothing of an answer that waits for it. It
+/// starts again when the client's system reports room, which takes a good
+/// part of its buffer: a very slow reader is cut off too. Short in tests.
 const UNREAD_TIME: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 150 });
 
 /// Answers requests until `stopping` changes, then gives the open ones
