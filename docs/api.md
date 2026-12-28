@@ -226,7 +226,7 @@ How to connect: [README](../README.md#connect-an-agent).
 
 | Tool | Key | Arguments | What it does |
 |---|---|---|---|
-| `find_airports` | read | `query` | Airports by city, name or IATA code, at most 12, best match first. A `query` has at most 100 characters. |
+| `find_airports` | read | `query` | Airports by city, name or IATA code, at most 12, best match first. A `query` has at most 100 characters. Two searches run at once on the server; one that waits 5 seconds for its turn is refused as busy. |
 | `list_trips` | read | none | The person's trips, as `GET /api/trips`. |
 | `get_trip` | read | `tripId` | One trip, as `GET /api/trips/{id}` without the price history. |
 | `create_trip` | change | as `POST /api/trips` | Adds a trip. |

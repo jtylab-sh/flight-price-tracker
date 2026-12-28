@@ -5,7 +5,6 @@ use axum::http::StatusCode;
 use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use tokio::task::spawn_blocking;
 use utoipa::ToSchema;
 
 use super::schema;
@@ -158,12 +157,7 @@ pub async fn call(
                     "query: at most 100 characters, the name of one place",
                 ));
             }
-            // It reads the whole airport file, too long for a thread that
-            // answers requests.
-            let found = spawn_blocking(move || airports::search(&query))
-                .await
-                .map_err(|error| AppError::Internal(error.into()))?
-                .map_err(|error| AppError::Internal(error.into()))?;
+            let found = airports::find(query).await?;
             if found.is_empty() {
                 return Err(AppError::Invalid(
                     "no airport found: ask for one place at a time and without its country \
