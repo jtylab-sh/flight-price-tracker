@@ -1003,7 +1003,7 @@ screen; Trips and Explore also say that it could not be refreshed. When a
 save gets no answer the server may have done it all the same. So Add trip
 sends a key (`Idempotency-Key`), the same one when an unchanged form is saved
 again, and the server answers with the trip it made (`MadeTrips`, in memory
-for an hour; a restart forgets it). A trip deleted since is made again. An invite tried again signs in to the
+for an hour, the last 100 keys of each account; a restart forgets it). A trip deleted since is made again. An invite tried again signs in to the
 account the first try made.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.

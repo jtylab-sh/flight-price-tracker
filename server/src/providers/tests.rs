@@ -11,7 +11,7 @@ use super::{
     Ask, CheckFailure, Checked, Engine, Provider, Query, Source, SourceCheck,
     testing::{SAMPLE, madeira, travelpayouts},
 };
-use crate::{airports, db, money::Currency};
+use crate::{airports, dates, db, money::Currency};
 
 mod caps;
 mod details;
@@ -196,6 +196,28 @@ async fn a_route_that_fails_does_not_keep_the_source_from_other_trips() {
         // It answered since: a failure is retried again.
         assert_eq!(check(&mut engine, &linate).await.calls, 3);
     }
+}
+
+#[tokio::test]
+async fn a_source_that_is_down_and_asks_to_wait_is_left_alone() {
+    let server = MockServer::start().await;
+    let down = ResponseTemplate::new(503).insert_header("retry-after", "7200");
+    Mock::given(method("GET"))
+        .respond_with(down)
+        .expect(1)
+        .mount(&server)
+        .await;
+    let (mut engine, _) = engine(vec![travelpayouts(&server.uri())]).await;
+
+    // No retries, which would keep the trip's check waiting for nothing.
+    let checked = check(&mut engine, &from_malpensa()).await;
+    assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
+    assert_eq!(checked.calls, 1);
+    let hold = checked.report[0].hold.expect("held for the whole server");
+    let left = hold.until.unix_timestamp() - dates::now();
+    assert!((7200 - 60..=7200 + 60).contains(&left), "{left}");
+    // Nor does the next trip ask it.
+    assert_eq!(check(&mut engine, &from_malpensa()).await.calls, 0);
 }
 
 #[test]

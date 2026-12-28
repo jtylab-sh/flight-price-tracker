@@ -57,6 +57,21 @@ async fn a_deleted_trip_can_be_made_again() {
 }
 
 #[tokio::test]
+async fn one_accounts_many_keys_push_out_only_its_own() {
+    let (app, db, ada) = ada(false).await;
+    let bob = signed_in(&app, &db, "bob").await;
+    let hers = add(&app, &ada, madeira(), "hers").await;
+    let oldest = add(&app, &bob, madeira(), "oldest").await;
+    for key in 0..100 {
+        let trip = add(&app, &bob, madeira(), &key.to_string()).await;
+        let path = format!("/api/trips/{trip}");
+        send(&app, "DELETE", &path, &bob, json!(null)).await;
+    }
+    assert_ne!(add(&app, &bob, madeira(), "oldest").await, oldest, "kept");
+    assert_eq!(add(&app, &ada, madeira(), "hers").await, hers);
+}
+
+#[tokio::test]
 async fn a_request_cut_short_anywhere_makes_one_trip() {
     // A file, as on a server: a request cut short may close its connection,
     // and an in-memory database would be gone with it.

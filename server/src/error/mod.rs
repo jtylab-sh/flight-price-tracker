@@ -128,6 +128,9 @@ pub enum WriteProblems {
     /// Sent from another site's page (the cross-origin check).
     #[response(status = 403, content_type = "application/problem+json")]
     CrossOrigin(Problem),
+    /// The body took too long to arrive.
+    #[response(status = 408, content_type = "application/problem+json")]
+    TooSlow(Problem),
     /// The body is larger than the endpoint accepts.
     #[response(status = 413, content_type = "application/problem+json")]
     TooLarge(Problem),

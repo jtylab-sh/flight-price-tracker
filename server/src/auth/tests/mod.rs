@@ -2,6 +2,7 @@ mod api_keys;
 mod invites;
 mod isolation;
 mod passkeys;
+mod secrets;
 mod sign_in;
 mod users;
 

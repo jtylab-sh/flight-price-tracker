@@ -2,11 +2,13 @@ use std::io::Write;
 
 use axum::{
     Json, Router,
+    extract::Request,
     http::{HeaderValue, header},
-    middleware::from_fn_with_state,
+    middleware::{Next, from_fn, from_fn_with_state},
+    response::Response,
     routing::{any, get},
 };
-use tower_http::{compression::CompressionLayer, set_header::SetResponseHeaderLayer};
+use tower_http::compression::CompressionLayer;
 use utoipa::{
     Modify, OpenApi,
     openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme},
@@ -79,11 +81,20 @@ pub fn router(state: AppState) -> Router {
         .route(mcp::PATH, mcp::endpoint())
         .layer(from_fn_with_state(state.clone(), csrf::refuse_cross_origin))
         .layer(CompressionLayer::new())
-        .layer(SetResponseHeaderLayer::if_not_present(
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("private"),
-        ))
+        .layer(from_fn(cache_control))
         .with_state(state)
+}
+
+/// Shared caches keep no answer, and the browser none but those to reads: the
+/// others can carry a secret that is shown once (a new API key, an invite's
+/// token, a session cookie, a passkey's challenge).
+async fn cache_control(request: Request, next: Next) -> Response {
+    let read = request.method().is_safe();
+    let mut response = next.run(request).await;
+    let value = HeaderValue::from_static(if read { "private" } else { "no-store" });
+    let headers = response.headers_mut();
+    headers.entry(header::CACHE_CONTROL).or_insert(value);
+    response
 }
 
 async fn not_found() -> AppError {
