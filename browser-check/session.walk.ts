@@ -9,9 +9,11 @@ const { auth } = en;
 
 const options = {
   storageState: SIGNED_OUT,
-  // Sessions that end while their page is open, someone else's trip, and the
-  // answer to a sign-out that gets lost.
-  expected: [/^(401 (GET|PATCH)|404 GET|no answer POST \/api\/auth\/logout)/],
+  // Sessions that end while their page is open, someone else's trip, a server
+  // that fails once, and the answer to a sign-out that gets lost.
+  expected: [
+    /^(401 (GET|PATCH)|404 GET|503 GET|no answer POST \/api\/auth\/logout)/,
+  ],
 };
 test.use(options);
 slowTest.use(options);
@@ -223,6 +225,44 @@ slowTest(
     await page.getByText(en.trips.emptyTitle).waitFor();
   },
 );
+
+slowTest(
+  "the same person signs in elsewhere while a link loads",
+  async ({ page, admin, line }) => {
+    const username = await admin.guest(page);
+    const id = await addTrip(page, "Holiday");
+    const status = line.hold("/api/auth/status", "request");
+    await page.goto(`/trips/${id}`, { waitUntil: "commit" });
+    await status.asked;
+    await page.request.post("/api/auth/logout");
+    const tab = await page.context().newPage();
+    await tab.goto("/sign-in");
+    await signIn(tab, username);
+    await arrive(page, `/trips/${id}`, "Holiday");
+  },
+);
+
+test("another person by the time a page asks again who is signed in", async ({
+  page,
+  admin,
+}) => {
+  const other = await admin.guest(page);
+  await admin.guest(page);
+  await addTrip(page, "Not for others");
+  const read = page.waitForResponse("**/api/trips");
+  await page.route("**/api/auth/status", async (route) => {
+    // No tab tells of the change.
+    await (await read).finished();
+    const login = { username: other, password: PASSWORD };
+    await page.request.post("/api/auth/login", { data: login });
+    await route.fulfill({ status: 503 });
+    await page.unroute("**/api/auth/status");
+  });
+  await page.goto("/trips", { waitUntil: "commit" });
+  expect(await (await read).text()).toContain("Not for others");
+  await arrive(page, "/trips", en.trips.title);
+  await page.getByText(en.trips.emptyTitle).waitFor();
+});
 
 test("signing out while a save and a part of Settings are late", async ({
   page,

@@ -1,0 +1,112 @@
+import type { Page } from "@playwright/test";
+import { SIGNED_OUT } from "./guests.ts";
+import { arrive } from "./hands.ts";
+import { test } from "./line.ts";
+import { addTrip, button } from "./saves.ts";
+import { en, expect } from "./watch.ts";
+
+// A page the browser keeps whole while another site is open. The browsers of
+// the walks keep none, so these tell the page what a browser that does would.
+const tell = (page: Page, event: "pagehide" | "pageshow") =>
+  page.evaluate((name) => {
+    dispatchEvent(new PageTransitionEvent(name, { persisted: true }));
+  }, event);
+
+const STATUS = "/api/auth/status";
+const { auth, errors } = en;
+
+test.use({
+  storageState: SIGNED_OUT,
+  // Sessions that end meanwhile, and a server that is away.
+  expected: [/^(401 GET|no answer GET)/],
+});
+
+/**
+ * A modal dialog fills the screen, and its tab says nothing of the trip. What
+ * is under one is out of reach for keyboard and screen reader.
+ */
+async function isCovered(page: Page) {
+  const cover = page.locator("dialog:modal");
+  await expect(cover).toBeVisible();
+  expect(await cover.boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    ...page.viewportSize(),
+  });
+  await expect(page).toHaveTitle(en.app.name);
+}
+
+test("a kept page that is left again before the answer", async ({
+  page,
+  admin,
+  line,
+}) => {
+  await admin.guest(page);
+  const id = await addTrip(page, "Secret");
+  await page.goto(`/trips/${id}`);
+  await arrive(page, `/trips/${id}`, "Secret");
+
+  await tell(page, "pagehide");
+  const first = line.hold(STATUS, "answer");
+  await tell(page, "pageshow");
+  await first.asked;
+  await tell(page, "pagehide");
+  await page.request.post("/api/auth/logout");
+  const second = line.hold(STATUS, "answer");
+  await tell(page, "pageshow");
+  await second.asked;
+
+  // The first answer still names the page's person.
+  const answered = page.waitForResponse(`**${STATUS}`);
+  first.release();
+  await (await answered).finished();
+  await page.waitForTimeout(500);
+  await isCovered(page);
+  second.release();
+  await arrive(page, `/trips/${id}`, auth.signInTitle);
+  await page.getByText(auth.sessionEnded).waitFor();
+});
+
+test("a kept page while the server is away", async ({ page, admin }) => {
+  await admin.guest(page);
+  const id = await addTrip(page, "Secret");
+  await page.goto(`/trips/${id}/edit`);
+  const name = page.getByLabel(en.tripForm.name, { exact: true });
+  await name.fill("Secret, half typed");
+
+  await page.route(`**${STATUS}`, (route) => route.abort());
+  await tell(page, "pagehide");
+  await isCovered(page);
+  await tell(page, "pageshow");
+  const cover = page.getByRole("dialog");
+  await expect(cover.getByRole("status")).toHaveText(errors.unreachable);
+  await isCovered(page);
+  // Tried in vain, and Escape opens nothing.
+  const retry = button(page, errors.retry);
+  await page.keyboard.press("Tab");
+  await expect(retry).toBeFocused();
+  await Promise.all([
+    page.waitForEvent("requestfailed"),
+    page.keyboard.press("Enter"),
+  ]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await isCovered(page);
+
+  // The server is back: the form is as it was, and has the focus.
+  await page.unroute(`**${STATUS}`);
+  await page.keyboard.press("Enter");
+  await expect(cover).toBeHidden();
+  await expect(name).toHaveValue("Secret, half typed");
+  await expect(name).toBeFocused();
+  await expect(page).toHaveTitle(`${en.tripForm.editTitle} · ${en.app.name}`);
+
+  // Back online, the page asks by itself.
+  await page.route(`**${STATUS}`, (route) => route.abort());
+  await tell(page, "pagehide");
+  await tell(page, "pageshow");
+  await retry.waitFor();
+  await page.unroute(`**${STATUS}`);
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await expect(name).toBeFocused();
+});

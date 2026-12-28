@@ -1,7 +1,7 @@
 import { useEffect, type ComponentProps } from "react";
 
-// A name, the same in every language, as in index.html.
-const APP = "Flight Price Tracker";
+/** A name, the same in every language, as in index.html. */
+export const APP = "Flight Price Tracker";
 
 type Props = Omit<ComponentProps<"h1">, "children"> & { children: string };
 
