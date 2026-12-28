@@ -19,7 +19,7 @@ use crate::{
     dates, db, mcp,
     providers::{CheckFailure, Engine, Source, testing::Fake},
     state::AppState,
-    testing::{TempDb, apprise, new_key, send, signed_in},
+    testing::{TempDb, apprise, new_key, run, send, signed_in},
 };
 
 /// Malpensa to Madeira at 142, or a failure that is not tried again.
@@ -32,13 +32,15 @@ pub(super) fn source(answers: bool) -> Fake {
     }
 }
 
-/// Checks the trip that is due while `meanwhile` happens.
+/// Makes the one trip due, whatever the clock did since, and checks it while
+/// `meanwhile` happens.
 pub(super) async fn check(
     db: &SqlitePool,
     notifier: Notifier,
     fake: Fake,
     meanwhile: impl Future<Output = ()> + Send + 'static,
 ) {
+    run(db, "UPDATE trips SET next_check_at = 0").await;
     let state = AppState::new(db.clone(), None).with_notifier(notifier);
     let engine = Engine::new(vec![Box::new(fake.after(meanwhile))], db.clone());
     let mut checker = Checker::new(engine, &state);

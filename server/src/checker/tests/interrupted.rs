@@ -47,8 +47,6 @@ async fn a_trip_paused_during_its_check_keeps_the_price_without_an_alert() {
     let response = send(&app, "PATCH", "/api/trips/1", &cookie, resumed).await;
     assert_eq!(response.status(), StatusCode::OK);
     // A lower price is news again.
-    let due = "UPDATE trips SET next_check_at = 0";
-    sqlx::query(due).execute(&db).await.unwrap();
     let found = vec![quote(31, 37, 12_000, dates::now())];
     let lower = Fake::answering(Source::Travelpayouts, found);
     check(&db, notifier(&apprise), lower, async {}).await;
@@ -74,7 +72,11 @@ async fn a_search_changed_during_its_check_is_asked_again_at_once() {
     check(&db, first, both(), shorter).await;
     assert_eq!(scalar(&db, "SELECT COUNT(*) FROM trip_options").await, 0);
 
-    // Due at once, and only the five days are its price now.
+    // Due at once, not an interval of six hours later. The clock may step
+    // between the edit and here, so any time within the hour is at once.
+    let wait = scalar(&db, "SELECT next_check_at - unixepoch() FROM trips").await;
+    assert!(wait < 3600, "{wait}");
+    // Only the five days are its price now.
     check(&db, notifier(&apprise), both(), async {}).await;
     let price = "SELECT lowest_price FROM trips";
     assert_eq!(scalar(&db, price).await, 16_200);
