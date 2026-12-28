@@ -10,11 +10,17 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 ## Conventions
 
 - Errors are `application/problem+json` (RFC 9457) with `title`, `status` and
-  `detail` (English, a fallback for people). The trips, notifications and
-  accounts APIs add stable codes for the web app to word in every language: a `422` for broken trip rules
-  lists every one in `errors`, each `{ "field": "latestReturn", "code":
-  "in_the_past" }`; a `409` or `429` has a `code`, such as `trip_over` or
-  `checked_recently`. A `429` says in `Retry-After` how many seconds to wait.
+  `detail` (English, a fallback for people). Refusals add stable codes for
+  the web app to word in every language. A `422` for broken rules of trips,
+  their description, Explore, settings and usernames lists every one in
+  `errors`, each `{ "field": "latestReturn", "code": "in_the_past" }`. Other
+  `422`s have only `detail`: a password of the wrong length, the name of a
+  passkey or an API key, a passkey that cannot be added, a body that does not
+  match the schema. A `409` or `429` has a `code`, such as `trip_over` or
+  `checked_recently`.
+  The `429` after wrong passwords, codes, passkeys or API keys has none, nor
+  the `409` of a setup already done. A `429` says in `Retry-After` how many
+  seconds to wait.
 - A request body that has not arrived whole after 30 seconds is answered
   `408`.
 - Request bodies refuse unknown fields (`422`), so a misspelt field is never
@@ -36,18 +42,18 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   server's log lines for that request.
 - Answers to reads are `Cache-Control: private`. All others are `no-store`:
   some carry a secret that is shown once, as a new API key or an invite's
-  token. Reads that can be large or
-  are polled (`GET /api/trips`, `GET /api/trips/{id}`, `GET /api/server`,
-  `GET /api/explore`)
-  send a weak `ETag` and answer `304 Not Modified` to a matching
-  `If-None-Match`.
+  token. Reads that can be large or are polled (`GET /api/trips`,
+  `GET /api/trips/{id}`, `GET /api/server`, `GET /api/explore`,
+  `GET /api/airlines`, `GET /api/me/blocked-airlines`) send a weak `ETag`
+  and answer `304 Not Modified` to a matching `If-None-Match`.
 - JSON fields are camelCase. Dates are `YYYY-MM-DD` calendar dates; times are
   RFC 3339 in UTC. Prices are `{ "amount": 14200, "currency": "EUR" }`, the
   amount in minor units (cents).
 - Sign-in sets a session cookie (`__Host-fpt_session` over HTTPS,
-  `fpt_session` over plain HTTP; see [configuration.md](configuration.md)).
-  Endpoints that need it say so with the `session` security scheme and answer
-  `401` without a valid session, as they do once the account is removed.
+  `fpt_session` over plain HTTP; see
+  [configuration.md](configuration.md#first-run-and-sign-in)). Endpoints that
+  need it say so with the `session` security scheme and answer `401` without a
+  valid session, as they do once the account is removed.
 - The web app sends the id of the account it shows as `x-account-id`. When
   another account is signed in by then (the browser's tabs share the cookie),
   the answer is `401`. Other clients can leave the header out.
@@ -96,7 +102,7 @@ key), `change`, or `no`, never.
 | `POST /api/me/notifications/digest` | signed in | no | Sends the account's weekly summary now, as it would be at this moment; it does not count as the week's. Answers like the test, with the same limit (one test or summary every 30 seconds, `429 test_sent_recently`); `409` with `alerts_off`, `no_notification_urls` or `no_active_trips` (no trip that is active, not paused or over, has the weekly summary on, or there is no trip). |
 | `GET /api/explore` | signed in | no | Where to go cheaply: the cheapest round trip to each destination airport from `origins` (IATA codes joined by commas, at most 12), leaving in `month` (`YYYY-MM`), with a stay of `minStayDays` to `maxStayDays`, optionally at most `maxPrice` (minor units) and `direct=true`. Cheapest first, one option per destination, in the trip options' shape (`origin`, `destination`, dates, `price`, `airline`, `airlineName`, stops, travel times, `source`, `bookingUrl`, `observedAt`), in the server's currency. The account's blocked airlines and safety lists apply. Prices are Travelpayouts' cached fares (found by Aviasales users over the last days, not a live search), reused for an hour. `429 explore_calls_used` when the account's searches made the server ask Travelpayouts 144 times this hour (searches answered in the last hour still work). `503` without a `code` when the server has no Travelpayouts (see `sources` in `GET /api/server`), when it is held (it asked to wait or refused us; Explore holds it too, for checks as well) or when it did not answer (or not within 20 seconds), `detail` saying which, with `Retry-After` when known; the source returns 1000 fares per airport at most, the dearest cut beyond; `400` for a missing or malformed parameter; `422` for broken rules (see below). |
 | `GET /api/airlines` | signed in | read | Every airline in service as `{code, name}`, sorted by code, for choosing blocked ones. Sent with an ETag and cached a day: it changes only with a new server version. |
-| `GET /api/me/blocked-airlines` | signed in | read | The account's blocked airlines and the official safety lists, `{"airlines": [{"code": "FR", "name": "Ryanair"}], "safetyLists": [{"id": "eu", "date": "2026-12-11", "airlines": 53, "link": "https://...", "checkedAt": "2026-12-22T09:00:00Z", "failingSince": null, "on": true}]}`, with an ETag. `name` is null for an airline no longer in `GET /api/airlines`. Each list the server keeps a copy of: the date of the official file it was made from, how many of its airlines have an IATA code (the ones left out), the official page, the last read of the official file that was used (null before the first or with the refresh off), since when reads could not be used (null when the last one was; the stored copy still applies), and whether the account leaves its airlines out (on for an account made since the lists came, off for older ones). |
+| `GET /api/me/blocked-airlines` | signed in | read | The account's blocked airlines and the official safety lists, `{"airlines": [{"code": "FR", "name": "Ryanair"}], "safetyLists": [{"id": "eu", "date": "2026-12-11", "airlines": 53, "link": "https://...", "checkedAt": "2026-12-22T09:00:00Z", "failingSince": null, "on": true}]}`, with an ETag. `name` is null for an airline no longer in `GET /api/airlines`. Each list the server keeps a copy of: the date of the official file it was made from, how many of its airlines have an IATA code (the ones left out), the official page, the last read of the official file that was used (null before the first or with the refresh off), since when reads could not be used (null when the last one was; the stored copy still applies), and whether the account leaves its airlines out (on for a new account). |
 | `PUT /api/me/blocked-airlines` | signed in | no | Changes them and answers like the `GET`; a field left out stays as it is. `airlines` replaces the block list (codes in any case, each kept once, an empty list for none) and `safetyLists` the lists turned on (`["eu"]`, an empty list for none); either can also [add and remove](#conventions) only some. What the account leaves out is the block list plus every airline on the lists turned on. When that changes, every trip of the account that is not over starts again, like a new search: the unpaused ones are due at once, without using the account's immediate checks, and a trip that had a price sends no "tracking started" alert. `422` with `field` `airlines` and `unknown_airline` for a code neither in `GET /api/airlines` nor already blocked; an unknown list is refused like any malformed body. |
 | `GET /api/server` | signed in | read | The default and allowed check intervals, the default and allowed currencies, how many cheapest options trips keep, whether a price source is configured, every limit the trip form needs, `defaultSources` (the order a trip without its own uses), `sources`, one entry per source (see below), when the weekly summary goes out next (`nextDigestAt`, an instant in UTC; then every week at the same local hour) and the server's time zone (`timeZone`), whether passkeys work here (`passkeys`), how long a text for `POST /api/describe-trip` may be (`maxDescriptionLength`; `null` when this server reads none), and where agents connect (`mcpUrl`, from `PUBLIC_URL`; `null` without it, then it is `/api/mcp` at the address the app is open at). |
 | `POST /api/mcp` | anyone, with an API key | read | The [MCP server](#mcp) for AI agents. It takes a key only, no session: `401` without one that works. |
@@ -143,37 +149,36 @@ invite that does not work always answers the same `401`, and the username
 is checked only after the invite, so neither answer tells anything about
 accounts. A taken username leaves the invite usable.
 
-**Passkeys.** They need `PUBLIC_URL` set to the server's `https` address
-with a host name (or `http://localhost` for development); without it,
-`passkeys` is false in `GET /api/auth/status` and `GET /api/server`, and
-the two challenge endpoints answer `409 passkeys_off`. The host is the
-passkey's relying party: a passkey works only there, so a new host name in
-`PUBLIC_URL` stops the old passkeys (they stay listed, to remove). Sign-in
-needs no username: the passkey is discoverable and carries the account's
-random handle (not its id or username). Each ceremony (a challenge and its
-answer) is kept in the server's memory for 5 minutes and answers once,
-even when the answer fails; a restart ends the ones in progress. Per
-passkey the server keeps its credential id, its name, the verified
-credential (public key, signature counter and flags, as JSON), when it was
-added and when it last signed someone in. A signature counter that goes
-backwards is refused. Every failed passkey sign-in answers the same `401`.
-Removing a passkey ends every other session of the account, since one may
-have been opened with it; `fpt reset-password` ends them all and removes
-the account's passkeys and API keys.
+**Passkeys.** They need `PUBLIC_URL` set to the server's `https` address with
+a host name (or `http://localhost` for development); without it, `passkeys` is
+false in `GET /api/auth/status` and `GET /api/server`, and the two challenge
+endpoints answer `409 passkeys_off`. The host is the passkey's relying party:
+a passkey works only there, so a new host name in `PUBLIC_URL` stops the old
+passkeys (they stay listed, to remove). Sign-in needs no username: the passkey
+is discoverable and carries the account's random handle (not its id or
+username). Each ceremony (a challenge and its answer) is kept in the server's
+memory for 5 minutes and answers once, even when the answer fails; a restart
+ends the ones in progress. Every failed passkey sign-in answers the same
+`401`. What the server stores and checks:
+[architecture](architecture.md#server-server). Removing a passkey ends every
+other session of the account, since one may have been opened with it; `fpt
+reset-password` ends them all and removes the account's passkeys and API keys.
 
-**Throttling.** Failed passkey signatures are slowed like wrong
-passwords: 5 free failures, then a wait of 30 seconds that doubles per
-failure up to 15 minutes, answered `429` with `Retry-After`, forgotten
-after an hour without one, in memory. Passwords count per username
-(a password set with `fpt reset-password` starts a new count, so it works at
-once; a sign-in answered `503`, the server being busy, does not count),
-passkeys per account, apart from its password. Only a signature checked
+**Throttling.** After 5 wrong passwords for a username the server answers
+`429` with `Retry-After`: a wait of 30 seconds that doubles per failure up to
+15 minutes, forgotten after an hour without one, in memory. Someone who keeps
+guessing can delay the owner's sign-in that way for as long as they keep at it
+(and at most 15 minutes after); browsers that are already signed in keep
+working. A password set with `fpt reset-password` starts a new count, so it
+works at once; a sign-in answered `503`, the server being busy, does not
+count. Wrong setup codes are throttled the same way, and so are failed passkey
+signatures, per account and apart from its password. Only a signature checked
 against one of the account's passkeys counts: an answer to a ceremony the
-server no longer has (unknown, expired, or pushed out by a flood of
-others) or naming a passkey it does not have is refused without counting
-against anyone. Wrong API keys share one count, which never holds back a
-key that works (see [API keys](#api-keys)). Invites are not throttled: a token cannot be guessed, and
-a count shared by everyone would let anyone hold back a real invitee, so a
+server no longer has (unknown, expired, or pushed out by a flood of others) or
+naming a passkey it does not have is refused without counting against anyone.
+Wrong API keys share one count, which never holds back a key that works (see
+[API keys](#api-keys)). Invites are not throttled: a token cannot be guessed,
+and a count shared by everyone would let anyone hold back a real invitee, so a
 valid invite always goes through.
 
 | Refusal | `code` |
@@ -331,22 +336,8 @@ from the same source: a fare out from one source and back from another are
 not combined. Two separate tickets are not one booking: a missed
 connection on one does not protect the other.
 
-Open jaws work best on short routes with low-cost airlines, where one-way
-fares cost about half a return (out from Milan to Lisbon and back from
-Porto in March 2027: about 32 EUR out and 20 EUR back, Travelpayouts,
-checked in December 2026). On long-haul routes two one-way fares often
-cost far more than one open-jaw ticket from a full-service airline, which
-no source here prices. And Travelpayouts is a cache of what others
-searched: it may never have one of the legs (in December 2026 it had no
-fare from Osaka to Milan in February, April or May 2027, so out to Tokyo
-and back from Osaka found nothing), and the trip then shows no price, its
-`faresOut` counting the days it found the way out for.
-
-SerpApi never prices an open jaw: Google Flights has multi-city searches,
-but what the price of the first answer covers is not documented (each
-later leg takes another paid search), its calendar has none, and no one
-could try it without a key. Open jaws do not count towards its daily share
-(see [architecture](architecture.md#trip-types)).
+SerpApi never prices an open jaw. Why, where open jaws work best and what no
+source finds: [architecture](architecture.md#trip-types).
 
 ### Filters and passengers
 
@@ -400,6 +391,18 @@ rule as `field` and `code`:
 | A new search starts within 365 days | `earliestDeparture` | `too_far_ahead` |
 | A new search has dates, from today on, that fit its weekdays and stay (looked at when it breaks no other rule) | `departureWeekdays` | `no_dates` |
 
+A trip is `no_source` while no price source on this server prices its
+type: none is configured, or it is an open jaw and only SerpApi is (a
+trip made before the sources changed). It is not checked, its
+`nextCheckAt` is `null` and Check now answers `409 no_price_source`, until
+a source that prices it is configured; it can still be edited, paused or
+deleted.
+
+A trip is `over` once no stay of the shortest length can still leave (a
+one-way: once its last day to leave has passed). It is
+not checked any more, keeps its price history, and cannot be resumed or
+checked; it can still be renamed, deleted, or given a new search.
+
 ### Explore rules
 
 | Rule | `field` | `code` |
@@ -423,15 +426,3 @@ A `422` on `PUT /api/me/notifications` names each broken rule with `field`
 | At most 10 URLs | `too_many_urls` |
 | Each of the form `scheme://...`, at most 2048 characters, no spaces or control characters | `not_an_apprise_url` |
 | No generic webhooks (`json`, `xml`, `form`, `apprise` and their `s` forms) | `scheme_not_allowed` |
-
-A trip is `no_source` while no price source on this server prices its
-type: none is configured, or it is an open jaw and only SerpApi is (a
-trip made before the sources changed). It is not checked, its
-`nextCheckAt` is `null` and Check now answers `409 no_price_source`, until
-a source that prices it is configured; it can still be edited, paused or
-deleted.
-
-A trip is `over` once no stay of the shortest length can still leave (a
-one-way: once its last day to leave has passed). It is
-not checked any more, keeps its price history, and cannot be resumed or
-checked; it can still be renamed, deleted, or given a new search.
