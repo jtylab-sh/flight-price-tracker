@@ -74,79 +74,60 @@ impl Travelpayouts {
         direct: bool,
     ) -> Request {
         let month = month_param(month);
-        let code = currency.code().to_lowercase();
-        let mut url = self.prices_for_dates.clone();
-        url.query_pairs_mut()
-            .append_pair("origin", origin)
-            .append_pair("departure_at", &month)
-            .append_pair("one_way", "false")
-            .append_pair("sorting", "price")
-            .append_pair("limit", &ANYWHERE_LIMIT.to_string())
-            .append_pair("currency", &code);
-        let mut cache_key = format!("travelpayouts:prices_for_dates:{origin}:{month}:{code}");
-        if direct {
-            url.query_pairs_mut().append_pair("direct", "true");
-            cache_key.push_str(":direct");
-        }
-        Request {
-            cache_key,
-            url,
-            currency,
-            dates_only: false,
-        }
+        let params = [
+            ("origin", origin),
+            ("departure_at", &month),
+            ("one_way", "false"),
+            ("sorting", "price"),
+            ("limit", &ANYWHERE_LIMIT.to_string()),
+        ];
+        let key = format!("prices_for_dates:{origin}:{month}");
+        request(&self.prices_for_dates, &params, &key, currency, direct)
     }
 
     /// The cheapest one-way fare of each day of `month` from `from` to `to`.
     fn one_way(&self, from: &str, to: &str, month: Date, query: &Query) -> Request {
         let month = month_param(month);
-        let currency = query.currency.code().to_lowercase();
-        let mut url = self.prices_for_dates.clone();
-        url.query_pairs_mut()
-            .append_pair("origin", from)
-            .append_pair("destination", to)
-            .append_pair("departure_at", &month)
-            .append_pair("one_way", "true")
-            .append_pair("sorting", "price")
-            .append_pair("limit", &ANYWHERE_LIMIT.to_string())
-            .append_pair("currency", &currency);
-        let cache_key = format!("travelpayouts:one_way:{from}:{to}:{month}:{currency}");
-        direct_only(url, cache_key, query)
+        let params = [
+            ("origin", from),
+            ("destination", to),
+            ("departure_at", &month),
+            ("one_way", "true"),
+            ("sorting", "price"),
+            ("limit", &ANYWHERE_LIMIT.to_string()),
+        ];
+        let key = format!("one_way:{from}:{to}:{month}");
+        let direct = direct_only(query);
+        request(
+            &self.prices_for_dates,
+            &params,
+            &key,
+            query.currency,
+            direct,
+        )
     }
 
-    fn request(&self, origin: &str, destination: &str, month: Date, query: &Query) -> Request {
+    /// The cheapest round trip of each departure day of `month`.
+    fn round_trips(&self, origin: &str, destination: &str, month: Date, query: &Query) -> Request {
         let month = month_param(month);
         let (min, max) = (query.min_stay_days, query.max_stay_days);
-        let currency = query.currency.code().to_lowercase();
-        let mut url = self.endpoint.clone();
-        url.query_pairs_mut()
-            .append_pair("origin", origin)
-            .append_pair("destination", destination)
-            .append_pair("departure_at", &month)
-            .append_pair("group_by", "departure_at")
-            .append_pair("min_trip_duration", &min.to_string())
-            .append_pair("max_trip_duration", &max.to_string())
-            .append_pair("currency", &currency);
-        let cache_key = format!(
-            "travelpayouts:grouped_prices:{origin}:{destination}:{month}:{min}-{max}:{currency}"
-        );
-        direct_only(url, cache_key, query)
+        let params = [
+            ("origin", origin),
+            ("destination", destination),
+            ("departure_at", &month),
+            ("group_by", "departure_at"),
+            ("min_trip_duration", &min.to_string()),
+            ("max_trip_duration", &max.to_string()),
+        ];
+        let key = format!("grouped_prices:{origin}:{destination}:{month}:{min}-{max}");
+        let direct = direct_only(query);
+        request(&self.endpoint, &params, &key, query.currency, direct)
     }
 
     pub(super) async fn get(&self, request: &Request) -> Result<Answer, FetchError> {
-        let response = self
-            .client
-            .get(request.url.clone())
-            .header("x-access-token", self.token.clone())
-            .send()
-            .await
-            .map_err(|error| http::transport_error(SOURCE, error))?;
-        http::check_status(
-            SOURCE,
-            response.status(),
-            response.headers(),
-            RATE_LIMIT_WAIT,
-            true,
-        )?;
+        let call = self.client.get(request.url.clone());
+        let call = call.header("x-access-token", self.token.clone());
+        let response = http::send(SOURCE, call, RATE_LIMIT_WAIT, true).await?;
         let body = http::read_body(SOURCE, response).await?;
         let one_way = request
             .url
@@ -161,18 +142,34 @@ fn month_param(month: Date) -> String {
     format!("{}-{:02}", month.year(), u8::from(month.month()))
 }
 
-/// The request, asking for direct flights only when the trip wants them: on
-/// their side too, so a direct fare is not hidden behind a cheaper
-/// connection.
-fn direct_only(mut url: Url, mut cache_key: String, query: &Query) -> Request {
-    if query.filters.max_stops == Some(0) {
+/// Direct flights are asked for only when the trip wants just those: on their
+/// side too, so a direct fare is not hidden behind a cheaper connection.
+fn direct_only(query: &Query) -> bool {
+    query.filters.max_stops == Some(0)
+}
+
+/// One call: `params`, then what every call has.
+fn request(
+    endpoint: &Url,
+    params: &[(&str, &str)],
+    key: &str,
+    currency: Currency,
+    direct: bool,
+) -> Request {
+    let code = currency.code().to_lowercase();
+    let mut url = endpoint.clone();
+    url.query_pairs_mut()
+        .extend_pairs(params)
+        .append_pair("currency", &code);
+    let mut cache_key = format!("travelpayouts:{key}:{code}");
+    if direct {
         url.query_pairs_mut().append_pair("direct", "true");
         cache_key.push_str(":direct");
     }
     Request {
         cache_key,
         url,
-        currency: query.currency,
+        currency,
         dates_only: false,
     }
 }
@@ -197,7 +194,7 @@ impl Provider for Travelpayouts {
         for origin in &query.origins {
             for destination in &query.destinations {
                 for month in &months {
-                    requests.push(self.request(origin, destination, *month, query));
+                    requests.push(self.round_trips(origin, destination, *month, query));
                 }
             }
         }

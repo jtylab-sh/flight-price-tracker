@@ -3,7 +3,7 @@ use time::macros::date;
 use super::*;
 use crate::providers::{
     Source,
-    testing::{madeira, tokyo},
+    testing::{self, madeira, tokyo},
 };
 
 fn leg(from: &str, to: &str, date: Date, price: i64) -> Leg {
@@ -69,18 +69,12 @@ fn no_pair_without_a_return_inside_the_window_or_on_the_route() {
 
 #[test]
 fn a_one_way_takes_each_fare_out_as_it_is() {
-    let one_way = Query {
-        trip_type: TripType::OneWay,
-        min_stay_days: 0,
-        max_stay_days: 0,
-        ..madeira()
-    };
     let legs = [
         leg("MXP", "FNC", date!(2027 - 02 - 04), 8_032),
         leg("MXP", "FNC", date!(2027 - 02 - 04), 9_000),
         leg("FNC", "MXP", date!(2027 - 02 - 11), 5_131),
     ];
-    let quotes = options(&legs, &one_way, None);
+    let quotes = options(&legs, &testing::one_way(madeira()), None);
     assert_eq!(quotes.len(), 1);
     let quote = &quotes[0];
     assert_eq!((quote.price, quote.return_date), (8_032, None));
