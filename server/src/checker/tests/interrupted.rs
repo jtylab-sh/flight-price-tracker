@@ -3,7 +3,7 @@
 
 use std::{
     future::pending,
-    sync::{Arc, Mutex, atomic::Ordering},
+    sync::{Arc, atomic::Ordering},
     time::Duration,
 };
 
@@ -14,7 +14,7 @@ use wiremock::MockServer;
 
 use super::{
     checker_at, day,
-    meanwhile::{Slow, check, source},
+    meanwhile::{check, source},
     new_lows::{ada, recorded},
     quote, scalar,
 };
@@ -87,13 +87,10 @@ async fn a_check_the_server_was_killed_in_runs_again() {
     let file = TempDb::new("killed-check");
     let asked = Arc::new(Notify::new());
     let reached = Arc::clone(&asked);
-    let never_answers = Slow {
-        fake: source(true),
-        meanwhile: Mutex::new(Some(Box::pin(async move {
-            reached.notify_one();
-            pending().await
-        }))),
-    };
+    let never_answers = source(true).after(async move {
+        reached.notify_one();
+        pending().await
+    });
     let (mut checker, db) = checker_at(&file.url(), Box::new(never_answers)).await;
     // The check ends where it is, waiting for its source.
     tokio::select! {

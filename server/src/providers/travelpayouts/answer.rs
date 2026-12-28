@@ -23,7 +23,7 @@ use crate::{
     providers::{
         self, CheckFailure, FetchError, Leg, Quote,
         answer::{airline_code, flight_number, readable},
-        http,
+        http, pairing,
     },
 };
 
@@ -91,25 +91,25 @@ pub fn read(
             return Err(FetchError::new(CheckFailure::BadAnswer, detail));
         }
     };
-    // Ok for a round trip, Err for a one-way fare.
-    let read = readable(SOURCE, entries, |entry: Value| {
+    let fare = |entry: Value| {
         let entry: Entry = serde_json::from_value(entry).ok()?;
         let out = leg(&entry, currency, observed_at)?;
-        match (&entry.return_at, one_way) {
-            (Some(back), false) => Some(Ok(round_trip(&entry, out, back)?)),
-            (None, true) => Some(Err(Leg {
+        Some((entry, out))
+    };
+    let mut answer = providers::Answer::default();
+    if one_way {
+        answer.legs = readable(SOURCE, entries, |entry| {
+            let (entry, out) = fare(entry)?;
+            entry.return_at.is_none().then(|| Leg {
                 duration_minutes: entry.duration.or(out.duration_minutes),
                 ..out
-            })),
-            _ => None,
-        }
-    })?;
-    let mut answer = providers::Answer::default();
-    for entry in read {
-        match entry {
-            Ok(quote) => answer.quotes.push(quote),
-            Err(leg) => answer.legs.push(leg),
-        }
+            })
+        })?;
+    } else {
+        answer.quotes = readable(SOURCE, entries, |entry| {
+            let (entry, out) = fare(entry)?;
+            round_trip(&entry, &out)
+        })?;
     }
     Ok(answer)
 }
@@ -141,7 +141,7 @@ fn leg(entry: &Entry, currency: Currency, observed_at: i64) -> Option<Leg> {
         duration_minutes: entry.duration_to,
         clock_minutes: None,
         observed_at,
-        expires_at: observed_at.saturating_add(stale_after_secs()),
+        expires_at: CAPABILITIES.expires_at(observed_at),
         source: SOURCE,
         booking_url: entry
             .link
@@ -152,30 +152,13 @@ fn leg(entry: &Entry, currency: Currency, observed_at: i64) -> Option<Leg> {
 }
 
 /// A round trip: the way out and the return the ticket includes.
-fn round_trip(entry: &Entry, out: Leg, return_at: &str) -> Option<Quote> {
-    let back = OffsetDateTime::parse(return_at, &Rfc3339).ok()?;
+fn round_trip(entry: &Entry, out: &Leg) -> Option<Quote> {
+    let back = OffsetDateTime::parse(entry.return_at.as_deref()?, &Rfc3339).ok()?;
     Some(Quote {
-        origin: out.origin,
-        destination: out.destination,
-        departure_date: out.date,
         return_date: Some(back.date()),
-        return_route: None,
-        return_ticket: None,
-        return_airline: None,
-        return_flight_number: None,
-        price: out.price,
-        currency: out.currency,
-        airline: out.airline,
-        other_airlines: out.other_airlines,
-        flight_number: out.flight_number,
-        stops_out: out.stops,
         stops_back: entry.return_transfers,
-        duration_out_minutes: out.duration_minutes,
         duration_back_minutes: entry.duration_back,
-        observed_at: out.observed_at,
-        expires_at: out.expires_at,
-        source: SOURCE,
-        booking_url: out.booking_url,
+        ..pairing::one_way(out)
     })
 }
 
@@ -219,8 +202,4 @@ fn designator(airline: Option<&str>, number: Value) -> Option<String> {
         }
         _ => number,
     })
-}
-
-fn stale_after_secs() -> i64 {
-    i64::try_from(CAPABILITIES.stale_after.as_secs()).unwrap_or(i64::MAX)
 }

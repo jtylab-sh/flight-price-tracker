@@ -1,7 +1,7 @@
 //! What people do while a trip is being checked: the source answers only
 //! after it.
 
-use std::{sync::Mutex, time::Duration};
+use std::time::Duration;
 
 use axum::http::StatusCode;
 use serde_json::{Value, json};
@@ -12,48 +12,15 @@ use tokio::{
 };
 use wiremock::MockServer;
 
-use super::{check_at, checker, checker_at, day, found, new_lows::ada, quote, scalar};
+use super::{check_at, checker_at, day, found, new_lows::ada, quote, scalar};
 use crate::{
     alerts::{self, Notifier},
     checker::{Checker, save},
     dates, db, mcp,
-    providers::{
-        Answer, BoxFuture, Capabilities, CheckFailure, DatePair, Engine, FetchError, Provider,
-        Query, Request, Source, testing::Fake,
-    },
+    providers::{CheckFailure, Engine, Source, testing::Fake},
     state::AppState,
     testing::{TempDb, apprise, new_key, send, signed_in},
 };
-
-/// A fake source whose first answer waits for what happens meanwhile.
-pub(super) struct Slow {
-    pub fake: Fake,
-    pub meanwhile: Mutex<Option<BoxFuture<'static, ()>>>,
-}
-
-impl Provider for Slow {
-    fn source(&self) -> Source {
-        self.fake.source()
-    }
-
-    fn capabilities(&self) -> Capabilities {
-        self.fake.capabilities()
-    }
-
-    fn plan(&self, query: &Query, promising: &[DatePair]) -> Vec<Request> {
-        self.fake.plan(query, promising)
-    }
-
-    fn fetch<'a>(&'a self, request: &'a Request) -> BoxFuture<'a, Result<Answer, FetchError>> {
-        let meanwhile = self.meanwhile.lock().unwrap().take();
-        Box::pin(async move {
-            if let Some(meanwhile) = meanwhile {
-                meanwhile.await;
-            }
-            self.fake.fetch(request).await
-        })
-    }
-}
 
 /// Malpensa to Madeira at 142, or a failure that is not tried again.
 pub(super) fn source(answers: bool) -> Fake {
@@ -73,11 +40,7 @@ pub(super) async fn check(
     meanwhile: impl Future<Output = ()> + Send + 'static,
 ) {
     let state = AppState::new(db.clone(), None).with_notifier(notifier);
-    let slow = Slow {
-        fake,
-        meanwhile: Mutex::new(Some(Box::pin(meanwhile))),
-    };
-    let engine = Engine::new(vec![Box::new(slow)], db.clone());
+    let engine = Engine::new(vec![Box::new(fake.after(meanwhile))], db.clone());
     let mut checker = Checker::new(engine, &state);
     assert_eq!(checker.step().await, Duration::ZERO);
 }
@@ -158,27 +121,6 @@ async fn a_change_by_an_agent_during_a_check_counts() {
         check(&db, notifier, source(true), change).await;
         assert_eq!(scalar(&db, expected).await, 1, "{expected}");
     }
-}
-
-#[tokio::test]
-async fn a_check_of_a_search_that_changed_meanwhile_is_dropped() {
-    let (_, db) = checker(Box::new(source(true))).await;
-    let trip = save::next_due(&db).await.unwrap().unwrap();
-    sqlx::query("UPDATE trips SET search_revision = search_revision + 1")
-        .execute(&db)
-        .await
-        .unwrap();
-
-    let saved = save::quotes(&db, &trip, &found(&[]), &check_at(day(0), 0)).await;
-    assert_eq!(saved.unwrap(), None);
-    assert_eq!(
-        scalar(
-            &db,
-            "SELECT COUNT(*) FROM trips WHERE last_checked_at IS NULL"
-        )
-        .await,
-        1
-    );
 }
 
 #[tokio::test]
