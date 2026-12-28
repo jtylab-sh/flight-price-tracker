@@ -1,6 +1,13 @@
 import type { Page } from "@playwright/test";
 import { PASSWORD, SIGNED_OUT, test } from "./guests.ts";
-import { arrive, comeBack, hold, pressOnce, typeSlowly } from "./hands.ts";
+import {
+  arrive,
+  comeBack,
+  hold,
+  pressOnce,
+  pressSignOut,
+  typeSlowly,
+} from "./hands.ts";
 import { en, expect } from "./watch.ts";
 
 const { auth, passkeys } = en;
@@ -42,15 +49,12 @@ async function addDevice(page: Page) {
  */
 async function signOutSlowly(page: Page) {
   const code = await hold(page, /\/assets\/SignInPage.*\.js$/);
-  await signOut(page);
+  await pressSignOut(page);
   await code.asked;
   await comeBack(page);
   code.release();
   await arrive(page, "/sign-in", auth.signInTitle);
 }
-
-const signOut = (page: Page) =>
-  page.getByRole("button", { name: auth.signOut, exact: true }).click();
 
 const signInButton = (page: Page) =>
   page.getByRole("button", { name: auth.passkeySignIn, exact: true });
@@ -118,15 +122,19 @@ test("a passkey added, renamed, used to sign in and removed", async ({
   // Nobody picks the suggestion in the username field; the button is
   // pressed instead.
   await answer(false);
+  const suggested = page.waitForResponse("**/api/auth/passkey/challenge");
   await signOutSlowly(page);
-  await signInButton(page).waitFor();
+  await suggested;
+  // The device answers what the browser asks from now on: not the suggestion,
+  // once that waits.
+  await page.waitForTimeout(500);
   await answer(true);
   await signInButton(page).click();
   await arrive(page, "/trips", en.trips.title);
 
   // The suggestion alone, which the device answers by itself.
   await page.goto("/settings");
-  await signOut(page);
+  await pressSignOut(page);
   await arrive(page, "/trips", en.trips.title);
   await page.goto("/settings");
   await remove(page, "Work laptop");

@@ -63,17 +63,15 @@ against the real service yet.
   [what it sends and costs](docs/configuration.md#describe-your-trip)).
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
-  SQLite file. The server talks only to the price sources you turn on, with
-  your own keys, to Apprise and, if you set a key for it, to the model that
-  [reads a trip you describe](docs/configuration.md#describe-your-trip).
-  The globe's map comes from OpenFreeMap, loaded by your browser (see
-  [The map](#the-map)).
-- **Accounts by invite**: the first account is the admin, and nobody can
-  sign up. The admin invites people with a link that works once, for a week;
-  each person sees only their own trips, alerts and settings, and everyone
-  shares the server's source budgets. Sign in with a password or a passkey
-  (passkeys need `PUBLIC_URL` on https). See
-  [People and passkeys](#people-and-passkeys).
+  SQLite file. As installed, the server contacts one outside host by itself:
+  the European Commission's site, for the air safety list
+  (`SAFETY_LIST_REFRESH_DAYS=0` turns it off). Price sources and the model
+  that reads a trip you describe are contacted only once you turn them on,
+  and alerts go only to the addresses people add
+  ([every host, and what it sees](SECURITY.md#what-leaves-the-server)).
+- **Accounts by invite**: the admin invites people with a link; each person
+  sees only their own trips, alerts and settings, and signs in with a
+  password or a passkey (see [People and passkeys](#people-and-passkeys)).
 - **For AI agents too**: an MCP server in the same container lets Claude, or
   any MCP client, find airports, add and change your trips and read their
   best prices (see [Connect an agent](#connect-an-agent)).
@@ -189,10 +187,8 @@ server.
 
 Block airlines by name in Settings and their prices are never shown or
 alerted on, in any trip. "Airlines banned in the EU" leaves out every
-airline on the EU Air Safety List as well. The server reads the list from
-the European Commission's site every week (by default) and uses a new copy
-only when it passes its checks (see
-[Safety lists](docs/configuration.md#safety-lists)).
+airline on the EU Air Safety List as well, which the server keeps up to date
+by itself ([Safety lists](docs/configuration.md#safety-lists)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-airlines-dark.png">
@@ -203,38 +199,29 @@ only when it passes its checks (see
 
 Turn on any of three sources; each trip chooses which to ask (by default
 all of them) and shows the cheapest price per day, with the source it came
-from. The free sources are asked first and SerpApi last, so its searches go
-to the dates the others found cheapest.
+from and how long ago.
 
 - [Travelpayouts](https://www.travelpayouts.com/) (the Aviasales data API,
   free token): a cache of what other people searched recently, not a live
-  quote. A price can be hours or days old, and routes or days that few
-  people search have gaps or no prices at all.
+  quote. Routes or days that few people search have gaps or no prices at
+  all.
 - [SerpApi](https://serpapi.com/) Google Flights: prices of every airline at
   the time of the search. Searches cost money (the free plan has 250 a
-  month), so the server spends them deliberately: at most 3 per check, one
-  check per trip a day, and never more than `SERPAPI_MONTHLY_SEARCHES` a
-  month or the day's share of what is left. When more trips use it than the
-  share covers, each trip waits a little longer for its turn. A trip from
-  three Milan airports to Madeira uses about 93 a month. This source is
-  written from SerpApi's public documentation and has not been run against
-  the real service yet: [what is not confirmed](docs/configuration.md#serpapi-not-confirmed-yet).
-  It prices round trips and one-way trips, not open jaws: with SerpApi as
-  the only source, the server refuses open jaws.
+  month), so the server asks it last and spends them within a monthly budget
+  you set. It prices round trips and one-way trips, not open jaws. This
+  source has not been run against the real service yet:
+  [what is not confirmed](docs/configuration.md#serpapi-not-confirmed-yet).
 - Ryanair's fare finder (`RYANAIR_ENABLED=true`, no key): Ryanair fares a
-  few hours old. Ryanair sells one-way fares, so a round trip is our
-  pairing of two, the cheapest way back within your trip length (an open
-  jaw too, as two separate tickets; both from the same source, never one
-  from each). Its terms
-  allow personal, non-commercial use only.
+  few hours old, a round trip being our pairing of two one-way fares. Its
+  terms allow personal, non-commercial use only.
 
-Every option on a trip says which source found it and how long ago. When
-the server has more than one source, the trip page lists what each one did
-in the last check (answered, skipped and why, held after errors, or
-failed), and Add and Edit trip let a trip ask only some of them. The
-admin's Settings show each source, on or off and why, its limits, and the
-SerpApi searches used this month and today. Sources are turned on with
-environment variables only (see [Configuration](#configuration)).
+When the server has more than one source, the trip page lists what each one
+did in the last check, and Add and Edit trip let a trip ask only some of them.
+The admin's Settings show each source, on or off and why, its limits, and the
+SerpApi searches used this month and today; sources are turned on with
+environment variables only. How the sources are asked, how long prices are
+kept and how the budget is spent: [Price
+sources](docs/configuration.md#price-sources).
 
 <p>
   <picture>
@@ -249,27 +236,24 @@ environment variables only (see [Configuration](#configuration)).
 
 ### People and passkeys
 
-Nobody can sign up: the admin opens Settings, People, and creates an
-invite. Its link is shown once, with a copy button, and works once, for
-a week; the person who opens it chooses a username and a password and
-lands on their own, empty Trips. Each account has its own trips, alerts,
-blocked airlines and settings. The price sources are the server's:
-everyone can choose among them for a trip, and only the admin sees how
-much of their budgets is used. Only the admin sees the accounts and the
-invites, and can revoke an invite or remove another account with
-everything of it.
+Nobody can sign up: the admin opens Settings, People, and creates an invite.
+Its link is shown once, with a copy button, and works once, for a week; the
+person who opens it chooses a username and a password and lands on their own,
+empty Trips. The price sources and their budgets are shared by everyone on the
+server. The admin can revoke an invite or remove another account with
+everything of it ([what is whose](docs/api.md#accounts), [who can read
+what](SECURITY.md#accounts)).
 
 Anyone can add passkeys in Settings, to sign in with a fingerprint, a
 face or the screen lock instead of the password, from the "Sign in with
 a passkey" button or the browser's own suggestion in the username field.
-Removing a passkey signs out every other session of the account.
-Passkeys need `PUBLIC_URL` set to the app's `https` address (see
-[Configuration](#configuration)); without it, Settings says so and
-passwords work as before.
+Passkeys need [`PUBLIC_URL`](docs/configuration.md#configuration) set to the
+app's `https` address; without it, Settings says so and passwords work as
+before.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/people-dark.png">
-  <img alt="The People screen: the accounts demo, the admin, and guest, each with a Remove button; under Invites, a new invite link shown once with Copy invite link and when it stops working, and two pending invites, each with Revoke" src="docs/images/people-light.png" width="500">
+  <img alt="The People screen: the accounts demo, the admin, and guest, which has a Remove button; under Invites, a new invite link shown once with Copy invite link and when it stops working, and two pending invites, each with Revoke" src="docs/images/people-light.png" width="500">
 </picture>
 
 ## Quick start
@@ -304,9 +288,9 @@ image will follow.
    TRAVELPAYOUTS_TOKEN=your-token
    ```
 
-   Without it the app runs, but no prices are checked. For Google Flights prices add
-   `SERPAPI_KEY` and, if you like, `RYANAIR_ENABLED=true` (see
-   [Where the prices come from](#where-the-prices-come-from)).
+   For Google Flights prices add `SERPAPI_KEY` and, if you like,
+   `RYANAIR_ENABLED=true`. Without any of the three the app runs, but no
+   prices are checked (see [Where the prices come from](#where-the-prices-come-from)).
 3. Start it:
 
    ```sh
@@ -314,7 +298,17 @@ image will follow.
    ```
 
    This runs the app (a few MB of memory) and the Apprise API that sends the
-   alerts (about 150 MB). Only the app publishes a port, 8080.
+   alerts (about 150 MB). Only the app publishes a port, 8080: plain HTTP, on
+   every network interface of the machine. Anyone on your network can reach
+   it, and passwords cross the network unencrypted. To use it beyond this
+   machine or a network you trust, put a reverse proxy with HTTPS in front
+   ([Security](SECURITY.md#open-connections)) and set `PUBLIC_URL` as below.
+   Port 8080 stays published beside the proxy until you change the app's
+   `ports:` in `compose.yaml`. If the proxy runs on the machine itself, write
+   `"127.0.0.1:8080:8080"` in place of `"8080:8080"`. If it runs in a
+   container, put both on one Docker network and remove the app's `ports:`.
+   Do not count on a host firewall such as ufw: it does not reliably block
+   ports that Docker publishes.
 4. Open http://localhost:8080 and create your account, the admin. It asks
    for a one-time setup code that the server prints to its log:
 
@@ -331,7 +325,9 @@ Set `PUBLIC_URL` to the address you open the app at (for example
 `https://flights.example.com`), so alerts can link to the trip and passkeys
 work (they need an https address with a host name, and stay tied to it);
 behind a reverse proxy that rewrites the `Host` header it is needed for
-sign-in too.
+sign-in too. Settings are read only at start: after a change in `.env`, run
+`docker compose up -d` again.
+
 If the app does not come up, `docker compose logs app` says which setting is
 wrong ([When the server does not start](docs/configuration.md#when-the-server-does-not-start)).
 Lost the password? `docker compose exec app /app/fpt reset-password <username>`
@@ -364,10 +360,14 @@ To back up, stop the app and copy its volume, named after the folder
 
 ```sh
 docker compose stop app
-docker run --rm -v flights_data:/data:ro -v "$PWD":/backup alpine \
-  tar czf /backup/fpt-backup.tgz -C /data .
+docker run --rm -v flights_data:/data:ro -v "$PWD":/backup alpine sh -c \
+  'umask 077 && rm -f /backup/fpt-backup.tgz && tar czf /backup/fpt-backup.tgz -C /data .'
 docker compose start app
 ```
+
+The file holds everything, notification URLs with their passwords and tokens
+included. On Linux it belongs to root and only root can read it; keep copies
+of it just as private.
 
 ## Connect an agent
 
@@ -375,24 +375,12 @@ Claude, or any client that speaks MCP over HTTP, can work with your trips:
 "add a trip from Milan to Madeira, 5 to 7 days, any time in February, and
 tell me the best price". It acts as you, with a key you make for it.
 
-1. **Make a key.** Settings has no screen for this yet. Sign in to the app,
-   open the browser's developer tools (F12), and in the Console run this
-   (Chrome may ask you to type `allow pasting` first). Never do this with a
-   text you do not trust: what you paste there acts as you. This one sends a
-   single request, to your own server:
-
-   ```js
-   await (await fetch("/api/me/api-keys", {
-     method: "POST",
-     headers: { "content-type": "application/json" },
-     body: JSON.stringify({ name: "Claude", kind: "change" }),
-   })).json()
-   ```
-
-   The answer has the `key`, which starts with `fpt_`. It is shown only this
-   once: the server keeps a hash. `kind` is `"change"` for an agent that may
-   add, change and check trips, or `"read"` for one that may only look.
-2. **Connect.** For Claude Code, with your address and your key:
+1. **Make a key.** In Settings, API keys, give it a name and choose what it
+   may do: read trips and prices, or also add, change and check trips. The
+   key, which starts with `fpt_`, is shown only this once: the server keeps
+   a hash.
+2. **Connect.** The same section has the address and this command for Claude
+   Code, to copy; put your key in it:
 
    ```sh
    claude mcp add --transport http --scope user flights \
@@ -410,43 +398,30 @@ tell me the best price". It acts as you, with a key you make for it.
 An agent sees only your trips, and cannot delete one, read or change your
 notification addresses, or do anything an admin does, even with an admin's
 key. Treat a key like a password, and use https outside your own machine:
-over plain http anyone on the way can read it. To take one back, run
-`await (await fetch("/api/me/api-keys")).json()` in the same Console to find
-its `id`, then `await fetch("/api/me/api-keys/ID", { method: "DELETE" })`.
-What each kind may call: [docs/api.md](docs/api.md#api-keys).
+over plain http anyone on the way can read it. To take one back, press
+Revoke next to it in Settings: it stops working at once. What each kind may
+call: [docs/api.md](docs/api.md#api-keys).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-api-keys-dark.png">
+  <img alt="Settings, API keys: two keys, Claude, which reads, adds, changes and checks trips, and Home dashboard, which reads trips and prices, each with Revoke; the form for a new key; under Connect an agent, the MCP address and the command for Claude Code" src="docs/images/settings-api-keys-light.png" width="500">
+</picture>
 
 ## Configuration
 
-Every setting is an optional environment variable in `.env`. The common
-ones:
-
-| Variable | Default | What it does |
-|---|---|---|
-| `TRAVELPAYOUTS_TOKEN` | none | Travelpayouts API token (free). Without a price source no prices are checked. |
-| `SERPAPI_KEY` | none | SerpApi key, for Google Flights prices (not yet run against the real service). |
-| `SERPAPI_MONTHLY_SEARCHES` | `250` | SerpApi searches the server may spend in a month (UTC). |
-| `RYANAIR_ENABLED` | `false` | Ask Ryanair's fare finder too. Personal, non-commercial use only. |
-| `CHECK_INTERVAL_MINUTES` | `360` | Minutes between checks of trips that do not choose their own interval. |
-| `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps. |
-| `DEFAULT_CURRENCY` | `EUR` | Currency of new trips. |
-| `SAFETY_LIST_REFRESH_DAYS` | `7` | Days between reads of the EU Air Safety List from the European Commission's site; `0` for never. |
-| `APPRISE_URL` | `http://apprise:8000` in `compose.yaml` | The Apprise API that sends alerts. Empty: no alerts. |
-| `PUBLIC_URL` | none | The address people open; alerts link to trips, and passkeys work, only when it is set (passkeys: https). |
-| `DIGEST_WEEKDAY`, `DIGEST_HOUR` | `monday`, `8` | When the weekly summary goes out, in the server's time zone (`TZ`, for example `Europe/Rome`; UTC by default). |
-| `LOG_LEVEL` | `info` | How much the server logs. |
-
-All of them, with how checks and alerts behave:
-[docs/configuration.md](docs/configuration.md).
+Every setting is an optional environment variable in `.env`: price sources
+and their budget, how often trips are checked, the currency, the weekly
+summary's day and hour, the address people open. The `.env.example` you copied
+has the common ones with their defaults. All of them, with how checks and
+alerts behave: [docs/configuration.md](docs/configuration.md).
 
 ### The map
 
-The globe on the Trips and Explore screens is drawn by your browser with map data from
-[OpenFreeMap](https://openfreemap.org) (`tiles.openfreemap.org`): the
-browser, not the server, downloads the map's style, tiles and fonts from
-there, so OpenFreeMap sees your IP address and which part of the world the
-globe shows. It gets nothing else: no trips, no account, no key, not even
-the app's address (the app sends no referrer). When it
-cannot be reached (offline, blocked by a firewall or an ad blocker) the
+Your browser, not the server, draws the globe on the Trips and Explore
+screens, with map data it downloads from
+[OpenFreeMap](https://openfreemap.org). OpenFreeMap gets no trips, no
+account and no key ([what it sees](SECURITY.md#what-leaves-the-server)). When
+it cannot be reached (offline, blocked by a firewall or an ad blocker) the
 screens show a plain disc instead of the map and work as before.
 
 ## Docs

@@ -4,11 +4,11 @@ import { useTranslations } from "use-intl";
 import type { Schemas } from "../../../../api";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
+import { CopyField } from "../../../../ui/CopyField";
 import { FormError } from "../../../../ui/FormError";
 import { Icon } from "../../../../ui/Icon";
-import { add, contentCopy } from "../../../../ui/icons";
+import { add } from "../../../../ui/icons";
 import { Status } from "../../../../ui/Status";
-import { TextField } from "../../../../ui/TextField";
 import { useCreateInvite } from "../../mutations";
 import { invitesQuery } from "../../queries";
 import styles from "./index.module.css";
@@ -50,38 +50,18 @@ export function NewInvite() {
       </Button>
       {create.isError && <FormError>{t("createFailed")}</FormError>}
       {link && (
-        <>
-          <TextField
-            label={t("link")}
-            value={link}
-            isReadOnly
-            description={t("linkHint", {
-              date: format.date(new Date(invite.expiresAt), {
-                dateStyle: "medium",
-                timeStyle: "short",
-              }),
-            })}
-          />
-          {/* The clipboard needs a secure context (https or localhost). */}
-          {window.isSecureContext && (
-            <Button
-              variant="tonal"
-              onPress={() => {
-                navigator.clipboard.writeText(link).then(
-                  () => {
-                    setSaid("copied");
-                  },
-                  () => {
-                    setSaid("failed");
-                  },
-                );
-              }}
-            >
-              <Icon path={contentCopy} />
-              {t("copyLink")}
-            </Button>
-          )}
-        </>
+        <CopyField
+          label={t("link")}
+          value={link}
+          description={t("linkHint", {
+            date: format.date(new Date(invite.expiresAt), {
+              dateStyle: "medium",
+              timeStyle: "short",
+            }),
+          })}
+          copyLabel={t("copyLink")}
+          onCopy={setSaid}
+        />
       )}
       <Status>{link && said && t(said)}</Status>
     </div>

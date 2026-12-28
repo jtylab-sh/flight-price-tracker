@@ -5,9 +5,11 @@ import { chooseDestination } from "./explore.ts";
 import { hoverTrip } from "./globe.ts";
 import { MAP_HOST } from "./map-host.ts";
 import {
+  createShownApiKey,
   createShownInvite,
   invites,
   passkeysOff,
+  showApiKeys,
   showPeople,
   submitUsedInvite,
 } from "./people.ts";
@@ -207,6 +209,20 @@ export const shots: Shot[] = [
     path: "/settings",
     stage: "guest",
     scrollTo: (language) => CATALOGS[language].passkeys.title,
+  },
+  {
+    name: "settings-api-keys",
+    path: "/settings",
+    stage: "guest",
+    prepare: showApiKeys,
+    scrollTo: (language) => CATALOGS[language].apiKeys.title,
+  },
+  {
+    name: "settings-api-key-new",
+    path: "/settings",
+    stage: "guest",
+    prepare: createShownApiKey,
+    scrollTo: (language) => CATALOGS[language].apiKeys.kind,
   },
   {
     name: "trips-offline",

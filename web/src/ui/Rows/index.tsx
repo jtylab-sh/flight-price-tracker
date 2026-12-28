@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import styles from "./index.module.css";
 import { rowAfter } from "./rowAfter";
 
@@ -10,6 +10,8 @@ interface RowsProps<T> {
   items: readonly T[];
   /** Id of the thing the person removed last, if any. */
   removed: number | null;
+  /** Takes the focus after a removal, for rows whose only button removes. */
+  focusAfter?: RefObject<HTMLElement | null>;
   /** What to say when there is nothing; left out of a list that never is. */
   empty?: string;
   children: (item: T) => ReactNode;
@@ -17,14 +19,15 @@ interface RowsProps<T> {
 
 /**
  * A list of things, each a Row. When the person removes one, its button goes
- * with the focus: that moves to the row that took its place, or to the
- * heading, never back to the top of the page.
+ * with the focus: that moves to `focusAfter`, or else to the row that took
+ * its place or the heading, never back to the top of the page.
  */
 export function Rows<T extends { id: number }>({
   label,
   headingId,
   items,
   removed,
+  focusAfter,
   empty,
   children,
 }: RowsProps<T>) {
@@ -36,10 +39,11 @@ export function Rows<T extends { id: number }>({
     // Someone who went on to something else meanwhile stays there.
     if (at === null || document.activeElement !== document.body) return;
     const next =
+      focusAfter?.current ??
       list.current?.children[at]?.querySelector("button") ??
       document.getElementById(headingId);
     next?.focus();
-  }, [items, removed, headingId]);
+  }, [items, removed, focusAfter, headingId]);
   if (items.length === 0) return <p className={styles.empty}>{empty}</p>;
   return (
     <ul ref={list} className={styles.rows} aria-label={label}>
