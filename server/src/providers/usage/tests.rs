@@ -112,6 +112,29 @@ fn a_days_share_is_what_is_left_spread_over_the_days_left() {
 }
 
 #[tokio::test]
+async fn a_day_gets_its_share_of_calls_and_the_last_day_what_is_left() {
+    let db = db::connect("sqlite::memory:").await.unwrap();
+    let limits = TWO_A_MONTH.map(|limits| Limits {
+        monthly: 250,
+        ..limits
+    });
+    // A share spread over a day too many leaves paid searches unused when
+    // the month ends; over a day too few, the last days get none.
+    for (day, share) in [
+        (date!(2027 - 01 - 01), 9),
+        (date!(2027 - 01 - 30), 121),
+        (date!(2027 - 01 - 31), 120),
+    ] {
+        for call in 1..=share {
+            let taken = reserve(&db, Source::Serpapi, limits, day).await.unwrap();
+            assert_eq!(taken, Ok(()), "{day}, call {call} of {share}");
+        }
+        let more = reserve(&db, Source::Serpapi, limits, day).await.unwrap();
+        assert!(more.is_err(), "{day}, more than {share}");
+    }
+}
+
+#[tokio::test]
 async fn a_trip_interval_stretches_until_every_trip_gets_its_turn() {
     let db = db::connect("sqlite::memory:").await.unwrap();
     let day = date!(2027 - 01 - 01);
