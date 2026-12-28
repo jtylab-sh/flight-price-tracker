@@ -9,19 +9,10 @@ use wiremock::{
 
 use super::{CALENDAR, FLIGHTS, KEY, provider, values};
 use crate::providers::{
-    CheckFailure, DatePair, Provider, Query, Source, TripType,
-    testing::{madeira, tokyo, travelpayouts},
+    CheckFailure, DatePair, Provider, Source,
+    testing::{madeira, one_way, tokyo, travelpayouts},
     tests::{check, engine},
 };
-
-fn one_way() -> Query {
-    Query {
-        trip_type: TripType::OneWay,
-        min_stay_days: 0,
-        max_stay_days: 0,
-        ..madeira()
-    }
-}
 
 #[tokio::test]
 async fn a_one_way_trip_is_searched_one_way() {
@@ -48,7 +39,7 @@ async fn a_one_way_trip_is_searched_one_way() {
     }
     let provider = provider(&server.uri());
 
-    let grid = provider.plan(&one_way(), &[]);
+    let grid = provider.plan(&one_way(madeira()), &[]);
     let keys = ["engine", "type", "round_trip_days", "date_range_start"];
     let expected = ["google_flights_calendar", "2", "", "2027-01-01"];
     assert_eq!(values(&grid[0], &keys), expected);
@@ -67,7 +58,7 @@ async fn a_one_way_trip_is_searched_one_way() {
         departure: date!(2027 - 02 - 04),
         back: None,
     }];
-    let search = &provider.plan(&one_way(), &known)[0];
+    let search = &provider.plan(&one_way(madeira()), &known)[0];
     let keys = ["engine", "type", "outbound_date", "return_date"];
     let expected = ["google_flights", "2", "2027-02-04", ""];
     assert_eq!(values(search, &keys), expected);

@@ -78,19 +78,8 @@ impl Ryanair {
         let route = route(&request.url).ok_or_else(|| {
             FetchError::new(CheckFailure::Internal, "ryanair request without a route")
         })?;
-        let response = self
-            .client
-            .get(request.url.clone())
-            .send()
-            .await
-            .map_err(|error| http::transport_error(SOURCE, error))?;
-        http::check_status(
-            SOURCE,
-            response.status(),
-            response.headers(),
-            RATE_LIMIT_WAIT,
-            false,
-        )?;
+        let call = self.client.get(request.url.clone());
+        let response = http::send(SOURCE, call, RATE_LIMIT_WAIT, false).await?;
         let body = http::read_body(SOURCE, response).await?;
         let mut legs = answer::legs(&body, route, request.currency, dates::now())?;
         for leg in &mut legs {
@@ -163,4 +152,4 @@ impl Provider for Ryanair {
 }
 
 #[cfg(test)]
-mod tests;
+pub mod tests;

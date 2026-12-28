@@ -61,7 +61,7 @@ pub fn legs(
         let error = FetchError::new(CheckFailure::BadAnswer, detail);
         return Err(error.caused(Cause::Currency));
     }
-    let expires_at = observed_at.saturating_add(stale_after_secs());
+    let expires_at = CAPABILITIES.expires_at(observed_at);
     readable(SOURCE, offered, |fare| {
         let fare: Fare = serde_json::from_value(fare).ok()?;
         if !fare
@@ -109,8 +109,4 @@ fn offered(fare: &Value) -> bool {
 
 fn currency_code(fare: &Value) -> Option<&str> {
     fare.pointer("/price/currencyCode")?.as_str()
-}
-
-fn stale_after_secs() -> i64 {
-    i64::try_from(CAPABILITIES.stale_after.as_secs()).unwrap_or(i64::MAX)
 }

@@ -3,16 +3,13 @@
 //! for direct flights when the trip wants only those.
 
 use time::macros::date;
-use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path};
 
 use super::{check, engine};
 use crate::providers::{
     Filters, Query, Source, SourceCheck, Weekday, Weekdays,
+    ryanair::tests::february_fares,
     testing::{madeira, ryanair, travelpayouts},
 };
-
-const MXP_FNC: &str = include_str!("../../../tests/fixtures/ryanair/mxp-fnc-2027-02.json");
-const FNC_MXP: &str = include_str!("../../../tests/fixtures/ryanair/fnc-mxp-2027-02.json");
 
 /// Malpensa to Madeira in the first fortnight of February 2027, filtered.
 fn february(filters: Filters) -> Query {
@@ -27,12 +24,7 @@ fn february(filters: Filters) -> Query {
 
 /// The round trips Ryanair's fares make under `filters`, and its report.
 async fn ryanair_with(filters: Filters) -> (Vec<(i64, i64, i64)>, SourceCheck) {
-    let server = MockServer::start().await;
-    for (route, body) in [("MXP/FNC", MXP_FNC), ("FNC/MXP", FNC_MXP)] {
-        let path = path(format!("/farfnd/v4/oneWayFares/{route}/cheapestPerDay"));
-        let answer = ResponseTemplate::new(200).set_body_string(body);
-        Mock::given(path).respond_with(answer).mount(&server).await;
-    }
+    let server = february_fares().await;
     let (mut engine, _) = engine(vec![ryanair(&server.uri())]).await;
     let checked = check(&mut engine, &february(filters)).await;
     let days = |date: time::Date| i64::from(date.day());

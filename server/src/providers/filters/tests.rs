@@ -1,32 +1,20 @@
 use time::macros::date;
 
 use super::*;
-use crate::{money::Currency, providers::Source};
+use crate::providers::{Source, testing};
 
 /// Thursday 4 February to Thursday 11 February 2027.
 fn quote() -> Quote {
     Quote {
-        origin: "MXP".into(),
-        destination: "FNC".into(),
-        departure_date: date!(2027 - 02 - 04),
-        return_date: Some(date!(2027 - 02 - 11)),
-        return_route: None,
-        return_ticket: None,
-        return_airline: None,
-        return_flight_number: None,
-        price: 13_100,
-        currency: Currency::Eur,
         airline: Some("TP".into()),
-        other_airlines: Vec::new(),
-        flight_number: None,
         stops_out: Some(1),
-        stops_back: None,
         duration_out_minutes: Some(330),
-        duration_back_minutes: None,
-        observed_at: 0,
-        expires_at: 0,
-        source: Source::Serpapi,
-        booking_url: None,
+        ..testing::quote(
+            Source::Serpapi,
+            date!(2027 - 02 - 04),
+            date!(2027 - 02 - 11),
+            13_100,
+        )
     }
 }
 

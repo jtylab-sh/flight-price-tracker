@@ -73,6 +73,15 @@ pub struct Capabilities {
     pub open_jaw: bool,
 }
 
+impl Capabilities {
+    /// Until when a price seen at `observed_at` is kept (`stale_after`), in
+    /// Unix seconds.
+    pub fn expires_at(&self, observed_at: i64) -> i64 {
+        let secs = i64::try_from(self.stale_after.as_secs()).unwrap_or(i64::MAX);
+        observed_at.saturating_add(secs)
+    }
+}
+
 /// The caps of a source with a quota. Counted in the database as calls are
 /// made, so they hold across restarts and concurrent checks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
