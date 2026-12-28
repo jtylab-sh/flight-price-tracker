@@ -22,6 +22,8 @@ export type Said = "created" | "copied" | "failed" | "revoked" | null;
 export const apiKeysQuery = queryOptions({
   queryKey: ["apiKeys"],
   queryFn: () => unwrap(api.GET("/api/me/api-keys")),
+  // Also when the clock was set back, and the list looks newer than now.
+  refetchOnWindowFocus: "always",
 });
 
 /**
