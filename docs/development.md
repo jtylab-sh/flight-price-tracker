@@ -167,10 +167,8 @@ Then commit `docs/openapi.json`.
 
 `data/airports.json` lists the airports with scheduled flights: code, name,
 the city each one serves (English and Italian name, IATA city code such as
-MIL), country, position and size. It is the only copy. The server embeds it
-at compile time (`server/src/airports/`) and checks it at startup; the web
-app loads it as a separate chunk the first time an airport picker opens, and
-searches it in the browser.
+MIL), country, position and size. It is the only copy
+([how both sides use it](architecture.md#airport-data-dataairportsjson)).
 
 Refresh it every few months, or when an airport is missing, with plain Node:
 

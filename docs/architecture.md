@@ -49,18 +49,15 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   need an account and an `Admin` one for the admin's, a sign-in throttle and
   a cross-origin check on writes (`http/csrf.rs`). The first account, the
   admin, is created with a one-time setup code from the log; every other
-  comes from an invite (`auth/invites/`: single use, 7 days, only a SHA-256
-  of the token stored, used up in the same transaction that creates the
-  account). Every table of an account's things has `user_id` with
-  `ON DELETE CASCADE`, so removing an account (`auth/users.rs`) takes all of
-  it, sessions included, in one statement that also refuses the last admin;
-  ids are `AUTOINCREMENT`, never given again. A sign-in or a change
+  comes from an invite (`auth/invites/`), used up in the same transaction
+  that creates the account. Every table of an account's things has `user_id`
+  with `ON DELETE CASCADE`, so removing an account (`auth/users.rs`) takes all
+  of it, sessions included, in one statement that also refuses the last
+  admin; ids are `AUTOINCREMENT`, never given again. A sign-in or a change
   that misses its account's row, because the admin removed the account
   meanwhile, answers 401 (`AppError::of_account`); any other database error
-  is a logged 500. Usernames are ASCII letters,
-  digits, dots, underscores and hyphens, starting and ending with a letter
-  or digit, unique without regard to case (`COLLATE NOCASE`), so no two
-  look alike. A password is checked only in one of two turns
+  is a logged 500. Usernames are unique without regard to case
+  (`COLLATE NOCASE`). A password is checked only in one of two turns
   (`auth/password.rs`), and the attempt counts as failed from the moment it
   has its turn until the password proves right. So guesses sent together
   cannot slip past the count, right passwords sent together do not add up,
@@ -69,35 +66,30 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   password hash, so `fpt reset-password`, another process, starts a new
   one; one per account for failed passkey signatures, one for wrong setup
   codes and one for wrong API keys; its own keys start with a control
-  character, so no username meets them. Invites are not throttled: their tokens cannot be guessed, and
-  a shared count would let anyone hold back a real invitee. Refusals anyone
-  can cause without an account (a made-up invite, an unknown ceremony or
-  passkey) are logged at `debug`, so they cannot fill the log. Removing a
-  passkey ends the account's other sessions, and `fpt reset-password` ends
-  them all and removes the passkeys and API keys, so no one who took over
-  the account stays in.
+  character, so no username meets them. Refusals anyone can cause without an
+  account (a made-up invite, an unknown ceremony or passkey) are logged at
+  `debug`, so they cannot fill the log. The rules a person or a client meets:
+  [api.md](api.md#accounts).
 - **Passkeys** (`auth/passkeys/`): webauthn-rs (pure Rust, RustCrypto; no
   OpenSSL) does every ceremony and cryptographic check; this code keeps the
   state. It is on only when `PUBLIC_URL` is `https` with a host name (or
-  `http://localhost`), whose host is the relying party id and whose origin
-  is the only one allowed. Ceremonies live in memory (`ceremonies.rs`), each
-  under a random id for 5 minutes, taken out on its first answer whatever
-  it is, at most 1024 at once (the oldest goes); a registration also
-  belongs to the account that started it. Passkeys are discoverable and
-  carry the account's random `passkey_handle` as their user handle, so a
-  sign-in names no username; the handle and the credential id must both
-  match a stored passkey before the library checks the signature. The
-  library's credential record is stored as JSON and updated after each
-  sign-in (signature counter, backup state), in the same transaction as the
-  new session and only if the passkey is still there, so a passkey removed
-  during a sign-in opens no session. The webauthn crates log
-  challenges and credentials at trace level and a client's failures at
-  error level, so `telemetry.rs` drops every event of a `webauthn` target
-  with a filter of its own, which no `LOG_LEVEL` directive can turn back
-  on; the handlers log the outcome instead. A ceremony that is unknown or
-  expired, or pushed out of the store by a flood of others, fails without
-  counting against anyone: only a signature checked against one of the
-  account's passkeys counts.
+  `http://localhost`), whose host is the relying party id and whose origin is
+  the only one allowed. Ceremonies live in memory (`ceremonies.rs`), each
+  under a random id for 5 minutes, taken out on its first answer whatever it
+  is, at most 1024 at once (the oldest goes); a registration also belongs to
+  the account that started it. Passkeys are discoverable and carry the
+  account's random `passkey_handle` as their user handle, so a sign-in names
+  no username; the handle and the credential id must both match a stored
+  passkey before the library checks the signature. The library's credential
+  record (public key, signature counter and flags) is stored as JSON, with the
+  credential id, the passkey's name, when it was added and when it last signed
+  someone in. A counter that goes backwards is refused. The record is updated
+  after each sign-in, in the same transaction as the new session and only if
+  the passkey is still there, so a passkey removed during a sign-in opens no
+  session. The webauthn crates log challenges and credentials at trace level
+  and a client's failures at error level, so `telemetry.rs` drops every event
+  of a `webauthn` target with a filter of its own, which no `LOG_LEVEL`
+  directive can turn back on; the handlers log the outcome instead.
 - **API keys** (`auth/api_keys/`): random, shown once, stored as a SHA-256.
   One table in `access.rs` lists every endpoint a key may call and the kind
   it takes; a layer over the whole API refuses a request with a key
@@ -122,14 +114,15 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
   so two edits of different fields at the same moment are both kept. Reads
   send a weak ETag (`http/etag.rs`) and answer `304` to `If-None-Match`.
 - **Price sources** (`providers/`): see below.
-- **Limits** (`trips/`): at most 50 trips per account, a new search must
-  start within 365 days, and 10 immediate checks (Check now, a new trip, a
-  changed search) per account and hour, counted in `immediate_checks`. Check
-  now on a trip that is due already, or being checked, takes none; a changed
-  search always takes one, as the check under way is for the old search.
-  Explore has its own limit (see [Explore](#explore)). These
-  bound the calls one account can cause. `GET /api/server` returns them with
-  the validation limits, so the web app never hard-codes them.
+- **Limits** (`trips/`): on trips per account, how far ahead a search
+  starts and immediate checks an hour
+  ([configuration](configuration.md#price-checks)), the last counted in
+  `immediate_checks`. Check now on a trip that is due already, or being
+  checked, takes none; a changed search always takes one, as the check under
+  way is for the old search. Explore has its own limit (see
+  [Explore](#explore)). These bound the calls one account can cause.
+  `GET /api/server` returns them with the validation limits, so the web app
+  never hard-codes them.
 - **Price checker** (`checker/`): see below.
 - **Explore** (`explore/`): see below.
 - **Describe your trip** (`describe/`): see below.
@@ -137,7 +130,9 @@ browser ──> fpt (port 8080) ──> SQLite file (/data/fpt.db)
 
 ### Price sources
 
-Each source implements the `Provider` trait: its capabilities (the gap
+What the sources are asked, when, and how the SerpApi budget is spent is in
+[configuration](configuration.md#price-sources); this is how the code does
+it. Each source implements the `Provider` trait: its capabilities (the gap
 between calls, how long an answer stays fresh, how long its prices stay
 valid, its caps), `plan` (a query, and the date pairs found promising so far,
 become requests, each with a stable cache key) and `fetch` (one request,
@@ -148,15 +143,10 @@ dropped, not the price; an airline dropped is unknown, so the price is left
 out once any airline is blocked. The `Engine` owns the rest,
 the same for every source:
 
-- **Order** (`engine.rs`): a check asks the trip's sources
-  (`trips.sources`), the configured ones only, or every configured source
-  when it has no list. Sources without a quota are asked first and the ones
-  with a quota last (a stable sort, so the trip's order decides among
-  each), so a quota is spent on what the free sources found. When none of a
-  trip's sources is configured, the fallback is the configured sources
-  without a quota: a source that costs is asked only for trips that chose
-  it or take the default. Each source is told the date pairs the trip's
-  stored options and the sources before it found, cheapest first.
+- **Order** (`engine.rs`): a stable sort puts the sources with a quota last,
+  so the order of `trips.sources` decides among each kind. Each source is
+  told the date pairs the trip's stored options and the sources before it
+  found, cheapest first.
 - **Per source** (`run.rs`, `finish.rs`): the request cache in SQLite
   (`price_cache`; trips asking the same thing share a call; an answer
   without any price is reused for the source's `no_data_for`, a week for
@@ -178,15 +168,11 @@ the same for every source:
   and departure day, and a report (`SourceCheck`): answered with how many
   prices, skipped (monthly cap, daily share, trip interval, currency) or
   failed (the failure kind, and the hold when the source is held).
-- **Holds** (`holds.rs`, table `source_holds`): a source is held for the
-  whole server, and not called until the hold ends, when it asks to wait
-  longer than a minute (`Retry-After`, a day at most), when it refuses us
-  without a token, redirects or answers a page in place of JSON (an hour:
-  it blocks us or moved; `FetchError::cause` is `Blocked`), and when it has
-  a quota and sends an answer we cannot read right after another failure (a
-  day, logged as an error: its format may have changed, and each such answer
-  may be billed). Holds survive a restart and show in `GET /api/server` and
-  in the trip's report.
+- **Holds** (`holds.rs`, table `source_holds`): a held source is not called
+  for any trip until the hold ends. A long `Retry-After`, a block
+  (`FetchError::cause` is `Blocked`) and, for a source with a quota, an
+  answer we cannot read right after another failure start one. Holds survive
+  a restart and show in `GET /api/server` and in the trip's report.
 - **Failing** (`Paced::failing`): a source that is down, or whose answers
   we cannot read, is not held otherwise, since it may fail for one trip's
   route alone and a hold would take its prices from everybody's trips. Once
@@ -204,19 +190,13 @@ the same for every source:
 - **Caps** (`usage.rs`): every call is counted per source and UTC day in
   `source_usage`, sources without caps too. Before each call (a retry
   included) one SQL statement adds it only if the month's total is under the
-  monthly cap and the day's under the daily share: what the days before
-  left of the monthly cap, divided by the days left in the month, rounded
-  up, so the month's calls last the month. SQLite runs one write at a time,
-  so two checks, or a check and a restarted server, can never both take the
-  last call. A failed call counts too, whatever the source says about
-  billing it, and so does one that never reached the source: at worst a cap
-  is reached early. Rows older than the previous month are deleted.
-- **Turns**: a source with a quota is asked for a trip at most once per
-  trip interval, counted from when it was last asked (`trip_sources.tried_at`,
-  answered or not, kept across edits). When the trips using it times its
-  calls per check need more than the daily share, the interval stretches to
-  what the share covers, so the trips checked first after midnight do not
-  take every day's share; the source's prices are kept as much longer.
+  monthly cap and the day's under the daily share. SQLite runs one write at a
+  time, so two checks, or a check and a restarted server, can never both take
+  the last call. Rows older than the previous month are deleted.
+- **Turns**: when a source with a quota was last asked for a trip is
+  `trip_sources.tried_at`, kept across edits. `usage::stretch` lengthens the
+  interval when the trips using the source need more than the daily share, so
+  the trips checked first after midnight do not take every day's share.
 - **Fallback**: a capped source is skipped; a held source is failed without
   a call; either way the next source is asked. The check fails only when no
   source answered and one failed.
@@ -244,18 +224,8 @@ and escaped.
   month, the cheapest one-way fare per day, paired by the engine; prices kept
   24 hours. A fare sold out or unavailable is not a price.
 - **SerpApi**: Google Flights round trips, and one-way trips (`type=2`, in
-  flight searches and the calendar), never open jaws. Without known date pairs, Google's
-  price calendar for the first origin and destination (60 departure days a
-  search); with them, a search per date pair (3 at most) covering every
-  origin and destination. The key is added to the sent URL only, never to
-  the cache key, an error detail or a log. SerpApi's documentation says
-  failed searches (`"status": "Error"`, or an HTTP error) are not billed;
-  this is not confirmed, so they count like the others. A 429 holds it for a
-  day (the plan's searches, or the hour's, are used up). Its prices are kept 12
-  hours longer than its trip interval, so they last until its next check.
-  Written from SerpApi's public documentation, not yet run against the real
-  service: what is not confirmed is listed in
-  [configuration](configuration.md#serpapi-not-confirmed-yet).
+  flight searches and the calendar), never open jaws. The key is added to the
+  sent URL only, never to the cache key, an error detail or a log.
 
 ### Explore
 
@@ -372,7 +342,13 @@ summary only see an option with or without a way back.
   `return_flight_number`), and the trip, alert and weekly summary say so. A
   real open-jaw ticket on a full-service airline can be cheaper than the two
   one-way fares; no source here prices one, so that cheaper ticket is not
-  found, and on long-haul routes the two one-ways often cost far more.
+  found, and on long-haul routes the two one-ways often cost far more. Open
+  jaws work best on short routes with low-cost airlines, where one-way fares
+  cost about half a return (out from Milan to Lisbon and back from Porto in
+  March 2027: about 32 EUR out and 20 EUR back, Travelpayouts, checked in
+  December 2026). Travelpayouts, a cache, may never have one of the legs: in
+  December 2026 it had no fare from Osaka to Milan in February, April or May
+  2027, so out to Tokyo and back from Osaka found nothing.
   Pairing runs on one source's answer (`finish`), so a way out from one
   source is never paired with a way back from another: each option, report
   and cache entry belongs to one source. A source that makes the trip of
@@ -486,38 +462,26 @@ trip compares its own filters.
   flag is cleared by the first price saved or by an edit of the trip's
   search. A blocked code a release drops from `data/airlines.tsv` stays
   valid in that account's list, answered without a name.
-- **Safety lists** (`safety_lists/`): official lists of airlines banned
-  on safety grounds, one row each in the `safety_lists` table (date, sheet
-  counts, airlines as JSON: IATA code, name as the list prints it, state).
-  A new database starts from the copy bundled as
-  `data/safety-lists/<id>.tsv`; a newer release's copy replaces an older
-  stored list. A background task (`refresh.rs`) reads the official page and
-  Excel file every `SAFETY_LIST_REFRESH_DAYS`; nothing of it reaches the
-  table except through `validate.rs`, which returns a checked list or the
-  check that failed (`Rejection`). A rejected refresh leaves the list as it
-  was and records `failed_at` and `failure`; the API shows `failingSince`.
-  The checker reads the listed codes in `next_due`, so a refreshed list
-  applies from each trip's next check. A list that adds airlines (a
-  refresh, or a newer bundled copy at start: both go through
-  `store::replace`) makes, in the same transaction, the trips of accounts
-  with the list on that have one of them in `price_history.airline` (the
-  airline of each check's best option) or in `trip_options` forget them
-  (`trips::forget_airlines`): their options go, the lowest price becomes
-  the lowest of the history not set by them (none left: a quiet start),
-  and no history point is ever deleted. A history row whose source named
-  no airline, and a lowest price whose points were pruned, have no airline
-  to trace, so for those only the kept options tell. An airline that leaves
-  the list changes nothing. The refresh records
-  `attempted_at` before downloading, so one that ends the process is not
-  repeated at every start. Only the EU Air
-  Safety List (Annex A, airlines banned outright) for now. A list is turned
-  on per account (`users.safety_lists`, keys joined by commas), every list
-  from the start. A new list is a seed file, a variant of
-  `SafetyListId` with its two `match` arms and an `Official` (page, sheet,
-  header texts, landmarks), and its EN and IT names in the web catalogs. Limits: an airline without an IATA code never shows up in
-  prices, so it is not needed; a country banned as a whole can have
-  airlines the list does not name; and a ticket with changes can include an
-  airline its source does not name.
+- **Safety lists** (`safety_lists/`): one row for each official list in the
+  `safety_lists` table (date, sheet counts, airlines as JSON: IATA code, name
+  as the list prints it, state). What a refresh downloads, the checks it must
+  pass and what a new list does to stored prices are in
+  [configuration](configuration.md#safety-lists); the files of the code, the
+  bundled copy and how to add a list in
+  [development](development.md#safety-lists). Nothing of a download reaches
+  the table except through `validate.rs`, which returns a checked list or the
+  check that failed (`Rejection`); a rejected refresh records `failed_at` and
+  `failure`, and the API shows `failingSince`. `attempted_at` is recorded
+  before downloading, so a refresh that ends the process is not repeated at
+  every start. The checker reads the listed codes in `next_due`. A list that
+  adds airlines (a refresh, or a newer bundled copy at start: both go through
+  `store::replace`) makes the trips with one of them in
+  `price_history.airline` (the airline of each check's best option) or in
+  `trip_options` forget them (`trips::forget_airlines`) in the same
+  transaction. A history row whose source named no airline, and a lowest
+  price whose points were pruned, have no airline to trace, so for those only
+  the kept options tell. Which lists an account has on is
+  `users.safety_lists`, keys joined by commas, every list from the start.
   `GET /api/airlines` lists the airlines to choose from, cached a day with
   an ETag, since the list changes only with a release.
 - **Passengers** (`passengers`, 1 to 9, default 1) are not part of the search:
@@ -598,12 +562,15 @@ source sees one caller; requests never check prices themselves.
 
 ### Alerts
 
+When an alert is sent, retried and given up is in
+[configuration](configuration.md#alerts); this is how the code does it.
+
 - **Rule** (`alerts::kind`): a check whose best price is lower than the
   trip's `lowest_price` records a `new_low`; the first check that finds a
-  price (no `lowest_price`) records a `first_price`. Equal or higher prices
-  record nothing. `lowest_price` is reset when the search changes, currency
-  included, so prices in two currencies are never compared. A trip with
-  `new_low_alerts` off records neither (its lowest price still moves).
+  price (no `lowest_price`) records a `first_price`. `lowest_price` is reset
+  when the search changes, currency included, so prices in two currencies are
+  never compared. A trip with `new_low_alerts` off records neither (its
+  lowest price still moves).
 - **Recorded once**: the alert row is written in the transaction that saves
   the check's prices and moves `lowest_price`. A check that is not saved
   records no alert, and a saved one cannot record it twice: the next check
@@ -614,9 +581,8 @@ source sees one caller; requests never check prices themselves.
   message. Two separate tickets get a line with each ticket's price. The
   message ends with one link: the trip page with `PUBLIC_URL`, else the
   booking link, one per ticket (a few hundred characters, too long for a
-  phone notification when there is a better one).
-  A new alert deletes the trip's undelivered ones (they are out of date),
-  and a trigger deletes them when the search changes.
+  phone notification when there is a better one). A trigger deletes a trip's
+  undelivered alerts when its search changes.
 - **Delivery** (`alerts/deliver.rs`, the round itself in `alerts/round.rs`,
   shared with the digest): a task of its own (`alerts/sender.rs`), so
   sending never holds up a check. The checker wakes it after each check, and
@@ -626,33 +592,24 @@ source sees one caller; requests never check prices themselves.
   by 40 seconds at most (a round and one call's timeout). One `POST
   /notify` per URL (stateless: the URL, title and plain text body go with
   the call; redirects are not followed; 30 s timeout, as Apprise's email
-  plugin alone waits 15 s to connect). Per URL, because with
-  several Apprise fails the whole call when one service fails, so a retry
-  would repeat the message to the others. The row keeps the SHA-256 of each
-  URL that is done (`done_urls`), never the URL, and a retry goes only to
-  the rest. An alert's URLs are called at once, so a slow one delays no
-  other. A `400` (Apprise cannot use the URL) ends that URL at
-  once and the alert as failed. Other failures are retried after as long as the alert
-  is old (1, 2, 4... minutes, at most an hour). Once it is a day old it is
-  out of date and not sent any more, even if the server was off all day:
-  `failed_at` and `last_error` record it and Settings shows it
-  (`lastFailure`) until the URLs are saved or a test reaches every one.
-  Alert ids are never given again (`AUTOINCREMENT`), so a delivery under way
-  cannot mark the alert that replaced its own as sent. Delivery is at
-  least once per URL: if the server stops after Apprise delivered but before
-  the row is saved, that URL gets the message again; a missed low is worse
-  than a duplicate. Sent and given up rows are deleted after 30 days.
+  plugin alone waits 15 s to connect). Per URL, because with several Apprise
+  fails the whole call when one service fails, so a retry would repeat the
+  message to the others. The row keeps the SHA-256 of each URL that is done
+  (`done_urls`), never the URL, and a retry goes only to the rest. An alert
+  given up has `failed_at` and `last_error`, which Settings shows as
+  `lastFailure`. Alert ids are never given again (`AUTOINCREMENT`), so a
+  delivery under way cannot mark the alert that replaced its own as sent. If
+  the server stops after Apprise delivered but before the row is saved, that
+  URL gets the message again; a missed low is worse than a duplicate.
 - **Messages** (`alerts/message.rs`, `en.rs`, `it.rs`): every text is a
   method of the `Texts` trait, so a language missing one fails to compile.
   Money and dates are formatted in `format.rs` with the same rules as the
   browser's `Intl` (tests compare with its output): `€1,234.50` and `Sat,
   Jan 23, 2027` in English, `1234,50 €` and `sab 23 gen 2027` in Italian.
   The account's locale picks the language.
-- **Notification URLs** are stored in `users.apprise_urls`, one per line,
-  never logged and only answered masked (scheme and 6 hex digits of the
-  hash). `alerts/urls.rs` checks their shape,
-  keeps each once (one with a slash at its end is the same one), caps them
-  at 10 and refuses the generic webhook schemes.
+- **Notification URLs** are stored in `users.apprise_urls`, one per line.
+  `alerts/urls.rs` checks [their rules](api.md#notification-url-rules) and
+  keeps each once (one with a slash at its end is the same one).
 
 ### What each trip sends
 
@@ -664,14 +621,12 @@ source sees one caller; requests never check prices themselves.
 
 ### Weekly summary (`alerts/digest`)
 
-- **When** (`alerts/digest/schedule.rs`): one weekday and hour for every
-  account (`DIGEST_WEEKDAY`, `DIGEST_HOUR`) in the server's time zone. `TZ`
-  is read at start by [jiff](https://github.com/BurntSushi/jiff), as a zone
-  name from its bundled database (never the system's, so every host keeps
-  the same rules) or a POSIX TZ string; one it cannot read stops the server.
-  A skipped hour comes at the end of the gap, a repeated one at the first.
-  Every function takes `now`; the sender passes the clock, the tests a
-  fixed time.
+What the summary says, and when it goes out, is in
+[configuration](configuration.md#weekly-summary).
+
+- **When** (`alerts/digest/schedule.rs`): `TZ` is read at start by
+  [jiff](https://github.com/BurntSushi/jiff). Every function takes `now`; the
+  sender passes the clock, the tests a fixed time.
 - **Recorded once** (`alerts/digest/mod.rs`, `store.rs`): at each step the
   sender asks whether a summary time passed less than a day ago. If one
   did, each account with notification URLs, and without a
@@ -682,36 +637,29 @@ source sees one caller; requests never check prices themselves.
   because summer time moves the hour. An account without an active trip
   that has `weekly_digest` on gets no row and is looked at again until the
   day is over.
-- **Text** (`alerts/digest/summary.rs`, `alerts/message.rs`): the active
-  trips with `weekly_digest` on (not paused, not over, the checker's SQL
-  rule with the given day),
-  each with its cheapest option as the trip page shows it
-  (`trips::best_prices`), the price history's last point at or before seven
-  days ago, and `lowest_price`. It only reads stored data: no check, no
-  search. The texts are `Texts` methods like the alerts', so both languages
-  have each one.
-- **Delivery** (`alerts/digest/deliver.rs`): the same rounds as alerts
-  (`alerts/round.rs`), every account's side by side: per URL hashes in
-  `done_urls`, retries for a day, `failed_at` and `last_error` when given up, shown as
-  `lastFailure`. Saving the URLs or a delivered test clears that by
-  setting `last_error` to NULL, keeping the row (deleting it would let the
-  week's summary be recorded again). A summary whose owner removed the URLs
-  before it went out ends the same way. Rows are deleted
-  30 days after they end. As with alerts, a crash after Apprise took a
-  summary but before the row was saved sends it again to that URL after the
-  restart.
+- **Text** (`alerts/digest/summary.rs`, `alerts/message.rs`): each trip
+  with its cheapest option as the trip page shows it (`trips::best_prices`),
+  the price history's last point at or before seven days ago, and
+  `lowest_price`; the active trips are found by the checker's SQL rule with
+  the given day. The texts are `Texts` methods like the alerts'.
+- **Delivery** (`alerts/digest/deliver.rs`): the same rounds, retries and
+  columns as alerts, every account's side by side. Saving the URLs or a
+  delivered test clears `lastFailure` by setting `last_error` to NULL,
+  keeping the row (deleting it would let the week's summary be recorded
+  again). A summary whose owner removed the URLs before it went out ends the
+  same way. Rows are deleted 30 days after they end.
 - **Send it now** (`POST /api/me/notifications/digest`): builds the same
   message at the moment and sends it like the test message, sharing its
   limit per account; nothing is recorded.
 
 ## Airport data (`data/airports.json`)
 
-One file serves both sides. The server embeds it at compile time and parses
-it once at startup (a broken file stops the server), for checking airport
-codes. The web app imports it as its own hashed chunk,
-loaded the first time an airport picker opens and cached for a year; search
-and "nearest airports" run in the browser, so typing sends no requests and
-the position never leaves it. Sources and refresh:
+One file serves both sides. The server embeds it at compile time
+(`server/src/airports/`) and parses it once at startup (a broken file stops
+the server), for checking airport codes. The web app imports it as its own
+hashed chunk, loaded the first time an airport picker opens and cached for a
+year; search and "nearest airports" run in the browser, so typing sends no
+requests and the position never leaves it. Sources and refresh:
 [development.md](development.md#airport-data).
 
 ## Airline names (`data/airlines.tsv`)

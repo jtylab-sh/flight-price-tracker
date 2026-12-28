@@ -46,9 +46,10 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
   RFC 3339 in UTC. Prices are `{ "amount": 14200, "currency": "EUR" }`, the
   amount in minor units (cents).
 - Sign-in sets a session cookie (`__Host-fpt_session` over HTTPS,
-  `fpt_session` over plain HTTP; see [configuration.md](configuration.md)).
-  Endpoints that need it say so with the `session` security scheme and answer
-  `401` without a valid session, as they do once the account is removed.
+  `fpt_session` over plain HTTP; see
+  [configuration.md](configuration.md#first-run-and-sign-in)). Endpoints that
+  need it say so with the `session` security scheme and answer `401` without a
+  valid session, as they do once the account is removed.
 - The web app sends the id of the account it shows as `x-account-id`. When
   another account is signed in by then (the browser's tabs share the cookie),
   the answer is `401`. Other clients can leave the header out.
@@ -144,37 +145,36 @@ invite that does not work always answers the same `401`, and the username
 is checked only after the invite, so neither answer tells anything about
 accounts. A taken username leaves the invite usable.
 
-**Passkeys.** They need `PUBLIC_URL` set to the server's `https` address
-with a host name (or `http://localhost` for development); without it,
-`passkeys` is false in `GET /api/auth/status` and `GET /api/server`, and
-the two challenge endpoints answer `409 passkeys_off`. The host is the
-passkey's relying party: a passkey works only there, so a new host name in
-`PUBLIC_URL` stops the old passkeys (they stay listed, to remove). Sign-in
-needs no username: the passkey is discoverable and carries the account's
-random handle (not its id or username). Each ceremony (a challenge and its
-answer) is kept in the server's memory for 5 minutes and answers once,
-even when the answer fails; a restart ends the ones in progress. Per
-passkey the server keeps its credential id, its name, the verified
-credential (public key, signature counter and flags, as JSON), when it was
-added and when it last signed someone in. A signature counter that goes
-backwards is refused. Every failed passkey sign-in answers the same `401`.
-Removing a passkey ends every other session of the account, since one may
-have been opened with it; `fpt reset-password` ends them all and removes
-the account's passkeys and API keys.
+**Passkeys.** They need `PUBLIC_URL` set to the server's `https` address with
+a host name (or `http://localhost` for development); without it, `passkeys` is
+false in `GET /api/auth/status` and `GET /api/server`, and the two challenge
+endpoints answer `409 passkeys_off`. The host is the passkey's relying party:
+a passkey works only there, so a new host name in `PUBLIC_URL` stops the old
+passkeys (they stay listed, to remove). Sign-in needs no username: the passkey
+is discoverable and carries the account's random handle (not its id or
+username). Each ceremony (a challenge and its answer) is kept in the server's
+memory for 5 minutes and answers once, even when the answer fails; a restart
+ends the ones in progress. Every failed passkey sign-in answers the same
+`401`. What the server stores and checks:
+[architecture](architecture.md#server-server). Removing a passkey ends every
+other session of the account, since one may have been opened with it; `fpt
+reset-password` ends them all and removes the account's passkeys and API keys.
 
-**Throttling.** Failed passkey signatures are slowed like wrong
-passwords: 5 free failures, then a wait of 30 seconds that doubles per
-failure up to 15 minutes, answered `429` with `Retry-After`, forgotten
-after an hour without one, in memory. Passwords count per username
-(a password set with `fpt reset-password` starts a new count, so it works at
-once; a sign-in answered `503`, the server being busy, does not count),
-passkeys per account, apart from its password. Only a signature checked
+**Throttling.** After 5 wrong passwords for a username the server answers
+`429` with `Retry-After`: a wait of 30 seconds that doubles per failure up to
+15 minutes, forgotten after an hour without one, in memory. Someone who keeps
+guessing can delay the owner's sign-in that way for as long as they keep at it
+(and at most 15 minutes after); browsers that are already signed in keep
+working. A password set with `fpt reset-password` starts a new count, so it
+works at once; a sign-in answered `503`, the server being busy, does not
+count. Wrong setup codes are throttled the same way, and so are failed passkey
+signatures, per account and apart from its password. Only a signature checked
 against one of the account's passkeys counts: an answer to a ceremony the
-server no longer has (unknown, expired, or pushed out by a flood of
-others) or naming a passkey it does not have is refused without counting
-against anyone. Wrong API keys share one count, which never holds back a
-key that works (see [API keys](#api-keys)). Invites are not throttled: a token cannot be guessed, and
-a count shared by everyone would let anyone hold back a real invitee, so a
+server no longer has (unknown, expired, or pushed out by a flood of others) or
+naming a passkey it does not have is refused without counting against anyone.
+Wrong API keys share one count, which never holds back a key that works (see
+[API keys](#api-keys)). Invites are not throttled: a token cannot be guessed,
+and a count shared by everyone would let anyone hold back a real invitee, so a
 valid invite always goes through.
 
 | Refusal | `code` |
@@ -332,22 +332,8 @@ from the same source: a fare out from one source and back from another are
 not combined. Two separate tickets are not one booking: a missed
 connection on one does not protect the other.
 
-Open jaws work best on short routes with low-cost airlines, where one-way
-fares cost about half a return (out from Milan to Lisbon and back from
-Porto in March 2027: about 32 EUR out and 20 EUR back, Travelpayouts,
-checked in December 2026). On long-haul routes two one-way fares often
-cost far more than one open-jaw ticket from a full-service airline, which
-no source here prices. And Travelpayouts is a cache of what others
-searched: it may never have one of the legs (in December 2026 it had no
-fare from Osaka to Milan in February, April or May 2027, so out to Tokyo
-and back from Osaka found nothing), and the trip then shows no price, its
-`faresOut` counting the days it found the way out for.
-
-SerpApi never prices an open jaw: Google Flights has multi-city searches,
-but what the price of the first answer covers is not documented (each
-later leg takes another paid search), its calendar has none, and no one
-could try it without a key. Open jaws do not count towards its daily share
-(see [architecture](architecture.md#trip-types)).
+SerpApi never prices an open jaw. Why, where open jaws work best and what no
+source finds: [architecture](architecture.md#trip-types).
 
 ### Filters and passengers
 

@@ -129,21 +129,21 @@ call. An empty answer fails that call only.
 | Ryanair | `RYANAIR_ENABLED` | a few hours old, Ryanair flights only | 24 hours | none |
 | Travelpayouts | `TRAVELPAYOUTS_TOKEN` | found by Aviasales users in the last 48 hours | 48 hours | none |
 
-A trip chooses which sources it asks (in the API, `sources`); by default
-every configured source. The sources without a quota (Ryanair,
-Travelpayouts) are asked first and SerpApi last, so its searches go to the
-dates the others found cheapest. A chosen source the server does not have is
-passed over; when the server has none of the trip's sources, the trip asks
-the server's sources without a quota, never SerpApi. Each source keeps its
-own prices, and the trip shows the cheapest per route and day; at the same
-price, the one seen last. A price missing from a source's answer is kept for
-that source's time above after it was last seen. The trip page tells which
-sources answered, which were skipped or held and why. Changing the sources
-is not a new search: prices, history and alerts stay. `GET /api/server`
-reports each source: configured or not, its caps, whether it is held and
-why, and when the month resets; the calls this month and today, and the
-daily share (with the cap and the date it tells the month's calls), only to
-the admin.
+A trip chooses which sources it asks (in the API, `sources`); by default every
+configured source. The sources without a quota (Ryanair, Travelpayouts) are
+asked first and SerpApi last, so its searches go to the dates the others found
+cheapest. A chosen source the server does not have is passed over; when the
+server has none of the trip's sources, the trip asks the server's sources
+without a quota, never SerpApi. SerpApi does not price open jaws: with it as
+the only source, the server refuses them. Each source keeps its own prices,
+and the trip shows the cheapest per route and day; at the same price, the one
+seen last. A price missing from a source's answer is kept for that source's
+time above after it was last seen. The trip page tells which sources answered,
+which were skipped or held and why. Changing the sources is not a new search:
+prices, history and alerts stay. `GET /api/server` reports each source:
+configured or not, its caps, whether it is held and why, and when the month
+resets; the calls this month and today, and the daily share (with the cap and
+the date it tells the month's calls), only to the admin.
 
 A trip's filters (most stops, longest travel time, weekdays) and the
 account's blocked airlines leave prices out before they are saved; the trip
@@ -167,9 +167,8 @@ A source whose format changed gives no prices. For Travelpayouts and
 Ryanair the log then has a `price requests without a usable answer` line for
 check after check; one now and then is only an odd route.
 
-Explore asks only Travelpayouts, at most 144 times an hour for each account
-(a year of months from 12 airports). Beyond that a search answered in the
-last hour still opens, and a new one waits.
+Explore asks only Travelpayouts, within a limit for each account
+([architecture](architecture.md#explore)).
 
 **Travelpayouts** prices are a guide, not a quote: days nobody searched have
 no price, and the fare may have changed when you book.
@@ -189,10 +188,11 @@ is why it is off until you turn it on.
 
 **SerpApi** searches cost money, so the server spends them deliberately:
 
-- Every search the server sends is counted, in the database, per UTC day,
-  also one that fails or never reaches SerpApi. SerpApi's documentation says
-  failed searches are not billed, but this is not confirmed (see below). So a
-  wrong key, or an outage at SerpApi, also uses up searches of the month.
+- Every search the server sends is counted, in the database, per UTC day, also
+  one that fails or never reaches SerpApi. SerpApi's documentation says failed
+  searches (`"status": "Error"`, or an HTTP error) are not billed, but this is
+  not confirmed (see below). So a wrong key, or an outage at SerpApi, also
+  uses up searches of the month.
 - The month never goes over `SERPAPI_MONTHLY_SEARCHES`, and a day never over
   its share: what the days before left of the month, divided by the days
   left, rounded up (250 a month is 9 on 1 January). A quiet day leaves more
@@ -354,11 +354,8 @@ Settings can send a test message, at most once every 30 seconds per account.
 It goes to each URL on its own and reports the last that failed. Saving the
 same URL twice keeps it once. (Apprise skips an invalid or denied URL
 without a word when the same call has a valid one; sending one URL per call
-is what makes such a URL fail visibly.) The URLs often hold a token, so the
-server never logs them and never sends them back: Settings shows each as its
-scheme and a short fingerprint of its hash. The generic webhook schemes
-(`json`, `xml`, `form`, `apprise` and their `s` forms) are refused, because
-they post to any address; see `SECURITY.md`.
+is what makes such a URL fail visibly.) How the URLs are kept, and why some
+schemes are refused: [Security](../SECURITY.md#notification-urls).
 
 The Apprise container in `compose.yaml` uses about 150 MB of memory. It
 runs read-only as uid 1000, keeps nothing, publishes no port and logs no
@@ -452,6 +449,11 @@ price sets it again without an alert), so later alerts are not measured
 against a fare nobody can take. Price history is never deleted. An airline
 that leaves the list changes nothing.
 
+What a list cannot do: an airline without an IATA code is not counted, but
+never shows up in prices either; a country banned as a whole can have
+airlines the list does not name; and a ticket with changes can include an
+airline its source does not name.
+
 ## First run and sign-in
 
 A fresh install has no account. Until the first one exists, the server logs a
@@ -476,19 +478,8 @@ other apps on the same address, and they could overwrite it; use a hostname
 of its own or HTTPS when that matters.
 
 A session ends after 30 days without use, and 90 days after sign-in at the
-latest. Five wrong passwords for a username start a wait of 30 seconds that
-doubles up to 15 minutes. Someone who keeps guessing can delay the owner's
-sign-in that way for as long as they keep at it (and at most 15 minutes
-after); browsers that are already signed in keep working. Wrong setup codes
-are throttled the same way, and so are failed passkey signatures, per
-account and apart from the password. Invites are not: a token cannot be
-guessed, and a wrong one never holds back a right one. Wrong API keys are
-throttled together, which holds back no key that works
-([api.md](api.md#api-keys)).
-
-A username has 1 to 64 characters, each an ASCII letter, digit, dot,
-underscore or hyphen, starts and ends with a letter or digit, and is unique
-without regard to case: no two usernames can look alike.
+latest. Wrong passwords, setup codes, passkeys and API keys are slowed down
+([api.md](api.md#accounts), which has the rule for usernames too).
 
 ## Commands
 

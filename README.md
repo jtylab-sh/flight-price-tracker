@@ -64,22 +64,14 @@ against the real service yet.
 - **Light and dark, English and Italian**, on desktop and phone.
 - **Small and private**: one container plus the Apprise sidecar, data in one
   SQLite file. As installed, the server contacts one outside host by itself:
-  the European Commission's site (`transport.ec.europa.eu`), for the air
-  safety list, every 7 days (`SAFETY_LIST_REFRESH_DAYS=0` turns it off).
-  Price sources are contacted only once you turn them on:
-  `api.travelpayouts.com` (`TRAVELPAYOUTS_TOKEN`), `serpapi.com`
-  (`SERPAPI_KEY`) and `services-api.ryanair.com` (`RYANAIR_ENABLED=true`).
-  So is `api.anthropic.com` (`DESCRIBE_API_KEY`), for the model that
-  [reads a trip you describe](docs/configuration.md#describe-your-trip).
-  Alerts go to the Apprise sidecar, which contacts the services in people's
-  notification URLs (`APPRISE_URL=`, empty, turns alerts off). The globe's map
-  comes from OpenFreeMap, loaded by your browser (see [The map](#the-map)).
-- **Accounts by invite**: the first account is the admin, and nobody can
-  sign up. The admin invites people with a link that works once, for a week;
-  each person sees only their own trips, alerts and settings, and everyone
-  shares the server's source budgets. Sign in with a password or a passkey
-  (passkeys need `PUBLIC_URL` on https). See
-  [People and passkeys](#people-and-passkeys).
+  the European Commission's site, for the air safety list
+  (`SAFETY_LIST_REFRESH_DAYS=0` turns it off). Price sources and the model
+  that reads a trip you describe are contacted only once you turn them on,
+  and alerts go only to the addresses people add
+  ([every host, and what it sees](SECURITY.md#what-leaves-the-server)).
+- **Accounts by invite**: the admin invites people with a link; each person
+  sees only their own trips, alerts and settings, and signs in with a
+  password or a passkey (see [People and passkeys](#people-and-passkeys)).
 - **For AI agents too**: an MCP server in the same container lets Claude, or
   any MCP client, find airports, add and change your trips and read their
   best prices (see [Connect an agent](#connect-an-agent)).
@@ -195,10 +187,8 @@ server.
 
 Block airlines by name in Settings and their prices are never shown or
 alerted on, in any trip. "Airlines banned in the EU" leaves out every
-airline on the EU Air Safety List as well. The server reads the list from
-the European Commission's site every week (by default) and uses a new copy
-only when it passes its checks (see
-[Safety lists](docs/configuration.md#safety-lists)).
+airline on the EU Air Safety List as well, which the server keeps up to date
+by itself ([Safety lists](docs/configuration.md#safety-lists)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-airlines-dark.png">
@@ -209,38 +199,29 @@ only when it passes its checks (see
 
 Turn on any of three sources; each trip chooses which to ask (by default
 all of them) and shows the cheapest price per day, with the source it came
-from. The free sources are asked first and SerpApi last, so its searches go
-to the dates the others found cheapest.
+from and how long ago.
 
 - [Travelpayouts](https://www.travelpayouts.com/) (the Aviasales data API,
   free token): a cache of what other people searched recently, not a live
-  quote. A price can be hours or days old, and routes or days that few
-  people search have gaps or no prices at all.
+  quote. Routes or days that few people search have gaps or no prices at
+  all.
 - [SerpApi](https://serpapi.com/) Google Flights: prices of every airline at
   the time of the search. Searches cost money (the free plan has 250 a
-  month), so the server spends them deliberately: at most 3 per check, one
-  check per trip a day, and never more than `SERPAPI_MONTHLY_SEARCHES` a
-  month or the day's share of what is left. When more trips use it than the
-  share covers, each trip waits a little longer for its turn. A trip from
-  three Milan airports to Madeira uses about 93 a month. This source is
-  written from SerpApi's public documentation and has not been run against
-  the real service yet: [what is not confirmed](docs/configuration.md#serpapi-not-confirmed-yet).
-  It prices round trips and one-way trips, not open jaws: with SerpApi as
-  the only source, the server refuses open jaws.
+  month), so the server asks it last and spends them within a monthly budget
+  you set. It prices round trips and one-way trips, not open jaws. This
+  source has not been run against the real service yet:
+  [what is not confirmed](docs/configuration.md#serpapi-not-confirmed-yet).
 - Ryanair's fare finder (`RYANAIR_ENABLED=true`, no key): Ryanair fares a
-  few hours old. Ryanair sells one-way fares, so a round trip is our
-  pairing of two, the cheapest way back within your trip length (an open
-  jaw too, as two separate tickets; both from the same source, never one
-  from each). Its terms
-  allow personal, non-commercial use only.
+  few hours old, a round trip being our pairing of two one-way fares. Its
+  terms allow personal, non-commercial use only.
 
-Every option on a trip says which source found it and how long ago. When
-the server has more than one source, the trip page lists what each one did
-in the last check (answered, skipped and why, held after errors, or
-failed), and Add and Edit trip let a trip ask only some of them. The
-admin's Settings show each source, on or off and why, its limits, and the
-SerpApi searches used this month and today. Sources are turned on with
-environment variables only (see [Configuration](#configuration)).
+When the server has more than one source, the trip page lists what each one
+did in the last check, and Add and Edit trip let a trip ask only some of them.
+The admin's Settings show each source, on or off and why, its limits, and the
+SerpApi searches used this month and today; sources are turned on with
+environment variables only. How the sources are asked, how long prices are
+kept and how the budget is spent: [Price
+sources](docs/configuration.md#price-sources).
 
 <p>
   <picture>
@@ -255,23 +236,20 @@ environment variables only (see [Configuration](#configuration)).
 
 ### People and passkeys
 
-Nobody can sign up: the admin opens Settings, People, and creates an
-invite. Its link is shown once, with a copy button, and works once, for
-a week; the person who opens it chooses a username and a password and
-lands on their own, empty Trips. Each account has its own trips, alerts,
-blocked airlines and settings. The price sources are the server's:
-everyone can choose among them for a trip, and only the admin sees how
-much of their budgets is used. Only the admin sees the accounts and the
-invites, and can revoke an invite or remove another account with
-everything of it.
+Nobody can sign up: the admin opens Settings, People, and creates an invite.
+Its link is shown once, with a copy button, and works once, for a week; the
+person who opens it chooses a username and a password and lands on their own,
+empty Trips. The price sources and their budgets are shared by everyone on the
+server. The admin can revoke an invite or remove another account with
+everything of it ([what is whose](docs/api.md#accounts), [who can read
+what](SECURITY.md#accounts)).
 
 Anyone can add passkeys in Settings, to sign in with a fingerprint, a
 face or the screen lock instead of the password, from the "Sign in with
 a passkey" button or the browser's own suggestion in the username field.
-Removing a passkey signs out every other session of the account.
-Passkeys need `PUBLIC_URL` set to the app's `https` address (see
-[Configuration](#configuration)); without it, Settings says so and
-passwords work as before.
+Passkeys need [`PUBLIC_URL`](docs/configuration.md#configuration) set to the
+app's `https` address; without it, Settings says so and passwords work as
+before.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/people-dark.png">
@@ -423,37 +401,18 @@ call: [docs/api.md](docs/api.md#api-keys).
 
 ## Configuration
 
-Every setting is an optional environment variable in `.env`. The common
-ones:
-
-| Variable | Default | What it does |
-|---|---|---|
-| `TRAVELPAYOUTS_TOKEN` | none | Travelpayouts API token (free). Without a price source no prices are checked. |
-| `SERPAPI_KEY` | none | SerpApi key, for Google Flights prices (not yet run against the real service). |
-| `SERPAPI_MONTHLY_SEARCHES` | `250` | SerpApi searches the server may spend in a month (UTC). |
-| `RYANAIR_ENABLED` | `false` | Ask Ryanair's fare finder too. Personal, non-commercial use only. |
-| `CHECK_INTERVAL_MINUTES` | `360` | Minutes between checks of trips that do not choose their own interval. |
-| `CHEAPEST_OPTIONS` | `3` | How many of the cheapest options each trip keeps. |
-| `DEFAULT_CURRENCY` | `EUR` | Currency of new trips. |
-| `SAFETY_LIST_REFRESH_DAYS` | `7` | Days between reads of the EU Air Safety List from the European Commission's site; `0` for never. |
-| `APPRISE_URL` | `http://apprise:8000` in `compose.yaml` | The Apprise API that sends alerts. Empty: no alerts. |
-| `PUBLIC_URL` | none | The address people open; alerts link to trips, and passkeys work, only when it is set (passkeys: https). |
-| `DIGEST_WEEKDAY`, `DIGEST_HOUR` | `monday`, `8` | When the weekly summary goes out, in the server's time zone (`TZ`, for example `Europe/Rome`; UTC by default). |
-| `LOG_LEVEL` | `info` | How much the server logs. |
-
-All of them, with how checks and alerts behave:
-[docs/configuration.md](docs/configuration.md).
+Every setting is an optional environment variable in `.env`: price sources
+and their budget, how often trips are checked, the currency, the weekly
+summary's day and hour, the address people open. All of them, with how
+checks and alerts behave: [docs/configuration.md](docs/configuration.md).
 
 ### The map
 
-The globe on the Trips and Explore screens is drawn by your browser with map data from
-[OpenFreeMap](https://openfreemap.org) (`tiles.openfreemap.org`): the
-browser, not the server, downloads the map's style, tiles and fonts from
-there, so OpenFreeMap sees your IP address, which part of the world the
-globe shows and the address you open the app at, which browsers send along
-(the `Origin` header, without the page). It gets nothing else: no trips, no
-account, no key. When it
-cannot be reached (offline, blocked by a firewall or an ad blocker) the
+Your browser, not the server, draws the globe on the Trips and Explore
+screens, with map data it downloads from
+[OpenFreeMap](https://openfreemap.org). OpenFreeMap gets no trips, no
+account and no key ([what it sees](SECURITY.md#what-leaves-the-server)). When
+it cannot be reached (offline, blocked by a firewall or an ad blocker) the
 screens show a plain disc instead of the map and work as before.
 
 ## Docs

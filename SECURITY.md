@@ -23,6 +23,30 @@ issue.
   everywhere. `fpt reset-password` signs an account out everywhere and
   removes its passkeys and API keys.
 
+## What leaves the server
+
+As installed, the server contacts one outside host by itself. The others are
+contacted only once a setting turns them on. Every request carries the app's
+name and version.
+
+| Host | When | What it gets |
+|---|---|---|
+| `transport.ec.europa.eu` | Every `SAFETY_LIST_REFRESH_DAYS` days, 7 by default; `0` turns it off | Two downloads ([Safety lists](docs/configuration.md#safety-lists)) |
+| `api.travelpayouts.com` | `TRAVELPAYOUTS_TOKEN` is set | The searches: airports, dates and filters, with the token |
+| `serpapi.com` | `SERPAPI_KEY` is set | The searches, passengers included, with the key |
+| `services-api.ryanair.com` | `RYANAIR_ENABLED=true` | The searches |
+| `api.anthropic.com` | `DESCRIBE_API_KEY` is set | [The text a person typed](#describe-your-trip) |
+
+Alerts go to the Apprise API next to the app (`APPRISE_URL=`, empty, turns
+them off), which contacts the services in people's
+[notification URLs](#notification-urls).
+
+The map comes from OpenFreeMap (`tiles.openfreemap.org`), loaded by the
+browser and not by the server: its style, tiles and fonts. So OpenFreeMap
+sees each browser's IP address, which part of the world the globe shows and
+the address the app is open at, which browsers send along (the `Origin`
+header, without the page). It gets no trips, no account and no key.
+
 ## Price source keys
 
 `TRAVELPAYOUTS_TOKEN` travels in a request header and `SERPAPI_KEY` as a
@@ -115,9 +139,7 @@ app ever have an injection bug:
 - **Styles** come only from the app's own files, plus two small ones a
   library adds, named by their hashes.
 - **Connections** go only to the app and to `tiles.openfreemap.org`, which
-  serves the map. The app sends that host no data of its own, but it sees each
-  browser's IP address, the address the app is open at (in the `Origin`
-  header) and which part of the map is looked at.
+  serves the map ([what it sees](#what-leaves-the-server)).
 - No other site can show the app in a frame, the app's forms can only be sent
   to the app, and a page cannot hold a plugin or a frame.
 
