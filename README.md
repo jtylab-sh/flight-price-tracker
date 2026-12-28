@@ -303,6 +303,9 @@ image will follow.
    it, and passwords cross the network unencrypted. To use it beyond this
    machine or a network you trust, put a reverse proxy with HTTPS in front
    ([Security](SECURITY.md#open-connections)) and set `PUBLIC_URL` as below.
+   Port 8080 stays open beside the proxy: when the proxy runs on the same
+   machine, change `"8080:8080"` in `compose.yaml` to
+   `"127.0.0.1:8080:8080"`, else let only the proxy reach it with a firewall.
 4. Open http://localhost:8080 and create your account, the admin. It asks
    for a one-time setup code that the server prints to its log:
 
@@ -319,7 +322,9 @@ Set `PUBLIC_URL` to the address you open the app at (for example
 `https://flights.example.com`), so alerts can link to the trip and passkeys
 work (they need an https address with a host name, and stay tied to it);
 behind a reverse proxy that rewrites the `Host` header it is needed for
-sign-in too.
+sign-in too. Settings are read only at start: after a change in `.env`, run
+`docker compose up -d` again.
+
 If the app does not come up, `docker compose logs app` says which setting is
 wrong ([When the server does not start](docs/configuration.md#when-the-server-does-not-start)).
 Lost the password? `docker compose exec app /app/fpt reset-password <username>`
@@ -403,8 +408,9 @@ call: [docs/api.md](docs/api.md#api-keys).
 
 Every setting is an optional environment variable in `.env`: price sources
 and their budget, how often trips are checked, the currency, the weekly
-summary's day and hour, the address people open. All of them, with how
-checks and alerts behave: [docs/configuration.md](docs/configuration.md).
+summary's day and hour, the address people open. The `.env.example` you copied
+has the common ones with their defaults. All of them, with how checks and
+alerts behave: [docs/configuration.md](docs/configuration.md).
 
 ### The map
 

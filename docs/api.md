@@ -11,9 +11,13 @@ To read it, open `docs/openapi.json` in any OpenAPI viewer or editor.
 
 - Errors are `application/problem+json` (RFC 9457) with `title`, `status` and
   `detail` (English, a fallback for people). Refusals add stable codes for
-  the web app to word in every language: a `422` for broken rules lists every
-  one in `errors`, each `{ "field": "latestReturn", "code": "in_the_past" }`;
-  a `409` or `429` has a `code`, such as `trip_over` or `checked_recently`.
+  the web app to word in every language. A `422` for broken rules of trips,
+  their description, Explore, settings and usernames lists every one in
+  `errors`, each `{ "field": "latestReturn", "code": "in_the_past" }`. Other
+  `422`s have only `detail`: a password of the wrong length, the name of a
+  passkey or an API key, a passkey that cannot be added, a body that does not
+  match the schema. A `409` or `429` has a `code`, such as `trip_over` or
+  `checked_recently`.
   The `429` after wrong passwords, codes, passkeys or API keys has none, nor
   the `409` of a setup already done. A `429` says in `Retry-After` how many
   seconds to wait.

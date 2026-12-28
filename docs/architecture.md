@@ -343,12 +343,10 @@ summary only see an option with or without a way back.
   real open-jaw ticket on a full-service airline can be cheaper than the two
   one-way fares; no source here prices one, so that cheaper ticket is not
   found, and on long-haul routes the two one-ways often cost far more. Open
-  jaws work best on short routes with low-cost airlines, where one-way fares
-  cost about half a return (out from Milan to Lisbon and back from Porto in
-  March 2027: about 32 EUR out and 20 EUR back, Travelpayouts, checked in
-  December 2026). Travelpayouts, a cache, may never have one of the legs: in
-  December 2026 it had no fare from Osaka to Milan in February, April or May
-  2027, so out to Tokyo and back from Osaka found nothing.
+  jaws work best on short routes with low-cost airlines, which sell one-way
+  fares. Travelpayouts, a cache, may never have one of the legs: in December
+  2026 it had no fare back from Osaka, so out to Tokyo and back from Osaka
+  found only its way out (`scripts/demo.ts`).
   Pairing runs on one source's answer (`finish`), so a way out from one
   source is never paired with a way back from another: each option, report
   and cache entry belongs to one source. A source that makes the trip of
@@ -475,10 +473,10 @@ trip compares its own filters.
   before downloading, so a refresh that ends the process is not repeated at
   every start. The checker reads the listed codes in `next_due`. A list that
   adds airlines (a refresh, or a newer bundled copy at start: both go through
-  `store::replace`) makes the trips with one of them in
-  `price_history.airline` (the airline of each check's best option) or in
-  `trip_options` forget them (`trips::forget_airlines`) in the same
-  transaction. A history row whose source named no airline, and a lowest
+  `store::replace`) makes trips forget them (`trips::forget_airlines`) in the
+  same transaction: those of accounts with the list on, not over, that have
+  one of them, out or back, in `price_history` (the airlines of each check's
+  best option) or in `trip_options`. A history row whose source named no airline, and a lowest
   price whose points were pruned, have no airline to trace, so for those only
   the kept options tell. Which lists an account has on is
   `users.safety_lists`, keys joined by commas, every list from the start.

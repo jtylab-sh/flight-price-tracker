@@ -27,14 +27,16 @@ issue.
 
 As installed, the server contacts one outside host by itself. The others are
 contacted only once a setting turns them on. Every request carries the app's
-name and version.
+name and version. These are the default hosts: `APPRISE_URL` and the settings
+that end in `_BASE_URL` send the same things, tokens and keys included, to
+another one ([configuration](docs/configuration.md)).
 
 | Host | When | What it gets |
 |---|---|---|
 | `transport.ec.europa.eu` | Every `SAFETY_LIST_REFRESH_DAYS` days, 7 by default; `0` turns it off | Two downloads ([Safety lists](docs/configuration.md#safety-lists)) |
-| `api.travelpayouts.com` | `TRAVELPAYOUTS_TOKEN` is set | The searches: airports, dates and filters, with the token |
-| `serpapi.com` | `SERPAPI_KEY` is set | The searches, passengers included, with the key |
-| `services-api.ryanair.com` | `RYANAIR_ENABLED=true` | The searches |
+| `api.travelpayouts.com` | `TRAVELPAYOUTS_TOKEN` is set | Airports, months, length of stay, currency and whether only direct flights are wanted, with the token. The other filters and the blocked airlines stay on the server |
+| `serpapi.com` | `SERPAPI_KEY` is set | Airports, dates, currency, passengers, the most stops, the longest travel time and the airlines the account leaves out (its own list and the safety lists), with the key |
+| `services-api.ryanair.com` | `RYANAIR_ENABLED=true` | Airports, months and currency |
 | `api.anthropic.com` | `DESCRIBE_API_KEY` is set | [The text a person typed](#describe-your-trip) |
 
 Alerts go to the Apprise API next to the app (`APPRISE_URL=`, empty, turns
@@ -45,7 +47,8 @@ The map comes from OpenFreeMap (`tiles.openfreemap.org`), loaded by the
 browser and not by the server: its style, tiles and fonts. So OpenFreeMap
 sees each browser's IP address, which part of the world the globe shows and
 the address the app is open at, which browsers send along (the `Origin`
-header, without the page). It gets no trips, no account and no key.
+header, without the page: the server tells browsers to send no referrer).
+It gets no trips, no account and no key.
 
 ## Price source keys
 
@@ -94,8 +97,8 @@ A key opens part of the API, and the MCP server, as the person who made it
 - A **change** key also adds, changes and checks trips. So it can **use up
   the server's paid searches**: one key in a loop can spend the day's share
   of SerpApi, for everybody on the server. The limits are those of a
-  signed-in person (50 trips, 10 immediate checks an hour, the monthly cap);
-  a key has no lower one.
+  signed-in person ([Price checks](docs/configuration.md#price-checks)); a
+  key has no lower one.
 - No key reaches passwords, passkeys, other keys, notification URLs, other
   people, Explore, a trip's description or anything of the admin's, and none
   deletes a trip.
