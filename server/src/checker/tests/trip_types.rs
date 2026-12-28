@@ -1,23 +1,22 @@
 //! A one-way trip and an open jaw, from Travelpayouts' one-way fares to the
 //! trip's options, its lowest price and its alert.
 
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
-use axum::{Router, http::StatusCode};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::query_param};
 
-use super::{day, new_lows::recorded, scalar};
+use super::{
+    day,
+    new_lows::{ada_with, recorded},
+    scalar,
+};
 use crate::{
-    airports,
     checker::Checker,
-    db,
-    http::app,
     providers::{Engine, testing::travelpayouts},
     state::AppState,
-    testing::{SECRET_URL, body_json, notifier, send, signed_in},
-    trips::TripSettings,
+    testing::{body_json, send},
 };
 
 /// A Travelpayouts one-way answer from `from` to `to`: a fare per day,
@@ -40,18 +39,9 @@ fn fares(from: &str, to: &str, days: &[(i64, u32)]) -> ResponseTemplate {
 /// check of it on Travelpayouts at `server`. Returns the trip as the API
 /// shows it after the check.
 async fn checked(trip: Value, server: &MockServer) -> (SqlitePool, Value) {
-    airports::init().unwrap();
-    let db = db::connect("sqlite::memory:").await.unwrap();
-    let state = AppState::new(db.clone(), None).with_trips(TripSettings::default());
-    let app: Router = app(state.clone(), Path::new("missing"));
-    let ada = signed_in(&app, &db, "ada").await;
-    let created = send(&app, "POST", "/api/trips", &ada, trip).await;
-    assert_eq!(created.status(), StatusCode::CREATED);
-    let urls = json!({ "urls": [SECRET_URL] });
-    send(&app, "PUT", "/api/me/notifications", &ada, urls).await;
-
+    let (app, db, ada, notifier) = ada_with(trip, server).await;
     // Alerts are recorded only when the server can send them.
-    let state = state.with_notifier(notifier(server));
+    let state = AppState::new(db.clone(), None).with_notifier(notifier);
     let engine = Engine::new(vec![travelpayouts(&server.uri())], db.clone());
     assert_eq!(Checker::new(engine, &state).step().await, Duration::ZERO);
     let shown = send(&app, "GET", "/api/trips/1", &ada, Value::Null).await;
@@ -91,6 +81,16 @@ async fn a_one_way_trip_keeps_each_fare_as_it_is() {
     assert_eq!(scalar(&db, no_return).await, 1);
 }
 
+/// Out to Porto, back from Lisbon to where it left: the default.
+fn open_jaw() -> Value {
+    json!({
+        "tripType": "open_jaw", "origins": ["MXP"], "destinations": ["OPO"],
+        "returnOrigins": ["LIS"],
+        "earliestDeparture": day(30), "latestReturn": day(45),
+        "minStayDays": 5, "maxStayDays": 7,
+    })
+}
+
 #[tokio::test]
 async fn an_open_jaw_is_two_tickets_each_with_its_link() {
     let server = MockServer::start().await;
@@ -105,15 +105,8 @@ async fn an_open_jaw_is_two_tickets_each_with_its_link() {
         .respond_with(back)
         .mount(&server)
         .await;
-    // Out to Porto, back from Lisbon to where it left: the default.
-    let trip = json!({
-        "tripType": "open_jaw", "origins": ["MXP"], "destinations": ["OPO"],
-        "returnOrigins": ["LIS"],
-        "earliestDeparture": day(30), "latestReturn": day(45),
-        "minStayDays": 5, "maxStayDays": 7,
-    });
 
-    let (db, shown) = checked(trip, &server).await;
+    let (db, shown) = checked(open_jaw(), &server).await;
     assert_eq!(shown["trip"]["returnDestinations"], json!(["MXP"]));
     let best = &shown["cheapest"][0];
     assert_eq!(best["price"]["amount"], 6_500);
@@ -147,12 +140,7 @@ async fn half(out: &[(i64, u32)], back: &[(i64, u32)], filters: Value) -> Value 
         let asked = Mock::given(query_param("origin", from));
         asked.respond_with(answer).mount(&server).await;
     }
-    let mut trip = json!({
-        "tripType": "open_jaw", "origins": ["MXP"], "destinations": ["OPO"],
-        "returnOrigins": ["LIS"],
-        "earliestDeparture": day(30), "latestReturn": day(45),
-        "minStayDays": 5, "maxStayDays": 7,
-    });
+    let mut trip = open_jaw();
     trip.as_object_mut()
         .unwrap()
         .extend(filters.as_object().unwrap().clone());

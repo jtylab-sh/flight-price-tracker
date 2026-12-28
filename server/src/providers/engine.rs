@@ -24,16 +24,16 @@ pub struct Engine {
 }
 
 /// What a check asks.
-pub struct Ask<'a> {
-    pub query: &'a Query,
+pub struct Ask {
+    pub query: Query,
     /// The trip's sources in its order; None for the server's default.
-    pub chosen: Option<&'a [Source]>,
+    pub chosen: Option<Vec<Source>>,
     /// Trips the trip already knows: price and dates.
-    pub known: &'a [(i64, DatePair)],
+    pub known: Vec<(i64, DatePair)>,
     /// When each source was last asked for the trip, in Unix seconds.
-    pub last_tried: &'a HashMap<Source, i64>,
+    pub last_tried: HashMap<Source, i64>,
     /// Why each source was skipped in the trip's last check, if it was.
-    pub last_skipped: &'a HashMap<Source, SkipReason>,
+    pub last_skipped: HashMap<Source, SkipReason>,
 }
 
 /// The options a check found and what each source did.
@@ -83,10 +83,10 @@ impl Engine {
     /// Asks the trip's sources in order. Each one is told the cheapest trips
     /// known so far, the ones found by the sources before it included,
     /// so a source with a quota can spend it where prices are low.
-    pub async fn check(&mut self, ask: &Ask<'_>) -> Result<Checked, sqlx::Error> {
+    pub async fn check(&mut self, ask: &Ask) -> Result<Checked, sqlx::Error> {
         let mut checked = Checked::default();
-        let mut found = ask.known.to_vec();
-        for source in self.order(ask.chosen, ask.query.trip_type) {
+        let mut found = ask.known.clone();
+        for source in self.order(ask.chosen.as_deref(), ask.query.trip_type) {
             let Some(paced) = self
                 .sources
                 .iter_mut()
@@ -94,7 +94,7 @@ impl Engine {
             else {
                 continue;
             };
-            let promising = promising(&found, ask.query);
+            let promising = promising(&found, &ask.query);
             let ran = run::run(paced, &self.db, ask, &promising).await?;
             found.extend(ran.quotes.iter().map(|quote| (quote.price, quote.dates())));
             if ran.tried() {

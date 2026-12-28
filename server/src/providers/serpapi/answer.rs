@@ -84,14 +84,16 @@ struct Asked {
     /// The party the prices are for: they are divided by it, prices are
     /// per person.
     adults: u64,
+    observed_at: i64,
+    expires_at: i64,
 }
 
-/// Every entry is stamped `observed_at` and kept until `expires_at`.
+/// `stamps`: when the answer was fetched, and until when its prices are kept.
 pub fn quotes(
     body: &[u8],
     url: &Url,
     currency: Currency,
-    (observed_at, expires_at): (i64, i64),
+    stamps: (i64, i64),
 ) -> Result<Vec<Quote>, FetchError> {
     let answer: Answer =
         serde_json::from_slice(body).map_err(|error| http::unreadable(SOURCE, &error))?;
@@ -107,26 +109,17 @@ pub fn quotes(
             });
         }
     }
-    let asked = asked(url, currency);
-    let stamp = |mut quote: Quote| {
-        quote.observed_at = observed_at;
-        quote.expires_at = expires_at;
-        quote
-    };
+    let asked = asked(url, currency, stamps);
     if asked.calendar {
-        readable(SOURCE, answer.prices, |day| {
-            day_quote(day, &asked).map(stamp)
-        })
+        readable(SOURCE, answer.prices, |day| day_quote(day, &asked))
     } else {
         let mut entries = answer.best_flights;
         entries.extend(answer.other_flights);
-        readable(SOURCE, entries, |entry| {
-            flight_quote(entry, &asked).map(stamp)
-        })
+        readable(SOURCE, entries, |entry| flight_quote(entry, &asked))
     }
 }
 
-fn asked(url: &Url, currency: Currency) -> Asked {
+fn asked(url: &Url, currency: Currency, (observed_at, expires_at): (i64, i64)) -> Asked {
     let param = |key: &str| {
         url.query_pairs()
             .find(|(name, _)| name == key)
@@ -141,6 +134,8 @@ fn asked(url: &Url, currency: Currency) -> Asked {
         return_date: local_date(&param("return_date")),
         currency,
         adults: param("adults").parse::<u8>().map_or(1, u64::from).max(1),
+        observed_at,
+        expires_at,
     }
 }
 
@@ -158,30 +153,20 @@ fn flight_quote(entry: Value, asked: &Asked) -> Option<Quote> {
             other_airlines.push(code);
         }
     }
-    let quote = Quote {
-        origin: first.departure_airport.id.clone(),
-        destination: last.arrival_airport.id.clone(),
-        departure_date: local_date(&first.departure_airport.time)?,
-        return_date: asked.return_date,
-        return_route: None,
-        return_ticket: None,
-        return_airline: None,
-        return_flight_number: None,
-        price: per_person(asked.currency.minor_units(itinerary.price)?, asked.adults)?,
-        currency: asked.currency,
+    let route = (
+        first.departure_airport.id.clone(),
+        last.arrival_airport.id.clone(),
+    );
+    let departure = local_date(&first.departure_airport.time)?;
+    let price = per_person(asked.currency.minor_units(itinerary.price)?, asked.adults)?;
+    Some(Quote {
         airline,
         other_airlines,
         flight_number,
         stops_out: u8::try_from(itinerary.flights.len() - 1).ok(),
-        stops_back: None,
         duration_out_minutes: itinerary.total_duration,
-        duration_back_minutes: None,
-        observed_at: 0,
-        expires_at: 0,
-        source: SOURCE,
-        booking_url: None,
-    };
-    Some(with_link(quote))
+        ..quote(asked, route, (departure, asked.return_date), price)
+    })
 }
 
 fn day_quote(day: Value, asked: &Asked) -> Option<Quote> {
@@ -189,16 +174,35 @@ fn day_quote(day: Value, asked: &Asked) -> Option<Quote> {
     if day.return_date.is_some() == asked.one_way {
         return None;
     }
-    let quote = Quote {
-        origin: asked.departure_id.clone(),
-        destination: asked.arrival_id.clone(),
-        departure_date: day.outbound_date,
-        return_date: day.return_date,
+    let route = (asked.departure_id.clone(), asked.arrival_id.clone());
+    let dates = (day.outbound_date, day.return_date);
+    let price = asked.currency.minor_units(day.price)?;
+    Some(quote(asked, route, dates, price))
+}
+
+/// A quote that says where, when and how much, with Google Flights' search
+/// for it, where it can be booked.
+fn quote(
+    asked: &Asked,
+    (from, to): (String, String),
+    (out, back): (Date, Option<Date>),
+    price: i64,
+) -> Quote {
+    let search = match back {
+        Some(back) => format!("Flights to {to} from {from} on {out} through {back}"),
+        None => format!("One way flights to {to} from {from} on {out}"),
+    };
+    let link = Url::parse_with_params(BOOKING_PAGE, [("q", search)]);
+    Quote {
+        origin: from,
+        destination: to,
+        departure_date: out,
+        return_date: back,
         return_route: None,
         return_ticket: None,
         return_airline: None,
         return_flight_number: None,
-        price: asked.currency.minor_units(day.price)?,
+        price,
         currency: asked.currency,
         airline: None,
         other_airlines: Vec::new(),
@@ -207,12 +211,11 @@ fn day_quote(day: Value, asked: &Asked) -> Option<Quote> {
         stops_back: None,
         duration_out_minutes: None,
         duration_back_minutes: None,
-        observed_at: 0,
-        expires_at: 0,
+        observed_at: asked.observed_at,
+        expires_at: asked.expires_at,
         source: SOURCE,
-        booking_url: None,
-    };
-    Some(with_link(quote))
+        booking_url: link.ok().map(String::from),
+    }
 }
 
 /// A party's total divided by its size, rounded up.
@@ -232,17 +235,4 @@ fn designator(number: Option<&str>) -> (Option<String>, Option<String>) {
 fn local_date(text: &str) -> Option<Date> {
     let format = format_description!("[year]-[month]-[day]");
     Date::parse(text.get(..10)?, &format).ok()
-}
-
-/// Google Flights' search for the trip, where it can be booked.
-fn with_link(mut quote: Quote) -> Quote {
-    let (to, from, out) = (&quote.destination, &quote.origin, quote.departure_date);
-    let search = match quote.return_date {
-        Some(back) => format!("Flights to {to} from {from} on {out} through {back}"),
-        None => format!("One way flights to {to} from {from} on {out}"),
-    };
-    quote.booking_url = Url::parse_with_params(BOOKING_PAGE, [("q", search)])
-        .ok()
-        .map(String::from);
-    quote
 }

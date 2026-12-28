@@ -125,7 +125,7 @@ impl Checker {
     #[instrument(skip_all, fields(trip_id = trip.id, user_id = trip.user_id))]
     async fn check(&mut self, trip: &DueTrip) -> Result<(), sqlx::Error> {
         let today = dates::today();
-        let checked = match self.ask(trip, &trip.query(today)).await {
+        let checked = match self.ask(trip, trip.query(today)).await {
             Ok(checked) => checked,
             Err(error) => {
                 error!(error = %error, "price check failed");
@@ -163,9 +163,9 @@ impl Checker {
     }
 
     /// Asks the trip's sources.
-    async fn ask(&mut self, trip: &DueTrip, query: &Query) -> Result<Checked, sqlx::Error> {
-        let asked = sources::load(&self.db, trip.id).await?;
-        self.engine.check(&asked.ask(query)).await
+    async fn ask(&mut self, trip: &DueTrip, query: Query) -> Result<Checked, sqlx::Error> {
+        let ask = sources::load(&self.db, trip.id, query).await?;
+        self.engine.check(&ask).await
     }
 
     /// Records a failed check; the next try backs off.

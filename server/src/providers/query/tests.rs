@@ -1,6 +1,7 @@
 use time::macros::date;
 
 use super::*;
+use crate::providers::testing;
 
 /// Milan (three airports) to Madeira, January to March 2027, 5 to 7 days.
 pub fn madeira() -> Query {
@@ -40,26 +41,7 @@ pub fn tokyo() -> Query {
 fn quote(origin: &str, departure_date: Date, return_date: Date) -> Quote {
     Quote {
         origin: origin.into(),
-        destination: "FNC".into(),
-        departure_date,
-        return_date: Some(return_date),
-        return_route: None,
-        return_ticket: None,
-        return_airline: None,
-        return_flight_number: None,
-        price: 14_500,
-        currency: Currency::Eur,
-        airline: None,
-        other_airlines: Vec::new(),
-        flight_number: None,
-        stops_out: None,
-        stops_back: None,
-        duration_out_minutes: None,
-        duration_back_minutes: None,
-        observed_at: 0,
-        expires_at: 0,
-        source: Source::Travelpayouts,
-        booking_url: None,
+        ..testing::quote(Source::Travelpayouts, departure_date, return_date, 14_500)
     }
 }
 

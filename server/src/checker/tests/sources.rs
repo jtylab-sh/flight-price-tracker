@@ -108,6 +108,8 @@ async fn a_search_changed_during_the_check_keeps_when_its_sources_were_asked() {
 
     let saved = save::quotes(&db, &trip, &checked, &check_at(day(0), 7)).await;
     assert_eq!(saved.unwrap(), None);
+    let unchecked = "SELECT COUNT(*) FROM trips WHERE last_checked_at IS NULL";
+    assert_eq!(scalar(&db, unchecked).await, 1);
     // Its searches were spent: its interval starts, and no report shows.
     let tried = "SELECT COUNT(*) FROM trip_sources WHERE tried_at = 7 AND position IS NULL";
     assert_eq!(scalar(&db, tried).await, 1);

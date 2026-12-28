@@ -6,30 +6,11 @@ use std::collections::HashMap;
 use sqlx::{SqliteConnection, SqlitePool};
 
 use super::{options, save::DueTrip};
-use crate::providers::{Ask, Checked, DatePair, Query, SkipReason, Source, SourceOutcome};
+use crate::providers::{Ask, Checked, Query, SkipReason, Source, SourceOutcome};
 
-/// What the engine needs to know about a trip besides its search.
-pub struct Asked {
-    /// The trip's sources in its order; None for the server's default.
-    chosen: Option<Vec<Source>>,
-    known: Vec<(i64, DatePair)>,
-    last_tried: HashMap<Source, i64>,
-    last_skipped: HashMap<Source, SkipReason>,
-}
-
-impl Asked {
-    pub fn ask<'a>(&'a self, query: &'a Query) -> Ask<'a> {
-        Ask {
-            query,
-            chosen: self.chosen.as_deref(),
-            known: &self.known,
-            last_tried: &self.last_tried,
-            last_skipped: &self.last_skipped,
-        }
-    }
-}
-
-pub async fn load(db: &SqlitePool, trip_id: i64) -> Result<Asked, sqlx::Error> {
+/// What to ask the engine for a trip: its search, its sources and what it
+/// knows for them.
+pub async fn load(db: &SqlitePool, trip_id: i64, query: Query) -> Result<Ask, sqlx::Error> {
     let chosen = sqlx::query_scalar!(
         r#"SELECT sources AS "sources?" FROM trips WHERE id = ?1"#,
         trip_id
@@ -46,7 +27,8 @@ pub async fn load(db: &SqlitePool, trip_id: i64) -> Result<Asked, sqlx::Error> {
     )
     .fetch_all(db)
     .await?;
-    let mut asked = Asked {
+    let mut ask = Ask {
+        query,
         chosen: chosen.map(|joined| Source::parse_list(&joined)),
         known: options::known(db, trip_id).await?,
         last_tried: HashMap::new(),
@@ -54,13 +36,13 @@ pub async fn load(db: &SqlitePool, trip_id: i64) -> Result<Asked, sqlx::Error> {
     };
     for row in rows {
         if let Some(at) = row.tried_at {
-            asked.last_tried.insert(row.source, at);
+            ask.last_tried.insert(row.source, at);
         }
         if let Some(reason) = row.skipped {
-            asked.last_skipped.insert(row.source, reason);
+            ask.last_skipped.insert(row.source, reason);
         }
     }
-    Ok(asked)
+    Ok(ask)
 }
 
 /// Records what each source did in the trip's check, in the transaction
