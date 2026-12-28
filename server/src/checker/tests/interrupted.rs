@@ -72,10 +72,9 @@ async fn a_search_changed_during_its_check_is_asked_again_at_once() {
     check(&db, first, both(), shorter).await;
     assert_eq!(scalar(&db, "SELECT COUNT(*) FROM trip_options").await, 0);
 
-    // Due at once, not an interval of six hours later. The clock may step
-    // between the edit and here, so any time within the hour is at once.
+    // Due at once, not an interval later.
     let wait = scalar(&db, "SELECT next_check_at - unixepoch() FROM trips").await;
-    assert!(wait < 3600, "{wait}");
+    assert!(wait < 30, "{wait}");
     // Only the five days are its price now.
     check(&db, notifier(&apprise), both(), async {}).await;
     let price = "SELECT lowest_price FROM trips";

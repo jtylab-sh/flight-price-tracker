@@ -39,9 +39,8 @@ async fn new_blocked_airlines_restart_trips_quietly() {
     ]);
     assert_eq!(body_json(saved).await["airlines"], airlines);
     // A new search, due at once without an immediate check: the prices
-    // go, and so does the undelivered alert. The clock may step back, so any
-    // time within the hour is at once.
-    let due = "SELECT next_check_at < unixepoch() + 3600 FROM trips";
+    // go, and so does the undelivered alert.
+    let due = "SELECT next_check_at < unixepoch() + 30 FROM trips";
     assert_eq!(scalar(&db, due).await, 1);
     assert_eq!(scalar(&db, used).await, used_before);
     assert_eq!(scalar(&db, "SELECT search_revision FROM trips").await, 1);

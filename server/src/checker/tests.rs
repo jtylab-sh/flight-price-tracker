@@ -62,10 +62,11 @@ fn day(days: i64) -> Date {
     dates::add_days(*TODAY, days).unwrap()
 }
 
-/// Makes the trips due, whatever the clock did since they were saved: it may
-/// step back.
+/// Makes the trips due, also when the clock steps back a little before the
+/// check. For the same reason tests take a trip due within 30 seconds as due
+/// at once.
 async fn make_due(db: &SqlitePool) {
-    run(db, "UPDATE trips SET next_check_at = 0").await;
+    run(db, "UPDATE trips SET next_check_at = unixepoch() - 30").await;
 }
 
 /// A checker on `provider`, and one trip from Malpensa to Madeira a month
@@ -228,7 +229,8 @@ async fn a_trip_that_is_over_is_never_due() {
 
     // Back in five days: a five-day stay can still leave today.
     move_window(day(5)).await.unwrap();
-    assert!(save::next_due(&db).await.unwrap().is_some());
+    let due = save::next_due(&db).await.unwrap().is_some();
+    assert!(due || dates::today() != day(0), "not over before midnight");
     move_window(day(4)).await.unwrap();
     assert!(save::next_due(&db).await.unwrap().is_none());
     assert_eq!(checker.step().await, MAX_SLEEP);

@@ -126,6 +126,9 @@ async fn an_alert_goes_out_once_across_a_retry_and_a_restart() {
     let (_, db, _, notifier) = ada(&apprise).await;
     check(&db, 14_200).await;
 
+    // It is due from the moment it is recorded.
+    let waiting = "SELECT next_attempt_at - created_at FROM alerts";
+    assert_eq!(scalar(&db, waiting).await, 0);
     // Apprise is down: the retry is a minute away, and nothing is due before.
     // The clock may step back before it is read here.
     let next = deliver_now(&db, &notifier).await;

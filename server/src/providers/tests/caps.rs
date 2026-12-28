@@ -89,6 +89,19 @@ async fn failed_calls_alone_use_up_a_cap() {
 }
 
 #[tokio::test]
+async fn a_check_stops_when_its_cap_runs_out_in_the_middle() {
+    let serpapi = Fake {
+        requests: 3,
+        ..Fake::answering(Source::Serpapi, Vec::new())
+    };
+    let serpapi = capped(serpapi, 1);
+    let sent = serpapi.counter();
+    let (mut engine, _) = engine(vec![Box::new(serpapi)]).await;
+    ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!(calls(&sent), 1);
+}
+
+#[tokio::test]
 async fn a_capped_source_is_paid_twice_for_answers_we_cannot_read() {
     let bad = CheckFailure::BadAnswer;
     let unreadable = FetchError::new(bad, "unreadable answer");

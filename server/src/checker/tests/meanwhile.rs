@@ -64,10 +64,9 @@ async fn a_trip_deleted_during_its_check_leaves_nothing_to_the_next_one() {
         };
         check(&db, notifier, source(answers), replaced).await;
 
-        // Within the hour is at once: the clock may step back.
         let bobs = "SELECT COUNT(*) FROM trips WHERE origins = 'FCO' AND last_checked_at IS NULL
             AND lowest_price IS NULL AND failures = 0
-            AND next_check_at < unixepoch() + 3600";
+            AND next_check_at < unixepoch() + 30";
         assert_eq!(scalar(&db, bobs).await, 1, "answers: {answers}");
         for kept in [
             "SELECT COUNT(*) FROM trip_options",
@@ -112,7 +111,7 @@ async fn a_change_by_an_agent_during_a_check_counts() {
         (
             json!({ "maxStayDays": 6 }),
             "SELECT last_checked_at IS NULL AND lowest_price IS NULL
-                AND next_check_at < unixepoch() + 3600 FROM trips",
+                AND next_check_at < unixepoch() + 30 FROM trips",
         ),
     ] {
         let (app, db, ada, notifier) = ada(&MockServer::start().await).await;
