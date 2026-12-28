@@ -372,7 +372,9 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   nor (in Chromium) a snapshot of its memory has the key any more, the same
   person is told, someone else finds nothing of it. A key whose answer gets
   lost, before the list has come or while it is late, is listed, to revoke,
-  and the warning stays until then.
+  and the warning stays until then. A page that shows a key and is kept by the
+  browser (as in `kept.walk.ts`): covered, there again for its person, and the
+  key thrown away once the session is over.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
   keyboard; an account removed, after Cancel. Revoke pressed on an invite

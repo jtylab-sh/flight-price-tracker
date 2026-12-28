@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { signIn, SIGNED_OUT, test } from "./guests.ts";
 import { arrive, comeBack, navigate, pressOnce, typeSlowly } from "./hands.ts";
+import { dropMessages, isCovered, tell } from "./kept.ts";
 import { answer, lateRead } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
@@ -14,7 +15,7 @@ test.use({
   // One key too many, a key revoked twice, a session that ends, and an
   // answer that gets lost.
   expected: [
-    /^(4(01|09) POST \/api\/me\/api-keys|404 DELETE \/api\/me\/api-keys\/\d+|401 GET .+|no answer POST \/api\/me\/api-keys: .+)$/,
+    /^(4(01|09) POST \/api\/me\/api-keys|404 DELETE \/api\/me\/api-keys\/\d+|(401|no answer) GET .+|no answer POST \/api\/me\/api-keys: .+)$/,
   ],
 });
 
@@ -474,4 +475,48 @@ test("a session that ends while a key is shown", async ({
   await navigate(page, en, "settings");
   await page.getByText(apiKeys.none, { exact: true }).waitFor();
   expect(await leftovers(page)).not.toContain(secret);
+});
+
+test("a page that shows a key, kept by the browser", async ({
+  page,
+  admin,
+  browserName,
+}) => {
+  await dropMessages(page);
+  await admin.guest(page);
+  await page.goto("/settings");
+  await page
+    .getByRole("textbox", { name: apiKeys.name, exact: true })
+    .fill("Kept");
+  await page.getByRole("button", { name: apiKeys.add, exact: true }).click();
+  const shown = page.getByRole("textbox", { name: apiKeys.key, exact: true });
+  await expect(shown).toBeFocused();
+  const key = await shown.inputValue();
+
+  // Covered, out of reach of the keyboard, and there again for its person.
+  await page.route("**/api/auth/status", (route) => route.abort());
+  await tell(page, "pagehide");
+  await tell(page, "pageshow");
+  const retry = page.getByRole("button", {
+    name: en.errors.retry,
+    exact: true,
+  });
+  await retry.waitFor();
+  await isCovered(page);
+  await page.keyboard.press("Tab");
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(shown).not.toBeFocused();
+  await page.unroute("**/api/auth/status");
+  await retry.click();
+  await expect(shown).toBeFocused();
+  await expect(shown).toHaveValue(key);
+
+  // The session ends while the page is away: the key is thrown away.
+  await tell(page, "pagehide");
+  await page.request.post("/api/auth/logout");
+  await tell(page, "pageshow");
+  await page.getByText(en.auth.sessionEnded).waitFor();
+  await expect(shown).toHaveCount(0);
+  await expectForgotten(page, key, browserName);
 });
