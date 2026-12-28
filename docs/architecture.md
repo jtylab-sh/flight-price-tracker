@@ -476,10 +476,11 @@ trip compares its own filters.
   `store::replace`) makes trips forget them (`trips::forget_airlines`) in the
   same transaction: those of accounts with the list on, not over, that have
   one of them, out or back, in `price_history` (the airlines of each check's
-  best option) or in `trip_options`. A history row whose source named no airline, and a lowest
-  price whose points were pruned, have no airline to trace, so for those only
-  the kept options tell. Which lists an account has on is
-  `users.safety_lists`, keys joined by commas, every list from the start.
+  best option) or in `trip_options`. A history row whose source named no
+  airline, and a lowest price whose points were pruned, have no airline to
+  trace, so for those only the kept options tell. Which lists an account has
+  on is `users.safety_lists`, keys joined by commas, every list from the
+  start.
   `GET /api/airlines` lists the airlines to choose from, cached a day with
   an ETag, since the list changes only with a release.
 - **Passengers** (`passengers`, 1 to 9, default 1) are not part of the search:
