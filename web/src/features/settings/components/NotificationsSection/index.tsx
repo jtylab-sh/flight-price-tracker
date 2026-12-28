@@ -1,12 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import {
-  FieldError,
-  Label,
-  Text,
-  TextArea,
-  TextField,
-} from "react-aria-components";
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
@@ -15,6 +8,7 @@ import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
 import { LoadError } from "../../../../ui/LoadError";
 import { Skeleton } from "../../../../ui/Skeleton";
+import { TextField } from "../../../../ui/TextField";
 import { useNow } from "../../../../lib/now";
 import {
   failureOutcome,
@@ -68,30 +62,6 @@ function CurrentUrls({ settings }: { settings: NotificationSettings }) {
   );
 }
 
-/** The outlined text field of ui/TextField, as a text area. */
-function UrlsField(props: { value: string; onChange: (text: string) => void }) {
-  const t = useTranslations("notifications");
-  return (
-    <TextField
-      className={styles.field}
-      {...props}
-      isRequired
-      // Blank lines are no URLs: saved, they would remove the ones there.
-      validate={(text) => (parseUrls(text).length > 0 ? null : t("required"))}
-    >
-      <Label className={styles.label}>{t("urls")}</Label>
-      <TextArea className={styles.input} rows={3} spellCheck="false" />
-      <Text slot="description" className={styles.description}>
-        {t("urlsHint")}{" "}
-        <a href={APPRISE_URLS_DOCS} target="_blank" rel="noreferrer">
-          {t("urlsDocs")}
-        </a>
-      </Text>
-      <FieldError className={styles.error}>{t("required")}</FieldError>
-    </TextField>
-  );
-}
-
 /** Saving, removing and testing the URLs, with what came of it. */
 function UrlsForm({ settings }: { settings: NotificationSettings }) {
   const t = useTranslations("notifications");
@@ -120,7 +90,24 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
         });
       }}
     >
-      <UrlsField value={text} onChange={setText} />
+      <TextField
+        label={t("urls")}
+        description={
+          <>
+            {t("urlsHint")}{" "}
+            <a href={APPRISE_URLS_DOCS} target="_blank" rel="noreferrer">
+              {t("urlsDocs")}
+            </a>
+          </>
+        }
+        rows={3}
+        spellCheck="false"
+        value={text}
+        onChange={setText}
+        isRequired
+        // Blank lines are no URLs: saved, they would remove the ones there.
+        validate={(text) => (parseUrls(text).length > 0 ? null : t("required"))}
+      />
       {saveFailure && <FormError>{saveFailure}</FormError>}
       {save.isSuccess && <p role="status">{t("saved")}</p>}
       <div className={styles.actions}>

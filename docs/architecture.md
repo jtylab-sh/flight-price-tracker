@@ -331,6 +331,13 @@ for them to check and save. Off without `DESCRIBE_API_KEY`.
 - **The [limits](configuration.md#describe-your-trip)**: per person with the
   limiter Explore uses (`limiter.rs`), then per month in `source_usage` as
   `describe`, which is no source, so `usage::used` leaves it out.
+- **In the app** (`features/trips/describe.ts`): one press is one call. A
+  draft takes the place of Explore's values in a new Add trip form, which
+  shows its problems at once. A save drops a text still being read, so its
+  answer never replaces a form on its way to the server. The server gives the
+  model 20 seconds, less than the 25 the app waits, so a slow model is
+  answered with the server's `503` and not cut off. An answer that comes
+  while sign-in hides the page fills the form once the same person is back.
 
 ### Trip types
 

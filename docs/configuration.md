@@ -271,10 +271,12 @@ service. Not confirmed yet:
 
 ## Describe your trip
 
-With `DESCRIBE_API_KEY` set, a person can describe a trip in their own words
-and get its values (airports, dates, stay, filters) to check and save. The
-server has this in its API (`POST /api/describe-trip`); the app's box for it
-is not there yet. Without the key nothing is sent and nothing is offered.
+With `DESCRIBE_API_KEY` set, Add trip has a box above its form: a person
+describes a trip in their own words, presses "Fill in the form", and the form
+starts again with what was read (airports, dates, stay, filters) for them to
+check and save. The box says that the text and today's date go to Anthropic.
+Nothing is sent before the button is pressed. Without the key the box is not
+there and nothing is sent.
 
 One text is one call to Anthropic. It is given up after 20 seconds and never
 repeated. What is sent, and what not:

@@ -1,0 +1,7 @@
+.title {
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.action {
+  justify-self: end;
+}

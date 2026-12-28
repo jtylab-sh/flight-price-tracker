@@ -4,7 +4,10 @@ import type { components, paths } from "./schema";
 export type Schemas = components["schemas"];
 export type Problem = Schemas["Problem"];
 
-/** How long an answer may take: Explore gives its source 20 seconds. */
+/**
+ * How long an answer may take: the server gives Explore's source, and the
+ * model that reads a trip, 20 seconds.
+ */
 const TIMEOUT_MS = 25_000;
 
 /**
