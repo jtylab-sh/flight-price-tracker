@@ -61,6 +61,58 @@ const leftovers = (page: Page) =>
     ]);
   });
 
+/**
+ * Whether a script on the page could read `text`: from what React keeps on
+ * the page's elements, by reading properties, as in the browser's console.
+ */
+const inReach = (page: Page, text: string) =>
+  page.evaluate((wanted) => {
+    const queue: unknown[] = [...document.querySelectorAll("*")].flatMap(
+      (element) =>
+        Object.entries(element)
+          .filter(([key]) => key.startsWith("__react"))
+          .map(([, value]) => value as unknown),
+    );
+    if (queue.length === 0) throw new Error("nothing of React's on the page");
+    const seen = new Set<unknown>();
+    for (const value of queue) {
+      if (typeof value === "string" && value.includes(wanted)) return true;
+      const isPlain =
+        (typeof value === "object" && value !== null) ||
+        typeof value === "function";
+      if (!isPlain || value === window || seen.has(value)) continue;
+      seen.add(value);
+      if (value instanceof Map) queue.push(...value.keys(), ...value.values());
+      if (value instanceof Set) queue.push(...value);
+      for (const property of Object.values(
+        Object.getOwnPropertyDescriptors(value),
+      ))
+        queue.push(property.value);
+    }
+    return false;
+  }, text);
+
+/** Whether `text` is anywhere in the page's memory; Chromium only. */
+async function inMemory(page: Page, text: string) {
+  const devtools = await page.context().newCDPSession(page);
+  let snapshot = "";
+  devtools.on("HeapProfiler.addHeapSnapshotChunk", ({ chunk }) => {
+    snapshot += chunk;
+  });
+  await devtools.send("HeapProfiler.collectGarbage");
+  await devtools.send("HeapProfiler.takeHeapSnapshot");
+  await devtools.detach();
+  return snapshot.includes(text);
+}
+
+/** Nobody is signed in: the page behind sign-in must have nothing of a key. */
+async function expectForgotten(page: Page, key: string, browser: string) {
+  // First, as the search below brings the key to the page.
+  if (browser === "chromium") expect(await inMemory(page, key)).toBe(false);
+  expect(await leftovers(page)).not.toContain(key);
+  expect(await inReach(page, key)).toBe(false);
+}
+
 /** Revokes a key from the list. */
 async function revokeByHand(page: Page, name: string) {
   const label = apiKeys.revokeLabel.replace("{name}", name);
@@ -255,6 +307,14 @@ test("a key made before the list has come stays on screen", async ({
     .waitFor();
 });
 
+/** The server makes the key, and the page never hears of it. */
+const loseAnswer = (page: Page, address: string) =>
+  page.route(`**${address}`, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+    await route.abort();
+  });
+
 test("a key whose answer gets lost before the list has come", async ({
   page,
   admin,
@@ -262,11 +322,7 @@ test("a key whose answer gets lost before the list has come", async ({
   const address = "/api/me/api-keys";
   await admin.guest(page);
   const list = await lateRead(page, address);
-  await page.route(`**${address}`, async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    await route.fetch();
-    await route.abort();
-  });
+  await loseAnswer(page, address);
   await page.goto("/settings");
   await list.asked;
   await page.getByLabel(apiKeys.name, { exact: true }).click();
@@ -284,7 +340,39 @@ test("a key whose answer gets lost before the list has come", async ({
   await expect(page.getByText(apiKeys.unanswered)).toHaveCount(0);
 });
 
-test("a session that ends while a key is made", async ({ page, admin }) => {
+test("a key whose answer gets lost while the list is late", async ({
+  page,
+  admin,
+}) => {
+  const address = "/api/me/api-keys";
+  await admin.guest(page);
+  const data = { name: "Other", kind: "read" };
+  await page.request.post(address, { data });
+  await page.goto("/settings");
+  const rows = page.getByRole("list", { name: apiKeys.title });
+  await rows.getByText("Other", { exact: true }).waitFor();
+  const list = await lateRead(page, address);
+  await loseAnswer(page, address);
+  await page.getByLabel(apiKeys.name, { exact: true }).fill("Lost");
+  await page.keyboard.press("Enter");
+  const warning = page.getByText(apiKeys.unanswered);
+  await warning.waitFor();
+
+  // Nothing on the page tells of the lost key yet but these words.
+  await revokeByHand(page, "Other");
+  await expect(warning).toBeVisible();
+  await answer(page, list, address);
+  await rows.getByText("Lost", { exact: true }).waitFor();
+  await expect(warning).toBeVisible();
+  await revokeByHand(page, "Lost");
+  await expect(warning).toHaveCount(0);
+});
+
+test("a session that ends while a key is made", async ({
+  page,
+  admin,
+  browserName,
+}) => {
   const username = await admin.guest(page);
   const address = "/api/me/api-keys";
   const { auth } = en;
@@ -313,14 +401,19 @@ test("a session that ends while a key is made", async ({ page, admin }) => {
   await comeBack(page);
   await page.getByText(auth.sessionEnded).waitFor();
   await answer(page, { release }, address);
-  // Nobody is signed in: the page behind sign-in must not have it.
-  expect(await leftovers(page)).not.toContain(first);
+  await expectForgotten(page, first, browserName);
 
   // The same person is told, can revoke it, and make another.
   await signIn(page, username);
   await made.waitFor();
   const forgotten = page.getByText(apiKeys.forgotten, { exact: true });
   await forgotten.waitFor();
+  // Another one revoked meanwhile is said beside it.
+  const data = { name: "Other", kind: "read" };
+  await page.request.post(address, { data });
+  await comeBack(page);
+  await revokeByHand(page, "Other");
+  await expect(forgotten).toBeVisible();
   await revokeByHand(page, "Late");
   await expect(forgotten).toHaveCount(0);
   await name.fill("Next");
@@ -328,9 +421,13 @@ test("a session that ends while a key is made", async ({ page, admin }) => {
   await expect(shown).toHaveValue(/^fpt_/);
 });
 
-test("a session that ends while a key is shown", async ({ page, admin }) => {
+test("a session that ends while a key is shown", async ({
+  page,
+  admin,
+  browserName,
+}) => {
   const other = await admin.guest(page);
-  await admin.guest(page);
+  const username = await admin.guest(page);
   const address = "/api/me/api-keys";
   const { auth } = en;
   const name = page.getByLabel(apiKeys.name, { exact: true });
@@ -341,7 +438,9 @@ test("a session that ends while a key is shown", async ({ page, admin }) => {
   await page.keyboard.press("Enter");
   await expect(shown).toHaveValue(/^fpt_/);
   const secret = await shown.inputValue();
+  // What the searches below must not find any more, they find now.
   expect(await leftovers(page)).toContain(secret);
+  expect(await inReach(page, secret)).toBe(true);
 
   // A key refused because the session is gone: nothing is asked after that.
   await page.waitForLoadState("networkidle");
@@ -357,10 +456,17 @@ test("a session that ends while a key is shown", async ({ page, admin }) => {
   expect(asked.filter((line) => line.includes("/api/me"))).toEqual([
     `POST ${address}`,
   ]);
-  // Nobody is signed in: the page behind sign-in has forgotten the key.
-  expect(await leftovers(page)).not.toContain(secret);
+  await expectForgotten(page, secret, browserName);
+
+  // The same person goes on with what was typed, and is told of the key.
+  await signIn(page, username);
+  await page.getByText(apiKeys.forgotten, { exact: true }).waitFor();
+  await expect(name).toHaveValue("Refused");
 
   // Someone else gets a new page, with nothing of it.
+  await page.context().clearCookies();
+  await comeBack(page);
+  await page.getByText(auth.sessionEnded).waitFor();
   await signIn(page, other);
   await arrive(page, "/trips", en.trips.title);
   expect(await leftovers(page)).not.toContain(secret);

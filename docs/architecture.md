@@ -957,10 +957,14 @@ the person is done with it, makes another, the key is revoked (here or
 elsewhere) or the page is left; the list is kept without it. A read of the
 list that started before the key was made is dropped, or it would hide the
 key. The list is read again however the call ends, unless the session is gone:
-when the answer got lost, the key may exist, and the form says so. When the session ends, a key on
-screen or on its way is forgotten (`keptKey` in `features/settings/apiKeys.ts`):
-the page waits behind sign-in, where anyone at the browser could read it with
-its developer tools. Back again, the person is told to revoke it if they have
+when the answer got lost, the key may exist, and the form says so until that
+key is revoked or another is asked for. When the session ends, the page waits
+behind sign-in, where anyone at the browser can look into it with the
+developer tools, and React keeps what a component drew before. So the section
+then puts a new form in the old one's place (its `key`), and a key on screen
+or on its way goes with the old one. What was typed and the new key's id, never
+its secret, are the section's (`Making` in `features/settings/apiKeys.ts`): back
+again, the person goes on typing, and is told to revoke that key if they have
 no copy.
 
 Settings shows the server's parts (the price sources and their use, the

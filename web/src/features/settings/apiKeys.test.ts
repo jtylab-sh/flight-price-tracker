@@ -3,13 +3,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../../api";
 import { queryClient } from "../../app/queryClient";
 import {
+  afterRevoke,
   apiKeysQuery,
   claudeCommand,
   createApiKey,
   createProblem,
-  keptKey,
   mcpAddress,
   type ApiKey,
+  type Making,
 } from "./apiKeys";
 
 afterEach(() => {
@@ -92,14 +93,39 @@ describe("a session that ended", () => {
   });
 });
 
-describe("keptKey", () => {
-  it("forgets the secret when the session ends, not which key it was", () => {
-    const made = { id: 1, key: "fpt_secret" };
-    expect(keptKey(made, false)).toBe(made);
-    const kept = keptKey(made, true);
-    expect(kept).toEqual({ id: 1, key: null });
-    // The same again, or the page would draw itself without end.
-    expect(keptKey(kept, true)).toBe(kept);
+describe("afterRevoke", () => {
+  const key = (id: number, name: string) => ({ id, name }) as ApiKey;
+  const making = (why: "tooMany" | "unanswered", after = 0): Making => ({
+    name: "Claude",
+    allowed: [],
+    isSent: false,
+    made: 5,
+    problem: { why, name: "Claude", after },
+  });
+
+  it("keeps the word about a lost key until that key is revoked", () => {
+    const old = key(7, "Claude");
+    const lost = key(8, "Claude");
+    const other = key(9, "Other");
+    const left = (gone: ApiKey, keys: ApiKey[], after = 7) => {
+      const now = making("unanswered", after);
+      return afterRevoke(now, gone, keys).problem;
+    };
+    expect(left(other, [old, lost, other])).not.toBeNull();
+    // The list could not be read again: it does not have the lost key.
+    expect(left(old, [old])).not.toBeNull();
+    expect(left(lost, [old, lost])).toBeNull();
+    // Made before the list had come: either may be the lost one.
+    expect(left(old, [old, lost], 0)).not.toBeNull();
+  });
+
+  it("has room for a key again, and forgets the one that went", () => {
+    const old = key(1, "Old");
+    const made = key(5, "New");
+    const full = making("tooMany");
+    expect(afterRevoke(full, old, [old, made]).problem).toBeNull();
+    expect(afterRevoke(full, old, [old, made]).made).toBe(5);
+    expect(afterRevoke(full, made, [old, made]).made).toBeNull();
   });
 });
 

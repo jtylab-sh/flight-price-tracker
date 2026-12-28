@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
-import { useSessionEnded } from "../../../../app/session/authStatus";
 import { Button } from "../../../../ui/Button";
 import type { Checkboxes as CheckboxesType } from "../../../../ui/Checkboxes";
 import { CopyField } from "../../../../ui/CopyField";
@@ -15,14 +14,15 @@ import {
   apiKeysQuery,
   createApiKey,
   createProblem,
-  isCreating,
-  keptKey,
-  type NewKey,
+  CREATING,
+  type Making,
   type Said,
 } from "../../apiKeys";
 import { useNameText } from "../../useNameText";
 
 interface Props {
+  making: Making;
+  setMaking: (change: Partial<Making>) => void;
   said: Said;
   setSaid: (said: Said) => void;
   addButton: RefObject<HTMLButtonElement | null>;
@@ -31,51 +31,48 @@ interface Props {
 
 /**
  * Makes a key and shows it this once, until the person is done with it, it
- * is revoked or followed by a new one, the session ends or the page is left.
+ * is revoked or followed by a new one, or the page is left. Only this
+ * component has the secret: the section throws it away when the session ends.
  */
-export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
+export function NewApiKey({
+  making,
+  setMaking,
+  said,
+  setSaid,
+  addButton,
+  Checkboxes,
+}: Props) {
   const t = useTranslations("apiKeys");
   const problems = useTranslations("passkeys.problems");
   const nameText = useNameText();
-  const [name, setName] = useState("");
-  // Every key reads; the box is for more.
-  const [allowed, setAllowed] = useState<"change"[]>([]);
+  const { name, allowed, isSent, made, problem } = making;
   const client = useQueryClient();
   const { data: keys } = useQuery(apiKeysQuery);
   // Not the mutation's own answer: that goes as soon as the next one starts.
-  const [made, setMade] = useState<NewKey | null>(null);
-  const kept = keptKey(made, useSessionEnded());
-  if (kept !== made) setMade(kept);
-  const create = useMutation(
-    createApiKey((created) => {
+  const [secret, setSecret] = useState<string | null>(null);
+  const create = useMutation({
+    ...createApiKey((created) => {
       // The only copy of the secret from here on.
-      setMade({ id: created.id, key: created.key });
+      setSecret(created.key);
       create.reset();
-      setName("");
-      setAllowed([]);
+      setMaking({ name: "", allowed: [], isSent: false, made: created.id });
       setSaid("created");
     }),
-  );
-  const gone = keys && !keys.some(({ id }) => id === kept?.id);
-  const secret = gone ? null : kept?.key;
-  const words = kept && !kept.key && !gone ? "forgotten" : said;
+    onError: (error, asked, after = 0) => {
+      const why = createProblem(error);
+      setMaking({ isSent: false, problem: { why, name: asked.name, after } });
+    },
+  });
+  const isThere =
+    made !== null && (!keys || keys.some(({ id }) => id === made));
+  const shown = isThere ? secret : null;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!secret) return;
+    if (!shown) return;
     field.current?.focus();
     // To copy by hand where the page may not (plain http).
     field.current?.select();
-  }, [secret]);
-  // The key it speaks of was revoked, or there is room for one again.
-  const isOver =
-    create.isError &&
-    said === "revoked" &&
-    !keys?.some((key) => key.name === create.variables.name);
-  const { reset } = create;
-  useEffect(() => {
-    if (isOver) reset();
-  }, [isOver, reset]);
-  const problem = create.error && createProblem(create.error);
+  }, [shown]);
   return (
     <>
       <Form
@@ -83,8 +80,9 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
           event.preventDefault();
           // `Form` refuses a second send once the button is drawn waiting. A
           // frozen page can send twice before that.
-          if (isCreating(client)) return;
+          if (client.isMutating(CREATING)) return;
           setSaid(null);
+          setMaking({ isSent: true, problem: null });
           create.mutate({ name: name.trim(), kind: allowed[0] ?? "read" });
         }}
       >
@@ -92,7 +90,9 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
           label={t("name")}
           isRequired
           value={name}
-          onChange={setName}
+          onChange={(text) => {
+            setMaking({ name: text });
+          }}
           validate={nameText}
         />
         <Checkboxes
@@ -102,11 +102,13 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
             { id: "change", label: t("mayChange"), hint: t("mayChangeHint") },
           ]}
           value={allowed}
-          onChange={setAllowed}
+          onChange={(chosen) => {
+            setMaking({ allowed: chosen });
+          }}
         />
         {problem && (
           <FormError>
-            {problem === "failed" ? problems(problem) : t(problem)}
+            {problem.why === "failed" ? problems("failed") : t(problem.why)}
           </FormError>
         )}
         <div>
@@ -114,19 +116,20 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
             ref={addButton}
             type="submit"
             variant="tonal"
-            isPending={create.isPending}
+            isPending={isSent}
           >
             <Icon path={add} />
             {t("add")}
           </Button>
         </div>
       </Form>
-      <Status>{words && t(words)}</Status>
-      {secret && (
+      {isThere && !secret && <p>{t("forgotten")}</p>}
+      <Status>{said && t(said)}</Status>
+      {shown && (
         <>
           <CopyField
             label={t("key")}
-            value={secret}
+            value={shown}
             description={t("keyHint")}
             copyLabel={t("copyKey")}
             inputRef={field}
@@ -135,7 +138,8 @@ export function NewApiKey({ said, setSaid, addButton, Checkboxes }: Props) {
           <Button
             variant="text"
             onPress={() => {
-              setMade(null);
+              setSecret(null);
+              setMaking({ made: null });
               setSaid(null);
               addButton.current?.focus();
             }}

@@ -38,11 +38,8 @@ const readAgain = async (client: QueryClient, error: Error | null) => {
   await client.invalidateQueries(apiKeysQuery);
 };
 
-const CREATE = ["createApiKey"];
-
-/** Whether a key is being made, also before the page is drawn again. */
-export const isCreating = (client: QueryClient) =>
-  client.isMutating({ mutationKey: CREATE }) > 0;
+/** Finds a key being made. */
+export const CREATING = { mutationKey: ["createApiKey"] };
 
 /**
  * Makes a key. Its secret is in the answer only, never in the list. `onMade`
@@ -53,10 +50,18 @@ export const createApiKey = (
   onMade: (created: Schemas["CreatedApiKey"]) => void,
 ) =>
   mutationOptions({
-    mutationKey: CREATE,
+    ...CREATING,
     mutationFn: (body: Schemas["NewApiKey"]) =>
       unwrap(api.POST("/api/me/api-keys", { body })),
     gcTime: 0,
+    // The newest key known before this one, for `Making`.
+    onMutate: (_asked, { client }) =>
+      Math.max(
+        0,
+        ...(client.getQueryData(apiKeysQuery.queryKey) ?? []).map(
+          ({ id }) => id,
+        ),
+      ),
     onSuccess: async (created, _asked, _before, { client }) => {
       const { id, name, kind, createdAt, lastUsedAt } = created;
       // A read that started before the key was made would hide it.
@@ -78,18 +83,6 @@ export const createApiKey = (
     },
   });
 
-/** A key made here: its secret for as long as it may be shown. */
-export type NewKey = Pick<Schemas["CreatedApiKey"], "id"> & {
-  key: string | null;
-};
-
-/**
- * What the page keeps of a new key. Not its secret once the session ended:
- * the page stays behind sign-in, where anyone at the browser could read it.
- */
-export const keptKey = (made: NewKey | null, ended: boolean) =>
-  ended && made?.key ? { id: made.id, key: null } : made;
-
 /**
  * Why no key is shown: the account has all it may have, the answer was lost
  * and the key may exist, or anything else.
@@ -100,6 +93,48 @@ export const createProblem = (error: Error) =>
     : isUnanswered(error)
       ? "unanswered"
       : "failed";
+
+/** What the page keeps of making keys, also when the session ends: no secret. */
+export interface Making {
+  name: string;
+  /** Every key reads; the box is for more. */
+  allowed: "change"[];
+  /**
+   * A key is on its way. Not `useIsMutating`, which keeps the answers it saw,
+   * secrets too.
+   */
+  isSent: boolean;
+  /** The id of the key made last, until the person is done with it. */
+  made: number | null;
+  problem: {
+    why: ReturnType<typeof createProblem>;
+    name: string;
+    /** The newest key the page knew: one that was made after all is newer. */
+    after: number;
+  } | null;
+}
+
+/** What is left to say once `key`, one of `keys`, is revoked. */
+export function afterRevoke(
+  making: Making,
+  key: ApiKey,
+  keys: ApiKey[],
+): Making {
+  const { made, problem } = making;
+  const maybeLost = keys.filter(
+    ({ id, name }) => name === problem?.name && id > problem.after,
+  );
+  const isOver =
+    problem?.why === "tooMany" ||
+    (problem?.why === "unanswered" &&
+      maybeLost.length === 1 &&
+      maybeLost[0]?.id === key.id);
+  return {
+    ...making,
+    made: made === key.id ? null : made,
+    problem: isOver ? null : problem,
+  };
+}
 
 /** `onSuccess` is the mutation's: the row's own callbacks go with it. */
 export function useRevokeApiKey(id: number, onSuccess: () => void) {

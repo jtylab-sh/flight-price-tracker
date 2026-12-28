@@ -1,11 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import { useSessionEnded } from "../../../../app/session/authStatus";
 import type { Checkboxes as CheckboxesType } from "../../../../ui/Checkboxes";
 import { LoadError } from "../../../../ui/LoadError";
 import { Rows } from "../../../../ui/Rows";
 import { Skeleton } from "../../../../ui/Skeleton";
-import { apiKeysQuery, type Said } from "../../apiKeys";
+import {
+  afterRevoke,
+  apiKeysQuery,
+  type Making,
+  type Said,
+} from "../../apiKeys";
 import { ApiKeyRow } from "../ApiKeyRow";
 import { ConnectAgent } from "../ConnectAgent";
 import { NewApiKey } from "../NewApiKey";
@@ -27,15 +33,24 @@ export function ApiKeysSection({ Checkboxes }: Props) {
   const passkeys = useTranslations("passkeys");
   const keys = useQuery(apiKeysQuery);
   const [said, setSaid] = useState<Said>(null);
+  const [making, setMaking] = useState<Making>({
+    name: "",
+    allowed: [],
+    isSent: false,
+    made: null,
+    problem: null,
+  });
+  const ended = useSessionEnded();
   const [revoked, setRevoked] = useState<number | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   let list;
   if (keys.data) {
+    const items = keys.data;
     list = (
       <Rows
         label={t("title")}
         headingId="api-keys-title"
-        items={keys.data}
+        items={items}
         removed={revoked}
         // Not the next row: its only button revokes that key.
         focusAfter={addButton}
@@ -47,7 +62,9 @@ export function ApiKeysSection({ Checkboxes }: Props) {
             item={item}
             onChange={(change) => {
               setSaid(change);
-              if (change) setRevoked(item.id);
+              if (!change) return;
+              setRevoked(item.id);
+              setMaking((now) => afterRevoke(now, item, items));
             }}
           />
         )}
@@ -70,6 +87,14 @@ export function ApiKeysSection({ Checkboxes }: Props) {
       <p>{t("intro")}</p>
       {list}
       <NewApiKey
+        // Another one once the session ends: React drops all it had of the
+        // old one, also the key it showed, which the hidden page would keep
+        // in reach of anyone at the browser.
+        key={ended ? "ended" : "here"}
+        making={making}
+        setMaking={(change) => {
+          setMaking((now) => ({ ...now, ...change }));
+        }}
         said={said}
         setSaid={setSaid}
         addButton={addButton}
