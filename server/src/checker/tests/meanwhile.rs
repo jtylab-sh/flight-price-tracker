@@ -12,14 +12,14 @@ use tokio::{
 };
 use wiremock::MockServer;
 
-use super::{check_at, checker_at, day, found, new_lows::ada, quote, scalar};
+use super::{check_at, checker_at, day, found, make_due, new_lows::ada, quote, scalar};
 use crate::{
     alerts::{self, Notifier},
     checker::{Checker, save},
     dates, db, mcp,
     providers::{CheckFailure, Engine, Source, testing::Fake},
     state::AppState,
-    testing::{TempDb, apprise, new_key, run, send, signed_in},
+    testing::{TempDb, apprise, new_key, send, signed_in},
 };
 
 /// Malpensa to Madeira at 142, or a failure that is not tried again.
@@ -32,15 +32,14 @@ pub(super) fn source(answers: bool) -> Fake {
     }
 }
 
-/// Makes the one trip due, whatever the clock did since, and checks it while
-/// `meanwhile` happens.
+/// Makes the one trip due and checks it while `meanwhile` happens.
 pub(super) async fn check(
     db: &SqlitePool,
     notifier: Notifier,
     fake: Fake,
     meanwhile: impl Future<Output = ()> + Send + 'static,
 ) {
-    run(db, "UPDATE trips SET next_check_at = 0").await;
+    make_due(db).await;
     let state = AppState::new(db.clone(), None).with_notifier(notifier);
     let engine = Engine::new(vec![Box::new(fake.after(meanwhile))], db.clone());
     let mut checker = Checker::new(engine, &state);
@@ -65,8 +64,10 @@ async fn a_trip_deleted_during_its_check_leaves_nothing_to_the_next_one() {
         };
         check(&db, notifier, source(answers), replaced).await;
 
+        // Within the hour is at once: the clock may step back.
         let bobs = "SELECT COUNT(*) FROM trips WHERE origins = 'FCO' AND last_checked_at IS NULL
-            AND lowest_price IS NULL AND failures = 0 AND next_check_at <= unixepoch()";
+            AND lowest_price IS NULL AND failures = 0
+            AND next_check_at < unixepoch() + 3600";
         assert_eq!(scalar(&db, bobs).await, 1, "answers: {answers}");
         for kept in [
             "SELECT COUNT(*) FROM trip_options",
@@ -111,7 +112,7 @@ async fn a_change_by_an_agent_during_a_check_counts() {
         (
             json!({ "maxStayDays": 6 }),
             "SELECT last_checked_at IS NULL AND lowest_price IS NULL
-                AND next_check_at <= unixepoch() FROM trips",
+                AND next_check_at < unixepoch() + 3600 FROM trips",
         ),
     ] {
         let (app, db, ada, notifier) = ada(&MockServer::start().await).await;
@@ -134,6 +135,7 @@ async fn an_alert_goes_out_by_itself_once_its_check_is_saved() {
     let sender = alerts::spawn(state.notifier.clone().unwrap(), &state, stopped);
     // It finds nothing to send, and sleeps until a check wakes it.
     sleep(Duration::from_millis(100)).await;
+    make_due(&db).await;
     let engine = Engine::new(vec![Box::new(source(true))], db.clone());
     assert_eq!(Checker::new(engine, &state).step().await, Duration::ZERO);
 

@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use wiremock::MockServer;
 
 use super::{
-    check_at, day,
+    check_at, day, make_due,
     new_lows::{ada, recorded},
     quote, scalar,
 };
@@ -69,7 +69,7 @@ fn capped(fake: Fake) -> Fake {
 /// Makes the trip due and checks it, then marks its alert delivered (now:
 /// delivery deletes alerts sent long ago).
 async fn check(checker: &mut Checker, db: &SqlitePool) {
-    run(db, "UPDATE trips SET next_check_at = 0").await;
+    make_due(db).await;
     assert_eq!(checker.step().await, Duration::ZERO);
     let delivered = "UPDATE alerts SET sent_at = unixepoch() WHERE sent_at IS NULL";
     sqlx::query(delivered).execute(db).await.unwrap();

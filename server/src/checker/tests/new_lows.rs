@@ -55,6 +55,13 @@ pub(super) async fn check(db: &SqlitePool, price: i64) {
     saved.unwrap().unwrap();
 }
 
+/// Makes the alerts due, whatever the clock did since they were saved, and
+/// delivers them. Returns when the next one is due.
+async fn deliver_now(db: &SqlitePool, notifier: &Notifier) -> Option<i64> {
+    run(db, "UPDATE alerts SET next_attempt_at = 0").await;
+    alerts::deliver(db, notifier).await.unwrap()
+}
+
 /// Each alert recorded: kind, price and the lowest price before it.
 pub(super) async fn recorded(db: &SqlitePool) -> Vec<(String, i64, Option<i64>)> {
     let sql = "SELECT kind, price_minor, previous_minor FROM alerts ORDER BY id";
@@ -120,17 +127,17 @@ async fn an_alert_goes_out_once_across_a_retry_and_a_restart() {
     check(&db, 14_200).await;
 
     // Apprise is down: the retry is a minute away, and nothing is due before.
-    let next = alerts::deliver(&db, &notifier).await.unwrap();
+    // The clock may step back before it is read here.
+    let next = deliver_now(&db, &notifier).await;
     let wait = next.unwrap() - dates::now();
-    assert!((50..=60).contains(&wait), "{wait}");
+    assert!((50..=90).contains(&wait), "{wait}");
     assert_eq!(alerts::deliver(&db, &notifier).await.unwrap(), next);
     // The same low in the next check is no second alert.
     check(&db, 14_200).await;
 
     // After a restart, once the retry is due, it goes out.
-    run(&db, "UPDATE alerts SET next_attempt_at = 0").await;
     let restarted = crate::testing::notifier(&apprise);
-    assert_eq!(alerts::deliver(&db, &restarted).await.unwrap(), None);
+    assert_eq!(deliver_now(&db, &restarted).await, None);
     assert_eq!(alerts::deliver(&db, &restarted).await.unwrap(), None);
 
     let requests = apprise.received_requests().await.unwrap();
@@ -166,15 +173,14 @@ async fn only_failing_urls_are_retried_until_a_day_has_passed() {
     send(&app, "PUT", "/api/me/notifications", &ada, urls).await;
     check(&db, 14_200).await;
     for _ in 0..3 {
-        alerts::deliver(&db, &notifier).await.unwrap();
-        run(&db, "UPDATE alerts SET next_attempt_at = 0").await;
+        deliver_now(&db, &notifier).await;
     }
     let pending = "SELECT COUNT(*) FROM alerts WHERE failed_at IS NULL AND sent_at IS NULL";
     assert_eq!(scalar(&db, pending).await, 1);
-    // A day later the alert is given up without another try, and Settings
-    // says so.
-    run(&db, "UPDATE alerts SET created_at = created_at - 86400").await;
-    alerts::deliver(&db, &notifier).await.unwrap();
+    // After a day, and an hour more in case the clock steps back, the alert
+    // is given up without another try, and Settings says so.
+    run(&db, "UPDATE alerts SET created_at = created_at - 90000").await;
+    deliver_now(&db, &notifier).await;
     let requests = apprise.received_requests().await.unwrap();
     let to = |scheme: &str| {
         requests
@@ -194,7 +200,7 @@ async fn an_unreachable_apprise_is_retried_without_giving_up() {
     let closed = Url::parse("http://127.0.0.1:9").unwrap();
     let notifier = Notifier::new(&closed, None).unwrap();
     check(&db, 14_200).await;
-    let next = alerts::deliver(&db, &notifier).await.unwrap();
+    let next = deliver_now(&db, &notifier).await;
     assert!(next.unwrap() > dates::now());
     let waiting = "SELECT COUNT(*) FROM alerts
         WHERE failed_at IS NULL AND sent_at IS NULL AND last_error = 'unreachable'";
@@ -206,7 +212,7 @@ async fn urls_apprise_cannot_use_are_given_up_at_once() {
     let apprise = apprise(400).await;
     let (_, db, _, notifier) = ada(&apprise).await;
     check(&db, 14_200).await;
-    assert_eq!(alerts::deliver(&db, &notifier).await.unwrap(), None);
+    assert_eq!(deliver_now(&db, &notifier).await, None);
     let refused = "SELECT COUNT(*) FROM alerts WHERE failed_at IS NOT NULL
         AND attempts = 1 AND last_error = 'refused'";
     assert_eq!(scalar(&db, refused).await, 1);

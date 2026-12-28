@@ -6,7 +6,7 @@ use serde_json::json;
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 
 use super::{
-    answer,
+    answer, make_due,
     new_lows::{ada, recorded},
 };
 use crate::{
@@ -33,12 +33,8 @@ async fn an_absurd_price_neither_alerts_nor_hides_the_next_real_low() {
             .respond_with(ResponseTemplate::new(200).set_body_json(body))
             .mount(&source)
             .await;
-        for sql in [
-            "DELETE FROM price_cache",
-            "UPDATE trips SET next_check_at = 0",
-        ] {
-            run(&db, sql).await;
-        }
+        run(&db, "DELETE FROM price_cache").await;
+        make_due(&db).await;
         assert_eq!(checker.step().await, Duration::ZERO);
         // Delivered, so a later alert does not replace it.
         run(&db, "UPDATE alerts SET sent_at = 1 WHERE sent_at IS NULL").await;
