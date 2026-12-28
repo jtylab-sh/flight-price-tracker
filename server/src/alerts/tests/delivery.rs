@@ -163,9 +163,13 @@ async fn a_delivery_under_way_leaves_the_alert_that_replaced_its_own() {
     pending_alert(&db).await;
 
     let replaced = async {
-        while apprise.received_requests().await.unwrap().is_empty() {
-            sleep(Duration::from_millis(5)).await;
-        }
+        let called = async {
+            while apprise.received_requests().await.unwrap().is_empty() {
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+        let called = timeout(Duration::from_secs(10), called).await;
+        called.expect("the delivery never called Apprise");
         let gone = "DELETE FROM alerts";
         run(&db, gone).await;
         pending_alert(&db).await;
