@@ -39,7 +39,6 @@ export const failureKey = (
   failure: string,
 ): Schemas["CheckFailure"] | "other" => known(FAILURES, failure) ?? "other";
 
-/** What a source did in the trip's last check, as the trip page words it. */
 /**
  * Which half of a trip made of one-way fares a check found when it found
  * no price: the way out only, the way back only, or both ways but no pair
@@ -47,6 +46,7 @@ export const failureKey = (
  */
 export type FoundHalf = "out" | "back" | "both";
 
+/** What a source did in the trip's last check, as the trip page words it. */
 export type CheckState =
   | {
       key: "answered";
