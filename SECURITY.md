@@ -104,6 +104,31 @@ address. When the server can be reached from the internet, put a reverse proxy
 in front (it is needed for HTTPS anyway) and set there how many connections
 an address may open, and how long a client may take to read an answer.
 
+## What the browser may load
+
+Every page comes with a content security policy
+(`server/src/http/content_security.rs`), a second line of defence should the
+app ever have an injection bug:
+
+- **Scripts** run only from the app's own files, plus the one inline script
+  that sets the theme, named by its hash. No `eval`, no other inline script.
+- **Styles** come only from the app's own files, plus two small ones a
+  library adds, named by their hashes.
+- **Connections** go only to the app and to `tiles.openfreemap.org`, which
+  serves the map. The app sends that host no data of its own, but it sees each
+  browser's address and which part of the map is looked at.
+- No other site can show the app in a frame, the app's forms can only be sent
+  to the app, and a page cannot hold a plugin or a frame.
+
+The policy does not stop a link or a page change to another site, which can
+carry data in its address, requests to the map's host, WebRTC, or a script that
+gets into the app's own files. API answers have a policy that allows nothing at
+all. There is no setting to loosen either one.
+
+If a reverse proxy adds a policy of its own, the browser applies both: a
+stricter one, such as `default-src 'self'`, takes the map away. Leave this
+header to the app; a proxy that replaces it takes this protection away.
+
 ## Notification URLs
 
 Alerts are sent by the Apprise API next to the app. Each account's
