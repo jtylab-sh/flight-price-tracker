@@ -167,10 +167,8 @@ Then commit `docs/openapi.json`.
 
 `data/airports.json` lists the airports with scheduled flights: code, name,
 the city each one serves (English and Italian name, IATA city code such as
-MIL), country, position and size. It is the only copy. The server embeds it
-at compile time (`server/src/airports/`) and checks it at startup; the web
-app loads it as a separate chunk the first time an airport picker opens, and
-searches it in the browser.
+MIL), country, position and size. It is the only copy
+([how both sides use it](architecture.md#airport-data-dataairportsjson)).
 
 Refresh it every few months, or when an airport is missing, with plain Node:
 
@@ -425,7 +423,8 @@ Not covered:
 - a request that never answers, unless a step waits for what it brings;
 - the setup page (only its redirect once there is an account) and a wrong
   password;
-- "Send a test" and "Send it now";
+- a message really delivered: the walk makes up the answers to "Send a test"
+  and "Send it now";
 - a passkey in Firefox: Playwright has no device that answers there, so
   that walk goes as far as the browser's own prompt;
 - pointing at, clicking or turning the globe. It is drawn on an empty map:
