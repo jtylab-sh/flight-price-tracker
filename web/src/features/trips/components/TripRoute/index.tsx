@@ -1,6 +1,7 @@
 import { useTranslations } from "use-intl";
 import type { Schemas } from "../../../../api";
 import { RadioGroup } from "../../../../ui/RadioGroup";
+import { Status } from "../../../../ui/Status";
 import { AirportPicker } from "../../../airports/components/AirportPicker";
 import { pricesOpenJaws } from "../../../sources/sources";
 import type { TripType } from "../../form";
@@ -57,9 +58,7 @@ export function TripRoute({ form, savedType, sources }: Props) {
         error={form.errorOf("tripType")}
       />
       {savedType !== undefined && (
-        <p className={styles.note} role="status">
-          {retyped ? t("restartsType") : ""}
-        </p>
+        <Status className={styles.note}>{retyped && t("restartsType")}</Status>
       )}
       <AirportPicker {...picker("origins")} withLocation />
       <AirportPicker {...picker("destinations")} />

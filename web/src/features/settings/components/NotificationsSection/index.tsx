@@ -8,6 +8,7 @@ import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
 import { Loaded } from "../../../../ui/Loaded";
 import { Section } from "../../../../ui/Section";
+import { Status } from "../../../../ui/Status";
 import { TextField } from "../../../../ui/TextField";
 import { useNow } from "../../../../lib/now";
 import {
@@ -109,7 +110,7 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
         validate={(text) => (parseUrls(text).length > 0 ? null : t("required"))}
       />
       {saveFailure && <FormError>{saveFailure}</FormError>}
-      {save.isSuccess && <p role="status">{t("saved")}</p>}
+      <Status>{save.isSuccess && t("saved")}</Status>
       <div className={styles.actions}>
         <Button type="submit" isPending={save.isPending}>
           {settings.urlsSet ? t("replace") : t("save")}
@@ -142,7 +143,7 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
           />
         )}
       </div>
-      {testText && <p role="status">{t(testText)}</p>}
+      <Status>{testText && t(testText)}</Status>
     </Form>
   );
 }
