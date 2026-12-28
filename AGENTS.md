@@ -167,8 +167,8 @@ At 1.0 this rule ends and upgrades get a real migration path.
 ## Caching rules
 
 - Hashed assets: one year, immutable. `index.html`: always revalidated.
-- API reads that can be large or are polled send ETags and answer 304
-  (`docs/api.md`, Conventions, lists them). Answers to reads are `private`,
+- API reads of app data that can be large or are polled send ETags and answer
+  304 (`docs/api.md`, Conventions, lists them). Answers to reads are `private`,
   all others `no-store`, and the web app lets the browser keep none of them
   (`no-store`), so nobody sees the last person's; only the airline list, the
   same for everyone, is kept a day.
