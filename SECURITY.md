@@ -88,14 +88,17 @@ finds elsewhere. Give it a read key unless it should change trips.
 A connection that does not send the whole head of a request within 150
 seconds is closed, and so is one that stays unused that long between two
 requests. A body has a size limit on every address and 30 seconds to arrive,
-after which the server answers `408` and closes the connection.
+after which the server answers `408` and closes the connection. A client that
+asks and then takes nothing of the answer for 150 seconds is cut off. One that
+keeps reading, however slowly, is not, so a slow phone gets its page, and
+somebody who reads a few bytes now and then can keep a connection open.
 
 The server does not limit how many connections are open, or how many one
 address opens: a limit for all of them would let one visitor use it up and
 shut out everybody else, and behind a proxy every visitor has the proxy's
 address. When the server can be reached from the internet, put a reverse proxy
 in front (it is needed for HTTPS anyway) and set there how many connections
-an address may open.
+an address may open, and how long a client may take to read an answer.
 
 ## Notification URLs
 
