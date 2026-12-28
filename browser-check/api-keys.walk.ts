@@ -37,7 +37,7 @@ const leftovers = (page: Page) =>
   page.evaluate(() => {
     const root = document.getElementById("root") as unknown as Record<
       string,
-      Fiber
+      { stateNode: { current: Fiber } }
     >;
     const find = (fiber: Fiber | null): QueryClient | undefined =>
       fiber
@@ -48,7 +48,9 @@ const leftovers = (page: Page) =>
     const container = Object.keys(root).find((key) =>
       key.startsWith("__reactContainer$"),
     )!;
-    const client = find(root[container]!)!;
+    // `current`: the fiber kept here is the first one, empty until the page
+    // draws a second time.
+    const client = find(root[container]!.stateNode.current)!;
     return JSON.stringify([
       window.location.href,
       { ...localStorage },
