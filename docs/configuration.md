@@ -271,10 +271,12 @@ service. Not confirmed yet:
 
 ## Describe your trip
 
-With `DESCRIBE_API_KEY` set, a person can describe a trip in their own words
-and get its values (airports, dates, stay, filters) to check and save. The
-server has this in its API (`POST /api/describe-trip`); the app's box for it
-is not there yet. Without the key nothing is sent and nothing is offered.
+With `DESCRIBE_API_KEY` set, Add trip has a box above its form: a person
+describes a trip in their own words, presses "Fill in the form", and the form
+starts again with what was read (airports, dates, stay, filters) for them to
+check and save. The box says that the text and today's date go to Anthropic.
+Nothing is sent before the button is pressed. Without the key the box is not
+there and nothing is sent.
 
 One text is one call to Anthropic. It is given up after 20 seconds and never
 repeated. What is sent, and what not:
@@ -426,9 +428,9 @@ refresh is used only when every check passes:
   and the file opens as an Excel workbook of at most 100 parts, none
   unpacking past 2 MB and all together past 8 MB (counted as they unpack,
   before anything is read). The sheet is read cell by cell; a cell with
-  text outside columns A to D or rows 1 to 2000 rejects the file. The file
-  is read off the server's main tasks, and a crash while reading it is a
-  rejection.
+  text outside columns A to D or rows 1 to 2000, or with more than 2000
+  bytes of text, rejects the file. The file is read off the server's main
+  tasks, and a crash while reading it is a rejection.
 - Shape: the sheet `Annex A` exists; its header row names the airline, the
   certificate, the ICAO designator and the state, in that order; every row
   under it has a name and a state; a designator is three capital letters,

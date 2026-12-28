@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
+import { fillTrip, PASSWORD, signIn, SIGNED_OUT, test } from "./guests.ts";
 import { arrive, comeBack, hold, navigate, pressSignOut } from "./hands.ts";
 import { test as slowTest } from "./line.ts";
 import { addTrip, answer, button } from "./saves.ts";
@@ -17,12 +17,6 @@ const options = {
 };
 test.use(options);
 slowTest.use(options);
-
-async function signIn(page: Page, username: string) {
-  await page.getByLabel(auth.username, { exact: true }).fill(username);
-  await page.getByLabel(auth.password, { exact: true }).fill(PASSWORD);
-  await button(page, auth.signIn).click();
-}
 
 async function signOut(page: Page) {
   await pressSignOut(page);

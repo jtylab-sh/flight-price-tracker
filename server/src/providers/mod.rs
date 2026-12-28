@@ -134,12 +134,16 @@ pub enum CheckFailure {
     Internal,
 }
 
+/// Characters of a failure's detail logged: a source's answer can be a megabyte.
+const DETAIL_CHARS: usize = 200;
+
 /// A failed call: what kind of failure, and details for the log.
 #[derive(Debug, Clone, thiserror::Error)]
-#[error("{detail}")]
+#[error("{}", for_log(detail))]
 pub struct FetchError {
     pub failure: CheckFailure,
-    /// What happened, without secrets.
+    /// What happened, without secrets. It may quote the source: shown, it is
+    /// cut and escaped.
     pub detail: String,
     /// When the source asked to be called again.
     pub retry_after: Option<Duration>,
@@ -177,6 +181,12 @@ impl FetchError {
         Self { cause, ..self }
     }
 
+    /// The same without our key, which a source can repeat in its answer.
+    pub fn without(self, key: &str) -> Self {
+        let detail = self.detail.replace(key, "[key]");
+        Self { detail, ..self }
+    }
+
     /// Whether another try may work.
     pub fn is_temporary(&self) -> bool {
         matches!(
@@ -184,6 +194,11 @@ impl FetchError {
             CheckFailure::Unreachable | CheckFailure::RateLimited | CheckFailure::SourceError
         )
     }
+}
+
+fn for_log(detail: &str) -> String {
+    let start = detail.chars().take(DETAIL_CHARS);
+    start.flat_map(char::escape_debug).collect()
 }
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;

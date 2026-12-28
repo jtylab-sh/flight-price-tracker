@@ -29,6 +29,11 @@
   outline: none;
 }
 
+textarea.input {
+  padding: var(--space-4);
+  resize: vertical;
+}
+
 .input[data-hovered] {
   border-color: var(--md-sys-color-on-surface);
 }

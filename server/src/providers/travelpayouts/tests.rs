@@ -13,6 +13,7 @@ use crate::{
     providers::{Cause, CheckFailure, Quote, http::MAX_BODY_BYTES, testing::madeira},
 };
 
+mod links;
 mod one_way;
 
 pub const SAMPLE: &str = include_str!("../../../tests/fixtures/travelpayouts/grouped_prices.json");

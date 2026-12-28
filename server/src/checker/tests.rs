@@ -22,6 +22,7 @@ mod blocked;
 mod interrupted;
 mod meanwhile;
 mod new_lows;
+mod odd_prices;
 mod panics;
 mod sources;
 mod trip_types;

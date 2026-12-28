@@ -222,12 +222,19 @@ read with 1 MiB at most, without following redirects (they would carry a key
 elsewhere). An entry a source cannot read is skipped with a warning; an
 answer with entries but none readable, or without the part that holds them,
 counts as a bad answer, so a change in the source's format shows as failed
-checks.
+checks. A price per person below a small fixed amount (`Currency::is_fare`:
+1, 10, 100 or 1000 units by currency, well under any real fare, not a
+converted value) is an entry that cannot be read: as the lowest price seen it
+would alert, and keep every real low after it from alerting. What a failure
+quotes of an answer is logged without our key or token, cut to 200 characters
+and escaped.
 
 - **Travelpayouts**: one `grouped_prices` call per origin, destination and
   departure month for a round trip; for a one-way or an open jaw one
   `prices_for_dates` call with `one_way=true` per route, direction and
-  month, the cheapest one-way fare per day. Prices kept 48 hours.
+  month, the cheapest one-way fare per day. Prices kept 48 hours. A booking
+  link that is not a plain path on the Aviasales site is dropped, its price
+  kept.
 - **Ryanair** (opt in): one `cheapestPerDay` call per route, direction and
   month, the cheapest one-way fare per day, paired by the engine; prices kept
   24 hours. A fare sold out or unavailable is not a price.
@@ -324,6 +331,13 @@ for them to check and save. Off without `DESCRIBE_API_KEY`.
 - **The [limits](configuration.md#describe-your-trip)**: per person with the
   limiter Explore uses (`limiter.rs`), then per month in `source_usage` as
   `describe`, which is no source, so `usage::used` leaves it out.
+- **In the app** (`features/trips/describe.ts`): one press is one call. A
+  draft takes the place of Explore's values in a new Add trip form, which
+  shows its problems at once. A save drops a text still being read, so its
+  answer never replaces a form on its way to the server. The server gives the
+  model 20 seconds, less than the 25 the app waits, so a slow model is
+  answered with the server's `503` and not cut off. An answer that comes
+  while sign-in hides the page fills the form once the same person is back.
 
 ### Trip types
 
@@ -996,7 +1010,7 @@ screen; Trips and Explore also say that it could not be refreshed. When a
 save gets no answer the server may have done it all the same. So Add trip
 sends a key (`Idempotency-Key`), the same one when an unchanged form is saved
 again, and the server answers with the trip it made (`MadeTrips`, in memory
-for an hour; a restart forgets it). A trip deleted since is made again. An invite tried again signs in to the
+for an hour, the last 100 keys of each account; a restart forgets it). A trip deleted since is made again. An invite tried again signs in to the
 account the first try made.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.

@@ -165,6 +165,18 @@
     "notifyHint": "L'avviso del nuovo prezzo minimo arriva anche per il primo prezzo trovato.",
     "notifyNone": "Questo viaggio non invia notifiche."
   },
+  "describeTrip": {
+    "title": "Descrivi il tuo viaggio",
+    "label": "Con parole tue",
+    "hint": "Da dove, per dove, quando e per quanti giorni. Il testo e la data di oggi vanno ad Anthropic, la cui IA li legge. Quello che trova sostituisce ciò che c'è nel modulo qui sotto.",
+    "fill": "Compila il modulo",
+    "reading": "Lettura del testo in corso. Può richiedere fino a 20 secondi.",
+    "done": "Il modulo è compilato. Controllalo, poi salva.",
+    "places": "Scegli tu l'aeroporto per: {places}.",
+    "nothing": "Nessun viaggio trovato in questo testo.",
+    "failed": "Non è stato possibile leggere il testo. Riprova, o compila tu il modulo.",
+    "limit": "Letture finite per ora. Riprova {time}."
+  },
   "filters": {
     "title": "Filtri",
     "stops": "Scali",
