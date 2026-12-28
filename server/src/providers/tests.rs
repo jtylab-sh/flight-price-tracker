@@ -14,6 +14,7 @@ use super::{
 use crate::{airports, dates, db, money::Currency};
 
 mod caps;
+mod details;
 mod filters;
 mod sources;
 

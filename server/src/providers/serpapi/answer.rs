@@ -158,7 +158,8 @@ fn flight_quote(entry: Value, asked: &Asked) -> Option<Quote> {
         last.arrival_airport.id.clone(),
     );
     let departure = local_date(&first.departure_airport.time)?;
-    let price = per_person(asked.currency.minor_units(itinerary.price)?, asked.adults)?;
+    let price = per_person(asked.currency.minor_units(itinerary.price)?, asked.adults)
+        .filter(|price| asked.currency.is_fare(*price))?;
     Some(Quote {
         airline,
         other_airlines,

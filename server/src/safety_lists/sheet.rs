@@ -21,6 +21,9 @@ const MAX_UNPACKED_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_ROWS: u32 = 2000;
 /// Name, certificate, ICAO designator, state.
 const COLUMNS: usize = 4;
+/// Bytes of one cell's text; the official names are far shorter. A text
+/// in the file once can be the text of every cell, a copy each.
+const MAX_CELL_BYTES: usize = 2000;
 /// Cell text kept in a rejection, in characters.
 const SHOWN_CHARS: usize = 40;
 
@@ -124,6 +127,10 @@ fn grid(xlsx: &mut Xlsx<Cursor<&[u8]>>, sheet: &str) -> Result<Vec<[String; COLU
     let mut grid: Vec<[String; COLUMNS]> = Vec::new();
     while let Some(cell) = reader.next_cell().map_err(|_| Rejection::NotWorkbook)? {
         let text = Data::from(cell.get_value().clone()).to_string();
+        if text.len() > MAX_CELL_BYTES {
+            let row = cell.get_position().0.saturating_add(1);
+            return Err(Rejection::TooLarge(format!("the text of sheet row {row}")));
+        }
         let text = text.trim();
         if text.is_empty() {
             continue;
