@@ -3,11 +3,10 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, api, unwrap, type Schemas } from "../../api";
+import { ApiError, api, STALE_MS, unwrap, type Schemas } from "../../api";
 import { dayToDate } from "../../lib/dates";
 import { normalize } from "../airports/search";
 import { tripKeys } from "../trips/queries";
-import { STALE_MS } from "./queries";
 
 export type Airline = Schemas["Airline"];
 export type SafetyList = Schemas["SafetyList"];

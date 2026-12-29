@@ -5,7 +5,7 @@ import { useIdle } from "../../../../lib/idle";
 import { Globe } from "../../../../ui/Globe";
 import { airportsQuery } from "../../../airports/useAirports";
 import type { Trip } from "../../trips";
-import { tripArcs, tripId, tripMarkers } from "./arcs";
+import { arcId, tripArcs, tripMarkers } from "./arcs";
 
 interface Props {
   /** Undefined while the list loads. */
@@ -32,7 +32,7 @@ export function TripsGlobe({ trips, highlighted }: Props) {
       label={t("globe", { count: list.length })}
       arcs={tripArcs(list, byCode)}
       markers={tripMarkers(list, byCode)}
-      highlighted={highlighted === null ? null : tripId(highlighted)}
+      highlighted={highlighted === null ? null : arcId(highlighted)}
       onArcSelect={(id) => void navigate(`/trips/${id.replace(/^trip-/, "")}`)}
       pending={trips === undefined || (list.length > 0 && airports.isPending)}
     />

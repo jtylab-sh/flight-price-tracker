@@ -1,8 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, isNotFound, unwrap } from "../../api";
+import { api, isNotFound, path, unwrap } from "../../api";
 import { invitesQuery, usersQuery } from "./queries";
-
-const path = (id: number) => ({ params: { path: { id } } });
 
 // A removed row is gone before its own callbacks would run, so what to do
 // after a removal is the mutation's.

@@ -1,5 +1,5 @@
 import "@fontsource-variable/roboto-flex/wght.css";
-import "virtual:color-tokens.css";
+import "./app/styles/colors.css";
 import "./app/styles/tokens.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

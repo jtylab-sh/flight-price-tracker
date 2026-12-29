@@ -16,12 +16,6 @@ export function dayToDate(day: string): Date {
   return new Date(year, month - 1, date);
 }
 
-/** The local day of an instant, as an ISO string. */
-export function dateToDay(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 /** The UTC day of an instant in milliseconds, as the server counts days. */
 export function utcDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);

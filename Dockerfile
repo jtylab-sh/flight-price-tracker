@@ -7,7 +7,6 @@
 FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 WORKDIR /src/web
 COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
-COPY web/patches ./patches
 # The pnpm version comes from `packageManager` in package.json.
 RUN npm install --global --no-fund --no-audit "$(node -p 'require("./package.json").packageManager')" \
     && pnpm install --frozen-lockfile

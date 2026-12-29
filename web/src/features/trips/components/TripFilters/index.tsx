@@ -7,13 +7,12 @@ import { Checkboxes } from "../../../../ui/Checkboxes";
 import { Icon } from "../../../../ui/Icon";
 import { chevronRight } from "../../../../ui/icons";
 import { NumberField } from "../../../../ui/NumberField";
+import { orNull } from "../../../../ui/NumberField/orNull";
 import { Select } from "../../../../ui/Select";
 import { localWeek, weekdayIndex, type Weekday } from "../../filters";
 import { useFilterSummary } from "../../useFilterSummary";
-import type { useTripForm } from "../TripForm/useTripForm";
+import type { TripFormState } from "../TripForm/useTripForm";
 import styles from "./index.module.css";
-
-type TripFormState = ReturnType<typeof useTripForm>;
 
 interface Props {
   form: TripFormState;
@@ -28,7 +27,6 @@ const HOURS: Intl.NumberFormatOptions = {
   unitDisplay: "long",
   maximumFractionDigits: 1,
 };
-const orNull = (value: number) => (Number.isNaN(value) ? null : value);
 
 /**
  * Stops, travel time, weekdays and passengers. Native `details`: closed

@@ -1,0 +1,13 @@
+.section {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.section h2 {
+  font: var(--md-sys-typescale-title-large);
+}
+
+.section h3 {
+  font: var(--md-sys-typescale-title-medium);
+}

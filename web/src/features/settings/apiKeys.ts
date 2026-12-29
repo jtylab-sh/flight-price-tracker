@@ -10,6 +10,7 @@ import {
   api,
   isNotFound,
   isUnanswered,
+  path,
   unwrap,
   type Schemas,
 } from "../../api";
@@ -142,8 +143,7 @@ export function useRevokeApiKey(id: number, onSuccess: () => void) {
   return useMutation({
     mutationFn: async () => {
       try {
-        const params = { path: { id } };
-        await unwrap(api.DELETE("/api/me/api-keys/{id}", { params }));
+        await unwrap(api.DELETE("/api/me/api-keys/{id}", path(id)));
       } catch (error) {
         // Revoked elsewhere meanwhile: gone, as asked.
         if (!isNotFound(error)) throw error;

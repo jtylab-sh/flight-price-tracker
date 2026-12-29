@@ -9,7 +9,6 @@ import {
   formatRelativeTime,
   formatTime,
   formatWeekday,
-  pluralCategory,
 } from "../../lib/format";
 import { useLanguage } from "./useLanguage";
 
@@ -30,7 +29,6 @@ export function useFormat() {
     dateRange: bind(formatDateRange, language),
     relativeTime: bind(formatRelativeTime, language),
     list: bind(formatList, language),
-    plural: bind(pluralCategory, language),
     distance: bind(formatDistance, language),
     duration: bind(formatDuration, language),
     region: bind(formatRegion, language),

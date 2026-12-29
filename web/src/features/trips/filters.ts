@@ -24,37 +24,12 @@ export const WEEKDAYS: readonly Weekday[] = [
 export const weekdayIndex = (day: string) =>
   (WEEKDAYS as readonly string[]).indexOf(day);
 
-// Regions whose week starts on a Sunday or a Saturday (CLDR, as React
-// Aria's calendar has them); every other starts on a Monday.
-const SUNDAY_FIRST = new Set(
-  "AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW".split(
-    " ",
-  ),
-);
-const SATURDAY_FIRST = new Set(
-  "AE AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY".split(" "),
-);
-
-/** The first day of the locale's week, 1 for Monday to 7 for Sunday. */
-function firstDay(locale: string): number {
-  const intl = new Intl.Locale(locale) as Intl.Locale & {
-    getWeekInfo?: () => { firstDay: number };
-  };
-  const info = intl.getWeekInfo?.();
-  if (info) return info.firstDay;
-  // ponytail: Maldives (Friday first) counts as Monday first here.
-  const region = intl.maximize().region ?? "";
-  if (SUNDAY_FIRST.has(region)) return 7;
-  return SATURDAY_FIRST.has(region) ? 6 : 1;
-}
-
 /**
- * The days in the order the locale's week runs, as the date range calendar
- * (React Aria, the same rule) shows them: Sunday first in English, Monday
- * first in Italian.
+ * The days in the order the language's week runs, as the date range calendar
+ * shows them: Sunday first in English, Monday first in Italian.
  */
 export function localWeek(locale: string): Weekday[] {
-  const first = firstDay(locale) - 1;
+  const first = locale === "en" ? 6 : 0;
   return [...WEEKDAYS.slice(first), ...WEEKDAYS.slice(0, first)];
 }
 

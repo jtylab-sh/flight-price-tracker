@@ -1,16 +1,5 @@
 .section {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
   width: min(40rem, 100%);
-}
-
-.section h2 {
-  font: var(--md-sys-typescale-title-large);
-}
-
-.section h3 {
-  font: var(--md-sys-typescale-title-medium);
 }
 
 /* The form and the fields to copy from. */
