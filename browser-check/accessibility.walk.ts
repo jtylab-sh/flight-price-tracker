@@ -1,7 +1,75 @@
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
 import { arrive } from "./hands.ts";
 import { en, expect, test } from "./watch.ts";
+
+const form = en.tripForm;
+
+/** What `target` looks like, with the pointer away from it. */
+async function look(page: Page, target: Locator) {
+  await page.mouse.move(0, 0);
+  return target.screenshot({ animations: "disabled" });
+}
+
+/** Does `step`, which must change what `target` looks like. */
+async function changes(
+  page: Page,
+  what: string,
+  target: Locator,
+  step: () => Promise<void>,
+) {
+  const before = await look(page, target);
+  await step();
+  const after = await look(page, target);
+  expect.soft(before.equals(after), `${what} looks the same`).toBe(false);
+}
+
+test("high contrast shows what is ticked, chosen and typed in", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.goto("/trips/new");
+  await arrive(page, "/trips/new", form.addTitle);
+
+  const oneWay = page.locator("label", { hasText: form.types.one_way });
+  await changes(page, "a chosen radio", oneWay, () => oneWay.click());
+
+  await page.locator("summary", { hasText: en.filters.title }).click();
+  const weekday = page
+    .getByRole("group", { name: en.filters.leaveOn })
+    .locator("label")
+    .first();
+  await changes(page, "a ticked box", weekday, () => weekday.click());
+
+  const window = page.getByRole("group", { name: form.window, exact: true });
+  const part = window.getByRole("spinbutton").first();
+  await changes(page, "the focused part of a day", part, () => part.focus());
+
+  const calendar = page.getByRole("dialog");
+  const day = (number: string) =>
+    calendar
+      .locator("[role=button]:not([data-outside-month])")
+      .filter({ hasText: new RegExp(`^${number}$`) });
+  const openNextMonth = async () => {
+    await window.getByRole("button", { name: form.openCalendar }).click();
+    await calendar.getByRole("button", { name: form.nextMonth }).click();
+  };
+  await openNextMonth();
+  for (const number of ["10", "12", "14"]) await day(number).waitFor();
+  const between = await look(page, day("12"));
+  await changes(page, "the first day", day("10"), () => day("10").click());
+  await day("14").click();
+  await calendar.waitFor({ state: "hidden" });
+  // Opens on the month of the first day.
+  await window.getByRole("button", { name: form.openCalendar }).click();
+  await day("12").waitFor();
+  const chosen = await look(page, day("12"));
+  const same = between.equals(chosen);
+  expect.soft(same, "a chosen day looks the same").toBe(false);
+  // Chromium can draw over the numbers of days like these.
+  const unread = chosen.equals(await look(page, day("11")));
+  expect.soft(unread, "chosen days have no number").toBe(false);
+});
 
 test("a dialog says what it asks, and scrolls when zoomed in", async ({
   page,

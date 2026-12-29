@@ -102,3 +102,15 @@
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: -2px;
 }
+
+/* High contrast mode drops the backgrounds, which show the chosen days, and
+   Chromium would draw one of its own right behind the numbers. */
+@media (forced-colors: active) {
+  .cell[data-selected] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    outline-color: HighlightText;
+    outline-offset: -4px;
+  }
+}
