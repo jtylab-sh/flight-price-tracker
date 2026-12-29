@@ -1,0 +1,26 @@
+/*
+ * The Material 3 colour roles the app uses, light and dark: a tonal spot
+ * scheme from the seed #3a5bc7, with the seed itself as the light primary.
+ */
+:root {
+  --md-sys-color-error: light-dark(#ba1a1a, #ffb4ab);
+  --md-sys-color-error-container: light-dark(#ffdad6, #93000a);
+  --md-sys-color-on-error-container: light-dark(#93000a, #ffdad6);
+  --md-sys-color-on-primary: light-dark(#ffffff, #1e2d61);
+  --md-sys-color-on-secondary-container: light-dark(#424659, #dee1f9);
+  --md-sys-color-on-surface: light-dark(#1a1b21, #e3e1e9);
+  --md-sys-color-on-surface-variant: light-dark(#45464f, #c6c5d0);
+  --md-sys-color-on-tertiary-container: light-dark(#5b3d57, #ffd7f5);
+  --md-sys-color-outline: light-dark(#767680, #90909a);
+  --md-sys-color-outline-variant: light-dark(#c6c5d0, #45464f);
+  --md-sys-color-primary: light-dark(#3a5bc7, #b6c4ff);
+  --md-sys-color-scrim: light-dark(#000000, #000000);
+  --md-sys-color-secondary-container: light-dark(#dee1f9, #424659);
+  --md-sys-color-surface: light-dark(#faf8ff, #121318);
+  --md-sys-color-surface-container: light-dark(#efedf4, #1e1f25);
+  --md-sys-color-surface-container-high: light-dark(#e9e7ef, #292a2f);
+  --md-sys-color-surface-container-highest: light-dark(#e3e1e9, #34343a);
+  --md-sys-color-surface-container-low: light-dark(#f4f3fa, #1a1b21);
+  --md-sys-color-tertiary: light-dark(#75546f, #e3bada);
+  --md-sys-color-tertiary-container: light-dark(#ffd7f5, #5b3d57);
+}

@@ -127,7 +127,7 @@ const DURATION_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 export function formatDuration(
   locale: string,
   minutes: number,
-  unitDisplay: "long" | "short" | "narrow" = "short",
+  unitDisplay: "long" | "short" = "short",
 ): string {
   let rest = Math.max(0, Math.round(minutes));
   const parts: string[] = [];
@@ -161,14 +161,6 @@ export function formatDistance(locale: string, kilometres: number): string {
 /** Country or region name from its ISO 3166 code ("IT" is "Italy" or "Italia"). */
 export function formatRegion(locale: string, code: string): string {
   return kept(Intl.DisplayNames, locale, { type: "region" }).of(code) ?? code;
-}
-
-/** Plural category of a count, for picking a form outside message catalogs. */
-export function pluralCategory(
-  locale: string,
-  count: number,
-): Intl.LDMLPluralRule {
-  return new Intl.PluralRules(locale).select(count);
 }
 
 /**

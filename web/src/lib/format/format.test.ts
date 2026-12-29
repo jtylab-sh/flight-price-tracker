@@ -12,7 +12,6 @@ import {
   formatWeekday,
   minorPerMajor,
   formatRelativeTime,
-  pluralCategory,
 } from ".";
 
 // Intl puts no-break spaces in some formats; compare with plain spaces.
@@ -88,15 +87,10 @@ describe("formatDuration", () => {
   });
 });
 
-describe("lists and plurals", () => {
+describe("lists", () => {
   it("joins lists in the locale", () => {
     expect(formatList("en", ["MXP", "LIN", "BGY"])).toBe("MXP, LIN, and BGY");
     expect(formatList("it", ["MXP", "LIN", "BGY"])).toBe("MXP, LIN e BGY");
-  });
-
-  it("selects the plural category", () => {
-    expect(pluralCategory("en", 1)).toBe("one");
-    expect(pluralCategory("it", 3)).toBe("other");
   });
 });
 

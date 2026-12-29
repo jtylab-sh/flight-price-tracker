@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, isNotFound, unwrap, type Schemas } from "../../api";
+import { api, isNotFound, path, unwrap, type Schemas } from "../../api";
 import { logger } from "../../lib/logger";
-import { path, tripChange } from "./mutations";
+import { tripChange } from "./mutations";
 import { forgetTrip, serverInfoQuery, stopReads, storeTrip } from "./queries";
 
 // What only the trip page does, apart from the changes the form saves: the

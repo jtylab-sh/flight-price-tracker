@@ -5,8 +5,10 @@ import { FormError } from "../FormError";
 import styles from "./index.module.css";
 
 interface Props {
-  message: string;
-  retryLabel: string;
+  /** What could not be read, when there is more to say than that. */
+  message?: string;
+  /** "Try again" unless the button does something else. */
+  retryLabel?: string;
   onRetry: () => void;
   /** An earlier answer is still on screen: only its refresh failed. */
   stale?: boolean;
@@ -17,14 +19,16 @@ export function LoadError({ message, retryLabel, onRetry, stale }: Props) {
   const t = useTranslations("errors");
   return (
     <div className={styles.error}>
-      <FormError>{stale ? t("refreshFailed") : message}</FormError>
+      <FormError>
+        {stale ? t("refreshFailed") : (message ?? t("loadError"))}
+      </FormError>
       <Button
         onPress={() => {
           focusMain();
           onRetry();
         }}
       >
-        {retryLabel}
+        {retryLabel ?? t("retry")}
       </Button>
     </div>
   );

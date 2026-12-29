@@ -5,9 +5,9 @@ import {
   browserHasPasskeys,
   usePasskeysOn,
 } from "../../../../app/session/authStatus";
-import { LoadError } from "../../../../ui/LoadError";
+import { Loaded } from "../../../../ui/Loaded";
 import { Rows } from "../../../../ui/Rows";
-import { Skeleton } from "../../../../ui/Skeleton";
+import { Section } from "../../../../ui/Section";
 import { Status } from "../../../../ui/Status";
 import { passkeysQuery } from "../../passkeys";
 import { AddPasskey } from "../AddPasskey";
@@ -29,39 +29,6 @@ export function PasskeysSection() {
     null,
   );
   const [removed, setRemoved] = useState<number | null>(null);
-  let body;
-  if (passkeys.data) {
-    body = (
-      <Rows
-        label={t("list")}
-        headingId="passkeys-title"
-        items={passkeys.data}
-        removed={removed}
-        empty={t("none")}
-      >
-        {(item) => (
-          <PasskeyRow
-            key={item.id}
-            item={item}
-            onChange={(what) => {
-              setChange(what);
-              if (what === "removed") setRemoved(item.id);
-            }}
-          />
-        )}
-      </Rows>
-    );
-  } else if (passkeys.isError) {
-    body = (
-      <LoadError
-        message={t("loadError")}
-        retryLabel={t("retry")}
-        onRetry={() => {
-          void passkeys.refetch();
-        }}
-      />
-    );
-  } else body = <Skeleton className={styles.skeleton} />;
   let add;
   if (!serverOn)
     add = (
@@ -76,14 +43,41 @@ export function PasskeysSection() {
     add = <p className={styles.quiet}>{t("unsupported")}</p>;
   else add = <AddPasskey onChange={setChange} />;
   return (
-    <section className={styles.section} aria-labelledby="passkeys-title">
-      <h2 id="passkeys-title" tabIndex={-1}>
-        {t("title")}
-      </h2>
+    <Section
+      title={t("title")}
+      titleId="passkeys-title"
+      isFocusable
+      className={styles.section}
+    >
       <p>{t("intro")}</p>
-      {body}
+      <Loaded
+        read={passkeys}
+        failed={t("loadError")}
+        skeleton={styles.skeleton}
+      >
+        {(items) => (
+          <Rows
+            label={t("list")}
+            headingId="passkeys-title"
+            items={items}
+            removed={removed}
+            empty={t("none")}
+          >
+            {(item) => (
+              <PasskeyRow
+                key={item.id}
+                item={item}
+                onChange={(what) => {
+                  setChange(what);
+                  if (what === "removed") setRemoved(item.id);
+                }}
+              />
+            )}
+          </Rows>
+        )}
+      </Loaded>
       <Status>{change && t(change)}</Status>
       {add}
-    </section>
+    </Section>
   );
 }

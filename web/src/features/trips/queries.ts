@@ -4,7 +4,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { api, isNotFound, unwrap } from "../../api";
+import { api, isNotFound, path, STALE_MS, unwrap } from "../../api";
 import {
   detailFromList,
   refreshDelay,
@@ -21,9 +21,6 @@ export const tripKeys = {
   list: ["trips", "list"] as const,
   detail: (id: number) => ["trips", "detail", id] as const,
 };
-
-// Long enough that a loader's read is not repeated when the page mounts.
-const STALE_MS = 30_000;
 
 /**
  * What the server allows for trips, and its price sources. The limits change
@@ -47,9 +44,7 @@ export const tripQuery = (id: number) =>
     queryKey: tripKeys.detail(id),
     queryFn: async ({ client }) => {
       try {
-        return await unwrap(
-          api.GET("/api/trips/{id}", { params: { path: { id } } }),
-        );
+        return await unwrap(api.GET("/api/trips/{id}", path(id)));
       } catch (error) {
         // Deleted elsewhere: the list should not offer it either.
         if (isNotFound(error)) dropFromList(client, id);

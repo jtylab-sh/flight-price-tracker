@@ -23,6 +23,15 @@ export const api = createClient<paths>({
     fetch(request, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
 });
 
+/** The options of a call whose address holds an id. */
+export const path = (id: number) => ({ params: { path: { id } } });
+
+/**
+ * How long a page's read stays fresh: long enough that the one its loader
+ * started is not repeated when the page mounts.
+ */
+export const STALE_MS = 30_000;
+
 /**
  * Any answer that is not a success. `problem` is the server's JSON problem;
  * `retryAfter` the seconds its `Retry-After` header asks to wait, if any.

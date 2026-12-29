@@ -39,7 +39,6 @@ function TripLoader({ id }: { id: number }) {
         <PageTitle id="trip-error-title">{t("loadFailed")}</PageTitle>
         <LoadError
           message={t("loadFailedHint")}
-          retryLabel={t("retry")}
           onRetry={() => void trip.refetch()}
         />
       </section>

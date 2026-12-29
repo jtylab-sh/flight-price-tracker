@@ -4,16 +4,6 @@
   gap: var(--space-6);
 }
 
-.account {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-}
-
-.account h2 {
-  font: var(--md-sys-typescale-title-large);
-}
-
 /* About the height of the passkeys section with one passkey. */
 .passkeysSkeleton {
   width: min(40rem, 100%);

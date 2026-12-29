@@ -9,6 +9,11 @@
   font: var(--md-sys-typescale-body-medium);
 }
 
+.error {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
 .title {
   font: var(--md-sys-typescale-title-small);
 }

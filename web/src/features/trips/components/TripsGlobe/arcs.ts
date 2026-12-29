@@ -1,6 +1,7 @@
 import type { GlobeArc, GlobeMarker } from "../../../../ui/Globe";
 import type { Airport } from "../../../airports/airports";
 import type { Trip } from "../../trips";
+import { backTo } from "../../tripTypes";
 
 type Route = Pick<
   Trip,
@@ -8,11 +9,7 @@ type Route = Pick<
 >;
 
 /** A trip's arc id, "trip-12": the globe's ids are strings. */
-export const tripId = (id: number) => `trip-${String(id)}`;
-
-/** An open jaw's way back lands at its own airports, else at the origins. */
-const landing = (trip: Route) =>
-  trip.returnDestinations.length > 0 ? trip.returnDestinations : trip.origins;
+export const arcId = (id: number) => `trip-${String(id)}`;
 
 /**
  * One arc for every origin and destination of each trip, under its id; an
@@ -29,12 +26,12 @@ export function tripArcs(
       ends.flatMap((end) => {
         const from = byCode.get(start);
         const to = byCode.get(end);
-        return from && to ? [{ id: tripId(id), from, to }] : [];
+        return from && to ? [{ id: arcId(id), from, to }] : [];
       }),
     );
   return trips.flatMap((trip) => [
     ...arcs(trip.id, trip.origins, trip.destinations),
-    ...arcs(trip.id, trip.returnOrigins, landing(trip)),
+    ...arcs(trip.id, trip.returnOrigins, backTo(trip)),
   ]);
 }
 

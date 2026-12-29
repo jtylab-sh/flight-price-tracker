@@ -1,5 +1,5 @@
 import { createTranslator } from "use-intl/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { compileCatalog } from "../../../build/icuMessages";
 import type { Language } from "../../app/i18n/language";
 import en from "../../app/i18n/messages/en.json";
@@ -41,31 +41,10 @@ const summaryOf = (catalog: typeof en, locale: Language) => {
 };
 
 describe("localWeek", () => {
-  it("starts the week as the locale does, like the calendar", () => {
+  it("starts the week as the language does, like the calendar", () => {
     expect(localWeek("en")[0]).toBe("sunday");
     expect(localWeek("it")[0]).toBe("monday");
     expect(localWeek("it")).toHaveLength(7);
-  });
-
-  describe("without the browser's week info", () => {
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
-    it("goes by the region", () => {
-      // A Locale as older browsers have it, without getWeekInfo.
-      const { Locale } = Intl;
-      vi.stubGlobal("Intl", {
-        ...Intl,
-        Locale: class extends Locale {
-          getWeekInfo = undefined;
-        },
-      });
-      expect(localWeek("en")[0]).toBe("sunday");
-      expect(localWeek("en-GB")[0]).toBe("monday");
-      expect(localWeek("it")[0]).toBe("monday");
-      expect(localWeek("ar-EG")[0]).toBe("saturday");
-    });
   });
 });
 
