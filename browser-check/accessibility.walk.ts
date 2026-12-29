@@ -71,6 +71,30 @@ test("high contrast shows what is ticked, chosen and typed in", async ({
   expect.soft(unread, "chosen days have no number").toBe(false);
 });
 
+test("the calendar's first and last day show the focus", async ({ page }) => {
+  await page.goto("/trips");
+  await page.getByRole("link", { name: MADEIRA.name, exact: true }).click();
+  await arrive(page, /^\/trips\/\d+$/, MADEIRA.name);
+  await page.getByRole("link", { name: en.trip.edit, exact: true }).click();
+  await arrive(page, /^\/trips\/\d+\/edit$/, form.editTitle);
+  await page.getByRole("button", { name: form.openCalendar }).focus();
+  await page.keyboard.press("Enter");
+
+  const focused = page.getByRole("dialog").locator("[role=button]:focus");
+  const ringShows = async (end: string) => {
+    await expect(focused).toHaveAttribute(`data-selection-${end}`);
+    const [ring, fill] = await focused.evaluate((day) => {
+      const { outlineColor, backgroundColor } = getComputedStyle(day);
+      return [outlineColor, backgroundColor];
+    });
+    expect.soft(ring, `the ring on the ${end} of the range`).not.toBe(fill);
+  };
+  await ringShows("start");
+  // The window is six weeks long.
+  for (let week = 0; week < 6; week++) await page.keyboard.press("ArrowDown");
+  await ringShows("end");
+});
+
 test("a dialog says what it asks, and scrolls when zoomed in", async ({
   page,
 }) => {
