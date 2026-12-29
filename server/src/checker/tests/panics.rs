@@ -24,9 +24,9 @@ async fn a_check_that_cannot_be_saved_lets_the_other_trips_go_on() {
     let (mut checker, db) = checker(Box::new(source(true))).await;
     for sql in [
         "INSERT INTO trips (user_id, trip_type, origins, destinations, earliest_departure,
-            latest_return, min_stay_days, max_stay_days, currency)
+            latest_return, min_stay_days, max_stay_days, currency, next_check_at)
         SELECT user_id, trip_type, origins, destinations, earliest_departure, latest_return,
-            min_stay_days, max_stay_days, currency FROM trips",
+            min_stay_days, max_stay_days, currency, next_check_at FROM trips",
         "CREATE TRIGGER refused BEFORE INSERT ON trip_options WHEN NEW.trip_id = 1
         BEGIN SELECT RAISE(ABORT, 'refused'); END",
     ] {

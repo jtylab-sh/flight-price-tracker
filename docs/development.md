@@ -370,7 +370,9 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   nor (in Chromium) a snapshot of its memory has the key any more, the same
   person is told, someone else finds nothing of it. A key whose answer gets
   lost, before the list has come or while it is late, is listed, to revoke,
-  and the warning stays until then.
+  and the warning stays until then. A page that shows a key and is kept by the
+  browser (as in `kept.walk.ts`): covered, there again for its person, and the
+  key thrown away once the session is over.
 - `people.walk.ts`: invites made, copied, used or revoked elsewhere while the
   page is open (the focus stays away from the next one's Revoke), revoked by
   keyboard; an account removed, after Cancel. Revoke pressed on an invite
@@ -380,14 +382,25 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   must ask for the trips before the server has said who it is.
 - `sign-in.walk.ts`: signed out, sign-in typed in, sign out.
 - `session.walk.ts`: a link opened signed out; a session that ends while Edit
-  trip is filled in, then the same person signs in, and then someone else;
-  a save answered after the session ended;
-  signing out and in as someone else in a second tab during a slow save, and
-  a change of account that no tab tells about; signing out while a save and a
-  part of Settings are late; the same and the next person after a sign-out whose
-  answer got lost, and going back to the last one's pages, in the app and past
-  another site; that the browser keeps no answer. Not covered: a tab that the
-  browser restores when it starts.
+  trip is filled in, then the same person signs in, and then someone else; a
+  save answered after the session ended; signing out and in as someone else in
+  a second tab during a slow save, and while the first tab still loads, over a
+  line that holds its question of who is signed in (`line.ts`); a session that
+  ends unheard while a tab loads; the same person signing in elsewhere while a
+  link loads; another person by the time a page has to ask again who is signed
+  in; a change of account that no tab tells about; signing out while a save
+  and a part of Settings are late; the same and the next person after a
+  sign-out whose answer got lost, and going back to the last one's pages, in
+  the app and past another site; that the browser keeps no answer. Not
+  covered: a tab that the browser restores when it starts, and Back to a page
+  it kept whole in memory (below).
+- `kept.walk.ts`: a trip and a half filled form that the browser kept whole
+  and brings back: left again before the server's answer, the session over
+  meanwhile; two questions out at once; the server away, "Try again" by
+  keyboard, back online, and left once more; left from a half filled field; a
+  trip that arrives under the cover; left before the app is drawn. Two of them
+  drop what Firefox drops of a page it puts away. The browser's part is played
+  by the walk (below).
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose
@@ -434,7 +447,24 @@ Not covered:
   seconds after which the app gives up on a server that does not answer;
 - what a page looks like or says, beyond its heading. The
   [screenshots](#screenshots) are for that;
-- Safari, and a real phone: the phone size is a small window with touch.
+- Safari, and a real phone: the phone size is a small window with touch;
+- a real Back to a page that the browser kept whole in memory (its
+  back/forward cache): Playwright starts both browsers without it, and the
+  headless shell that CI installs has none, so `kept.walk.ts` only sends the
+  page the events of one (`pagehide`, `pageshow`). By hand, in a browser as
+  people use it: open a trip, type another site's address in the same tab,
+  have an admin remove the account from another browser, and go Back. The
+  screen must stay blank, and the tab without the trip's name, until sign-in
+  takes the trip's place, also on a slow line (the network tools of the
+  browser can slow it down) and when the page is left and opened again before
+  the answer. With the server stopped it must say so within 5 seconds and offer
+  "Try again", and never show the trip. With the session still there, a half
+  filled form must come back as it was once the server answers. A script can do
+  it with the full Chromium (`channel: "chromium"`) and `ignoreDefaultArgs:
+  ["--disable-back-forward-cache"]`, or with Playwright's Firefox and the
+  preferences `browser.sessionhistory.max_total_viewers` 8 and
+  `fission.bfcacheInParent` true. That the page was kept shows in the
+  `pageshow` event: its `persisted` is true.
 
 The walks type a few keys, pause, then type more, because that is when
 lists change while they are open: whole values pasted at once (Playwright's

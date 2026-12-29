@@ -1,11 +1,14 @@
-import { api } from "../../api";
+import { api, unwrap } from "../../api";
 import { queryClient } from "../queryClient";
 import { authStatusQuery, type AuthStatus, type User } from "./authStatus";
 
 // The session belongs to the browser, not to a tab: it can end, or become
 // another account's, while a page is open. Here a page finds out.
 
-const session = () => queryClient.getQueryData(authStatusQuery.queryKey);
+const STATUS = "/api/auth/status";
+
+/** What the page knows of its session: nothing before the first answer. */
+export const session = () => queryClient.getQueryData(authStatusQuery.queryKey);
 
 /** Changes what the page knows of its session. */
 export function changeSession(change: Partial<AuthStatus>): void {
@@ -25,10 +28,45 @@ export const tabs = new BroadcastChannel("session");
  * Opens `address` as a new page, so nothing of the account that was here
  * goes along: no answer it read, no save still running, nothing typed.
  */
-export function startOver(address: string): void {
+export function startOver(address: string, state: object | null = null): void {
   document.body.hidden = true;
-  window.history.replaceState(null, "", address);
+  window.history.replaceState(state, "", address);
   window.location.reload();
+}
+
+const [opening] = performance.getEntriesByType(
+  "navigation",
+) as PerformanceNavigationTiming[];
+
+/**
+ * Whether the page's address is a link that was opened. Not after Back or a
+ * reload: signing out reloads, and either may bring up the address of the
+ * person before. A link that started over while it loaded still is one.
+ */
+export const isLink = () =>
+  opening?.type === "navigate" ||
+  (window.history.state as { isLink?: true } | null)?.isLink === true;
+
+// Whose data a page may show. Its first reads leave in the same moment as the
+// question of who is signed in, so with the same cookie: they are answered for
+// the person that the answer names, or it names nobody. Therefore:
+// - any later read waits for that answer, and when the question has to be
+//   asked again, what was read before is dropped (`watchSession`);
+// - until the answer a page is nobody's: any news starts it over, and what it
+//   asks then leaves after the change the news tells of;
+// - an answer that names someone makes it theirs, until it starts over: news
+//   of anyone else, or of nobody, starts it over;
+// - on a page of nobody, whoever signs in finds nothing that was read before;
+// - a change without news (an expired session) shows as a refusal, because
+//   every call names the account of the page;
+// - a page the browser kept while it was left missed the news: it stays
+//   covered until the server has said whose session it is (`kept.ts`).
+
+/** Drops all that was read, but who is signed in. */
+function dropReads(): void {
+  queryClient.removeQueries({
+    predicate: ({ queryKey }) => queryKey[0] !== authStatusQuery.queryKey[0],
+  });
 }
 
 /** Remembers who signed in; the page they had open goes on where it was. */
@@ -36,19 +74,30 @@ export function setSignedIn(user: User): void {
   const back = session()?.user;
   changeSession({ setupRequired: false, user, ended: false });
   if (back) void queryClient.invalidateQueries();
+  else dropReads();
 }
 
-/** What another tab's news means for this one, which `go` can move. */
-function hear(user: User | null, go: (to: string) => void): void {
+/** What another tab's news means for this one; `goOn` once someone is in. */
+function hear(user: User | null, goOn: () => void): void {
   const status = session();
-  // Still loading: its answer will say.
-  if (!status) return;
-  const mine = status.user;
-  if (mine && mine.id !== user?.id) startOver(`/sign-in${ELSEWHERE}`);
+  const mine = status?.user;
+  if (!status)
+    // The key, as `router.tsx` gives one to a page opened by its address.
+    startOver(
+      window.location.href,
+      isLink() ? { key: String(Date.now()), isLink: true } : null,
+    );
+  else if (mine && mine.id !== user?.id) startOver(`/sign-in${ELSEWHERE}`);
   else if (user) {
     setSignedIn(user);
-    if (!mine) go(ELSEWHERE);
+    if (!mine) goOn();
   }
+}
+
+/** Asks the server whether the session is still that of the page's person. */
+export async function isStillOurs(): Promise<boolean> {
+  const { user } = await unwrap(api.GET(STATUS));
+  return user?.id === session()?.user?.id;
 }
 
 // Here a 401 means a wrong password, setup code, invite or passkey, not an
@@ -72,12 +121,22 @@ export function endsSession(status: number, schemaPath: string): boolean {
  * asks to sign in again (`Shell`), and keeps what was typed for the same
  * person only.
  */
-export function watchSession(go: (to: string) => void): void {
+export function watchSession(goOn: () => void): void {
   tabs.onmessage = ({ data }: MessageEvent<User | null>) => {
-    hear(data, go);
+    hear(data, goOn);
   };
+  // Over once the calls that opening the page makes have left.
+  let isFirstMoment = true;
+  setTimeout(() => {
+    isFirstMoment = false;
+  });
   api.use({
-    onRequest({ request }) {
+    async onRequest({ request, schemaPath }) {
+      if (!session() && !isFirstMoment) {
+        if (schemaPath === STATUS) dropReads();
+        else if (!SIGN_IN_PATHS.includes(schemaPath))
+          await queryClient.query(authStatusQuery);
+      }
       const user = session()?.user;
       if (user) request.headers.set("x-account-id", String(user.id));
     },

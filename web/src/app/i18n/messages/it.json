@@ -434,6 +434,7 @@
     "retry": "Riprova",
     "refreshFailed": "Aggiornamento non riuscito: questi dati potrebbero essere vecchi.",
     "offline": "Sei offline.",
+    "unreachable": "Il server non è raggiungibile, quindi la pagina resta nascosta.",
     "notFoundTitle": "Pagina non trovata",
     "notFoundBody": "A questo indirizzo non c'è nulla.",
     "backToTrips": "Vai ai viaggi"

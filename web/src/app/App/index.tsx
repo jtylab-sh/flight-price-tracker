@@ -5,6 +5,7 @@ import type { Language } from "../i18n/language";
 import type { Messages } from "../i18n/messages";
 import { queryClient } from "../queryClient";
 import { router } from "../router";
+import { KeptPage } from "../session/KeptPage";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
 interface Props {
@@ -18,6 +19,7 @@ export function App({ language, messages }: Props) {
       <LanguageProvider initialLanguage={language} initialMessages={messages}>
         <QueryClientProvider client={queryClient}>
           <RouterProvider router={router} />
+          <KeptPage />
         </QueryClientProvider>
       </LanguageProvider>
     </ThemeProvider>

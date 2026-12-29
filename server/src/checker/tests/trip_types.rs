@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::query_param};
 
 use super::{
-    day,
+    day, make_due,
     new_lows::{ada_with, recorded},
     scalar,
 };
@@ -43,6 +43,7 @@ async fn checked(trip: Value, server: &MockServer) -> (SqlitePool, Value) {
     // Alerts are recorded only when the server can send them.
     let state = AppState::new(db.clone(), None).with_notifier(notifier);
     let engine = Engine::new(vec![travelpayouts(&server.uri())], db.clone());
+    make_due(&db).await;
     assert_eq!(Checker::new(engine, &state).step().await, Duration::ZERO);
     let shown = send(&app, "GET", "/api/trips/1", &ada, Value::Null).await;
     (db, body_json(shown).await)

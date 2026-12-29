@@ -434,6 +434,7 @@
     "retry": "Try again",
     "refreshFailed": "This could not be refreshed: it may be out of date.",
     "offline": "You are offline.",
+    "unreachable": "The server cannot be reached, so this page stays hidden.",
     "notFoundTitle": "Page not found",
     "notFoundBody": "There is nothing at this address.",
     "backToTrips": "Go to Trips"

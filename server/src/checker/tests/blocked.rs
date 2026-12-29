@@ -26,7 +26,7 @@ async fn new_blocked_airlines_restart_trips_quietly() {
 
     let used = "SELECT COUNT(*) FROM immediate_checks";
     let used_before = scalar(&db, used).await;
-    sqlx::query("UPDATE trips SET next_check_at = unixepoch() + 3600")
+    sqlx::query("UPDATE trips SET next_check_at = unixepoch() + 21600")
         .execute(&db)
         .await
         .unwrap();
@@ -40,7 +40,7 @@ async fn new_blocked_airlines_restart_trips_quietly() {
     assert_eq!(body_json(saved).await["airlines"], airlines);
     // A new search, due at once without an immediate check: the prices
     // go, and so does the undelivered alert.
-    let due = "SELECT next_check_at <= unixepoch() FROM trips";
+    let due = "SELECT next_check_at < unixepoch() + 30 FROM trips";
     assert_eq!(scalar(&db, due).await, 1);
     assert_eq!(scalar(&db, used).await, used_before);
     assert_eq!(scalar(&db, "SELECT search_revision FROM trips").await, 1);
