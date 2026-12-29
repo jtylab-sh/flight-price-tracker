@@ -391,16 +391,16 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   in; a change of account that no tab tells about; signing out while a save
   and a part of Settings are late; the same and the next person after a
   sign-out whose answer got lost, and going back to the last one's pages, in
-  the app and past another site; that the browser keeps no answer. Not
-  covered: a tab that the browser restores when it starts, and Back to a page
-  it kept whole in memory (below).
+  the app, past another site and to a link that had started over; that the
+  browser keeps no answer. Not covered: a tab that the browser restores when it
+  starts, and Back to a page it kept whole in memory (below).
 - `kept.walk.ts`: a trip and a half filled form that the browser kept whole
   and brings back: left again before the server's answer, the session over
   meanwhile; two questions out at once; the server away, "Try again" by
   keyboard, back online, and left once more; left from a half filled field; a
-  trip that arrives under the cover; left before the app is drawn. Two of them
-  drop what Firefox drops of a page it puts away. The browser's part is played
-  by the walk (below).
+  trip that arrives under the cover; left before the app is drawn, also when
+  its words fail to come. Two of them drop what Firefox drops of a page it puts
+  away. The browser's part is played by the walk (below).
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose

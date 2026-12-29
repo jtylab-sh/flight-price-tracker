@@ -11,8 +11,9 @@ const { auth, errors } = en;
 
 test.use({
   storageState: SIGNED_OUT,
-  // Sessions that end meanwhile, and a server that is away.
-  expected: [/^(401 GET|no answer GET)/],
+  // Sessions that end meanwhile, a server that is away, and words that do not
+  // come.
+  expected: [/^(401 GET|no answer GET|console error .*catalog load failed)/],
 });
 
 test("a kept page that is left again before the answer", async ({
@@ -206,3 +207,30 @@ test("a page that is left before it is drawn", async ({ page, admin }) => {
   words.release();
   await arrive(page, `/trips/${id}`, auth.signInTitle);
 });
+
+for (const when of ["before it is left", "once it is back"])
+  test(`a kept page whose words fail to come ${when}`, async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    const id = await addTrip(page, "Secret");
+    const file = /\/assets\/en-.*\.js$/;
+    await page.route(file, (route) => route.abort(), { times: 1 });
+    const words = await hold(page, file);
+    const known = page.waitForResponse(`**${STATUS}`);
+    await page.goto(`/trips/${id}`, { waitUntil: "commit" });
+    await words.asked;
+    await (await known).finished();
+    if (when === "before it is left") {
+      words.release();
+      await page.getByRole("alert").waitFor();
+    }
+
+    await tell(page, "pagehide");
+    await isCovered(page);
+    await page.request.post("/api/auth/logout");
+    await tell(page, "pageshow");
+    words.release();
+    await arrive(page, "/sign-in", auth.signInTitle);
+  });

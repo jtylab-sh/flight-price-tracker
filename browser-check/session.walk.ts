@@ -244,6 +244,31 @@ for (const isTold of [false, true])
     },
   );
 
+slowTest(
+  "the next person goes back to a link that started over",
+  async ({ page, admin, line }) => {
+    const other = await admin.guest(page);
+    const username = await admin.guest(page);
+    const id = await addTrip(page, "Not for others");
+    const tab = await page.context().newPage();
+    const status = line.hold("/api/auth/status", "request");
+    await page.goto(`/trips/${id}`, { waitUntil: "commit" });
+    await status.asked;
+    await page.request.post("/api/auth/logout");
+    await tab.goto("/sign-in");
+    await signIn(tab, username);
+    await arrive(page, `/trips/${id}`, "Not for others");
+
+    await navigate(page, en, "settings");
+    await signOut(page);
+    await page.goBack();
+    await arrive(page, "/sign-in", auth.signInTitle);
+    await signIn(page, other);
+    await arrive(page, "/trips", en.trips.title);
+    await page.getByText(en.trips.emptyTitle).waitFor();
+  },
+);
+
 test("another person by the time a page asks again who is signed in", async ({
   page,
   admin,

@@ -33,6 +33,19 @@ let isCovered = false;
 /** Counts the questions: only the answer to the latest one says who is here. */
 let question = 0;
 
+/** Whether the app cannot be drawn, so that `KeptPage` never comes. */
+let isBroken = false;
+
+/**
+ * Without its words the app cannot say anything on the cover, nor put sign-in
+ * in the page's place. Nothing was typed yet: the page is loaded anew instead,
+ * now or once it is back.
+ */
+export function startAgain(): void {
+  isBroken = true;
+  if (isCovered && !isAway) window.location.reload();
+}
+
 let isStuck = false;
 let tell: (() => void) | undefined;
 
@@ -98,7 +111,7 @@ window.addEventListener("pageshow", () => {
   isAway = false;
   if (!isCovered) return;
   // Left before it knew whose it is: what it has read may be anyone's.
-  if (!session()) window.location.reload();
+  if (!session() || isBroken) window.location.reload();
   else void ask();
 });
 
