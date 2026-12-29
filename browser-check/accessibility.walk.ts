@@ -44,6 +44,8 @@ test("high contrast shows what is ticked, chosen and typed in", async ({
   const window = page.getByRole("group", { name: form.window, exact: true });
   const part = window.getByRole("spinbutton").first();
   await changes(page, "the focused part of a day", part, () => part.focus());
+  // Without this Chromium draws a box over the text, in the text's colour.
+  await expect.soft(part).toHaveCSS("forced-color-adjust", "none");
 
   const calendar = page.getByRole("dialog");
   const day = (number: string) =>
@@ -55,20 +57,17 @@ test("high contrast shows what is ticked, chosen and typed in", async ({
     await calendar.getByRole("button", { name: form.nextMonth }).click();
   };
   await openNextMonth();
-  for (const number of ["10", "12", "14"]) await day(number).waitFor();
+  for (const number of ["10", "12", "24"]) await day(number).waitFor();
   const between = await look(page, day("12"));
   await changes(page, "the first day", day("10"), () => day("10").click());
-  await day("14").click();
+  await day("24").click();
   await calendar.waitFor({ state: "hidden" });
   // Opens on the month of the first day.
   await window.getByRole("button", { name: form.openCalendar }).click();
   await day("12").waitFor();
-  const chosen = await look(page, day("12"));
-  const same = between.equals(chosen);
+  const same = between.equals(await look(page, day("12")));
   expect.soft(same, "a chosen day looks the same").toBe(false);
-  // Chromium can draw over the numbers of days like these.
-  const unread = chosen.equals(await look(page, day("11")));
-  expect.soft(unread, "chosen days have no number").toBe(false);
+  await expect.soft(day("12")).toHaveCSS("forced-color-adjust", "none");
 });
 
 test("the calendar's first and last day show the focus", async ({ page }) => {
