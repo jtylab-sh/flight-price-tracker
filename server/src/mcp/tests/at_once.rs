@@ -5,7 +5,9 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use super::{ada, ada_at, call, refused};
-use crate::testing::{TempDb, body_json, madeira, new_key, run, scalar, send, send_with_key};
+use crate::testing::{
+    TempDb, body_json, madeira, make_due, new_key, next_check_in, run, scalar, send, send_with_key,
+};
 
 #[tokio::test]
 async fn changes_by_two_tools_a_script_and_the_person_are_all_kept() {
@@ -47,6 +49,8 @@ async fn an_agent_and_a_script_that_keep_checking_take_one_check() {
     let key = new_key(&app, &ada, "change").await;
     let trip = call(&app, &key, "create_trip", madeira()).await["trip"]["id"].take();
     // Of the ten of this hour the new trip took one, and is due.
+    assert!(next_check_in(&db).await < 30);
+    make_due(&db).await;
     let check = || call(&app, &key, "check_trip", json!({ "tripId": trip }));
     let path = format!("/api/trips/{trip}/check");
     for _ in 0..6 {
@@ -66,7 +70,6 @@ async fn a_search_an_agent_or_a_script_changes_costs_a_check_or_waits() {
     let trip = call(&app, &key, "create_trip", madeira()).await["trip"]["id"].take();
     let path = format!("/api/trips/{trip}");
     let taken = "SELECT COUNT(*) FROM immediate_checks";
-    let wait = "SELECT next_check_at - unixepoch() FROM trips";
     // The new trip took one of the ten of this hour. It stays due, as while
     // it is being checked.
     for (round, stay) in [6, 5].into_iter().cycle().take(11).enumerate() {
@@ -79,7 +82,7 @@ async fn a_search_an_agent_or_a_script_changes_costs_a_check_or_waits() {
         } else {
             send_with_key(&app, "PATCH", &path, &key, changes).await;
         }
-        let left = scalar(&db, wait).await;
+        let left = next_check_in(&db).await;
         assert_eq!(left > 21_500, round >= 9, "round {round}: {left}");
     }
     assert_eq!(scalar(&db, taken).await, 10);

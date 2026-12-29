@@ -9,7 +9,7 @@ use sqlx::SqlitePool;
 use super::{ada, ada_at, create, madeira};
 use crate::{
     db,
-    testing::{TempDb, body_json, run, scalar, send},
+    testing::{TempDb, assert_about, body_json, make_due, next_check_in, run, scalar, send},
 };
 
 #[tokio::test]
@@ -86,6 +86,8 @@ async fn check_now_costs_nothing_on_a_trip_that_is_due() {
     // Adding the trip takes one check and makes it due; it stays due until
     // its check is saved.
     let trip = create(&app, &ada, madeira()).await;
+    assert!(next_check_in(&db).await < 30);
+    make_due(&db).await;
     let check = format!("{trip}/check");
     let press = || send(&app, "POST", &check, &ada, Value::Null);
     for _ in 0..12 {
@@ -95,6 +97,11 @@ async fn check_now_costs_nothing_on_a_trip_that_is_due() {
 
     let planned = "UPDATE trips SET next_check_at = unixepoch() + 21600";
     run(&db, planned).await;
+    // Due 30 seconds before the first press says: the clock may step back
+    // between the two.
+    let sooner = "CREATE TRIGGER sooner AFTER UPDATE OF next_check_at ON trips
+        BEGIN UPDATE trips SET next_check_at = NEW.next_check_at - 30; END";
+    run(&db, sooner).await;
     let (one, two) = tokio::join!(press(), press());
     assert_eq!(one.status(), StatusCode::ACCEPTED);
     assert_eq!(two.status(), StatusCode::ACCEPTED);
@@ -107,26 +114,23 @@ async fn a_search_changed_while_it_is_checked_costs_a_check_or_waits() {
     let (app, db, ada) = ada_at(&file.url(), true).await;
     // Due, as it stays until its check is saved.
     let trip = create(&app, &ada, madeira()).await;
-    let wait = || async {
-        let sql = "SELECT next_check_at - unixepoch() FROM trips";
-        scalar(&db, sql).await
-    };
     for stay in [6, 5, 6, 5, 6, 5, 6, 5, 6] {
+        make_due(&db).await;
         send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": stay })).await;
-        assert!(wait().await <= 0);
+        assert!(next_check_in(&db).await < 30);
     }
     assert_eq!(taken(&db).await, 10);
     // Another name costs nothing and leaves the check due; so do airports
     // added that are there and removed that are not.
     let same = json!({ "add": ["lin"], "remove": ["TRN"] });
+    make_due(&db).await;
     for change in [json!({ "name": "Funchal" }), json!({ "origins": same })] {
         send(&app, "PATCH", &trip, &ada, change).await;
-        assert!(wait().await <= 0);
+        assert!(next_check_in(&db).await <= 0);
     }
 
     send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": 5 })).await;
-    let wait = wait().await;
-    assert!((21_590..=21_600).contains(&wait), "{wait}");
+    assert_about(next_check_in(&db).await, 21_600);
 }
 
 #[tokio::test]

@@ -196,7 +196,8 @@ async fn an_answer_is_asked_again_once_an_hour_old() {
             StatusCode::OK
         );
     }
-    run(&db, "UPDATE price_cache SET fetched_at = fetched_at - 3600").await;
+    // An hour, and 30 seconds as the clock may step back.
+    run(&db, "UPDATE price_cache SET fetched_at = fetched_at - 3630").await;
     assert_eq!(
         get(&app, &malpensa(&month), &cookie).await.status(),
         StatusCode::OK

@@ -22,6 +22,10 @@ use wiremock::{Mock, MockServer, ResponseTemplate, matchers};
 
 use crate::{airports, alerts::Notifier, dates, http::app, state::AppState};
 
+mod clock;
+
+pub use clock::{assert_about, make_due, next_check_in};
+
 pub const PASSWORD: &str = "correct horse battery";
 
 pub fn request(method: &str, path: &str, cookie: &str) -> axum::http::request::Builder {

@@ -9,7 +9,7 @@ use sqlx::SqlitePool;
 use time::macros::date;
 
 use super::{
-    engine,
+    engine, searches_counted,
     sources::{ask, capped},
 };
 use crate::{
@@ -19,7 +19,7 @@ use crate::{
         testing::{Fake, calls},
         usage,
     },
-    testing::TempDb,
+    testing::{TempDb, assert_about},
 };
 
 #[tokio::test]
@@ -41,8 +41,7 @@ async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
     let checked = ask(&mut engine, None, &HashMap::new()).await;
     assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
     assert_eq!(calls(&serpapi_calls), 1);
-    let used = usage::used(&db, dates::today()).await.unwrap();
-    assert_eq!(used[&Source::Serpapi].today, 1);
+    assert_eq!(searches_counted(&db).await, 1);
     // It was asked, so its interval starts, though it never answered.
     assert_eq!(checked.tried, [Source::Serpapi]);
     let tried = HashMap::from([(Source::Serpapi, dates::now())]);
@@ -67,8 +66,7 @@ async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
     let checked = ask(&mut engine, None, &HashMap::new()).await;
     assert_eq!(checked.failure(), Some(CheckFailure::BadAnswer));
     assert_eq!(calls(&free_calls), 3);
-    let used = usage::used(&db, dates::today()).await.unwrap();
-    assert_eq!(used[&Source::Serpapi].today, 3);
+    assert_eq!(searches_counted(&db).await, 3);
 }
 
 #[tokio::test]
@@ -120,9 +118,8 @@ async fn a_capped_source_is_paid_twice_for_answers_we_cannot_read() {
     let checked = ask(&mut engine, None, &HashMap::new()).await;
     assert_eq!(calls(&sent), 2);
     let hold = checked.report[0].hold.unwrap();
-    let left = hold.until.unix_timestamp() - dates::now();
     assert_eq!(hold.reason, bad);
-    assert!((24 * 3600 - 60..=24 * 3600).contains(&left), "{left}");
+    assert_about(hold.until.unix_timestamp() - dates::now(), 24 * 3600);
     let checked = ask(&mut engine, None, &HashMap::new()).await;
     assert_eq!((checked.failure(), calls(&sent)), (Some(bad), 2));
 }

@@ -11,7 +11,11 @@ use super::{
     Ask, CheckFailure, Checked, Engine, Provider, Query, Source, SourceCheck,
     testing::{SAMPLE, madeira, travelpayouts},
 };
-use crate::{airports, dates, db, money::Currency};
+use crate::{
+    airports, dates, db,
+    money::Currency,
+    testing::{assert_about, scalar},
+};
 
 mod caps;
 mod details;
@@ -22,6 +26,12 @@ pub(super) async fn engine(providers: Vec<Box<dyn Provider>>) -> (Engine, Sqlite
     airports::init().unwrap();
     let db = db::connect("sqlite::memory:").await.unwrap();
     (Engine::new(providers, db.clone()), db)
+}
+
+/// SerpApi's searches, whatever the day: midnight may fall before this.
+pub(super) async fn searches_counted(db: &SqlitePool) -> i64 {
+    let sql = "SELECT COALESCE(SUM(calls), 0) FROM source_usage WHERE source = 'serpapi'";
+    scalar(db, sql).await
 }
 
 /// `query` asked of the server's default sources, for a trip that knows
@@ -214,8 +224,7 @@ async fn a_source_that_is_down_and_asks_to_wait_is_left_alone() {
     assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
     assert_eq!(checked.calls, 1);
     let hold = checked.report[0].hold.expect("held for the whole server");
-    let left = hold.until.unix_timestamp() - dates::now();
-    assert!((7200 - 60..=7200 + 60).contains(&left), "{left}");
+    assert_about(hold.until.unix_timestamp() - dates::now(), 7200);
     // Nor does the next trip ask it.
     assert_eq!(check(&mut engine, &from_malpensa()).await.calls, 0);
 }

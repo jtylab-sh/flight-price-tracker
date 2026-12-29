@@ -12,15 +12,13 @@ use wiremock::{
 
 use super::{CALENDAR, FLIGHTS, KEY, answer, provider, values};
 use crate::{
-    dates,
     money::Currency,
     providers::{
         Filters, Provider, Query, SkipReason, Source, SourceCheck, SourceOutcome, Weekday,
         Weekdays,
         serpapi::{Serpapi, capabilities},
         testing::{madeira, pair},
-        tests::{check, engine},
-        usage,
+        tests::{check, engine, searches_counted},
     },
 };
 
@@ -158,8 +156,7 @@ async fn the_calendar_is_not_spent_on_dates_that_cannot_be_priced() {
     let checked = check(&mut engine, &short()).await;
     assert_eq!(checked.calls, 0);
     assert_eq!(checked.report[0].outcome, SourceOutcome::Skipped);
-    let used = usage::used(&db, dates::today()).await.unwrap();
-    assert_eq!(used[&Source::Serpapi], usage::Used::default(), "given back");
+    assert_eq!(searches_counted(&db).await, 0, "given back");
 }
 
 #[tokio::test]

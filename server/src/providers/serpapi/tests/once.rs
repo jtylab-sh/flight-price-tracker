@@ -9,11 +9,11 @@ use super::{FLIGHTS, provider};
 use crate::{
     dates,
     providers::{
-        CheckFailure, Source,
+        CheckFailure,
         testing::{calls, losing, madeira},
-        tests::{check, engine},
-        usage,
+        tests::{check, engine, searches_counted},
     },
+    testing::assert_about,
 };
 
 #[tokio::test]
@@ -26,8 +26,7 @@ async fn a_lost_search_is_not_sent_again() {
         let checked = check(&mut engine, &madeira()).await;
         assert_eq!(checked.failure(), Some(CheckFailure::Unreachable));
         assert_eq!((checked.calls, calls(&got)), (1, 1));
-        let used = usage::used(&db, dates::today()).await.unwrap();
-        assert_eq!(used[&Source::Serpapi].today, 1);
+        assert_eq!(searches_counted(&db).await, 1);
     }
 }
 
@@ -54,8 +53,8 @@ async fn a_failed_search_is_not_sent_again_and_counts_against_the_caps() {
             (searches, searches),
             "{status}"
         );
-        let used = usage::used(&db, dates::today()).await.unwrap();
-        assert_eq!(used[&Source::Serpapi].today, checked.calls, "{status}");
+        let counted = searches_counted(&db).await;
+        assert_eq!(counted, i64::from(checked.calls), "{status}");
     }
 }
 
@@ -72,8 +71,7 @@ async fn a_used_up_plan_waits_a_day_and_an_error_as_long_as_it_asked() {
 
         let checked = check(&mut engine, &madeira()).await;
         let hold = checked.report[0].hold.expect("held for the whole server");
-        let left = hold.until.unix_timestamp() - dates::now();
-        assert!((held - 60..=held + 60).contains(&left), "{status}: {left}");
+        assert_about(hold.until.unix_timestamp() - dates::now(), held);
         // The next trip does not ask it.
         assert_eq!(check(&mut engine, &madeira()).await.calls, 0, "{status}");
     }

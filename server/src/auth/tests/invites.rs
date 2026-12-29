@@ -70,7 +70,7 @@ async fn expired_and_revoked_invites_open_nothing() {
     let (app, db, ada) = with_admin(None).await;
     let (expired, expired_token) = invite(&app, &ada).await;
     let (revoked, revoked_token) = invite(&app, &ada).await;
-    sqlx::query("UPDATE invites SET expires_at = unixepoch() - 1 WHERE id = ?1")
+    sqlx::query("UPDATE invites SET expires_at = unixepoch() - 30 WHERE id = ?1")
         .bind(expired)
         .execute(&db)
         .await

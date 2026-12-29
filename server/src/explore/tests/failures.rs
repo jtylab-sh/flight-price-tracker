@@ -10,12 +10,12 @@ use super::http::{ada, get, malpensa, next_month, retry_after};
 use crate::{
     dates,
     providers::Source,
-    testing::{body_json, scalar},
+    testing::{assert_about, body_json, scalar},
 };
 
 #[tokio::test]
 async fn a_wait_short_or_long_holds_the_source_and_a_held_source_is_not_called() {
-    for wait in [60_u32, 3600] {
+    for wait in [60, 3600] {
         let server = MockServer::start().await;
         let limited = ResponseTemplate::new(429).insert_header("retry-after", wait.to_string());
         Mock::given(method("GET"))
@@ -30,11 +30,7 @@ async fn a_wait_short_or_long_holds_the_source_and_a_held_source_is_not_called()
         for _ in 0..3 {
             let held = get(&app, &malpensa(&month), &cookie).await;
             assert_eq!(held.status(), StatusCode::SERVICE_UNAVAILABLE);
-            let left: u64 = retry_after(&held).unwrap().parse().unwrap();
-            assert!(
-                (u64::from(wait) - 10..=u64::from(wait)).contains(&left),
-                "{left}"
-            );
+            assert_about(retry_after(&held).unwrap().parse().unwrap(), wait);
             let detail = body_json(held).await["detail"].to_string();
             assert!(detail.contains("held"), "{detail}");
         }
@@ -43,7 +39,7 @@ async fn a_wait_short_or_long_holds_the_source_and_a_held_source_is_not_called()
             .fetch_one(&db)
             .await
             .unwrap();
-        assert!(until > dates::now() + i64::from(wait) - 10);
+        assert_about(until - dates::now(), wait);
     }
 }
 
