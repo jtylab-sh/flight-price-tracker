@@ -22,7 +22,7 @@
 * Explore keeps typed text, and a used invite says so when revoked ([#2](https://github.com/jtylab-sh/flight-price-tracker/issues/2)) ([57e849a](https://github.com/jtylab-sh/flight-price-tracker/commit/57e849a7ede85bcdf9af3456564a36f5ac4da47c))
 * Explore retries a lost call once, and a paid search is never repeated ([#9](https://github.com/jtylab-sh/flight-price-tracker/issues/9)) ([51d673c](https://github.com/jtylab-sh/flight-price-tracker/commit/51d673cfb54ea89f3334786f60980a6e0116171e))
 * one server per database, setup code always shown, fair sign-in waits ([#6](https://github.com/jtylab-sh/flight-price-tracker/issues/6)) ([4b0eb1c](https://github.com/jtylab-sh/flight-price-tracker/commit/4b0eb1cb3a8403b2d26699895b05b0ac9531f974))
-* slow addresses and failing sources no longer hold up the checks ([#49](https://github.com/jtylab-sh/flight-price-tracker/issues/49)) ([3b9910b](https://github.com/jtylab-sh/flight-price-tracker/commit/3b9910b7285c649e15e023c26518c4400a5c4edf))
+* slow addresses and failing sources no longer hold up the checks ([3b9910b](https://github.com/jtylab-sh/flight-price-tracker/commit/3b9910b7285c649e15e023c26518c4400a5c4edf))
 * slow and oversized requests hold up the server less ([#21](https://github.com/jtylab-sh/flight-price-tracker/issues/21)) ([2ce8ad5](https://github.com/jtylab-sh/flight-price-tracker/commit/2ce8ad5a6e0f74fbf9ed988f225decb00e39c8a1))
 * small things in the web app that got in the way ([#11](https://github.com/jtylab-sh/flight-price-tracker/issues/11)) ([dc6598f](https://github.com/jtylab-sh/flight-price-tracker/commit/dc6598fae6570f3adf1572ebf71b5d818ce4384c))
 
