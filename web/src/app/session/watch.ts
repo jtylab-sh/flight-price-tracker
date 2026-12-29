@@ -52,10 +52,10 @@ export const isLink = () => opening?.type === "navigate" || isStartedLink;
  * history: Back may bring the next person to the same entry.
  */
 function noteStartedLink(): void {
-  const state = window.history.state as { isLink?: boolean } | null;
+  const state = history.state as { isLink?: boolean } | null;
   if (!state?.isLink) return;
   isStartedLink = true;
-  window.history.replaceState({ ...state, isLink: false }, "");
+  history.replaceState({ ...state, isLink: false }, "");
 }
 
 // Whose data a page may show. Its first reads leave in the same moment as the
