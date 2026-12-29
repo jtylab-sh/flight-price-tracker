@@ -158,7 +158,6 @@
       "generic": "Qualcosa non ha funzionato. Riprova."
     },
     "loadFailed": "Non è stato possibile caricare il modulo.",
-    "retry": "Riprova",
     "notify": "Notifiche",
     "newLowAlerts": "Nuovo prezzo minimo",
     "weeklyDigest": "Riepilogo settimanale",
@@ -274,7 +273,6 @@
     "notFoundBody": "Forse è stato eliminato, o l'indirizzo è sbagliato.",
     "loadFailed": "Non è stato possibile caricare il viaggio",
     "loadFailedHint": "Controlla la connessione, poi riprova.",
-    "retry": "Riprova",
     "firstCheck": "Primo controllo {time}",
     "overNote": "Concluso: nel periodo non può più partire nessun viaggio. Gli ultimi prezzi restano qui.",
     "failed": {

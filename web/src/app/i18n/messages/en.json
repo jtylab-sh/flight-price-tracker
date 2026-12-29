@@ -158,7 +158,6 @@
       "generic": "Something went wrong. Try again."
     },
     "loadFailed": "The form could not be loaded.",
-    "retry": "Try again",
     "notify": "Notifications",
     "newLowAlerts": "New lowest price",
     "weeklyDigest": "Weekly summary",
@@ -274,7 +273,6 @@
     "notFoundBody": "It may have been deleted, or the address is wrong.",
     "loadFailed": "This trip could not be loaded",
     "loadFailedHint": "Check the connection, then try again.",
-    "retry": "Try again",
     "firstCheck": "First check {time}",
     "overNote": "Finished: no departure in the window can still happen. Its last prices stay here.",
     "failed": {

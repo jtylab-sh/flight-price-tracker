@@ -54,7 +54,6 @@ function EditTrip({ id }: { id: number }) {
       ) : failed ? (
         <LoadError
           message={t("loadFailed")}
-          retryLabel={t("retry")}
           onRetry={() => {
             void trip.refetch();
             void server.refetch();
