@@ -25,8 +25,8 @@ import {
   loadTripPage,
   loadTripsPage,
 } from "./routeModules";
-import { guard } from "./session/guard";
-import { watchSession } from "./session/watch";
+import { guard, linkWaiting } from "./session/guard";
+import { ELSEWHERE, startOver, watchSession } from "./session/watch";
 import { RouteError } from "./shell/RouteError";
 import { Shell } from "./shell/Shell";
 import { ShellSkeleton } from "./shell/ShellSkeleton";
@@ -137,4 +137,10 @@ export const router = createBrowserRouter([
   },
 ]);
 
-watchSession((to) => void router.navigate(to, { replace: true }));
+// Someone signed in elsewhere: on to the page a link asked for, as a new page
+// in the language of that account; else sign-in says who it was.
+watchSession(() => {
+  const link = linkWaiting();
+  if (link) startOver(link);
+  else void router.navigate(ELSEWHERE, { replace: true });
+});
