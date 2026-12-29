@@ -93,7 +93,6 @@ export function NewTripPage() {
       ) : server.isError ? (
         <LoadError
           message={t("loadFailed")}
-          retryLabel={t("retry")}
           onRetry={() => void server.refetch()}
         />
       ) : (

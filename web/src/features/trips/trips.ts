@@ -67,7 +67,7 @@ const sameAirports = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((code) => b.includes(code));
 
 /** An open jaw back to where it started has no airports of its own to land at. */
-const ownLanding = (
+export const ownLanding = (
   returnDestinations: readonly string[],
   origins: readonly string[],
 ) => (sameAirports(returnDestinations, origins) ? [] : [...returnDestinations]);

@@ -850,9 +850,7 @@ one line summary ("Direct only, up to 6 hr, leave Fri or Sat, 2
 passengers") heads that section and the trip page. Weekdays follow the
 locale's week, as the calendar does (Sunday first in English, Monday in
 Italian); a day this build does not know is worded neutrally and kept on
-save. The week's first day comes from `Intl.Locale` week info, or from
-a small table of regions where the browser has none. Travel time is
-entered in hours within the server's bounds. An edit
+save. Travel time is entered in hours within the server's bounds. An edit
 that changes a filter says that saving starts the search over. Prices stay
 per person: with more than one passenger the trip page adds about what the
 party pays, always as an estimate, because an option does not say whether

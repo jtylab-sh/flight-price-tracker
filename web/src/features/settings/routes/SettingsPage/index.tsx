@@ -13,11 +13,12 @@ import { FormError } from "../../../../ui/FormError";
 import { Icon } from "../../../../ui/Icon";
 import { group } from "../../../../ui/icons";
 import { PageTitle } from "../../../../ui/PageTitle";
+import { Section } from "../../../../ui/Section";
 import { Select } from "../../../../ui/Select";
 import { BlockedAirlinesSection } from "../../components/BlockedAirlinesSection";
 import { LazySection } from "../../components/LazySection";
 import { NotificationsSection } from "../../components/NotificationsSection";
-import { settingsSections, type Section } from "../../sections";
+import { settingsSections, type SettingsPart } from "../../sections";
 import styles from "./index.module.css";
 
 // Loaded after the page, behind a skeleton of about their size: the
@@ -65,14 +66,13 @@ function Sources() {
 function People() {
   const t = useTranslations("people");
   return (
-    <section className={styles.account} aria-labelledby="people-link-title">
-      <h2 id="people-link-title">{t("title")}</h2>
+    <Section title={t("title")} titleId="people-link-title">
       <p>{t("settingsIntro")}</p>
       <ButtonLink to="/settings/people" variant="tonal">
         <Icon path={group} />
         {t("manage")}
       </ButtonLink>
-    </section>
+    </Section>
   );
 }
 
@@ -81,8 +81,7 @@ function Account() {
   const user = useUser();
   const signOut = useSignOut();
   return (
-    <section className={styles.account} aria-labelledby="account-title">
-      <h2 id="account-title">{t("account")}</h2>
+    <Section title={t("account")} titleId="account-title">
       {user && <p>{t("signedInAs", { username: user.username })}</p>}
       <Button
         isPending={signOut.isPending}
@@ -93,11 +92,11 @@ function Account() {
         {t("signOut")}
       </Button>
       {signOut.isError && <FormError>{t("signOutFailed")}</FormError>}
-    </section>
+    </Section>
   );
 }
 
-const SECTIONS: Record<Section, ComponentType> = {
+const SECTIONS: Record<SettingsPart, ComponentType> = {
   notifications: NotificationsSection,
   airlines: BlockedAirlinesSection,
   passkeys: Passkeys,
@@ -132,9 +131,9 @@ export function SettingsPage() {
         }}
       />
       {saveLocale.isError && <FormError>{t("trip.failed.update")}</FormError>}
-      {settingsSections(user?.isAdmin ?? false).map((section) => {
-        const Part = SECTIONS[section];
-        return <Part key={section} />;
+      {settingsSections(user?.isAdmin ?? false).map((part) => {
+        const Part = SECTIONS[part];
+        return <Part key={part} />;
       })}
     </section>
   );

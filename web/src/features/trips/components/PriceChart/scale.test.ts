@@ -1,24 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  chartGeometry,
-  linearScale,
-  newLows,
-  niceTicks,
-  stepPath,
-} from "./scale";
-
-describe("linearScale", () => {
-  it("maps the domain onto the range, also inverted", () => {
-    const y = linearScale([0, 100], [150, 10]);
-    expect(y(0)).toBe(150);
-    expect(y(50)).toBe(80);
-    expect(y(100)).toBe(10);
-  });
-
-  it("maps an empty domain to the start of the range", () => {
-    expect(linearScale([5, 5], [44, 388])(5)).toBe(44);
-  });
-});
+import { chartGeometry, newLows, niceTicks, stepPath } from "./scale";
 
 describe("niceTicks", () => {
   it("covers the values with round steps", () => {
@@ -64,15 +45,6 @@ describe("newLows", () => {
 });
 
 describe("chartGeometry", () => {
-  const box = {
-    width: 400,
-    height: 180,
-    left: 40,
-    right: 10,
-    top: 10,
-    bottom: 30,
-  };
-
   it("puts the lowest tick on the bottom line and the first point on the left", () => {
     const geometry = chartGeometry(
       [
@@ -80,22 +52,21 @@ describe("chartGeometry", () => {
         { at: 1000, amount: 9700 },
         { at: 2000, amount: 8800 },
       ],
-      box,
       100,
     );
     expect(geometry.ticks.map(({ value }) => value)).toEqual([
       8000, 10000, 12000, 14000,
     ]);
-    expect(geometry.ticks[0]?.y).toBe(150);
-    expect(geometry.ticks.at(-1)?.y).toBe(10);
-    expect(geometry.line.startsWith("M40 ")).toBe(true);
+    expect(geometry.ticks[0]?.y).toBe(100);
+    expect(geometry.ticks.at(-1)?.y).toBe(0);
+    expect(geometry.line.startsWith("M0 ")).toBe(true);
     expect(geometry.lows.map(({ index }) => index)).toEqual([1, 2]);
-    expect(geometry.area.endsWith("V150H40Z")).toBe(true);
+    expect(geometry.area.endsWith("V100H0Z")).toBe(true);
   });
 
   it("draws a single check as a flat line", () => {
-    const geometry = chartGeometry([{ at: 5, amount: 8800 }], box, 100);
-    expect(geometry.line).toBe("M40 150H390");
+    const geometry = chartGeometry([{ at: 5, amount: 8800 }], 100);
+    expect(geometry.line).toBe("M0 100H100");
     expect(geometry.lows).toEqual([]);
   });
 });

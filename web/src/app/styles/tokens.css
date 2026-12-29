@@ -1,4 +1,4 @@
-/* Design tokens besides colour (colour roles come from virtual:color-tokens.css). */
+/* Design tokens besides colour (the colour roles are in colors.css). */
 :root {
   --md-ref-typeface: "Roboto Flex Variable", Roboto, system-ui, sans-serif;
 

@@ -6,8 +6,8 @@ import { Button } from "../../../../ui/Button";
 import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
-import { LoadError } from "../../../../ui/LoadError";
-import { Skeleton } from "../../../../ui/Skeleton";
+import { Loaded } from "../../../../ui/Loaded";
+import { Section } from "../../../../ui/Section";
 import { TextField } from "../../../../ui/TextField";
 import { useNow } from "../../../../lib/now";
 import {
@@ -154,32 +154,26 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
 export function NotificationsSection() {
   const t = useTranslations("notifications");
   const settings = useQuery(notificationsQuery);
-  let body;
-  if (settings.data) {
-    body = (
-      <>
-        <CurrentUrls settings={settings.data} />
-        <UrlsForm settings={settings.data} />
-        <TripDefaults settings={settings.data} />
-      </>
-    );
-  } else if (settings.isError) {
-    body = (
-      <LoadError
-        message={t("loadError")}
-        retryLabel={t("retry")}
-        onRetry={() => {
-          void settings.refetch();
-        }}
-      />
-    );
-  } else body = <Skeleton className={styles.skeleton} />;
   return (
-    <section className={styles.section} aria-labelledby={TITLE_ID}>
-      <h2 id={TITLE_ID} tabIndex={-1}>
-        {t("title")}
-      </h2>
-      {body}
-    </section>
+    <Section
+      title={t("title")}
+      titleId={TITLE_ID}
+      isFocusable
+      className={styles.section}
+    >
+      <Loaded
+        read={settings}
+        failed={t("loadError")}
+        skeleton={styles.skeleton}
+      >
+        {(data) => (
+          <>
+            <CurrentUrls settings={data} />
+            <UrlsForm settings={data} />
+            <TripDefaults settings={data} />
+          </>
+        )}
+      </Loaded>
+    </Section>
   );
 }

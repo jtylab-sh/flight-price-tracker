@@ -1,13 +1,8 @@
 import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { colorTokens } from "./build/colorTokens.ts";
 import { compressAssets } from "./build/compressAssets.ts";
-import {
-  FORMAT_ONLY_ALIAS,
-  REACT_ARIA_LOCALES,
-  SEED_COLOR,
-} from "./build/config.ts";
+import { FORMAT_ONLY_ALIAS, REACT_ARIA_LOCALES } from "./build/config.ts";
 import { icuMessages } from "./build/icuMessages.ts";
 import { svgPath } from "./build/svgPath.ts";
 import { trimReactAria } from "./build/trimReactAria.ts";
@@ -17,7 +12,6 @@ export default defineConfig(({ mode }) => ({
     react(),
     babel({ presets: [reactCompilerPreset()] }),
     trimReactAria(REACT_ARIA_LOCALES),
-    colorTokens(SEED_COLOR),
     svgPath(),
     icuMessages(),
     compressAssets(),

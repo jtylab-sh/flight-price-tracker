@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dateToDay, dayToDate, daysBetween, utcDay } from ".";
+import { addDays, dayToDate, daysBetween, utcDay } from ".";
 
 describe("calendar days", () => {
-  it("reads a day as local midnight and writes it back", () => {
+  it("reads a day as local midnight", () => {
     const date = dayToDate("2027-01-28");
     expect([date.getFullYear(), date.getMonth(), date.getDate()]).toEqual([
       2027, 0, 28,
     ]);
-    expect(dateToDay(date)).toBe("2027-01-28");
   });
 
   it("counts whole days, across months and clock changes", () => {
