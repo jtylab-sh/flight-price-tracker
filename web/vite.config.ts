@@ -2,10 +2,7 @@ import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { compressAssets } from "./build/compressAssets.ts";
-import {
-  FORMAT_ONLY_ALIAS,
-  REACT_ARIA_LOCALES,
-} from "./build/config.ts";
+import { FORMAT_ONLY_ALIAS, REACT_ARIA_LOCALES } from "./build/config.ts";
 import { icuMessages } from "./build/icuMessages.ts";
 import { svgPath } from "./build/svgPath.ts";
 import { trimReactAria } from "./build/trimReactAria.ts";
