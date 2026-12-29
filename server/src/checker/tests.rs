@@ -229,9 +229,14 @@ async fn a_trip_that_is_over_is_never_due() {
 
     // Back in five days: a five-day stay can still leave today.
     move_window(day(5)).await.unwrap();
-    let due = save::next_due(&db).await.unwrap().is_some();
-    assert!(due || dates::today() != day(0), "not over before midnight");
+    let last_day = save::next_due(&db).await.unwrap();
     move_window(day(4)).await.unwrap();
-    assert!(save::next_due(&db).await.unwrap().is_none());
-    assert_eq!(checker.step().await, MAX_SLEEP);
+    let over = save::next_due(&db).await.unwrap();
+    let wait = checker.step().await;
+    if dates::today() != day(0) {
+        return; // Midnight passed: both trips are over, or neither was.
+    }
+    assert!(last_day.is_some());
+    assert!(over.is_none());
+    assert_eq!(wait, MAX_SLEEP);
 }
