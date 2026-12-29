@@ -3,7 +3,6 @@
   inset: 0;
   z-index: 20;
   display: grid;
-  grid-template-rows: 100%;
   place-items: center;
   padding: var(--space-4);
   background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent);
@@ -11,10 +10,7 @@
 
 /* Material 3 basic dialog. */
 .modal {
-  display: flex;
-  flex-direction: column;
   width: min(100%, 28rem);
-  max-height: 100%;
   border-radius: var(--md-sys-shape-corner-extra-large);
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
@@ -32,6 +28,21 @@
   }
 }
 
+/* Too low for every dialog, as when zoomed in. The dialog scrolls, not the
+   layer behind it: a press on that one's edge would close the dialog. */
+@media (max-height: 30rem) {
+  .overlay {
+    grid-template-rows: 100%;
+  }
+
+  .modal {
+    max-height: 100%;
+    overflow: auto;
+    /* A button's height: Firefox leaves a focused button that shows in part. */
+    scroll-padding-block: 2.5rem;
+  }
+}
+
 @keyframes open {
   from {
     opacity: 0;
@@ -39,17 +50,12 @@
   }
 }
 
-/* Scrolls when zoomed in, not the layer behind it: a press on that one's
-   scroll bar would close the dialog. */
 .dialog {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-5);
   font: var(--md-sys-typescale-body-medium);
   outline: none;
-  overflow: auto;
-  /* A button's height: Firefox leaves a focused button that shows in part. */
-  scroll-padding-block: 2.5rem;
 }
 
 .title {
