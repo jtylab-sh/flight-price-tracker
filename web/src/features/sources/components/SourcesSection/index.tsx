@@ -43,7 +43,11 @@ export function SourcesSection() {
   const server = useQuery(serverInfoQuery);
   const now = useNow();
   return (
-    <Section title={t("title")} titleId="sources-title">
+    <Section
+      title={t("title")}
+      titleId="sources-title"
+      className={styles.section}
+    >
       <p>
         {t("settingsIntro")}{" "}
         <a href={DOCS} target="_blank" rel="noreferrer">

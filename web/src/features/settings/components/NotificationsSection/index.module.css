@@ -1,3 +1,7 @@
+.section {
+  max-width: 40rem;
+}
+
 .section form {
   width: 100%;
 }

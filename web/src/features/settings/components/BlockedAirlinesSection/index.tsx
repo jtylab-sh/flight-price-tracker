@@ -80,7 +80,11 @@ export function BlockedAirlinesSection() {
   const t = useTranslations("airlines");
   const blocked = useQuery(blockedAirlinesQuery);
   return (
-    <Section title={t("title")} titleId="airlines-title">
+    <Section
+      title={t("title")}
+      titleId="airlines-title"
+      className={styles.section}
+    >
       <p>{t("intro")}</p>
       <Loaded read={blocked} failed={t("loadError")} skeleton={styles.skeleton}>
         {({ airlines, safetyLists }) => (
