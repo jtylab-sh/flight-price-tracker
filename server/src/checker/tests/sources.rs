@@ -2,11 +2,13 @@
 
 use std::{sync::Arc, time::Duration};
 
+use axum::http::StatusCode;
+use serde_json::json;
 use sqlx::SqlitePool;
 use wiremock::MockServer;
 
 use super::{
-    check_at, day,
+    check_at, day, make_due,
     new_lows::{ada, recorded},
     quote, scalar,
 };
@@ -19,7 +21,7 @@ use crate::{
         testing::{Fake, calls, pair, travelpayouts},
     },
     state::AppState,
-    testing::run,
+    testing::{run, send},
     trips::TripSettings,
 };
 
@@ -64,14 +66,13 @@ fn capped(fake: Fake) -> Fake {
     }
 }
 
-/// Runs the due check, then marks its alert delivered (now: delivery
-/// deletes alerts sent long ago).
+/// Makes the trip due and checks it, then marks its alert delivered (now:
+/// delivery deletes alerts sent long ago).
 async fn check(checker: &mut Checker, db: &SqlitePool) {
+    make_due(db).await;
     assert_eq!(checker.step().await, Duration::ZERO);
     let delivered = "UPDATE alerts SET sent_at = unixepoch() WHERE sent_at IS NULL";
     sqlx::query(delivered).execute(db).await.unwrap();
-    let due = "UPDATE trips SET next_check_at = 0";
-    sqlx::query(due).execute(db).await.unwrap();
 }
 
 #[tokio::test]
@@ -180,6 +181,26 @@ async fn a_source_without_the_trips_currency_is_not_asked_at_the_next_check() {
     // The trip still says why it has no prices from it.
     let skipped = "SELECT COUNT(*) FROM trip_sources WHERE skipped = 'currency'";
     assert_eq!(scalar(&db, skipped).await, 1);
+}
+
+#[tokio::test]
+async fn a_source_skipped_for_the_currency_is_asked_once_the_search_changes() {
+    let (app, db, ada, _) = ada(&MockServer::start().await).await;
+    let error = FetchError::new(CheckFailure::BadAnswer, "fares in another currency");
+    let ryanair = Fake::refusing(Source::Ryanair, error.caused(Cause::Currency));
+    let ryanair_calls = ryanair.counter();
+    let engine = Engine::new(vec![Box::new(ryanair)], db.clone());
+    let mut checker = Checker::new(engine, &AppState::new(db.clone(), None));
+
+    check(&mut checker, &db).await;
+    check(&mut checker, &db).await;
+    assert_eq!(calls(&ryanair_calls), 1);
+    // The skip was about the euro: it may well have fares in pounds.
+    let pounds = json!({ "currency": "GBP" });
+    let changed = send(&app, "PATCH", "/api/trips/1", &ada, pounds).await;
+    assert_eq!(changed.status(), StatusCode::OK);
+    check(&mut checker, &db).await;
+    assert_eq!(calls(&ryanair_calls), 2);
 }
 
 #[tokio::test]

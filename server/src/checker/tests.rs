@@ -62,6 +62,13 @@ fn day(days: i64) -> Date {
     dates::add_days(*TODAY, days).unwrap()
 }
 
+/// Makes the trips due, also when the clock steps back a little before the
+/// check. For the same reason tests take a trip due within 30 seconds as due
+/// at once.
+async fn make_due(db: &SqlitePool) {
+    run(db, "UPDATE trips SET next_check_at = unixepoch() - 30").await;
+}
+
 /// A checker on `provider`, and one trip from Malpensa to Madeira a month
 /// from now, due.
 async fn checker(provider: Box<dyn Provider>) -> (Checker, SqlitePool) {
@@ -86,6 +93,7 @@ async fn checker_at(url: &str, provider: Box<dyn Provider>) -> (Checker, SqliteP
     .execute(&db)
     .await
     .unwrap();
+    make_due(&db).await;
     let state = AppState::new(db.clone(), None).with_trips(TripSettings::default());
     let engine = Engine::new(vec![provider], db.clone());
     (Checker::new(engine, &state), db)
@@ -113,12 +121,8 @@ async fn a_failed_check_keeps_the_old_prices_and_backs_off() {
         .respond_with(ResponseTemplate::new(401))
         .mount(&server)
         .await;
-    for sql in [
-        "DELETE FROM price_cache",
-        "UPDATE trips SET next_check_at = 0",
-    ] {
-        run(&db, sql).await;
-    }
+    run(&db, "DELETE FROM price_cache").await;
+    make_due(&db).await;
     assert_eq!(checker.step().await, Duration::ZERO);
     assert_eq!(scalar(&db, "SELECT COUNT(*) FROM trip_options").await, 2);
     assert_eq!(scalar(&db, "SELECT failures FROM trips").await, 1);
@@ -225,8 +229,14 @@ async fn a_trip_that_is_over_is_never_due() {
 
     // Back in five days: a five-day stay can still leave today.
     move_window(day(5)).await.unwrap();
-    assert!(save::next_due(&db).await.unwrap().is_some());
+    let last_day = save::next_due(&db).await.unwrap();
     move_window(day(4)).await.unwrap();
-    assert!(save::next_due(&db).await.unwrap().is_none());
-    assert_eq!(checker.step().await, MAX_SLEEP);
+    let over = save::next_due(&db).await.unwrap();
+    let wait = checker.step().await;
+    if dates::today() != day(0) {
+        return; // Midnight passed: both trips are over, or neither was.
+    }
+    assert!(last_day.is_some());
+    assert!(over.is_none());
+    assert_eq!(wait, MAX_SLEEP);
 }
