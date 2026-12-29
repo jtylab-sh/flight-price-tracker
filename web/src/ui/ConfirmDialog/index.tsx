@@ -5,6 +5,7 @@ import {
   Heading,
   Modal,
   ModalOverlay,
+  Text,
 } from "react-aria-components";
 import { Button } from "../Button";
 import { FormError } from "../FormError";
@@ -64,7 +65,9 @@ export function ConfirmDialog({
                   <Heading slot="title" className={styles.title}>
                     {title}
                   </Heading>
-                  <p>{body}</p>
+                  <Text slot="description" elementType="p">
+                    {body}
+                  </Text>
                   {failure}
                   <div className={styles.actions}>
                     <Button variant="text" onPress={close}>
