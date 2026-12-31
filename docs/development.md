@@ -404,7 +404,9 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   away. The browser's part is played by the walk (below).
 - `accessibility.walk.ts`: in emulated high contrast (`forced-colors`), a
   radio, a box, a part of a day and days of the calendar look different once
-  chosen; the calendar's first and last day show the focus; Delete's dialog
+  chosen, a day that is over from one to come, and the calendar and a dialog
+  have an edge; a dialog with a long name keeps its buttons in a narrow window;
+  the calendar's first and last day show the focus; Delete's dialog
   on a trip is described by its text and, in a window as small as 400% zoom
   makes it, scrolls to its buttons by keyboard and by wheel. What a screen
   reader is given to say, once each: Edit trip, that saving clears the prices

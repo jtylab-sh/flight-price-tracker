@@ -26,10 +26,18 @@ async function changes(
   expect.soft(before.equals(after), `${what} looks the same`).toBe(false);
 }
 
+/** Draws `target` with other styles, to see whether its own show at all. */
+const restyle = (target: Locator, css: string) =>
+  target.evaluate((element: HTMLElement, css) => {
+    element.style.cssText += css;
+  }, css);
+
 test("high contrast shows what is ticked, chosen and typed in", async ({
   page,
 }) => {
   await page.emulateMedia({ forcedColors: "active" });
+  // The middle of a month, which has days that are over and days to come.
+  await page.clock.setFixedTime("2027-01-15T12:00:00Z");
   await page.goto("/trips/new");
   await arrive(page, "/trips/new", form.addTitle);
 
@@ -41,6 +49,11 @@ test("high contrast shows what is ticked, chosen and typed in", async ({
     .getByRole("group", { name: en.filters.leaveOn })
     .locator("label")
     .first();
+  const box = weekday.locator("input + span");
+  await changes(page, "no box", weekday, () =>
+    restyle(box, "visibility: hidden"),
+  );
+  await restyle(box, "visibility: visible");
   await changes(page, "a ticked box", weekday, () => weekday.click());
 
   const window = page.getByRole("group", { name: form.window, exact: true });
@@ -54,11 +67,16 @@ test("high contrast shows what is ticked, chosen and typed in", async ({
     calendar
       .locator("[role=button]:not([data-outside-month])")
       .filter({ hasText: new RegExp(`^${number}$`) });
-  const openNextMonth = async () => {
-    await window.getByRole("button", { name: form.openCalendar }).click();
-    await calendar.getByRole("button", { name: form.nextMonth }).click();
-  };
-  await openNextMonth();
+  await window.getByRole("button", { name: form.openCalendar }).click();
+  await day("14").waitFor();
+  await changes(page, "a day to come", day("14"), () =>
+    restyle(day("14"), "color: CanvasText"),
+  );
+  const popover = page.locator("[data-trigger]", { has: calendar });
+  await changes(page, "a calendar without an edge", popover, () =>
+    restyle(popover, "outline: none"),
+  );
+  await calendar.getByRole("button", { name: form.nextMonth }).click();
   for (const number of ["10", "12", "24"]) await day(number).waitFor();
   const between = await look(page, day("12"));
   await changes(page, "the first day", day("10"), () => day("10").click());
@@ -128,6 +146,34 @@ test("a dialog says what it asks, and scrolls when zoomed in", async ({
   await inSight(remove);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+});
+
+test.describe("a key with a long name", () => {
+  test.use({ storageState: SIGNED_OUT });
+
+  test("is revoked in a narrow window, in high contrast", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    // The longest, without a break.
+    const name = "W".repeat(64);
+    const data = { name, kind: "read" };
+    const answer = await page.request.post("/api/me/api-keys", { data });
+    expect(answer.ok(), "a key made").toBe(true);
+    await page.emulateMedia({ forcedColors: "active" });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: `Revoke ${name}` }).click();
+
+    const dialog = page.getByRole("alertdialog");
+    for (const button of await dialog.getByRole("button").all())
+      await expect.soft(button).toBeInViewport({ ratio: 1 });
+    const surface = dialog.locator("..");
+    await changes(page, "a dialog without an edge", surface, () =>
+      restyle(surface, "outline: none"),
+    );
+  });
 });
 
 /**

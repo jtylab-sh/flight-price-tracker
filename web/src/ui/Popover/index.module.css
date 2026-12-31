@@ -5,7 +5,9 @@
   background: var(--md-sys-color-surface-container);
   color: var(--md-sys-color-on-surface);
   box-shadow: var(--md-sys-elevation-level2);
-  outline: none;
+  /* High contrast mode drops the shadow and draws this edge. */
+  outline: 1px solid transparent;
+  outline-offset: -1px;
   overflow: auto;
   transform-origin: top;
 }
