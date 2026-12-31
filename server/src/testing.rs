@@ -24,7 +24,7 @@ use crate::{airports, alerts::Notifier, dates, http::app, state::AppState};
 
 mod clock;
 
-pub use clock::{assert_about, make_due, next_check_in};
+pub use clock::*;
 
 pub const PASSWORD: &str = "correct horse battery";
 

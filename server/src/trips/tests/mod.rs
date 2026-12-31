@@ -20,7 +20,7 @@ use super::TripSettings;
 use crate::{
     dates, db,
     state::AppState,
-    testing::{self, assert_about, body_json, option, request, run, send},
+    testing::{self, body_json, holds_to_the_second, option, request, run, send},
 };
 
 /// The app, with or without a price source, and Ada signed in.
@@ -150,10 +150,14 @@ async fn check_now_waits_an_hour_after_a_check_and_skips_paused_trips() {
     let queued = send(&app, "POST", &check, &ada, Value::Null).await;
     assert_eq!(queued.status(), StatusCode::ACCEPTED);
 
-    run(&db, "UPDATE trips SET last_checked_at = unixepoch() - 60").await;
+    let wait = holds_to_the_second(async |now| {
+        let checked = sqlx::query("UPDATE trips SET last_checked_at = ?1").bind(now - 60);
+        checked.execute(&db).await.unwrap();
+        let early = send(&app, "POST", &check, &ada, Value::Null).await;
+        early.headers()[header::RETRY_AFTER] == "3540"
+    });
+    assert!(wait.await, "an hour after the check");
     let early = send(&app, "POST", &check, &ada, Value::Null).await;
-    let retry_after = early.headers()[header::RETRY_AFTER].to_str().unwrap();
-    assert_about(retry_after.parse().unwrap(), 3540);
     assert_eq!(
         code(early, StatusCode::TOO_MANY_REQUESTS).await,
         "checked_recently"

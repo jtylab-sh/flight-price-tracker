@@ -4,7 +4,9 @@ use axum::http::{StatusCode, header};
 use serde_json::{Value, json};
 
 use super::{ada, code, create, day, madeira};
-use crate::testing::{assert_about, body_json, next_check_in, run, send, signed_in};
+use crate::testing::{
+    assert_about, body_json, holds_to_the_second, next_check_in, run, send, signed_in,
+};
 
 #[tokio::test]
 async fn a_trip_that_is_over_cannot_be_resumed_or_checked() {
@@ -73,9 +75,14 @@ async fn immediate_checks_are_limited_per_account_and_hour() {
         assert_eq!(queued.status(), StatusCode::ACCEPTED);
     }
     run(&db, in_six_hours).await;
+    let wait = holds_to_the_second(async |now| {
+        let taken = sqlx::query("UPDATE immediate_checks SET requested_at = ?1").bind(now);
+        taken.execute(&db).await.unwrap();
+        let used = send(&app, "POST", &check, &ada, Value::Null).await;
+        used.headers()[header::RETRY_AFTER] == "3600"
+    });
+    assert!(wait.await, "an hour after the first of them");
     let used = send(&app, "POST", &check, &ada, Value::Null).await;
-    let retry_after = used.headers()[header::RETRY_AFTER].to_str().unwrap();
-    assert_about(retry_after.parse().unwrap(), 3600);
     assert_eq!(
         code(used, StatusCode::TOO_MANY_REQUESTS).await,
         "hourly_checks_used"

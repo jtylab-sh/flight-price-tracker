@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 
 use super::{ada, ada_at, call, refused};
 use crate::testing::{
-    TempDb, body_json, madeira, make_due, new_key, next_check_in, run, scalar, send, send_with_key,
+    TempDb, assert_about, body_json, holds_to_the_second, madeira, make_due, new_key,
+    next_check_in, plan_check, run, scalar, send, send_with_key,
 };
 
 #[tokio::test]
@@ -49,7 +50,7 @@ async fn an_agent_and_a_script_that_keep_checking_take_one_check() {
     let key = new_key(&app, &ada, "change").await;
     let trip = call(&app, &key, "create_trip", madeira()).await["trip"]["id"].take();
     // Of the ten of this hour the new trip took one, and is due.
-    assert!(next_check_in(&db).await < 30);
+    assert_about(next_check_in(&db).await, 0);
     make_due(&db).await;
     let check = || call(&app, &key, "check_trip", json!({ "tripId": trip }));
     let path = format!("/api/trips/{trip}/check");
@@ -59,8 +60,14 @@ async fn an_agent_and_a_script_that_keep_checking_take_one_check() {
         assert_eq!(script.status(), StatusCode::ACCEPTED);
     }
     let taken = "SELECT COUNT(*) FROM immediate_checks";
-    let taken = scalar(&db, taken).await;
-    assert_eq!(taken, 1);
+    assert_eq!(scalar(&db, taken).await, 1);
+    let free = holds_to_the_second(async |now| {
+        run(&db, "DELETE FROM immediate_checks").await;
+        plan_check(&db, now).await;
+        check().await;
+        scalar(&db, taken).await == 0
+    });
+    assert!(free.await, "due this very second");
 }
 
 #[tokio::test]

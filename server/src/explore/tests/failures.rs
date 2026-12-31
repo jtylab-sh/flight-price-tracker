@@ -10,7 +10,7 @@ use super::http::{ada, get, malpensa, next_month, retry_after};
 use crate::{
     dates,
     providers::Source,
-    testing::{assert_about, body_json, scalar},
+    testing::{assert_about, body_json, holds_to_the_second, scalar},
 };
 
 #[tokio::test]
@@ -40,6 +40,13 @@ async fn a_wait_short_or_long_holds_the_source_and_a_held_source_is_not_called()
             .await
             .unwrap();
         assert_about(until - dates::now(), wait);
+        let exact = holds_to_the_second(async |now| {
+            let hold = sqlx::query("UPDATE source_holds SET until = ?1").bind(now + wait);
+            hold.execute(&db).await.unwrap();
+            let held = get(&app, &malpensa(&month), &cookie).await;
+            retry_after(&held) == Some(&wait.to_string())
+        });
+        assert!(exact.await);
     }
 }
 
