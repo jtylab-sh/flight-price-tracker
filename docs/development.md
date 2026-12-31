@@ -474,7 +474,7 @@ Not covered:
 The walks type a few keys, pause, then type more, because that is when
 lists change while they are open: whole values pasted at once (Playwright's
 `fill`, as the screenshots do) miss that kind of bug. The whole job takes
-six to nine minutes.
+about twelve minutes.
 
 When a run fails, its page on GitHub lists each failed walk with its
 browser and size, the step it stopped at and what it saw, with an error's
