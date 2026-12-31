@@ -46,6 +46,16 @@ export function startAgain(): void {
   if (isCovered && !isAway) window.location.reload();
 }
 
+let isReplaced = false;
+
+/** Sign-in has taken the page's place, until what this returns is called. */
+export function noteReplaced() {
+  isReplaced = true;
+  return () => {
+    isReplaced = false;
+  };
+}
+
 let isStuck = false;
 let tell: (() => void) | undefined;
 
@@ -99,8 +109,9 @@ window.addEventListener("pagehide", ({ persisted }) => {
   isAway = persisted;
   question++;
   const status = session();
-  // Nobody's page has nothing to cover, and sign-in hides one that ended.
-  const isSomeones = !status || (status.user && !status.ended);
+  // Nobody's page has nothing to cover, nor has one that sign-in replaced.
+  const isHidden = status?.ended && isReplaced;
+  const isSomeones = !status || (status.user && !isHidden);
   if (!persisted || isCovered || !isSomeones) return;
   isCovered = true;
   coverTitle();
@@ -110,8 +121,10 @@ window.addEventListener("pagehide", ({ persisted }) => {
 window.addEventListener("pageshow", () => {
   isAway = false;
   if (!isCovered) return;
-  // Left before it knew whose it is: what it has read may be anyone's.
-  if (!session() || isBroken) {
+  const status = session();
+  // Left before it knew whose it is, what it has read may be anyone's. Left
+  // before sign-in took its place, it may wait for good for sign-in's code.
+  if (!status || status.ended || isBroken) {
     // Else this reload would pass for the one that a link starts over with.
     noteStartedLink();
     window.location.reload();

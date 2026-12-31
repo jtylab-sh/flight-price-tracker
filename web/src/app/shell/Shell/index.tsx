@@ -3,6 +3,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useRef,
   type MouseEvent,
 } from "react";
@@ -18,6 +19,7 @@ import {
 import { useTranslations } from "use-intl";
 import { loadSignInPage } from "../../routeModules";
 import { useSessionEnded } from "../../session/authStatus";
+import { noteReplaced } from "../../session/kept";
 import { Navigation } from "../Navigation";
 import { ShellSkeleton } from "../ShellSkeleton";
 import { TopBar } from "../TopBar";
@@ -26,6 +28,12 @@ import styles from "./index.module.css";
 const SignInPage = lazy(async () => ({
   default: (await loadSignInPage()).SignInPage,
 }));
+
+/** Beside sign-in, so drawn only once its code has come. */
+function Replaced() {
+  useLayoutEffect(noteReplaced, []);
+  return null;
+}
 
 /** Navigation state that moves the focus to the new page, even on REPLACE. */
 export const focusPageState = { focusPage: true };
@@ -115,6 +123,7 @@ export function Shell() {
       {ended && (
         <Suspense fallback={<ShellSkeleton />}>
           <SignInPage ended />
+          <Replaced />
         </Suspense>
       )}
     </>

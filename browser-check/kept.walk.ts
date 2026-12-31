@@ -1,4 +1,4 @@
-import { SIGNED_OUT } from "./guests.ts";
+import { signIn, SIGNED_OUT } from "./guests.ts";
 import { arrive, hold } from "./hands.ts";
 import { dropMessages, isCovered, tell } from "./kept.ts";
 import { test } from "./line.ts";
@@ -96,7 +96,7 @@ test("a session that ends after a half filled field is left", async ({
   admin,
 }) => {
   await dropMessages(page);
-  await admin.guest(page);
+  const username = await admin.guest(page);
   const id = await addTrip(page, "Secret");
   await page.goto(`/trips/${id}/edit`);
   const name = page.getByLabel(en.tripForm.name, { exact: true });
@@ -109,6 +109,41 @@ test("a session that ends after a half filled field is left", async ({
   await tell(page, "pageshow");
   await arrive(page, `/trips/${id}/edit`, auth.signInTitle);
   await expect(name).toBeHidden();
+
+  // Left at sign-in, it still waits behind it.
+  await tell(page, "pagehide");
+  await tell(page, "pageshow");
+  await signIn(page, username);
+  await expect(name).toHaveValue("half typed");
+});
+
+test("a page that is left before its sign-in has come", async ({
+  page,
+  admin,
+  line,
+}) => {
+  await admin.guest(page);
+  const id = await addTrip(page, "Secret");
+  await page.goto(`/trips/${id}`);
+  await arrive(page, `/trips/${id}`, "Secret");
+  // A browser that puts a page away can drop a request that is not out yet:
+  // no answer ever comes.
+  await page.route(/\/assets\/SignInPage-.*\.js$/, () => {}, { times: 1 });
+
+  // The session ends after the answer that names the page's person: what the
+  // page then reads again is refused.
+  await tell(page, "pagehide");
+  const status = line.hold(STATUS, "answer");
+  await tell(page, "pageshow");
+  await status.asked;
+  await page.request.post("/api/auth/logout");
+  status.release();
+  await page.locator("[aria-busy=true]").waitFor();
+
+  await tell(page, "pagehide");
+  await isCovered(page);
+  await tell(page, "pageshow");
+  await arrive(page, "/sign-in", auth.signInTitle);
 });
 
 test("a kept page that is left again after the server was away", async ({
@@ -133,7 +168,7 @@ test("a kept page that is left again after the server was away", async ({
   await expect(retry).toBeHidden();
   await arrive(page, `/trips/${id}`, "Secret");
   // Refused while the page is away they would end its session there and then,
-  // and React would wait for a dropped message. A real browser holds them back.
+  // and it would be loaded anew. A real browser holds them back.
   for (const read of reads) await (await read).finished();
 
   await tell(page, "pagehide");
