@@ -126,9 +126,15 @@ test("a kept page that is left again after the server was away", async ({
   const retry = button(page, errors.retry);
   await retry.waitFor();
   await page.unroute(`**${STATUS}`);
+  const reads = [`/api/trips/${id}`, "/api/server"].map((address) =>
+    page.waitForResponse(`**${address}`),
+  );
   await retry.click();
   await expect(retry).toBeHidden();
   await arrive(page, `/trips/${id}`, "Secret");
+  // Refused while the page is away they would end its session there and then,
+  // and React would wait for a dropped message. A real browser holds them back.
+  for (const read of reads) await (await read).finished();
 
   await tell(page, "pagehide");
   await page.request.post("/api/auth/logout");
