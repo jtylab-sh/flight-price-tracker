@@ -401,6 +401,11 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   trip that arrives under the cover; left before the app is drawn. Two of them
   drop what Firefox drops of a page it puts away. The browser's part is played
   by the walk (below).
+- `accessibility.walk.ts`: in emulated high contrast (`forced-colors`), a
+  radio, a box, a part of a day and days of the calendar look different once
+  chosen; the calendar's first and last day show the focus; Delete's dialog
+  on a trip is described by its text and, in a window as small as 400% zoom
+  makes it, scrolls to its buttons by keyboard and by wheel.
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose

@@ -102,3 +102,23 @@
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: -2px;
 }
+
+/* On the first and last day, which have the ring's own colour, it is drawn in
+   the number's and further in: at the edge it would look like the page. */
+.cell[data-selection-start],
+.cell[data-selection-end] {
+  outline-color: var(--md-sys-color-on-primary);
+  outline-offset: -4px;
+}
+
+/* High contrast mode drops the backgrounds, which show the chosen days, and
+   Chromium would draw one of its own right behind the numbers. */
+@media (forced-colors: active) {
+  .cell[data-selected] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    outline-color: HighlightText;
+    outline-offset: -4px;
+  }
+}
