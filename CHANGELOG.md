@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.7.0...v0.7.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* a kept page whose words fail to load starts again, and Back after sign-out leads home ([#38](https://github.com/jtylab-sh/flight-price-tracker/issues/38)) ([09d158d](https://github.com/jtylab-sh/flight-price-tracker/commit/09d158d6b91d1907dd8dd219b483ebe131fc0497))
+* dialogs say what they ask and scroll, and high contrast shows what is chosen ([#32](https://github.com/jtylab-sh/flight-price-tracker/issues/32)) ([b6e039a](https://github.com/jtylab-sh/flight-price-tracker/commit/b6e039acebe5bd36f7360557940d9df3d3586397))
+
 ## [0.7.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.6.0...v0.7.0) (2026-12-29)
 
 
