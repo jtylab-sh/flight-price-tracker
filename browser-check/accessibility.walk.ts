@@ -1,9 +1,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
+import { SIGNED_OUT, test } from "./guests.ts";
 import { arrive } from "./hands.ts";
-import { en, expect, test } from "./watch.ts";
+import { button, replace, SETTINGS } from "./saves.ts";
+import { en, expect } from "./watch.ts";
 
-const form = en.tripForm;
+const { notifications, tripForm: form } = en;
 
 /** What `target` looks like, with the pointer away from it. */
 async function look(page: Page, target: Locator) {
@@ -126,4 +128,152 @@ test("a dialog says what it asks, and scrolls when zoomed in", async ({
   await inSight(remove);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+});
+
+/**
+ * Notes what a screen reader says by itself from here on: an alert that
+ * appears or changes, and new words in a status line that was there before
+ * them. Nothing from behind a dialog. The function it gives does `step`, which
+ * must make it say `words`, once, and nothing since the step before.
+ */
+async function listen(page: Page) {
+  const said = await page.evaluateHandle(() => {
+    const said: string[] = [];
+    const known = new Map<Element, string>();
+    const hear = () => {
+      for (const line of document.querySelectorAll(
+        "[role=status], [role=alert]",
+      )) {
+        if (line.closest("[inert], [aria-hidden=true]")) {
+          known.delete(line);
+          continue;
+        }
+        const words = line.textContent.trim();
+        const before = known.get(line);
+        const isAlert = line.role === "alert";
+        if (words && words !== before && (isAlert || before !== undefined))
+          said.push(words);
+        known.set(line, words);
+      }
+      for (const line of known.keys())
+        if (!line.isConnected) known.delete(line);
+    };
+    hear();
+    said.length = 0;
+    new MutationObserver(hear).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ["inert", "aria-hidden"],
+    });
+    return said;
+  });
+  let heard = 0;
+  return async (step: () => Promise<void>, ...words: string[]) => {
+    await step();
+    const news = async () => (await said.jsonValue()).slice(heard);
+    await expect.poll(news).toEqual(words);
+    heard += words.length;
+  };
+}
+
+test("an edited trip says what saving clears, once", async ({ page }) => {
+  await page.goto("/trips");
+  await page.getByRole("link", { name: MADEIRA.name, exact: true }).click();
+  await arrive(page, /^\/trips\/\d+$/, MADEIRA.name);
+  await page.getByRole("link", { name: en.trip.edit, exact: true }).click();
+  await arrive(page, /^\/trips\/\d+\/edit$/, form.editTitle);
+  await page.locator("summary", { hasText: en.filters.title }).click();
+  const boxes = (name: string) => page.getByRole("group", { name });
+  const weekdays = boxes(en.filters.leaveOn).locator("label");
+  const notify = boxes(form.notify);
+  await notify.waitFor();
+
+  const says = await listen(page);
+  await says(() => weekdays.nth(0).click(), form.restarts);
+  await says(() => weekdays.nth(2).click());
+  await says(async () => {
+    for (const box of await notify.getByRole("checkbox").all())
+      if (await box.isChecked()) await box.press("Space");
+  }, form.notifyNone);
+  // Nothing is saved: other walks use this trip.
+});
+
+test.describe("someone's notifications", () => {
+  test.use({
+    storageState: SIGNED_OUT,
+    expected: [/^4\d\d PUT .*\/me\/notifications$/],
+  });
+
+  test("say what came of each press, once", async ({ page, admin }) => {
+    await admin.guest(page);
+    const failedOnce = { at: "2026-12-01T10:00:00Z", error: "refused" };
+    await page.route(`**${SETTINGS}`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const settings = (await response.json()) as object;
+      await route.fulfill({
+        response,
+        json: { ...settings, lastFailure: failedOnce },
+      });
+    });
+    // The first is refused by the service, the second arrives.
+    await page.route(`**${SETTINGS}/test`, (route) =>
+      route.fulfill({ json: { delivered: false, error: "refused" } }),
+    );
+    await page.route(`**${SETTINGS}/digest`, (route) =>
+      route.fulfill({ json: { delivered: true } }),
+    );
+    // Without this the page's clock could not be moved later.
+    await page.clock.install();
+    await page.goto("/settings");
+    await arrive(page, "/settings", en.settings.title);
+
+    // An old failure is there to read, and interrupts neither now nor later.
+    const old = page.getByText(/^The last alert .* could not be delivered/);
+    await old.waitFor();
+    await expect.soft(old).not.toHaveRole("alert");
+    const says = await listen(page);
+    await says(() => page.clock.fastForward(60 * 60_000));
+
+    const field = page.getByLabel(notifications.urls, { exact: true });
+    const save = page.getByRole("button", { name: notifications.save });
+    await replace(field, "json://127.0.0.1/walk");
+    await says(() => save.click(), notifications.schemeNotAllowed);
+    const hint = `${notifications.urlsHint} ${notifications.urlsDocs}`;
+    await expect
+      .soft(field)
+      .toHaveAccessibleDescription(`${hint} ${notifications.schemeNotAllowed}`);
+    await replace(field, "ntfy://127.0.0.1/walk");
+    await says(() => save.click(), notifications.saved);
+    await expect.soft(field).toHaveAccessibleDescription(hint);
+
+    const press = (name: string) => () => button(page, name).click();
+    await says(press(notifications.test), notifications.refused);
+    const defaults = page.getByRole("group", { name: notifications.defaults });
+    await says(
+      () => defaults.locator("label").first().click(),
+      notifications.saved,
+    );
+    await says(press(notifications.digestNow), notifications.digestDelivered);
+
+    // Refused once, "Remove all" says so in its dialog and nowhere else.
+    await page.route(`**${SETTINGS}`, (route) =>
+      route.request().method() === "PUT"
+        ? route.fulfill({ status: 400 })
+        : route.fallback(),
+    );
+    const dialog = page.getByRole("alertdialog");
+    const remove = dialog.getByRole("button", { name: notifications.remove });
+    await button(page, notifications.remove).click();
+    await says(() => remove.click(), notifications.generic);
+    await expect(page.getByText(notifications.generic)).toHaveCount(1);
+    await says(async () => {
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+    });
+    await page.unroute(`**${SETTINGS}`);
+    await button(page, notifications.remove).click();
+    await says(() => remove.click(), notifications.saved);
+  });
 });

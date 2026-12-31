@@ -8,6 +8,7 @@ import { Checkboxes } from "../../../../ui/Checkboxes";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
 import { Select } from "../../../../ui/Select";
+import { Status } from "../../../../ui/Status";
 import { TextField } from "../../../../ui/TextField";
 import { SourcesField } from "../../../sources/components/SourcesField";
 import {
@@ -83,8 +84,10 @@ export function TripForm(props: Props) {
         alertsAvailable={props.alertsAvailable}
       />
       {formError && <FormError>{formError}</FormError>}
-      {props.isEdit && changesFilters(form.values, form.start) && (
-        <p className={styles.note}>{t("restarts")}</p>
+      {props.isEdit && (
+        <Status className={styles.note}>
+          {changesFilters(form.values, form.start) && t("restarts")}
+        </Status>
       )}
       <div className={styles.actions}>
         <Link
@@ -180,7 +183,9 @@ function NotifyField({
           form.change({ notify: notifyChoices(chosen) });
         }}
       />
-      {on.length === 0 && <p className={styles.note}>{t("notifyNone")}</p>}
+      <Status className={styles.note}>
+        {on.length === 0 && t("notifyNone")}
+      </Status>
     </>
   );
 }
