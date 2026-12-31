@@ -1,6 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 import { fillTrip, PASSWORD, signIn, SIGNED_OUT, test } from "./guests.ts";
 import { arrive, comeBack, hold, navigate, pressSignOut } from "./hands.ts";
+import { tell } from "./kept.ts";
 import { test as slowTest } from "./line.ts";
 import { addTrip, answer, button } from "./saves.ts";
 import { en, expect } from "./watch.ts";
@@ -241,6 +242,58 @@ for (const isTold of [false, true])
       }
       await signIn(tab, username);
       await arrive(page, `/trips/${id}`, "Holiday");
+    },
+  );
+
+for (const left of ["once loaded", "before it loads", "and kept"])
+  slowTest(
+    `the next person goes back to a link that started over, left ${left}`,
+    async ({ page, admin, line }) => {
+      const other = await admin.guest(page);
+      const username = await admin.guest(page);
+      const id = await addTrip(page, "Not for others");
+      const trip = `/trips/${id}`;
+      const tab = await page.context().newPage();
+      const status = line.hold("/api/auth/status", "request");
+      await page.goto(trip, { waitUntil: "commit" });
+      await status.asked;
+      await page.request.post("/api/auth/logout");
+      await tab.goto("/sign-in");
+
+      if (left === "once loaded") {
+        await signIn(tab, username);
+        await arrive(page, trip, "Not for others");
+        await navigate(page, en, "settings");
+        await signOut(page);
+        await page.goBack();
+      } else if (left === "before it loads") {
+        const code = await hold(page, /\/assets\/.*\.js$/);
+        await signIn(tab, username);
+        await code.asked;
+        await page.goto("about:blank");
+        code.release();
+        await page.request.post("/api/auth/logout");
+        await page.goBack();
+      } else {
+        // An empty answer leaves the page as it is, like one that the browser
+        // kept before the new one came.
+        const again = new Promise<void>((resolve) => {
+          const empty = async (route: Route) => {
+            await route.fulfill({ status: 204 });
+            resolve();
+          };
+          void page.route(`**${trip}`, empty, { times: 1 });
+        });
+        await signIn(tab, username);
+        await again;
+        await tell(page, "pagehide");
+        await page.request.post("/api/auth/logout");
+        await tell(page, "pageshow");
+      }
+      await arrive(page, "/sign-in", auth.signInTitle);
+      await signIn(page, other);
+      await arrive(page, "/trips", en.trips.title);
+      await page.getByText(en.trips.emptyTitle).waitFor();
     },
   );
 
