@@ -22,6 +22,7 @@ use crate::{
         tests::{check, engine},
         usage,
     },
+    testing::past_midnight,
 };
 
 /// One stop at most, 10 hours at most, no Ryanair or Wizz Air, for two.
@@ -145,6 +146,7 @@ async fn with_a_travel_time_the_calendar_chooses_and_flight_searches_price() {
 
 #[tokio::test]
 async fn the_calendar_is_not_spent_on_dates_that_cannot_be_priced() {
+    past_midnight();
     let server = MockServer::start().await;
     let calendar = ResponseTemplate::new(200).set_body_string(CALENDAR);
     let never = Mock::given(method("GET")).respond_with(calendar).expect(0);

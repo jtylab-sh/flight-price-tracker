@@ -13,7 +13,7 @@ use crate::{
         testing::{self, travelpayouts},
     },
     state::AppState,
-    testing::{run, scalar},
+    testing::{make_due, run, scalar},
     trips::TripSettings,
 };
 use sources::found;
@@ -60,13 +60,6 @@ fn answer(today: Date) -> serde_json::Value {
 fn day(days: i64) -> Date {
     static TODAY: LazyLock<Date> = LazyLock::new(dates::today);
     dates::add_days(*TODAY, days).unwrap()
-}
-
-/// Makes the trips due, also when the clock steps back a little before the
-/// check. For the same reason tests take a trip due within 30 seconds as due
-/// at once.
-async fn make_due(db: &SqlitePool) {
-    run(db, "UPDATE trips SET next_check_at = unixepoch() - 30").await;
 }
 
 /// A checker on `provider`, and one trip from Malpensa to Madeira a month
