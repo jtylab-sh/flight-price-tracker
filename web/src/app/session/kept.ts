@@ -1,12 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { APP, coverTitle, showTitle } from "../../ui/PageTitle/title";
 import { queryClient } from "../queryClient";
-import {
-  changeSession,
-  isStillOurs,
-  noteStartedLink,
-  session,
-} from "./watch";
+import { changeSession, isStillOurs, noteStartedLink, session } from "./watch";
 
 // The browser may keep a page whole when it is left, and bring it back without
 // loading anything (`persisted`): it missed what happened meanwhile. So it is
