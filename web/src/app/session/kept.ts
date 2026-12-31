@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { APP, coverTitle, showTitle } from "../../ui/PageTitle/title";
 import { queryClient } from "../queryClient";
-import { changeSession, isStillOurs, session } from "./watch";
+import { changeSession, isStillOurs, noteStartedLink, session } from "./watch";
 
 // The browser may keep a page whole when it is left, and bring it back without
 // loading anything (`persisted`): it missed what happened meanwhile. So it is
@@ -32,6 +32,19 @@ let isAway = false;
 let isCovered = false;
 /** Counts the questions: only the answer to the latest one says who is here. */
 let question = 0;
+
+/** Whether the app cannot be drawn, so that `KeptPage` never comes. */
+let isBroken = false;
+
+/**
+ * Without its words the app cannot say anything on the cover, nor put sign-in
+ * in the page's place. Nothing was typed yet: the page is loaded anew instead,
+ * now or once it is back.
+ */
+export function startAgain(): void {
+  isBroken = true;
+  if (isCovered && !isAway) window.location.reload();
+}
 
 let isStuck = false;
 let tell: (() => void) | undefined;
@@ -98,8 +111,11 @@ window.addEventListener("pageshow", () => {
   isAway = false;
   if (!isCovered) return;
   // Left before it knew whose it is: what it has read may be anyone's.
-  if (!session()) window.location.reload();
-  else void ask();
+  if (!session() || isBroken) {
+    // Else this reload would pass for the one that a link starts over with.
+    noteStartedLink();
+    window.location.reload();
+  } else void ask();
 });
 
 // What had the focus loses it after the page was left.

@@ -38,14 +38,26 @@ const [opening] = performance.getEntriesByType(
   "navigation",
 ) as PerformanceNavigationTiming[];
 
+let isStartedLink = false;
+
 /**
  * Whether the page's address is a link that was opened. Not after Back or a
  * reload: signing out reloads, and either may bring up the address of the
  * person before. A link that started over while it loaded still is one.
  */
-export const isLink = () =>
-  opening?.type === "navigate" ||
-  (window.history.state as { isLink?: true } | null)?.isLink === true;
+export const isLink = () => opening?.type === "navigate" || isStartedLink;
+
+/**
+ * Takes the note that the page is a link that started over out of the
+ * history: Back may bring the next person to the same entry. It counts only
+ * for the reload it was made for, which may have been left before it got here.
+ */
+export function noteStartedLink(): void {
+  const state = history.state as { isLink?: boolean } | null;
+  if (!state?.isLink) return;
+  isStartedLink = opening?.type === "reload";
+  history.replaceState({ ...state, isLink: false }, "");
+}
 
 // Whose data a page may show. Its first reads leave in the same moment as the
 // question of who is signed in, so with the same cookie: they are answered for
@@ -122,6 +134,7 @@ export function endsSession(status: number, schemaPath: string): boolean {
  * person only.
  */
 export function watchSession(goOn: () => void): void {
+  noteStartedLink();
   tabs.onmessage = ({ data }: MessageEvent<User | null>) => {
     hear(data, goOn);
   };

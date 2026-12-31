@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { detectLanguage, LANGUAGE_STORAGE_KEY } from "./app/i18n/language";
 import { loadMessages } from "./app/i18n/messages";
+import { startAgain } from "./app/session/kept";
 import { StartupError } from "./app/shell/StartupError";
 import { logger } from "./lib/logger";
 import { readSetting } from "./lib/storage";
@@ -34,4 +35,5 @@ try {
 } catch (error) {
   logger.error("catalog load failed", { language, error });
   root.render(<StartupError language={language} />);
+  startAgain();
 }
