@@ -115,38 +115,40 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
         validate={(text) => (parseUrls(text).length > 0 ? null : t("required"))}
       />
       {refusal && <FormError id={REFUSAL_ID}>{refusal}</FormError>}
-      <Status>{save.isSuccess && t("saved")}</Status>
-      <div className={styles.actions}>
-        <Button type="submit" isPending={save.isPending}>
-          {settings.urlsSet ? t("replace") : t("save")}
-        </Button>
-        {settings.urlsSet && settings.alertsAvailable && (
-          <Button
-            variant="tonal"
-            isPending={test.isPending}
-            onPress={() => {
-              save.reset();
-              test.mutate();
-            }}
-          >
-            {t("test")}
+      <div>
+        <Status className={styles.saved}>{save.isSuccess && t("saved")}</Status>
+        <div className={styles.actions}>
+          <Button type="submit" isPending={save.isPending}>
+            {settings.urlsSet ? t("replace") : t("save")}
           </Button>
-        )}
-        {settings.urlsSet && (
-          <ConfirmDialog
-            label={t("remove")}
-            title={t("removeTitle")}
-            body={t("removeBody")}
-            confirmLabel={t("remove")}
-            cancelLabel={t("cancel")}
-            isPending={save.isPending}
-            error={isRemoval ? failure : null}
-            onConfirm={() => {
-              test.reset();
-              save.mutate([]);
-            }}
-          />
-        )}
+          {settings.urlsSet && settings.alertsAvailable && (
+            <Button
+              variant="tonal"
+              isPending={test.isPending}
+              onPress={() => {
+                save.reset();
+                test.mutate();
+              }}
+            >
+              {t("test")}
+            </Button>
+          )}
+          {settings.urlsSet && (
+            <ConfirmDialog
+              label={t("remove")}
+              title={t("removeTitle")}
+              body={t("removeBody")}
+              confirmLabel={t("remove")}
+              cancelLabel={t("cancel")}
+              isPending={save.isPending}
+              error={isRemoval ? failure : null}
+              onConfirm={() => {
+                test.reset();
+                save.mutate([]);
+              }}
+            />
+          )}
+        </div>
       </div>
       <Status>{testText && t(testText)}</Status>
     </Form>

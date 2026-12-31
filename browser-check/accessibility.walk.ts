@@ -292,7 +292,11 @@ test.describe("someone's notifications", () => {
       .soft(field)
       .toHaveAccessibleDescription(`${hint} ${notifications.schemeNotAllowed}`);
     await replace(field, "ntfy://127.0.0.1/walk");
+    // What changes above the field does not move it.
+    await field.evaluate((element) => element.scrollIntoView());
+    const place = await field.boundingBox();
     await says(() => save.click(), notifications.saved);
+    expect.soft((await field.boundingBox())!.y).toBeCloseTo(place!.y, 0);
     await expect.soft(field).toHaveAccessibleDescription(hint);
 
     const press = (name: string) => () => button(page, name).click();
