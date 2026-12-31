@@ -18,6 +18,17 @@ export function changeSession(change: Partial<AuthStatus>): void {
   );
 }
 
+/** Whether sign-in is drawn in the place of a page whose session ended. */
+export let isReplaced = false;
+
+/** Notes that it is, until what this returns is called. */
+export function noteReplaced() {
+  isReplaced = true;
+  return () => {
+    isReplaced = false;
+  };
+}
+
 /** Asks the sign-in page to say what another tab did. */
 export const ELSEWHERE = "?elsewhere";
 

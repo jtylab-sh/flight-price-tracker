@@ -1,7 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { APP, coverTitle, showTitle } from "../../ui/PageTitle/title";
 import { queryClient } from "../queryClient";
-import { changeSession, isStillOurs, noteStartedLink, session } from "./watch";
+import {
+  changeSession,
+  isReplaced,
+  isStillOurs,
+  noteStartedLink,
+  session,
+} from "./watch";
 
 // The browser may keep a page whole when it is left, and bring it back without
 // loading anything (`persisted`): it missed what happened meanwhile. So it is
@@ -44,16 +50,6 @@ let isBroken = false;
 export function startAgain(): void {
   isBroken = true;
   if (isCovered && !isAway) window.location.reload();
-}
-
-let isReplaced = false;
-
-/** Sign-in has taken the page's place, until what this returns is called. */
-export function noteReplaced() {
-  isReplaced = true;
-  return () => {
-    isReplaced = false;
-  };
 }
 
 let isStuck = false;
