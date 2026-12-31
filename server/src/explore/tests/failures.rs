@@ -40,8 +40,8 @@ async fn a_wait_short_or_long_holds_the_source_and_a_held_source_is_not_called()
             .await
             .unwrap();
         assert_about(until - dates::now(), wait);
-        let exact = holds_to_the_second(async |now| {
-            let hold = sqlx::query("UPDATE source_holds SET until = ?1").bind(now + wait);
+        let exact = holds_to_the_second(async || {
+            let hold = sqlx::query("UPDATE source_holds SET until = ?1").bind(dates::now() + wait);
             hold.execute(&db).await.unwrap();
             let held = get(&app, &malpensa(&month), &cookie).await;
             retry_after(&held) == Some(&wait.to_string())

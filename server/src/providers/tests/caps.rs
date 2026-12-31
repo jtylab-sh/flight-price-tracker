@@ -19,95 +19,89 @@ use crate::{
         testing::{Fake, calls},
         usage,
     },
-    testing::{TempDb, assert_about, away_from_midnight, holds_to_the_second, run},
+    testing::{TempDb, assert_about, holds_to_the_second, past_midnight, run},
 };
 
 #[tokio::test]
 async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
-    away_from_midnight(async || {
-        let soon = Some(Duration::ZERO);
-        let down = Fake::failing(Source::Serpapi, CheckFailure::SourceError, soon);
-        let serpapi = capped(
-            Fake {
-                requests: 3,
-                ..down
-            },
-            250,
-        );
-        let serpapi_calls = serpapi.counter();
-        let (mut engine, db) = engine(vec![Box::new(serpapi)]).await;
-
-        // A free source retries an error of the source's; this one may have
-        // been billed for it, so it stops at once.
-        let checked = ask(&mut engine, None, &HashMap::new()).await;
-        assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
-        assert_eq!(calls(&serpapi_calls), 1);
-        let used = usage::used(&db, dates::today()).await.unwrap();
-        assert_eq!(used[&Source::Serpapi].today, 1);
-        // It was asked, so its interval starts, though it never answered.
-        assert_eq!(checked.tried, [Source::Serpapi]);
-        let tried = HashMap::from([(Source::Serpapi, dates::now())]);
-        let checked = ask(&mut engine, None, &tried).await;
-        let interval = SourceCheck::skipped(Source::Serpapi, SkipReason::TripInterval);
-        assert_eq!(checked.report, [interval]);
-        assert_eq!(calls(&serpapi_calls), 1);
-
-        // After a refusal the source says it did not bill, the other requests
-        // go on. Nobody confirmed its word, so each one counts.
-        let error = FetchError {
-            free: true,
-            ..FetchError::new(CheckFailure::BadAnswer, "no flights")
-        };
-        let free = capped(Fake::refusing(Source::Serpapi, error), 250);
-        let free_calls = free.counter();
-        let (mut engine, db) = super::engine(vec![Box::new(Fake {
+    past_midnight();
+    let soon = Some(Duration::ZERO);
+    let down = Fake::failing(Source::Serpapi, CheckFailure::SourceError, soon);
+    let serpapi = capped(
+        Fake {
             requests: 3,
-            ..free
-        })])
-        .await;
-        let checked = ask(&mut engine, None, &HashMap::new()).await;
-        assert_eq!(checked.failure(), Some(CheckFailure::BadAnswer));
-        assert_eq!(calls(&free_calls), 3);
-        let used = usage::used(&db, dates::today()).await.unwrap();
-        assert_eq!(used[&Source::Serpapi].today, 3);
-    })
+            ..down
+        },
+        250,
+    );
+    let serpapi_calls = serpapi.counter();
+    let (mut engine, db) = engine(vec![Box::new(serpapi)]).await;
+
+    // A free source retries an error of the source's; this one may have
+    // been billed for it, so it stops at once.
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
+    assert_eq!(calls(&serpapi_calls), 1);
+    let used = usage::used(&db, dates::today()).await.unwrap();
+    assert_eq!(used[&Source::Serpapi].today, 1);
+    // It was asked, so its interval starts, though it never answered.
+    assert_eq!(checked.tried, [Source::Serpapi]);
+    let tried = HashMap::from([(Source::Serpapi, dates::now())]);
+    let checked = ask(&mut engine, None, &tried).await;
+    let interval = SourceCheck::skipped(Source::Serpapi, SkipReason::TripInterval);
+    assert_eq!(checked.report, [interval]);
+    assert_eq!(calls(&serpapi_calls), 1);
+
+    // After a refusal the source says it did not bill, the other requests
+    // go on. Nobody confirmed its word, so each one counts.
+    let error = FetchError {
+        free: true,
+        ..FetchError::new(CheckFailure::BadAnswer, "no flights")
+    };
+    let free = capped(Fake::refusing(Source::Serpapi, error), 250);
+    let free_calls = free.counter();
+    let (mut engine, db) = super::engine(vec![Box::new(Fake {
+        requests: 3,
+        ..free
+    })])
     .await;
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!(checked.failure(), Some(CheckFailure::BadAnswer));
+    assert_eq!(calls(&free_calls), 3);
+    let used = usage::used(&db, dates::today()).await.unwrap();
+    assert_eq!(used[&Source::Serpapi].today, 3);
 }
 
 #[tokio::test]
 async fn failed_calls_alone_use_up_a_cap() {
-    away_from_midnight(async || {
-        let failure = CheckFailure::SourceError;
-        let error = FetchError {
-            free: true,
-            ..FetchError::new(failure, "down")
-        };
-        let serpapi = capped(Fake::refusing(Source::Serpapi, error), 1);
-        let sent = serpapi.counter();
-        let (mut engine, _) = engine(vec![Box::new(serpapi)]).await;
-        let checked = ask(&mut engine, None, &HashMap::new()).await;
-        assert_eq!((checked.failure(), calls(&sent)), (Some(failure), 1));
-        let checked = ask(&mut engine, None, &HashMap::new()).await;
-        let used_up = SourceCheck::skipped(Source::Serpapi, SkipReason::MonthlyCap);
-        assert_eq!((checked.report, calls(&sent)), (vec![used_up], 1));
-    })
-    .await;
+    past_midnight();
+    let failure = CheckFailure::SourceError;
+    let error = FetchError {
+        free: true,
+        ..FetchError::new(failure, "down")
+    };
+    let serpapi = capped(Fake::refusing(Source::Serpapi, error), 1);
+    let sent = serpapi.counter();
+    let (mut engine, _) = engine(vec![Box::new(serpapi)]).await;
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!((checked.failure(), calls(&sent)), (Some(failure), 1));
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    let used_up = SourceCheck::skipped(Source::Serpapi, SkipReason::MonthlyCap);
+    assert_eq!((checked.report, calls(&sent)), (vec![used_up], 1));
 }
 
 #[tokio::test]
 async fn a_check_stops_when_its_cap_runs_out_in_the_middle() {
-    away_from_midnight(async || {
-        let serpapi = Fake {
-            requests: 3,
-            ..Fake::answering(Source::Serpapi, Vec::new())
-        };
-        let serpapi = capped(serpapi, 1);
-        let sent = serpapi.counter();
-        let (mut engine, _) = engine(vec![Box::new(serpapi)]).await;
-        ask(&mut engine, None, &HashMap::new()).await;
-        assert_eq!(calls(&sent), 1);
-    })
-    .await;
+    past_midnight();
+    let serpapi = Fake {
+        requests: 3,
+        ..Fake::answering(Source::Serpapi, Vec::new())
+    };
+    let serpapi = capped(serpapi, 1);
+    let sent = serpapi.counter();
+    let (mut engine, _) = engine(vec![Box::new(serpapi)]).await;
+    ask(&mut engine, None, &HashMap::new()).await;
+    assert_eq!(calls(&sent), 1);
 }
 
 #[tokio::test]
@@ -139,12 +133,12 @@ async fn a_capped_source_is_paid_twice_for_answers_we_cannot_read() {
 async fn a_hold_lasts_as_long_as_asked_to_the_second() {
     let db = db::connect("sqlite::memory:").await.unwrap();
     let (source, limited) = (Source::Serpapi, CheckFailure::RateLimited);
-    let exact = holds_to_the_second(async |now| {
+    let exact = holds_to_the_second(async || {
         run(&db, "DELETE FROM source_holds").await;
         let hour = Duration::from_secs(3600);
         pacing::hold(&db, source, hour, limited).await.unwrap();
         let hold = holds::current(&db, source).await.unwrap();
-        hold == Some(Hold::new(now + 3600, limited))
+        hold == Some(Hold::new(dates::now() + 3600, limited))
     });
     assert!(exact.await);
 }

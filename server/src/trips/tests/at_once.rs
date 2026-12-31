@@ -1,6 +1,6 @@
 //! Requests for one trip at the same moment, or one right after the other.
 
-use std::{cell::Cell, time::Duration};
+use std::time::Duration;
 
 use axum::http::StatusCode;
 use serde_json::{Value, json};
@@ -10,8 +10,8 @@ use super::{ada, ada_at, create, madeira};
 use crate::{
     db,
     testing::{
-        TempDb, assert_about, body_json, holds_to_the_second, make_due, next_check_in, plan_check,
-        run, scalar, send,
+        TempDb, assert_about, body_json, holds_to_the_second, make_due, next_check_in, run, scalar,
+        send,
     },
 };
 
@@ -82,27 +82,24 @@ async fn taken(db: &SqlitePool) -> i64 {
     scalar(db, "SELECT COUNT(*) FROM immediate_checks").await
 }
 
-async fn next_check_at(db: &SqlitePool) -> i64 {
-    scalar(db, "SELECT next_check_at FROM trips").await
-}
-
 #[tokio::test]
 async fn check_now_tells_a_due_trip_from_a_planned_one_to_the_second() {
     let (app, db, ada) = ada(true).await;
     let check = format!("{}/check", create(&app, &ada, madeira()).await);
-    // How many checks a press costs with the next one planned at `at`.
-    let press = async |at| {
+    // How many checks a press costs once `plan` moved the next one.
+    let press = async |plan| {
         run(&db, "DELETE FROM immediate_checks").await;
-        plan_check(&db, at).await;
+        run(&db, plan).await;
         let pressed = send(&app, "POST", &check, &ada, Value::Null).await;
         assert_eq!(pressed.status(), StatusCode::ACCEPTED);
         taken(&db).await
     };
-    let free = holds_to_the_second(async |now| press(now).await == 0);
+    let now = "UPDATE trips SET next_check_at = unixepoch()";
+    let free = holds_to_the_second(async || press(now).await == 0);
     assert!(free.await, "due this very second");
-    let made_due = holds_to_the_second(async |now| {
-        press(now + 1).await == 1 && next_check_at(&db).await == now
-    });
+    let next = "UPDATE trips SET next_check_at = unixepoch() + 1";
+    let made_due =
+        holds_to_the_second(async || press(next).await == 1 && next_check_in(&db).await == 0);
     assert!(made_due.await, "due the next second");
 }
 
@@ -156,16 +153,12 @@ async fn a_search_changed_while_it_is_checked_costs_a_check_or_waits() {
         assert!(next_check_in(&db).await <= 0);
     }
 
-    send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": 5 })).await;
-    assert_about(next_check_in(&db).await, 21_600);
-    // The same for a trip due this very second.
-    let stay = Cell::new(5);
-    let waits = holds_to_the_second(async |now| {
-        plan_check(&db, now).await;
-        stay.set(11 - stay.get());
-        let search = json!({ "maxStayDays": stay.get() });
-        send(&app, "PATCH", &trip, &ada, search).await;
-        next_check_at(&db).await == now + 21_600
+    // A new search of a trip due this very second waits: no check is left.
+    let due_now = "UPDATE trips SET next_check_at = unixepoch(), max_stay_days = 6";
+    let waits = holds_to_the_second(async || {
+        run(&db, due_now).await;
+        send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": 5 })).await;
+        next_check_in(&db).await == 21_600
     });
     assert!(waits.await);
 }

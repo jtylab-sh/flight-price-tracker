@@ -150,9 +150,8 @@ async fn check_now_waits_an_hour_after_a_check_and_skips_paused_trips() {
     let queued = send(&app, "POST", &check, &ada, Value::Null).await;
     assert_eq!(queued.status(), StatusCode::ACCEPTED);
 
-    let wait = holds_to_the_second(async |now| {
-        let checked = sqlx::query("UPDATE trips SET last_checked_at = ?1").bind(now - 60);
-        checked.execute(&db).await.unwrap();
+    let wait = holds_to_the_second(async || {
+        run(&db, "UPDATE trips SET last_checked_at = unixepoch() - 60").await;
         let early = send(&app, "POST", &check, &ada, Value::Null).await;
         early.headers()[header::RETRY_AFTER] == "3540"
     });

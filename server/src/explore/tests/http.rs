@@ -197,10 +197,13 @@ async fn an_answer_is_asked_again_once_an_hour_old() {
     }
     let calls = async || server.received_requests().await.unwrap().len();
     assert_eq!(calls().await, 1);
-    let again = holds_to_the_second(async |now| {
+    let again = holds_to_the_second(async || {
         let before = calls().await;
-        let old = sqlx::query("UPDATE price_cache SET fetched_at = ?1").bind(now - 3600);
-        old.execute(&db).await.unwrap();
+        run(
+            &db,
+            "UPDATE price_cache SET fetched_at = unixepoch() - 3600",
+        )
+        .await;
         let answer = get(&app, &malpensa(&month), &cookie).await;
         answer.status() == StatusCode::OK && calls().await == before + 1
     });

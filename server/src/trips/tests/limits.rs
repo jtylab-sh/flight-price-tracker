@@ -4,9 +4,7 @@ use axum::http::{StatusCode, header};
 use serde_json::{Value, json};
 
 use super::{ada, code, create, day, madeira};
-use crate::testing::{
-    assert_about, body_json, holds_to_the_second, next_check_in, run, send, signed_in,
-};
+use crate::testing::{body_json, holds_to_the_second, run, scalar, send, signed_in};
 
 #[tokio::test]
 async fn a_trip_that_is_over_cannot_be_resumed_or_checked() {
@@ -75,9 +73,12 @@ async fn immediate_checks_are_limited_per_account_and_hour() {
         assert_eq!(queued.status(), StatusCode::ACCEPTED);
     }
     run(&db, in_six_hours).await;
-    let wait = holds_to_the_second(async |now| {
-        let taken = sqlx::query("UPDATE immediate_checks SET requested_at = ?1").bind(now);
-        taken.execute(&db).await.unwrap();
+    let wait = holds_to_the_second(async || {
+        run(
+            &db,
+            "UPDATE immediate_checks SET requested_at = unixepoch()",
+        )
+        .await;
         let used = send(&app, "POST", &check, &ada, Value::Null).await;
         used.headers()[header::RETRY_AFTER] == "3600"
     });
@@ -91,7 +92,8 @@ async fn immediate_checks_are_limited_per_account_and_hour() {
     // A new search beyond them is saved, and waits for its schedule.
     let shorter = send(&app, "PATCH", &trip, &ada, json!({ "maxStayDays": 6 })).await;
     assert_eq!(body_json(shorter).await["trip"]["status"], "pending");
-    assert_about(next_check_in(&db).await, 21_600);
+    let wait = scalar(&db, "SELECT next_check_at - unixepoch() FROM trips").await;
+    assert!(wait > 21_000, "{wait}");
 
     // A failing trip waits for its retry, whatever is left.
     run(

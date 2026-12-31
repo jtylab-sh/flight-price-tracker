@@ -22,7 +22,7 @@ use crate::{
         tests::{check, engine},
         usage,
     },
-    testing::away_from_midnight,
+    testing::past_midnight,
 };
 
 /// One stop at most, 10 hours at most, no Ryanair or Wizz Air, for two.
@@ -146,24 +146,22 @@ async fn with_a_travel_time_the_calendar_chooses_and_flight_searches_price() {
 
 #[tokio::test]
 async fn the_calendar_is_not_spent_on_dates_that_cannot_be_priced() {
-    away_from_midnight(async || {
-        let server = MockServer::start().await;
-        let calendar = ResponseTemplate::new(200).set_body_string(CALENDAR);
-        let never = Mock::given(method("GET")).respond_with(calendar).expect(0);
-        never.mount(&server).await;
-        // Two searches a month: never the three the path needs.
-        let url = Url::parse(&server.uri()).unwrap();
-        let day = Duration::from_secs(24 * 3600);
-        let capped = Serpapi::new(KEY, &url, capabilities(2, day)).unwrap();
-        let (mut engine, db) = engine(vec![Box::new(capped)]).await;
+    past_midnight();
+    let server = MockServer::start().await;
+    let calendar = ResponseTemplate::new(200).set_body_string(CALENDAR);
+    let never = Mock::given(method("GET")).respond_with(calendar).expect(0);
+    never.mount(&server).await;
+    // Two searches a month: never the three the path needs.
+    let url = Url::parse(&server.uri()).unwrap();
+    let day = Duration::from_secs(24 * 3600);
+    let capped = Serpapi::new(KEY, &url, capabilities(2, day)).unwrap();
+    let (mut engine, db) = engine(vec![Box::new(capped)]).await;
 
-        let checked = check(&mut engine, &short()).await;
-        assert_eq!(checked.calls, 0);
-        assert_eq!(checked.report[0].outcome, SourceOutcome::Skipped);
-        let used = usage::used(&db, dates::today()).await.unwrap();
-        assert_eq!(used[&Source::Serpapi], usage::Used::default(), "given back");
-    })
-    .await;
+    let checked = check(&mut engine, &short()).await;
+    assert_eq!(checked.calls, 0);
+    assert_eq!(checked.report[0].outcome, SourceOutcome::Skipped);
+    let used = usage::used(&db, dates::today()).await.unwrap();
+    assert_eq!(used[&Source::Serpapi], usage::Used::default(), "given back");
 }
 
 #[tokio::test]

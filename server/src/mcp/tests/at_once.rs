@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{ada, ada_at, call, refused};
 use crate::testing::{
     TempDb, assert_about, body_json, holds_to_the_second, madeira, make_due, new_key,
-    next_check_in, plan_check, run, scalar, send, send_with_key,
+    next_check_in, run, scalar, send, send_with_key,
 };
 
 #[tokio::test]
@@ -61,13 +61,15 @@ async fn an_agent_and_a_script_that_keep_checking_take_one_check() {
     }
     let taken = "SELECT COUNT(*) FROM immediate_checks";
     assert_eq!(scalar(&db, taken).await, 1);
-    let free = holds_to_the_second(async |now| {
-        run(&db, "DELETE FROM immediate_checks").await;
-        plan_check(&db, now).await;
-        check().await;
-        scalar(&db, taken).await == 0
-    });
-    assert!(free.await, "due this very second");
+    for _ in 0..2 {
+        let free = holds_to_the_second(async || {
+            run(&db, "DELETE FROM immediate_checks").await;
+            run(&db, "UPDATE trips SET next_check_at = unixepoch()").await;
+            check().await;
+            scalar(&db, taken).await == 0
+        });
+        assert!(free.await, "due this very second");
+    }
 }
 
 #[tokio::test]
@@ -77,6 +79,7 @@ async fn a_search_an_agent_or_a_script_changes_costs_a_check_or_waits() {
     let trip = call(&app, &key, "create_trip", madeira()).await["trip"]["id"].take();
     let path = format!("/api/trips/{trip}");
     let taken = "SELECT COUNT(*) FROM immediate_checks";
+    let wait = "SELECT next_check_at - unixepoch() FROM trips";
     // The new trip took one of the ten of this hour. It stays due, as while
     // it is being checked.
     for (round, stay) in [6, 5].into_iter().cycle().take(11).enumerate() {
@@ -89,7 +92,7 @@ async fn a_search_an_agent_or_a_script_changes_costs_a_check_or_waits() {
         } else {
             send_with_key(&app, "PATCH", &path, &key, changes).await;
         }
-        let left = next_check_in(&db).await;
+        let left = scalar(&db, wait).await;
         assert_eq!(left > 21_500, round >= 9, "round {round}: {left}");
     }
     assert_eq!(scalar(&db, taken).await, 10);

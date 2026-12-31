@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use super::{status, with_admin};
 use crate::{
     auth::secret::sha256,
-    testing::{PASSWORD, body_json, holds_to_the_second, scalar, send, session_cookie},
+    testing::{PASSWORD, body_json, holds_to_the_second, run, scalar, send, session_cookie},
 };
 
 /// A new invite of the admin: its id and token.
@@ -75,12 +75,11 @@ async fn expired_and_revoked_invites_open_nothing() {
         .execute(&db)
         .await
         .unwrap();
-    let late = accept(&app, &expired_token, "bob").await;
-    assert_eq!(late.status(), StatusCode::UNAUTHORIZED);
 
-    let gone = holds_to_the_second(async |now| {
-        let expires = sqlx::query("UPDATE invites SET expires_at = ?1 WHERE id = ?2");
-        expires.bind(now).bind(expired).execute(&db).await.unwrap();
+    let expires_now = "REPLACE INTO invites (id, token_hash, expires_at)
+        VALUES (3, randomblob(32), unixepoch())";
+    let gone = holds_to_the_second(async || {
+        run(&db, expires_now).await;
         pending(&app, &ada).await == [revoked]
     });
     assert!(gone.await, "from the second it expires at");

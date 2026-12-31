@@ -11,7 +11,7 @@ use super::{
     Ask, CheckFailure, Checked, Engine, Provider, Query, Source, SourceCheck,
     testing::{SAMPLE, madeira, travelpayouts},
 };
-use crate::{airports, dates, db, money::Currency, testing::assert_about};
+use crate::{airports, dates, db, money::Currency};
 
 mod caps;
 mod details;
@@ -214,7 +214,8 @@ async fn a_source_that_is_down_and_asks_to_wait_is_left_alone() {
     assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
     assert_eq!(checked.calls, 1);
     let hold = checked.report[0].hold.expect("held for the whole server");
-    assert_about(hold.until.unix_timestamp() - dates::now(), 7200);
+    let left = hold.until.unix_timestamp() - dates::now();
+    assert!((7200 - 60..=7200 + 60).contains(&left), "{left}");
     // Nor does the next trip ask it.
     assert_eq!(check(&mut engine, &from_malpensa()).await.calls, 0);
 }

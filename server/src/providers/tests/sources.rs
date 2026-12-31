@@ -11,7 +11,7 @@ use crate::{
         Ask, CheckFailure, Checked, Engine, Limits, Provider, SkipReason, Source, SourceCheck,
         testing::{Fake, calls, madeira, pair, quote},
     },
-    testing::away_from_midnight,
+    testing::past_midnight,
 };
 
 /// A check of the Madeira trip, its sources last asked at `last_tried`.
@@ -116,57 +116,55 @@ async fn free_sources_go_first_and_a_capped_one_is_asked_only_when_chosen() {
 
 #[tokio::test]
 async fn a_capped_limited_or_down_source_is_passed_over() {
-    away_from_midnight(async || {
-        let found = vec![quote(
-            Source::Travelpayouts,
-            date!(2027 - 02 - 04),
-            date!(2027 - 02 - 11),
-            12_000,
-        )];
-        let serpapi = capped(Fake::answering(Source::Serpapi, Vec::new()), 250);
-        let hour = Some(Duration::from_secs(3600));
-        let ryanair = Fake::failing(Source::Ryanair, CheckFailure::RateLimited, hour);
-        let travelpayouts = Fake::answering(Source::Travelpayouts, found);
-        let (serpapi_calls, ryanair_calls) = (serpapi.counter(), ryanair.counter());
-        let providers: Vec<Box<dyn Provider>> = vec![
-            Box::new(serpapi),
-            Box::new(ryanair),
-            Box::new(travelpayouts),
-        ];
-        let (mut engine, db) = engine(providers).await;
-        // SerpApi's searches for the month are used up.
-        let today = dates::today();
-        sqlx::query("INSERT INTO source_usage (source, day, calls) VALUES ('serpapi', ?1, 250)")
-            .bind(today)
-            .execute(&db)
-            .await
-            .unwrap();
+    past_midnight();
+    let found = vec![quote(
+        Source::Travelpayouts,
+        date!(2027 - 02 - 04),
+        date!(2027 - 02 - 11),
+        12_000,
+    )];
+    let serpapi = capped(Fake::answering(Source::Serpapi, Vec::new()), 250);
+    let hour = Some(Duration::from_secs(3600));
+    let ryanair = Fake::failing(Source::Ryanair, CheckFailure::RateLimited, hour);
+    let travelpayouts = Fake::answering(Source::Travelpayouts, found);
+    let (serpapi_calls, ryanair_calls) = (serpapi.counter(), ryanair.counter());
+    let providers: Vec<Box<dyn Provider>> = vec![
+        Box::new(serpapi),
+        Box::new(ryanair),
+        Box::new(travelpayouts),
+    ];
+    let (mut engine, db) = engine(providers).await;
+    // SerpApi's searches for the month are used up.
+    let today = dates::today();
+    sqlx::query("INSERT INTO source_usage (source, day, calls) VALUES ('serpapi', ?1, 250)")
+        .bind(today)
+        .execute(&db)
+        .await
+        .unwrap();
 
-        // Free sources first; Ryanair asked for an hour: held for the server.
-        let checked = ask(&mut engine, None, &HashMap::new()).await;
-        let limited = (Source::Ryanair, None, Some(CheckFailure::RateLimited), true);
-        let expected = [
-            limited,
-            (Source::Travelpayouts, None, None, false),
-            (Source::Serpapi, Some(SkipReason::MonthlyCap), None, false),
-        ];
-        assert_eq!(outcomes(&checked), expected);
-        assert_eq!(checked.failure(), None);
-        assert_eq!((calls(&serpapi_calls), calls(&ryanair_calls)), (0, 1));
+    // Free sources first; Ryanair asked for an hour: held for the server.
+    let checked = ask(&mut engine, None, &HashMap::new()).await;
+    let limited = (Source::Ryanair, None, Some(CheckFailure::RateLimited), true);
+    let expected = [
+        limited,
+        (Source::Travelpayouts, None, None, false),
+        (Source::Serpapi, Some(SkipReason::MonthlyCap), None, false),
+    ];
+    assert_eq!(outcomes(&checked), expected);
+    assert_eq!(checked.failure(), None);
+    assert_eq!((calls(&serpapi_calls), calls(&ryanair_calls)), (0, 1));
 
-        // A new month for the cap, but SerpApi was asked for this trip an hour
-        // ago; Ryanair is still held, so it is not called again.
-        sqlx::query("DELETE FROM source_usage")
-            .execute(&db)
-            .await
-            .unwrap();
-        let tried = HashMap::from([(Source::Serpapi, dates::now() - 3600)]);
-        let checked = ask(&mut engine, None, &tried).await;
-        let interval = (Source::Serpapi, Some(SkipReason::TripInterval), None, false);
-        assert_eq!(outcomes(&checked), [limited, expected[1], interval]);
-        assert_eq!((calls(&serpapi_calls), calls(&ryanair_calls)), (0, 1));
-    })
-    .await;
+    // A new month for the cap, but SerpApi was asked for this trip an hour
+    // ago; Ryanair is still held, so it is not called again.
+    sqlx::query("DELETE FROM source_usage")
+        .execute(&db)
+        .await
+        .unwrap();
+    let tried = HashMap::from([(Source::Serpapi, dates::now() - 3600)]);
+    let checked = ask(&mut engine, None, &tried).await;
+    let interval = (Source::Serpapi, Some(SkipReason::TripInterval), None, false);
+    assert_eq!(outcomes(&checked), [limited, expected[1], interval]);
+    assert_eq!((calls(&serpapi_calls), calls(&ryanair_calls)), (0, 1));
 }
 
 #[tokio::test]

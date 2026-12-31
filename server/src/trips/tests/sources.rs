@@ -11,7 +11,7 @@ use crate::{
     dates, db, providers,
     state::AppState,
     testing::{
-        self, away_from_midnight, body_json, new_key, option, run, scalar, send, send_with_key,
+        self, body_json, new_key, option, past_midnight, run, scalar, send, send_with_key,
         signed_in,
     },
     trips::TripSettings,
@@ -107,55 +107,53 @@ async fn with_sources() -> (Router, SqlitePool, String) {
 
 #[tokio::test]
 async fn the_server_reports_every_source_with_its_caps_and_calls() {
-    away_from_midnight(async || {
-        let (app, db, ada) = with_sources().await;
-        let today = dates::today();
-        sqlx::query("INSERT INTO source_usage (source, day, calls) VALUES ('serpapi', ?1, 5)")
-            .bind(today)
-            .execute(&db)
-            .await
-            .unwrap();
-        let held = "INSERT INTO source_holds (source, until, reason)
+    past_midnight();
+    let (app, db, ada) = with_sources().await;
+    let today = dates::today();
+    sqlx::query("INSERT INTO source_usage (source, day, calls) VALUES ('serpapi', ?1, 5)")
+        .bind(today)
+        .execute(&db)
+        .await
+        .unwrap();
+    let held = "INSERT INTO source_holds (source, until, reason)
         VALUES ('serpapi', 4102444800, 'bad_answer'), ('ryanair', 1, 'rate_limited')";
-        run(&db, held).await;
+    run(&db, held).await;
 
-        let info = body_json(send(&app, "GET", "/api/server", &ada, Value::Null).await).await;
-        assert_eq!(info["defaultSources"], json!(["serpapi", "ryanair"]));
-        // Today's calls do not change today's share: the month's spread over
-        // the days left.
-        let next_month = dates::next_month(today).unwrap();
-        let days = dates::days_between(today, next_month);
-        let daily_share = 100_u64.div_ceil(u64::try_from(days).unwrap());
-        let serpapi = json!({
-            "source": "serpapi", "configured": true, "off": null, "setting": "SERPAPI_KEY",
-            "staleAfterHours": 36, "monthlyCap": 100,
-            "dailyShare": daily_share, "tripIntervalHours": 24,
-            "callsThisMonth": 5, "callsToday": 5,
-            "hold": { "until": "2100-01-01T00:00:00Z", "reason": "bad_answer" },
-            "resetsAt": format!("{next_month}T00:00:00Z"),
-        });
-        assert_eq!(info["sources"][0], serpapi);
-        // A hold that ended is not shown; the counts are the admin's only.
-        assert_eq!(info["sources"][1]["hold"], Value::Null);
-        let bob = signed_in(&app, &db, "bob").await;
-        let info = body_json(send(&app, "GET", "/api/server", &bob, Value::Null).await).await;
-        let calls = (
-            &info["sources"][0]["callsThisMonth"],
-            &info["sources"][0]["callsToday"],
-            &info["sources"][0]["dailyShare"],
-        );
-        assert_eq!(calls, (&Value::Null, &Value::Null, &Value::Null));
-        assert_eq!(info["sources"][0]["monthlyCap"], 100);
-        // An admin's key is no admin.
-        let key = new_key(&app, &ada, "read").await;
-        let keys_info = send_with_key(&app, "GET", "/api/server", &key, Value::Null).await;
-        assert_eq!(body_json(keys_info).await["sources"], info["sources"]);
-        let ryanair = &info["sources"][1];
-        assert_eq!(ryanair["configured"], true);
-        assert_eq!(ryanair["monthlyCap"], Value::Null);
-        let travelpayouts = &info["sources"][2];
-        assert_eq!(travelpayouts["off"], "no_key");
-        assert_eq!(travelpayouts["setting"], "TRAVELPAYOUTS_TOKEN");
-    })
-    .await;
+    let info = body_json(send(&app, "GET", "/api/server", &ada, Value::Null).await).await;
+    assert_eq!(info["defaultSources"], json!(["serpapi", "ryanair"]));
+    // Today's calls do not change today's share: the month's spread over
+    // the days left.
+    let next_month = dates::next_month(today).unwrap();
+    let days = dates::days_between(today, next_month);
+    let daily_share = 100_u64.div_ceil(u64::try_from(days).unwrap());
+    let serpapi = json!({
+        "source": "serpapi", "configured": true, "off": null, "setting": "SERPAPI_KEY",
+        "staleAfterHours": 36, "monthlyCap": 100,
+        "dailyShare": daily_share, "tripIntervalHours": 24,
+        "callsThisMonth": 5, "callsToday": 5,
+        "hold": { "until": "2100-01-01T00:00:00Z", "reason": "bad_answer" },
+        "resetsAt": format!("{next_month}T00:00:00Z"),
+    });
+    assert_eq!(info["sources"][0], serpapi);
+    // A hold that ended is not shown; the counts are the admin's only.
+    assert_eq!(info["sources"][1]["hold"], Value::Null);
+    let bob = signed_in(&app, &db, "bob").await;
+    let info = body_json(send(&app, "GET", "/api/server", &bob, Value::Null).await).await;
+    let calls = (
+        &info["sources"][0]["callsThisMonth"],
+        &info["sources"][0]["callsToday"],
+        &info["sources"][0]["dailyShare"],
+    );
+    assert_eq!(calls, (&Value::Null, &Value::Null, &Value::Null));
+    assert_eq!(info["sources"][0]["monthlyCap"], 100);
+    // An admin's key is no admin.
+    let key = new_key(&app, &ada, "read").await;
+    let keys_info = send_with_key(&app, "GET", "/api/server", &key, Value::Null).await;
+    assert_eq!(body_json(keys_info).await["sources"], info["sources"]);
+    let ryanair = &info["sources"][1];
+    assert_eq!(ryanair["configured"], true);
+    assert_eq!(ryanair["monthlyCap"], Value::Null);
+    let travelpayouts = &info["sources"][2];
+    assert_eq!(travelpayouts["off"], "no_key");
+    assert_eq!(travelpayouts["setting"], "TRAVELPAYOUTS_TOKEN");
 }
