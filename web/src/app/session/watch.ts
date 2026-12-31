@@ -48,13 +48,14 @@ let isStartedLink = false;
 export const isLink = () => opening?.type === "navigate" || isStartedLink;
 
 /**
- * Takes note that the page is a link that started over, and out of the
- * history: Back may bring the next person to the same entry.
+ * Takes the note that the page is a link that started over out of the
+ * history: Back may bring the next person to the same entry. It counts only
+ * for the reload it was made for, which may have been left before it got here.
  */
-function noteStartedLink(): void {
+export function noteStartedLink(): void {
   const state = history.state as { isLink?: boolean } | null;
   if (!state?.isLink) return;
-  isStartedLink = true;
+  isStartedLink = opening?.type === "reload";
   history.replaceState({ ...state, isLink: false }, "");
 }
 

@@ -1,7 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { APP, coverTitle, showTitle } from "../../ui/PageTitle/title";
 import { queryClient } from "../queryClient";
-import { changeSession, isStillOurs, session } from "./watch";
+import {
+  changeSession,
+  isStillOurs,
+  noteStartedLink,
+  session,
+} from "./watch";
 
 // The browser may keep a page whole when it is left, and bring it back without
 // loading anything (`persisted`): it missed what happened meanwhile. So it is
@@ -111,8 +116,11 @@ window.addEventListener("pageshow", () => {
   isAway = false;
   if (!isCovered) return;
   // Left before it knew whose it is: what it has read may be anyone's.
-  if (!session() || isBroken) window.location.reload();
-  else void ask();
+  if (!session() || isBroken) {
+    // Else this reload would pass for the one that a link starts over with.
+    noteStartedLink();
+    window.location.reload();
+  } else void ask();
 });
 
 // What had the focus loses it after the page was left.
