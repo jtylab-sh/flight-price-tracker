@@ -35,6 +35,10 @@ updates:
       # typescript-eslint has no TypeScript 7 support; remove when it does.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # The 6.0 fonts misplace accents, and no check sees it. Before removing this,
+      # look at the airport list: Huế in Chromium and Al Ghayz̧ah in Firefox.
+      - dependency-name: "@fontsource-variable/roboto-flex"
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: chore(deps)
 
