@@ -11,11 +11,7 @@ use super::{
     Ask, CheckFailure, Checked, Engine, Provider, Query, Source, SourceCheck,
     testing::{SAMPLE, madeira, travelpayouts},
 };
-use crate::{
-    airports, dates, db,
-    money::Currency,
-    testing::{assert_about, scalar},
-};
+use crate::{airports, dates, db, money::Currency, testing::assert_about};
 
 mod caps;
 mod details;
@@ -26,12 +22,6 @@ pub(super) async fn engine(providers: Vec<Box<dyn Provider>>) -> (Engine, Sqlite
     airports::init().unwrap();
     let db = db::connect("sqlite::memory:").await.unwrap();
     (Engine::new(providers, db.clone()), db)
-}
-
-/// SerpApi's searches, whatever the day: midnight may fall before this.
-pub(super) async fn searches_counted(db: &SqlitePool) -> i64 {
-    let sql = "SELECT COALESCE(SUM(calls), 0) FROM source_usage WHERE source = 'serpapi'";
-    scalar(db, sql).await
 }
 
 /// `query` asked of the server's default sources, for a trip that knows

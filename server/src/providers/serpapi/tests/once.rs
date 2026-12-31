@@ -10,14 +10,15 @@ use crate::{
     dates,
     providers::{
         CheckFailure,
-        testing::{calls, losing, madeira},
-        tests::{check, engine, searches_counted},
+        testing::{calls, losing, madeira, searches_since},
+        tests::{check, engine},
     },
     testing::assert_about,
 };
 
 #[tokio::test]
 async fn a_lost_search_is_not_sent_again() {
+    let started = dates::today();
     let dropped: &[_] = &[(Duration::ZERO, 0)];
     let halfway: &[_] = &[(Duration::ZERO, 200)];
     for lost in [dropped, halfway] {
@@ -26,12 +27,13 @@ async fn a_lost_search_is_not_sent_again() {
         let checked = check(&mut engine, &madeira()).await;
         assert_eq!(checked.failure(), Some(CheckFailure::Unreachable));
         assert_eq!((checked.calls, calls(&got)), (1, 1));
-        assert_eq!(searches_counted(&db).await, 1);
+        assert_eq!(searches_since(&db, started).await, 1);
     }
 }
 
 #[tokio::test]
 async fn a_failed_search_is_not_sent_again_and_counts_against_the_caps() {
+    let started = dates::today();
     let error = r#"{"search_metadata": {"status": "Error"}}"#;
     // A refused search (400, or 200 with that error) is that search's alone:
     // the check's other one is sent.
@@ -53,7 +55,7 @@ async fn a_failed_search_is_not_sent_again_and_counts_against_the_caps() {
             (searches, searches),
             "{status}"
         );
-        let counted = searches_counted(&db).await;
+        let counted = searches_since(&db, started).await;
         assert_eq!(counted, i64::from(checked.calls), "{status}");
     }
 }

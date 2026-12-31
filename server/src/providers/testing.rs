@@ -8,6 +8,7 @@ use std::{
     time::Duration,
 };
 
+use sqlx::SqlitePool;
 use time::Date;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -25,7 +26,7 @@ pub use super::{
     query::tests::{madeira, tokyo},
     travelpayouts::tests::{SAMPLE, quotes as travelpayouts_quotes},
 };
-use crate::money::Currency;
+use crate::{dates, money::Currency};
 
 /// `query` as a one-way trip.
 pub fn one_way(query: Query) -> Query {
@@ -35,6 +36,15 @@ pub fn one_way(query: Query) -> Query {
         max_stay_days: 0,
         ..query
     }
+}
+
+/// The searches counted for SerpApi from the day `started` to today: midnight
+/// may fall between a search and this.
+pub async fn searches_since(db: &SqlitePool, started: Date) -> i64 {
+    let sql = "SELECT COALESCE(SUM(calls), 0) FROM source_usage
+        WHERE source = 'serpapi' AND day BETWEEN ?1 AND ?2";
+    let counted = sqlx::query_scalar(sql).bind(started).bind(dates::today());
+    counted.fetch_one(db).await.unwrap()
 }
 
 /// The dates of a round trip.

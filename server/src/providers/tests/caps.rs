@@ -9,14 +9,14 @@ use sqlx::SqlitePool;
 use time::macros::date;
 
 use super::{
-    engine, searches_counted,
+    engine,
     sources::{ask, capped},
 };
 use crate::{
     dates, db,
     providers::{
         CheckFailure, FetchError, SkipReason, Source, SourceCheck,
-        testing::{Fake, calls},
+        testing::{Fake, calls, searches_since},
         usage,
     },
     testing::{TempDb, assert_about},
@@ -24,6 +24,7 @@ use crate::{
 
 #[tokio::test]
 async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
+    let started = dates::today();
     let soon = Some(Duration::ZERO);
     let down = Fake::failing(Source::Serpapi, CheckFailure::SourceError, soon);
     let serpapi = capped(
@@ -41,7 +42,7 @@ async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
     let checked = ask(&mut engine, None, &HashMap::new()).await;
     assert_eq!(checked.failure(), Some(CheckFailure::SourceError));
     assert_eq!(calls(&serpapi_calls), 1);
-    assert_eq!(searches_counted(&db).await, 1);
+    assert_eq!(searches_since(&db, started).await, 1);
     // It was asked, so its interval starts, though it never answered.
     assert_eq!(checked.tried, [Source::Serpapi]);
     let tried = HashMap::from([(Source::Serpapi, dates::now())]);
@@ -66,7 +67,7 @@ async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
     let checked = ask(&mut engine, None, &HashMap::new()).await;
     assert_eq!(checked.failure(), Some(CheckFailure::BadAnswer));
     assert_eq!(calls(&free_calls), 3);
-    assert_eq!(searches_counted(&db).await, 3);
+    assert_eq!(searches_since(&db, started).await, 3);
 }
 
 #[tokio::test]
