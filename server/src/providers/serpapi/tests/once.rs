@@ -14,10 +14,12 @@ use crate::{
         tests::{check, engine},
         usage,
     },
+    testing::past_midnight,
 };
 
 #[tokio::test]
 async fn a_lost_search_is_not_sent_again() {
+    past_midnight();
     let dropped: &[_] = &[(Duration::ZERO, 0)];
     let halfway: &[_] = &[(Duration::ZERO, 200)];
     for lost in [dropped, halfway] {
@@ -33,6 +35,7 @@ async fn a_lost_search_is_not_sent_again() {
 
 #[tokio::test]
 async fn a_failed_search_is_not_sent_again_and_counts_against_the_caps() {
+    past_midnight();
     let error = r#"{"search_metadata": {"status": "Error"}}"#;
     // A refused search (400, or 200 with that error) is that search's alone:
     // the check's other one is sent.

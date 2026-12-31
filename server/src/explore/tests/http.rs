@@ -20,7 +20,7 @@ use crate::{
     dates, db,
     providers::Explorer,
     state::AppState,
-    testing::{self, body_json, request, run, signed_in},
+    testing::{self, body_json, holds_to_the_second, request, run, signed_in},
     trips::TripSettings,
 };
 
@@ -185,7 +185,6 @@ async fn an_answer_is_asked_again_once_an_hour_old() {
     let (month, body) = next_month();
     Mock::given(method("GET"))
         .respond_with(ResponseTemplate::new(200).set_body_json(body))
-        .expect(2)
         .mount(&server)
         .await;
     let (app, db, cookie) = ada(Some(&server)).await;
@@ -196,11 +195,19 @@ async fn an_answer_is_asked_again_once_an_hour_old() {
             StatusCode::OK
         );
     }
-    run(&db, "UPDATE price_cache SET fetched_at = fetched_at - 3600").await;
-    assert_eq!(
-        get(&app, &malpensa(&month), &cookie).await.status(),
-        StatusCode::OK
-    );
+    let calls = async || server.received_requests().await.unwrap().len();
+    assert_eq!(calls().await, 1);
+    let again = holds_to_the_second(async || {
+        let before = calls().await;
+        run(
+            &db,
+            "UPDATE price_cache SET fetched_at = unixepoch() - 3600",
+        )
+        .await;
+        let answer = get(&app, &malpensa(&month), &cookie).await;
+        answer.status() == StatusCode::OK && calls().await == before + 1
+    });
+    assert!(again.await);
 }
 
 pub(super) fn malpensa(month: &str) -> String {

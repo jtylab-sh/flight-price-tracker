@@ -141,9 +141,10 @@ async fn an_alert_a_day_old_is_given_up_without_sending_it() {
     let apprise = apprise(200).await;
     let (app, db, ada) = ada(Some(&apprise)).await;
     send(&app, "PUT", SETTINGS, &ada, json!({ "urls": [SECRET_URL] })).await;
-    // Recorded, then the server was off for a day.
+    // Recorded, then the server was off for a day (and 30 seconds, as the
+    // clock may step back).
     pending_alert(&db).await;
-    let old = "UPDATE alerts SET created_at = created_at - 86400";
+    let old = "UPDATE alerts SET created_at = created_at - 86430";
     run(&db, old).await;
 
     assert_eq!(deliver(&db, &notifier(&apprise)).await.unwrap(), None);

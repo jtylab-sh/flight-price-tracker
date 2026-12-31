@@ -15,15 +15,16 @@ use super::{
 use crate::{
     dates, db,
     providers::{
-        CheckFailure, FetchError, SkipReason, Source, SourceCheck,
+        CheckFailure, FetchError, Hold, SkipReason, Source, SourceCheck, holds, pacing,
         testing::{Fake, calls},
         usage,
     },
-    testing::TempDb,
+    testing::{TempDb, assert_about, holds_to_the_second, past_midnight, run},
 };
 
 #[tokio::test]
 async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
+    past_midnight();
     let soon = Some(Duration::ZERO);
     let down = Fake::failing(Source::Serpapi, CheckFailure::SourceError, soon);
     let serpapi = capped(
@@ -73,6 +74,7 @@ async fn a_billed_failure_stops_a_capped_source_and_starts_its_interval() {
 
 #[tokio::test]
 async fn failed_calls_alone_use_up_a_cap() {
+    past_midnight();
     let failure = CheckFailure::SourceError;
     let error = FetchError {
         free: true,
@@ -90,6 +92,7 @@ async fn failed_calls_alone_use_up_a_cap() {
 
 #[tokio::test]
 async fn a_check_stops_when_its_cap_runs_out_in_the_middle() {
+    past_midnight();
     let serpapi = Fake {
         requests: 3,
         ..Fake::answering(Source::Serpapi, Vec::new())
@@ -120,11 +123,24 @@ async fn a_capped_source_is_paid_twice_for_answers_we_cannot_read() {
     let checked = ask(&mut engine, None, &HashMap::new()).await;
     assert_eq!(calls(&sent), 2);
     let hold = checked.report[0].hold.unwrap();
-    let left = hold.until.unix_timestamp() - dates::now();
     assert_eq!(hold.reason, bad);
-    assert!((24 * 3600 - 60..=24 * 3600).contains(&left), "{left}");
+    assert_about(hold.until.unix_timestamp() - dates::now(), 24 * 3600);
     let checked = ask(&mut engine, None, &HashMap::new()).await;
     assert_eq!((checked.failure(), calls(&sent)), (Some(bad), 2));
+}
+
+#[tokio::test]
+async fn a_hold_lasts_as_long_as_asked_to_the_second() {
+    let db = db::connect("sqlite::memory:").await.unwrap();
+    let (source, limited) = (Source::Serpapi, CheckFailure::RateLimited);
+    let exact = holds_to_the_second(async || {
+        run(&db, "DELETE FROM source_holds").await;
+        let hour = Duration::from_secs(3600);
+        pacing::hold(&db, source, hour, limited).await.unwrap();
+        let hold = holds::current(&db, source).await.unwrap();
+        hold == Some(Hold::new(dates::now() + 3600, limited))
+    });
+    assert!(exact.await);
 }
 
 #[tokio::test]

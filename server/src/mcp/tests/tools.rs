@@ -80,7 +80,8 @@ async fn refusals_say_what_to_do() {
 
     let added = call(&app, &key, "create_trip", madeira()).await;
     let one = json!({ "tripId": added["trip"]["id"] });
-    run(&db, "UPDATE trips SET last_checked_at = unixepoch() - 600").await;
+    // Half a minute from another number of minutes, as the clock may step back.
+    run(&db, "UPDATE trips SET last_checked_at = unixepoch() - 630").await;
     let early = refused(&app, &key, "check_trip", one.clone()).await;
     assert!(early.contains("possible in 50 min"), "{early}");
 

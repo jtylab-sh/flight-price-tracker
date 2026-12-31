@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use super::{status, with_admin};
 use crate::{
     auth::secret::sha256,
-    testing::{PASSWORD, body_json, scalar, send, session_cookie},
+    testing::{PASSWORD, body_json, holds_to_the_second, run, scalar, send, session_cookie},
 };
 
 /// A new invite of the admin: its id and token.
@@ -70,13 +70,19 @@ async fn expired_and_revoked_invites_open_nothing() {
     let (app, db, ada) = with_admin(None).await;
     let (expired, expired_token) = invite(&app, &ada).await;
     let (revoked, revoked_token) = invite(&app, &ada).await;
-    sqlx::query("UPDATE invites SET expires_at = unixepoch() - 1 WHERE id = ?1")
+    sqlx::query("UPDATE invites SET expires_at = unixepoch() - 30 WHERE id = ?1")
         .bind(expired)
         .execute(&db)
         .await
         .unwrap();
 
-    assert_eq!(pending(&app, &ada).await, [revoked]);
+    let expires_now = "REPLACE INTO invites (id, token_hash, expires_at)
+        VALUES (3, randomblob(32), unixepoch())";
+    let gone = holds_to_the_second(async || {
+        run(&db, expires_now).await;
+        pending(&app, &ada).await == [revoked]
+    });
+    assert!(gone.await, "from the second it expires at");
     let path = format!("/api/invites/{revoked}");
     let revoke = send(&app, "DELETE", &path, &ada, Value::Null).await;
     assert_eq!(revoke.status(), StatusCode::NO_CONTENT);

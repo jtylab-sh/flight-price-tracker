@@ -10,7 +10,10 @@ use crate::{
     config::Config,
     dates, db, providers,
     state::AppState,
-    testing::{self, body_json, new_key, option, run, scalar, send, send_with_key, signed_in},
+    testing::{
+        self, body_json, new_key, option, past_midnight, run, scalar, send, send_with_key,
+        signed_in,
+    },
     trips::TripSettings,
 };
 
@@ -104,6 +107,7 @@ async fn with_sources() -> (Router, SqlitePool, String) {
 
 #[tokio::test]
 async fn the_server_reports_every_source_with_its_caps_and_calls() {
+    past_midnight();
     let (app, db, ada) = with_sources().await;
     let today = dates::today();
     sqlx::query("INSERT INTO source_usage (source, day, calls) VALUES ('serpapi', ?1, 5)")

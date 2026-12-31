@@ -11,6 +11,7 @@ use crate::{
         Ask, CheckFailure, Checked, Engine, Limits, Provider, SkipReason, Source, SourceCheck,
         testing::{Fake, calls, madeira, pair, quote},
     },
+    testing::past_midnight,
 };
 
 /// A check of the Madeira trip, its sources last asked at `last_tried`.
@@ -115,6 +116,7 @@ async fn free_sources_go_first_and_a_capped_one_is_asked_only_when_chosen() {
 
 #[tokio::test]
 async fn a_capped_limited_or_down_source_is_passed_over() {
+    past_midnight();
     let found = vec![quote(
         Source::Travelpayouts,
         date!(2027 - 02 - 04),

@@ -10,7 +10,7 @@ use tokio::time::sleep;
 use super::*;
 use crate::{
     dates,
-    testing::{TempDb, body_json, scalar},
+    testing::{TempDb, body_json, past_midnight, scalar},
 };
 
 /// Checks that no reading is left and says in how many seconds one is.
@@ -48,6 +48,7 @@ async fn a_person_has_so_many_readings_a_day_and_failed_ones_count() {
 
 #[tokio::test]
 async fn everybody_shares_the_month_and_a_restart_does_not_forget_it() {
+    past_midnight();
     let provider = provider(read(&madeira())).await;
     let two_a_month = ["--describe-per-month", "2"];
     let (app, db, cookie) = ada(&provider, &two_a_month).await;
@@ -72,6 +73,7 @@ async fn everybody_shares_the_month_and_a_restart_does_not_forget_it() {
 
 #[tokio::test]
 async fn many_at_once_cannot_all_take_the_last_reading() {
+    past_midnight();
     let provider = provider(read(&madeira())).await;
     let file = TempDb::new("describe-last-reading");
     let db = db::connect(&file.url()).await.unwrap();
