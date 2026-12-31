@@ -158,7 +158,6 @@
       "generic": "Something went wrong. Try again."
     },
     "loadFailed": "The form could not be loaded.",
-    "retry": "Try again",
     "notify": "Notifications",
     "newLowAlerts": "New lowest price",
     "weeklyDigest": "Weekly summary",
@@ -274,7 +273,6 @@
     "notFoundBody": "It may have been deleted, or the address is wrong.",
     "loadFailed": "This trip could not be loaded",
     "loadFailedHint": "Check the connection, then try again.",
-    "retry": "Try again",
     "firstCheck": "First check {time}",
     "overNote": "Finished: no departure in the window can still happen. Its last prices stay here.",
     "failed": {
@@ -332,7 +330,6 @@
     "testSentRecently": "A message went out a moment ago. Wait 30 seconds, then try again.",
     "generic": "Something went wrong. Try again.",
     "loadError": "Could not load the notification settings.",
-    "retry": "Try again",
     "lastFailure": "The last alert or summary could not be delivered, {time}. {error, select, unreachable {Could not connect to Apprise.} refused {Apprise could not use one of the URLs.} other {A service did not take it or did not answer in time.}}",
     "removeTitle": "Remove all notification URLs?",
     "removeBody": "Alerts stop until you add a URL again. The saved URLs cannot be shown again, so keep a copy if you want them back.",
@@ -368,8 +365,7 @@
     },
     "listLinks": {
       "eu": "EU Air Safety List, official page (opens in a new tab)"
-    },
-    "retry": "Try again"
+    }
   },
   "sources": {
     "title": "Price sources",
@@ -426,18 +422,17 @@
     },
     "settingsIntro": "The admin sets the price sources with environment variables on the server.",
     "settingsDocs": "How to set them up",
-    "loadError": "Could not load the price sources.",
-    "retry": "Try again"
+    "loadError": "Could not load the price sources."
   },
   "errors": {
     "title": "Something went wrong",
     "body": "Reload the page to try again.",
     "reload": "Reload",
     "loadError": "This could not be loaded.",
+    "retry": "Try again",
     "refreshFailed": "This could not be refreshed: it may be out of date.",
     "offline": "You are offline.",
     "unreachable": "The server cannot be reached, so this page stays hidden.",
-    "retry": "Try again",
     "notFoundTitle": "Page not found",
     "notFoundBody": "There is nothing at this address.",
     "backToTrips": "Go to Trips"
@@ -545,7 +540,6 @@
     "offDocs": "How to set it (PUBLIC_URL)",
     "unsupported": "This browser cannot use passkeys.",
     "loadError": "Your passkeys could not be loaded.",
-    "retry": "Try again",
     "problems": {
       "required": "Fill in this field.",
       "tooLong": "Use at most {max} characters.",
@@ -590,8 +584,7 @@
     "revokeInvite": "Revoke the invite made {date}",
     "revokeFailed": "The invite could not be revoked. Try again.",
     "revoked": "Invite revoked.",
-    "alreadyGone": "This invite was already used, revoked or expired.",
-    "retry": "Try again"
+    "alreadyGone": "This invite was already used, revoked or expired."
   },
   "apiKeys": {
     "title": "API keys",

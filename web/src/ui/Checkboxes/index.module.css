@@ -54,7 +54,11 @@
   margin: 0.6875rem;
   border: 2px solid var(--md-sys-color-on-surface-variant);
   border-radius: 2px;
-  color: transparent;
+}
+
+/* Not hidden by its colour: high contrast mode replaces that. */
+.input:not(:checked) + .box > svg {
+  visibility: hidden;
 }
 
 .checkbox:hover .box {

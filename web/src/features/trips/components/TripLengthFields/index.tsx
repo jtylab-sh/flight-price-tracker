@@ -1,5 +1,6 @@
 import { useTranslations } from "use-intl";
 import { NumberField } from "../../../../ui/NumberField";
+import { orNull } from "../../../../ui/NumberField/orNull";
 import styles from "./index.module.css";
 
 interface Props {
@@ -19,7 +20,6 @@ const DAYS: Intl.NumberFormatOptions = {
   unit: "day",
   unitDisplay: "long",
 };
-const orNull = (value: number) => (Number.isNaN(value) ? null : value);
 
 /** The shortest and the longest stay, in days. */
 export function TripLengthFields(props: Props) {

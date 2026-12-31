@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { useNow } from "../../../../lib/now";
-import { LoadError } from "../../../../ui/LoadError";
-import { Skeleton } from "../../../../ui/Skeleton";
+import { Loaded } from "../../../../ui/Loaded";
+import { Section } from "../../../../ui/Section";
 import { serverInfoQuery } from "../../../trips/queries";
 import { sourceStatus, type SourceInfo } from "../../sources";
 import { useSourceText } from "../../useSourceText";
@@ -42,36 +42,27 @@ export function SourcesSection() {
   const t = useTranslations("sources");
   const server = useQuery(serverInfoQuery);
   const now = useNow();
-  let body;
-  if (server.data) {
-    body = (
-      <ul className={styles.list}>
-        {server.data.sources.map((info) => (
-          <SourceItem key={info.source} info={info} now={now} />
-        ))}
-      </ul>
-    );
-  } else if (server.isError) {
-    body = (
-      <LoadError
-        message={t("loadError")}
-        retryLabel={t("retry")}
-        onRetry={() => {
-          void server.refetch();
-        }}
-      />
-    );
-  } else body = <Skeleton className={styles.skeleton} />;
   return (
-    <section className={styles.section} aria-labelledby="sources-title">
-      <h2 id="sources-title">{t("title")}</h2>
+    <Section
+      title={t("title")}
+      titleId="sources-title"
+      className={styles.section}
+    >
       <p>
         {t("settingsIntro")}{" "}
         <a href={DOCS} target="_blank" rel="noreferrer">
           {t("settingsDocs")}
         </a>
       </p>
-      {body}
-    </section>
+      <Loaded read={server} failed={t("loadError")} skeleton={styles.skeleton}>
+        {({ sources }) => (
+          <ul className={styles.list}>
+            {sources.map((info) => (
+              <SourceItem key={info.source} info={info} now={now} />
+            ))}
+          </ul>
+        )}
+      </Loaded>
+    </Section>
   );
 }

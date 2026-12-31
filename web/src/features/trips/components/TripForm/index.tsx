@@ -20,7 +20,7 @@ import { DateRangeField } from "../DateRangeField";
 import { TripFilters } from "../TripFilters";
 import { TripLengthFields } from "../TripLengthFields";
 import { TripRoute } from "../TripRoute";
-import { useTripForm } from "./useTripForm";
+import { useTripForm, type TripFormState } from "./useTripForm";
 import styles from "./index.module.css";
 
 interface Props {
@@ -44,8 +44,6 @@ interface Props {
   /** Whether the server sends notifications: without, what a trip sends is not asked. */
   alertsAvailable: boolean;
 }
-
-type TripFormState = ReturnType<typeof useTripForm>;
 
 /** Add and edit trip: route, window, stay, filters and how often to check. */
 export function TripForm(props: Props) {

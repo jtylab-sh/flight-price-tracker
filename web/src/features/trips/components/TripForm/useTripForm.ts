@@ -92,6 +92,8 @@ export function useTripForm(
   };
 }
 
+export type TripFormState = ReturnType<typeof useTripForm>;
+
 /** A search box that still holds text: an airport typed but not picked. */
 const UNPICKED = '[role="combobox"]:not(:placeholder-shown)';
 

@@ -6,23 +6,9 @@ export interface PricePoint {
   amount: number;
 }
 
-export interface Box {
-  width: number;
-  height: number;
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
-
-/** Maps a domain onto a range; an empty domain maps to the range's start. */
-export function linearScale(
-  [d0, d1]: [number, number],
-  [r0, r1]: [number, number],
-): (value: number) => number {
-  if (d0 === d1) return () => r0;
-  return (value) => r0 + ((value - d0) / (d1 - d0)) * (r1 - r0);
-}
+/** How far a value is from `from` to `to`, in percent; 0 when they are equal. */
+const percent = (value: number, from: number, to: number) =>
+  from === to ? 0 : ((value - from) / (to - from)) * 100;
 
 /**
  * About `count` round tick values (1, 2 or 5 times a power of ten, never
@@ -74,12 +60,8 @@ export function newLows(amounts: readonly number[]): number[] {
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
 
-/** Everything the chart draws, in the coordinates of `box`. */
-export function chartGeometry(
-  points: readonly PricePoint[],
-  box: Box,
-  minStep = 1,
-) {
+/** Everything the chart draws, in percent of its plot, from the top left. */
+export function chartGeometry(points: readonly PricePoint[], minStep = 1) {
   const amounts = points.map(({ amount }) => amount);
   const times = points.map(({ at }) => at);
   const ticks = niceTicks(
@@ -88,21 +70,18 @@ export function chartGeometry(
     4,
     minStep,
   );
-  const bottomY = box.height - box.bottom;
-  const endX = box.width - box.right;
-  const x = linearScale(
-    [Math.min(...times), Math.max(...times)],
-    [box.left, endX],
-  );
-  const y = linearScale([ticks[0] ?? 0, ticks.at(-1) ?? 0], [bottomY, box.top]);
+  const start = Math.min(...times);
+  const end = Math.max(...times);
+  const y = (amount: number) =>
+    100 - percent(amount, ticks[0] ?? 0, ticks.at(-1) ?? 0);
   const xy = points.map(({ at, amount }): [number, number] => [
-    x(at),
+    percent(at, start, end),
     y(amount),
   ]);
-  const line = stepPath(xy, endX);
+  const line = stepPath(xy, 100);
   return {
     line,
-    area: line && `${line}V${fmt(bottomY)}H${fmt(box.left)}Z`,
+    area: line && `${line}V100H0Z`,
     ticks: ticks.map((value) => ({ value, y: y(value) })),
     lows: newLows(amounts).map((index) => ({
       index,

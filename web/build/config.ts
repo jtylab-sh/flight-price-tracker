@@ -1,6 +1,3 @@
-// The seed colour of the approved mocks; every colour role is derived from it.
-export const SEED_COLOR = "#3a5bc7";
-
 // The languages of src/app/i18n/language.ts, as React Aria names them.
 export const REACT_ARIA_LOCALES = ["en-US", "it-IT"];
 

@@ -73,6 +73,16 @@
   color: var(--md-sys-color-on-primary);
 }
 
+/* High contrast mode drops the background, which shows the part typed in, and
+   Chromium would draw one of its own right behind the text. */
+@media (forced-colors: active) {
+  .segment[data-focused] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
 .arrow {
   display: inline-flex;
   color: var(--md-sys-color-on-surface-variant);

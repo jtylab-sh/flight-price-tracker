@@ -3,7 +3,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ApiError, api, unwrap, type Schemas } from "../../api";
+import { ApiError, api, path, unwrap, type Schemas } from "../../api";
 import { isWrongAddress } from "../../lib/passkeyErrors";
 import { createPasskey } from "../../lib/webauthn";
 
@@ -44,8 +44,6 @@ export function addProblem(error: unknown): AddProblem {
   if (error.problem?.code === "passkeys_off") return "off";
   return error.status === 422 ? "notSaved" : "failed";
 }
-
-const path = (id: number) => ({ params: { path: { id } } });
 
 export function useAddPasskey() {
   const queryClient = useQueryClient();

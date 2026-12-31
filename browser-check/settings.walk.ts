@@ -105,7 +105,7 @@ test.describe("someone who is not the admin", () => {
     const passkeys = "**/api/me/passkeys";
     await page.route(passkeys, (route) => route.fulfill({ status: 400 }));
     await page.getByRole("button", { name: en.errors.reload }).click();
-    const retry = page.getByRole("button", { name: en.passkeys.retry });
+    const retry = page.getByRole("button", { name: en.errors.retry });
     await retry.focus();
     await page.unroute(passkeys);
     await page.keyboard.press("Enter");

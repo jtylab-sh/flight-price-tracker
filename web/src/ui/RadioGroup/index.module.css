@@ -50,6 +50,14 @@
   );
 }
 
+/* High contrast mode drops the gradient: the same dot, filled in. */
+@media (forced-colors: active) {
+  .radio[data-selected] .circle {
+    padding: 0.1875rem;
+    background: CanvasText content-box;
+  }
+}
+
 /* Under the label, past the circle's 40 px target. */
 .hint {
   display: block;
