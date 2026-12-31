@@ -28,6 +28,21 @@
   }
 }
 
+/* Too low for every dialog, as when zoomed in. The dialog scrolls, not the
+   layer behind it: a press on that one's edge would close the dialog. */
+@media (max-height: 30rem) {
+  .overlay {
+    grid-template-rows: 100%;
+  }
+
+  .modal {
+    max-height: 100%;
+    overflow: auto;
+    /* A button's height: Firefox leaves a focused button that shows in part. */
+    scroll-padding-block: 2.5rem;
+  }
+}
+
 @keyframes open {
   from {
     opacity: 0;
