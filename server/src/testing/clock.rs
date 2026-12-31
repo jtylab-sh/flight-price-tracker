@@ -26,15 +26,16 @@ pub fn assert_about(left: i64, expected: i64) {
 }
 
 /// What `attempt` says when it ends in the second it began in. Only one during
-/// which the second changed is made again.
+/// which the second changed is made again, up to 50 times.
 pub async fn holds_to_the_second(attempt: impl AsyncFn() -> bool) -> bool {
-    loop {
+    for _ in 0..50 {
         let now = dates::now();
         let holds = attempt().await;
         if dates::now() == now {
             return holds;
         }
     }
+    panic!("no result: the second changed during each of 50 attempts, so this step is too slow");
 }
 
 /// Waits until midnight UTC is over when it is near: the calls counted today,
