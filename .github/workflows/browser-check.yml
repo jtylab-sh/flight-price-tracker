@@ -196,8 +196,10 @@ jobs:
 
       - name: Walk
         working-directory: browser-check
-        # A little more than globalTimeout in playwright.config.ts.
-        timeout-minutes: 12
+        # There to end a hung run, not to measure speed. A little more than
+        # globalTimeout in playwright.config.ts, so that Playwright stops first
+        # and still reports: move both together.
+        timeout-minutes: 22
         env:
           FPT_USERNAME: walker
           FPT_PASSWORD: browser-check-password # betterleaks:allow

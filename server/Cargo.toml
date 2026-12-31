@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 axum = "0.8.9"
 # Reads the EU Air Safety List, published as an Excel file. No default features.
-calamine = "0.40.0"
+calamine = "0.41.0"
 # Measures what each part of that file unpacks to before calamine reads it;
 # already in the tree through calamine.
 zip = { version = "9.1", default-features = false, features = ["deflate"] }
