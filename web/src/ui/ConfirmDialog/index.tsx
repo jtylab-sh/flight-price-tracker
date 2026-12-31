@@ -40,9 +40,11 @@ export function ConfirmDialog({
   error,
   onConfirm,
 }: Props) {
-  // A refusal belongs to the opening of the dialog it was given in.
+  // A refusal belongs to the opening of the dialog it was given in. Asked only
+  // once the request runs: until then `error` is still that of the last one.
   const [asked, setAsked] = useState(false);
   const [open, setOpen] = useState(false);
+  if (open && isPending && !asked) setAsked(true);
   const failure = asked && error && <FormError>{error}</FormError>;
   return (
     <>
@@ -50,7 +52,7 @@ export function ConfirmDialog({
         onOpenChange={(opens) => {
           setOpen(opens);
           // Closed on a request still running, its refusal is yet to come.
-          setAsked(opens ? isPending : asked && !error);
+          setAsked(!opens && asked && !error);
         }}
       >
         <Button variant="danger" aria-label={accessibleLabel}>
@@ -76,10 +78,7 @@ export function ConfirmDialog({
                     <Button
                       variant="danger"
                       isPending={isPending}
-                      onPress={() => {
-                        setAsked(true);
-                        onConfirm();
-                      }}
+                      onPress={onConfirm}
                     >
                       {confirmLabel}
                     </Button>

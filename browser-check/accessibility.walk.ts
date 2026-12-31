@@ -229,7 +229,6 @@ test("an edited trip says what saving clears, once", async ({ page }) => {
   await arrive(page, /^\/trips\/\d+$/, MADEIRA.name);
   await page.getByRole("link", { name: en.trip.edit, exact: true }).click();
   await arrive(page, /^\/trips\/\d+\/edit$/, form.editTitle);
-  await page.locator("summary", { hasText: en.filters.title }).click();
   const boxes = (name: string) => page.getByRole("group", { name });
   const weekdays = boxes(en.filters.leaveOn).locator("label");
   const notify = boxes(form.notify);
@@ -253,7 +252,9 @@ test.describe("someone's notifications", () => {
 
   test("say what came of each press, once", async ({ page, admin }) => {
     await admin.guest(page);
-    const failedOnce = { at: "2026-12-01T10:00:00Z", error: "refused" };
+    // Its words change with the clock: three hours ago after an hour.
+    const at = new Date(Date.now() - 2.5 * 60 * 60_000).toISOString();
+    const failedOnce = { at, error: "refused" };
     await page.route(`**${SETTINGS}`, async (route) => {
       if (route.request().method() !== "GET") return route.fallback();
       const response = await route.fetch();
