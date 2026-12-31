@@ -17,8 +17,10 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   globalSetup: "./setup.ts",
   timeout: 3 * 60_000,
-  // Before the job's own limit, which would stop the report too.
-  globalTimeout: 11 * 60_000,
+  // Ends a run that hangs; it does not measure speed, so it stays well above
+  // what a slow runner needs. Keep it below the `Walk` step's limit in
+  // browser-check.yml, which would stop the report too, and move both together.
+  globalTimeout: 20 * 60_000,
   expect: { timeout: 10_000 },
   workers: 2,
   reporter: [
