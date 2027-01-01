@@ -656,9 +656,11 @@ What the summary says, and when it goes out, is in
 One file serves both sides. The server embeds it at compile time
 (`server/src/airports/`) and parses it once at startup (a broken file stops
 the server), for checking airport codes. The web app imports it as its own
-hashed chunk, loaded the first time an airport picker opens and cached for a
-year; search and "nearest airports" run in the browser, so typing sends no
-requests and the position never leaves it. Sources and refresh:
+hashed chunk, cached for a year. Add trip, Edit trip and Explore load it as
+they open; the Trips page loads it for the globe, once the browser is idle and
+only when there are trips. Search and "nearest airports" run in the browser,
+so typing sends no requests and the position never leaves it. Sources and
+refresh:
 [development.md](development.md#airport-data).
 
 ## Airline names (`data/airlines.tsv`)
