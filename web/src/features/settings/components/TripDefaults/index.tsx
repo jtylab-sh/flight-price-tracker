@@ -4,6 +4,7 @@ import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
 import { Checkboxes } from "../../../../ui/Checkboxes";
 import { FormError } from "../../../../ui/FormError";
+import { Status } from "../../../../ui/Status";
 import { notifyList } from "../../../trips/notify";
 import { serverInfoQuery } from "../../../trips/queries";
 import {
@@ -64,7 +65,7 @@ export function TripDefaults({ settings }: { settings: NotificationSettings }) {
         }}
       />
       {save.error && <FormError>{t(failureOutcome(save.error))}</FormError>}
-      {save.isSuccess && <p role="status">{t("saved")}</p>}
+      <Status>{save.isSuccess && t("saved")}</Status>
       {settings.urlsSet ? (
         <Button
           variant="tonal"
@@ -79,7 +80,7 @@ export function TripDefaults({ settings }: { settings: NotificationSettings }) {
       ) : (
         <p className={styles.hint}>{t("digestNoUrls")}</p>
       )}
-      {sent && <p role="status">{t(sent)}</p>}
+      <Status>{sent && t(sent)}</Status>
     </div>
   );
 }

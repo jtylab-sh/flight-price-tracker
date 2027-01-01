@@ -4,6 +4,7 @@ import {
   arrive,
   comeBack,
   hold,
+  inPage,
   pressOnce,
   pressSignOut,
   typeSlowly,
@@ -74,7 +75,7 @@ async function rename(page: Page, from: string, to: string) {
   await typeSlowly(page, to);
   await expect(field).toHaveValue(to);
   await pressOnce(save);
-  await page.getByText(passkeys.renamed, { exact: true }).waitFor();
+  await inPage(page, passkeys.renamed).waitFor();
   const renamed = passkeys.renameLabel.replace("{name}", to);
   await expect(
     page.getByRole("button", { name: renamed, exact: true }),
@@ -110,13 +111,13 @@ test("a passkey added, renamed, used to sign in and removed", async ({
   await expect(name).toHaveValue("Laptop");
   await pressOnce(add);
   if (!answer) {
-    await page.getByText(passkeys.waiting, { exact: true }).waitFor();
+    await inPage(page, passkeys.waiting).waitFor();
     await signOutSlowly(page);
     await signInButton(page).click();
-    await page.getByText(passkeys.waiting, { exact: true }).waitFor();
+    await inPage(page, passkeys.waiting).waitFor();
     return;
   }
-  await page.getByText(passkeys.added, { exact: true }).waitFor();
+  await inPage(page, passkeys.added).waitFor();
   await rename(page, "Laptop", "Work laptop");
 
   // Nobody picks the suggestion in the username field; the button is
