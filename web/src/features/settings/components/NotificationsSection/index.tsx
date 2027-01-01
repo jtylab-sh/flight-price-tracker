@@ -116,7 +116,9 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
       />
       {refusal && <FormError id={REFUSAL_ID}>{refusal}</FormError>}
       <div>
-        <Status className={styles.saved}>{save.isSuccess && t("saved")}</Status>
+        <Status className={styles.saved} isOverDialog>
+          {save.isSuccess && t("saved")}
+        </Status>
         <div className={styles.actions}>
           <Button type="submit" isPending={save.isPending}>
             {settings.urlsSet ? t("replace") : t("save")}

@@ -252,7 +252,7 @@ test.describe("someone's notifications", () => {
 
   test("say what came of each press, once", async ({ page, admin }) => {
     await admin.guest(page);
-    // Its words change with the clock: three hours ago after an hour.
+    // Its words change with the clock: an hour later it is one hour more.
     const at = new Date(Date.now() - 2.5 * 60 * 60_000).toISOString();
     const failedOnce = { at, error: "refused" };
     await page.route(`**${SETTINGS}`, async (route) => {
@@ -323,6 +323,18 @@ test.describe("someone's notifications", () => {
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
     });
+    // Tried again and closed at once, before the page shows that it is sent:
+    // what comes is said beside the button.
+    await button(page, notifications.remove).click();
+    await says(async () => {
+      await remove.evaluate(async (confirm: HTMLElement) => {
+        confirm.click();
+        await Promise.resolve();
+        const escape = { key: "Escape", bubbles: true };
+        confirm.dispatchEvent(new KeyboardEvent("keydown", escape));
+      });
+      await dialog.waitFor({ state: "hidden" });
+    }, notifications.generic);
     await page.unroute(`**${SETTINGS}`);
     await button(page, notifications.remove).click();
     await says(() => remove.click(), notifications.saved);

@@ -3,21 +3,23 @@ import styles from "./index.module.css";
 
 interface Props {
   className?: string;
+  /** Says what a dialog did, in the moment the dialog closes. */
+  isOverDialog?: boolean;
   children: ReactNode;
 }
 
 /**
  * A line that says what just happened. It is always on the page, empty
  * when there is nothing to say: screen readers announce what changes in a
- * line they already know, not one that appears with its text. React Aria
- * hides the page behind an open dialog but for `data-live-announcer`: a line
- * that came back with the page as the dialog closes would be new to them.
+ * line they already know, not one that appears with its text.
+ * With `isOverDialog` they also know it behind an open dialog: React Aria
+ * hides the rest of the page, but not what has `data-live-announcer`.
  */
-export function Status({ className = "", children }: Props) {
+export function Status({ className = "", isOverDialog, children }: Props) {
   return (
     <p
       role="status"
-      data-live-announcer="true"
+      data-live-announcer={isOverDialog}
       className={`${styles.status ?? ""} ${className}`}
     >
       {children}
