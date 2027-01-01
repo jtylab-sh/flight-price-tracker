@@ -6,10 +6,18 @@ import styles from "./index.module.css";
 // Keeps the icon on the line of the last word.
 const WORD_JOINER = "\u2060";
 
-/** Tells a screen reader that the link this is in opens a new tab. */
-export function NewTab() {
+/**
+ * Tells a screen reader that the link this is in opens a new tab. A link with
+ * an `aria-label` needs the `id` as its description: its content is not read.
+ */
+export function NewTab({ id }: { id?: string }) {
   const t = useTranslations("app");
-  return <span className={styles.hidden}> {t("newTab")}</span>;
+  return (
+    <span id={id} className={styles.hidden}>
+      {" "}
+      {t("newTab")}
+    </span>
+  );
 }
 
 /** A text link that leaves the app: it opens a new tab, and says so. */

@@ -1,6 +1,8 @@
+import { useId } from "react";
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { daysBetween } from "../../../../lib/dates";
+import { NewTab } from "../../../../ui/ExternalLink";
 import { Icon } from "../../../../ui/Icon";
 import { flightLand, flightTakeoff, openInNew } from "../../../../ui/icons";
 import { useSourceText } from "../../../sources/useSourceText";
@@ -111,19 +113,20 @@ export function OptionRow({
 }
 
 function BookLink(props: { url: string | null; icon: string; label: string }) {
-  const t = useTranslations("app");
+  const newTabId = useId();
   if (props.url === null) return null;
-  const label = `${props.label} ${t("newTab")}`;
   return (
     <a
       className={styles.book}
       href={props.url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={label}
-      title={label}
+      aria-label={props.label}
+      aria-describedby={newTabId}
+      title={props.label}
     >
       <Icon path={props.icon} />
+      <NewTab id={newTabId} />
     </a>
   );
 }
