@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.2](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.7.1...v0.7.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* a screen reader hears what happened in Settings and Edit trip, once ([#47](https://github.com/jtylab-sh/flight-price-tracker/issues/47)) ([6647488](https://github.com/jtylab-sh/flight-price-tracker/commit/66474887b89402cfb423339d4e396131a868f688))
+* **web:** links that leave the app show an icon, not "(opens in a new tab)" ([#49](https://github.com/jtylab-sh/flight-price-tracker/issues/49)) ([35ad505](https://github.com/jtylab-sh/flight-price-tracker/commit/35ad50567183d486b08f6e0841f1268467914b9c))
+* **web:** never leave a person on a blank outline when Back opens a page whose session ended ([#43](https://github.com/jtylab-sh/flight-price-tracker/issues/43)) ([f91fc14](https://github.com/jtylab-sh/flight-price-tracker/commit/f91fc143383fd9a9f7adb7adaa70acbe46cb26ae))
+
+
+### Performance Improvements
+
+* **web:** load the map's icons only when somebody zooms in ([#48](https://github.com/jtylab-sh/flight-price-tracker/issues/48)) ([25760df](https://github.com/jtylab-sh/flight-price-tracker/commit/25760df21c1029e1142351d2cc671c6e4a8fae2e))
+* **web:** start the first page's reads and files from the HTML ([#50](https://github.com/jtylab-sh/flight-price-tracker/issues/50)) ([a36d2cf](https://github.com/jtylab-sh/flight-price-tracker/commit/a36d2cf44d8418e86389acc562149fdfe1180a02))
+
 ## [0.7.1](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.7.0...v0.7.1) (2026-12-31)
 
 
