@@ -418,9 +418,11 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   then done, and nothing for an alert that failed before. Some of it is said
   while a list is open or closes: another number of stops or kind of trip, no
   notification left (by touch), a place the browser refuses, and the answers in
-  Settings. Every `Status` line stays known to screen readers behind an open
-  list, calendar or dialog, as its words may change meanwhile. The cost: they
-  also find it there, with the parts of the page it is in.
+  Settings; or behind a dialog: a check requested. Every `Status` line stays
+  known to screen readers behind an open list, calendar or dialog, as its
+  words may change meanwhile. The cost: they also find it there, with the
+  parts of the page it is in. A new key and the airports nearby that come
+  while a list is open leave it open, with the focus.
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose

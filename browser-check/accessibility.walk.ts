@@ -1,8 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
 import { SIGNED_OUT, test } from "./guests.ts";
-import { arrive, choose, escapeList, hold, selectOf } from "./hands.ts";
-import { button, replace, SETTINGS } from "./saves.ts";
+import { arrive, choose, escapeList, Held, hold, selectOf } from "./hands.ts";
+import { addTrip, button, read, replace, SETTINGS } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
 const { notifications, tripForm: form } = en;
@@ -308,6 +308,106 @@ test.describe("a press that closes the airport list counts at once", () => {
     const says = await listen(page);
     await openAirports(page);
     await says(() => box(form.newLowAlerts).tap(), form.notifyNone);
+  });
+});
+
+test.describe("an answer that comes late", () => {
+  test.use({ storageState: SIGNED_OUT });
+
+  const focused = (page: Page) => page.locator("[role=option]:focus");
+
+  /**
+   * Opens a select's list, by keyboard: a pointer focuses what comes under it
+   * as the list moves. The function it gives fails if the page has had the
+   * focus since, however short, or if the next key does not go to the list.
+   */
+  const openList = async (page: Page, label: string) => {
+    await selectOf(page, label).press("Enter");
+    await expect(focused(page)).toHaveAttribute("aria-selected", "true");
+    const taken = await page.evaluateHandle(() => {
+      const taken: string[] = [];
+      document.querySelector("main")!.addEventListener("focusin", (event) => {
+        taken.push((event.target as Element).tagName);
+      });
+      return taken;
+    });
+    return async () => {
+      await page.keyboard.press("ArrowDown");
+      await expect(focused(page)).toHaveAttribute("aria-selected", "false");
+      expect(await taken.jsonValue()).toEqual([]);
+    };
+  };
+
+  test("does not close a list with a new key", async ({ page, admin }) => {
+    await admin.guest(page);
+    await page.goto("/settings");
+    const name = page.getByLabel(en.apiKeys.name, { exact: true });
+    await name.fill("Late");
+    const made = await hold(page, /\/api\/me\/api-keys$/);
+    await name.press("Enter");
+    await made.asked;
+    const listGoesOn = await openList(page, en.theme.label);
+    const scrolled = await page.evaluate(() => scrollY);
+    made.release();
+    // Not by label: the open list hides the page.
+    await page.locator("input[value^=fpt_]").waitFor();
+    await listGoesOn();
+    expect(await page.evaluate(() => scrollY)).toBe(scrolled);
+  });
+
+  test("does not close a list with the airports nearby", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    await page.addInitScript(() => {
+      const coords = { latitude: 45.46, longitude: 9.19 };
+      navigator.geolocation.getCurrentPosition = (found) =>
+        found({ coords } as GeolocationPosition);
+    });
+    // The list of airports itself, not the small files of the same name.
+    const airports = new Held("the airports");
+    await page.route(/\/assets\/airports-.*\.js$/, async (route) => {
+      const response = await route.fetch();
+      if ((await response.body()).length > 100_000) {
+        airports.came();
+        await airports.released;
+      }
+      await route.fulfill({ response });
+    });
+    await page.goto("/explore", { waitUntil: "commit" });
+    await button(page, en.airports.useLocation).click();
+    await page.getByText(en.airports.loading, { exact: true }).waitFor();
+    await airports.asked;
+    const listGoesOn = await openList(page, en.explore.month);
+    airports.release();
+    await page.getByText(en.airports.nearbyTitle).waitFor();
+    await listGoesOn();
+  });
+
+  test("says behind a dialog that a check is requested", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    const trip = `/trips/${await addTrip(page)}`;
+    const saved = await read<{ trip: object }>(page, `/api${trip}`);
+    const json = { ...saved, trip: { ...saved.trip, paused: false } };
+    await page.route(`**/api${trip}`, (route) => route.fulfill({ json }));
+    await page.route(`**/api${trip}/check`, (route) => route.fulfill({ json }));
+    const requested = await hold(page, `**/api${trip}/check`);
+    await page.goto(trip);
+    await button(page, en.trip.checkNow).click();
+    await requested.asked;
+    await button(page, en.trip.delete).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.waitFor();
+    const says = await listen(page);
+    await says(async () => requested.release(), en.trip.checkQueued);
+    await says(async () => {
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+    });
   });
 });
 
