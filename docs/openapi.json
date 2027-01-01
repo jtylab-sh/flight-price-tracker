@@ -5314,9 +5314,23 @@
           "nextCheckAt",
           "lastError",
           "best",
+          "hotDeal",
+          "averagePrice",
+          "weekAgoPrice",
           "createdAt"
         ],
         "properties": {
+          "averagePrice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Money",
+                "description": "The average of the best prices of the last 30 days' checks. Null\nuntil the search's price history reaches back 7 days, and when none\nof its checks in the last 30 days found a price."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "best": {
             "oneOf": [
               {
@@ -5361,6 +5375,10 @@
             "type": "string",
             "format": "date",
             "description": "The first day the trip may leave."
+          },
+          "hotDeal": {
+            "type": "boolean",
+            "description": "Whether the best price is at least 25% under `averagePrice`. Never\nwhile either is null."
           },
           "id": {
             "type": "integer",
@@ -5496,6 +5514,17 @@
           },
           "tripType": {
             "$ref": "#/components/schemas/TripType"
+          },
+          "weekAgoPrice": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Money",
+                "description": "The best price a week ago: of the newest check that is at least 7\ndays old. Null when the search has none."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "weeklyDigest": {
             "type": "boolean",

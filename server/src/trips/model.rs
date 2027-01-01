@@ -99,6 +99,18 @@ pub struct Trip {
     /// The cheapest option known that has not left yet.
     #[schema(required = true)]
     pub best: Option<PriceOption>,
+    /// Whether the best price is at least 25% under `averagePrice`. Never
+    /// while either is null.
+    pub hot_deal: bool,
+    /// The average of the best prices of the last 30 days' checks. Null
+    /// until the search's price history reaches back 7 days, and when none
+    /// of its checks in the last 30 days found a price.
+    #[schema(required = true)]
+    pub average_price: Option<Money>,
+    /// The best price a week ago: of the newest check that is at least 7
+    /// days old. Null when the search has none.
+    #[schema(required = true)]
+    pub week_ago_price: Option<Money>,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
 }

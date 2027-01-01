@@ -1,0 +1,52 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id!\", COALESCE(SUM(h.price_minor), 0) AS \"sum!: i64\",\n            COUNT(h.id) AS \"count!: i64\",\n            (SELECT w.price_minor FROM price_history w\n                WHERE w.trip_id = t.id AND w.checked_at <= ?4\n                ORDER BY w.checked_at DESC, w.id DESC LIMIT 1) AS \"week_ago?: i64\"\n        FROM trips t LEFT JOIN price_history h ON h.trip_id = t.id AND h.checked_at >= ?3\n        WHERE t.user_id = ?1 AND (?2 IS NULL OR t.id = ?2)\n        GROUP BY t.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "trips",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "sum!: i64",
+        "ordinal": 1,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "count!: i64",
+        "ordinal": 2,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "week_ago?: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "price_history",
+            "name": "price_minor"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      false
+    ]
+  },
+  "hash": "b763dfeb2c6b51cfa7580e4ea1d4d59897a46f22a23457bc532effd54062249b"
+}

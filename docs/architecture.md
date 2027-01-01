@@ -570,6 +570,13 @@ When an alert is sent, retried and given up is in
   when the search changes, currency included, so prices in two currencies are
   never compared. A trip with `new_low_alerts` off records neither (its
   lowest price still moves).
+- **Hot deals are not alerts**: a trip read says whether its best price is a
+  hot deal (`trips/recent.rs`): at least 25% under the plain mean of its
+  `price_history` points of the last 30 days, once that history reaches back
+  7 days. It is worked out at each read, for all trips of a list in one
+  query, and stored nowhere. A changed search deletes the trip's history, so
+  no price from before the change counts. A safety list that adds airlines
+  keeps the history, and its points still count.
 - **Recorded once**: the alert row is written in the transaction that saves
   the check's prices and moves `lowest_price`. A check that is not saved
   records no alert, and a saved one cannot record it twice: the next check
@@ -638,7 +645,7 @@ What the summary says, and when it goes out, is in
   day is over.
 - **Text** (`alerts/digest/summary.rs`, `alerts/message.rs`): each trip
   with its cheapest option as the trip page shows it (`trips::best_prices`),
-  the price history's last point at or before seven days ago, and
+  the price a week ago as the trip shows it (`trips::recent_prices`), and
   `lowest_price`; the active trips are found by the checker's SQL rule with
   the given day. The texts are `Texts` methods like the alerts'.
 - **Delivery** (`alerts/digest/deliver.rs`): the same rounds, retries and

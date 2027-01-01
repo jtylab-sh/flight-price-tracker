@@ -40,6 +40,9 @@ const madeira: Trip = {
   nextCheckAt: at(300),
   lastError: null,
   best,
+  hotDeal: false,
+  averagePrice: null,
+  weekAgoPrice: null,
   createdAt: at(-600),
 };
 const trip = (change: Partial<Trip>): Trip => ({ ...madeira, ...change });
