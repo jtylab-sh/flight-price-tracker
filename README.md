@@ -328,15 +328,16 @@ behind a reverse proxy that rewrites the `Host` header it is needed for
 sign-in too. Settings are read only at start: after a change in `.env`, run
 `docker compose up -d` again.
 
-<a id="http2"></a>Turn on HTTP/2 or HTTP/3 in the reverse proxy: the first
-page asks for many small files at once, and over HTTP/1.1, all the app speaks
-by itself, a browser fetches only a few at a time. On a simulated phone the
-first visit took 1.37 s over HTTP/1.1 and 1.01 s over HTTP/2. Between the
-proxy and the app, use HTTP/1.1. The app already compresses its answers and
-says how long to cache them, so let the proxy pass `Content-Encoding` and
-`Cache-Control` on unchanged and not compress again. To check, open the
-Network tab of the browser's developer tools and reload: the Protocol column
-(right-click the column headings if it is hidden) should say `h2` or `h3`.
+<a id="http2"></a>Turn on HTTP/2 or HTTP/3 in the reverse proxy; browsers use
+them only over HTTPS. By itself the app speaks only HTTP/1.1, over which a
+browser fetches only a few files at a time, and the first page asks for many
+small ones at once. On a simulated phone the first visit took 1.37 s over
+HTTP/1.1 and 1.01 s over HTTP/2. Between the proxy and the app, use HTTP/1.1.
+The app already compresses its answers and says how long to cache them, so let
+the proxy pass `Content-Encoding` and `Cache-Control` on unchanged and not
+compress again. To check, open the Network tab of the browser's developer
+tools and reload: the Protocol column (right-click the column headings if it
+is hidden) should say `h2` or `h3` (in Firefox, `HTTP/2` or `HTTP/3`).
 
 If the app does not come up, `docker compose logs app` says which setting is
 wrong ([When the server does not start](docs/configuration.md#when-the-server-does-not-start)).
