@@ -1,4 +1,4 @@
-import { signIn, SIGNED_OUT } from "./guests.ts";
+import { PASSWORD, signIn, SIGNED_OUT } from "./guests.ts";
 import { arrive, hold } from "./hands.ts";
 import { dropMessages, isCovered, tell } from "./kept.ts";
 import { test } from "./line.ts";
@@ -7,13 +7,16 @@ import { en, expect } from "./watch.ts";
 
 // Pages that the browser keeps whole (`kept.ts`) and brings back.
 const STATUS = "/api/auth/status";
+const SIGN_IN = /\/assets\/SignInPage-.*\.js$/;
 const { auth, errors } = en;
 
 test.use({
   storageState: SIGNED_OUT,
-  // Sessions that end meanwhile, a server that is away, and words that do not
-  // come.
-  expected: [/^(401 GET|no answer GET|console error .*catalog load failed)/],
+  // Sessions that end meanwhile, a server that is away, words that do not
+  // come, and code still on its way as a page is loaded anew (Firefox).
+  expected: [
+    /^(401 (GET|PATCH)|no answer GET|console error .*(catalog load failed|\/SignInPage-))/,
+  ],
 });
 
 test("a kept page that is left again before the answer", async ({
@@ -117,7 +120,46 @@ test("a session that ends after a half filled field is left", async ({
   await expect(name).toHaveValue("half typed");
 });
 
-test("a page that is left before its sign-in has come", async ({
+for (const who of ["the same", "another"])
+  test(`${who} person after a page is left while its sign-in loads`, async ({
+    page,
+    admin,
+  }) => {
+    const other = await admin.guest(page);
+    const username = await admin.guest(page);
+    const id = await addTrip(page, "Secret");
+    await page.goto(`/trips/${id}/edit`);
+    const name = page.getByLabel(en.tripForm.name, { exact: true });
+    await name.fill("half typed");
+    const code = await hold(page, SIGN_IN);
+    await page.request.post("/api/auth/logout");
+    await button(page, en.tripForm.save).click();
+    await code.asked;
+    await page.locator("[aria-busy=true]").waitFor();
+
+    await tell(page, "pagehide");
+    await isCovered(page);
+    if (who === "another") {
+      const login = { username: other, password: PASSWORD };
+      await page.request.post("/api/auth/login", { data: login });
+    }
+    await tell(page, "pageshow");
+    await isCovered(page);
+    code.release();
+    await arrive(page, `/trips/${id}/edit`, auth.signInTitle);
+    await expect(name).toBeHidden();
+    if (who === "another") {
+      await signIn(page, other);
+      await arrive(page, "/trips", en.trips.title);
+      await page.getByText(en.trips.emptyTitle).waitFor();
+      await expect(name).toHaveCount(0);
+    } else {
+      await signIn(page, username);
+      await expect(name).toHaveValue("half typed");
+    }
+  });
+
+test("a page that is left and whose sign-in never comes", async ({
   page,
   admin,
   line,
@@ -126,9 +168,7 @@ test("a page that is left before its sign-in has come", async ({
   const id = await addTrip(page, "Secret");
   await page.goto(`/trips/${id}`);
   await arrive(page, `/trips/${id}`, "Secret");
-  // A browser that puts a page away can drop a request that is not out yet:
-  // no answer ever comes.
-  await page.route(/\/assets\/SignInPage-.*\.js$/, () => {}, { times: 1 });
+  await page.route(SIGN_IN, () => {}, { times: 1 });
 
   // The session ends after the answer that names the page's person: what the
   // page then reads again is refused.
@@ -140,8 +180,8 @@ test("a page that is left before its sign-in has come", async ({
   status.release();
   await page.locator("[aria-busy=true]").waitFor();
 
+  // The page waits a while, then is loaded anew.
   await tell(page, "pagehide");
-  await isCovered(page);
   await tell(page, "pageshow");
   await arrive(page, "/sign-in", auth.signInTitle);
 });
@@ -168,7 +208,7 @@ test("a kept page that is left again after the server was away", async ({
   await expect(retry).toBeHidden();
   await arrive(page, `/trips/${id}`, "Secret");
   // Refused while the page is away they would end its session there and then,
-  // and it would be loaded anew. A real browser holds them back.
+  // and React would wait for a dropped message. A real browser holds them back.
   for (const read of reads) await (await read).finished();
 
   await tell(page, "pagehide");
