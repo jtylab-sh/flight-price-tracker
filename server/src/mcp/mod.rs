@@ -36,8 +36,9 @@ use crate::{auth::KeyHolder, error::AppError, state::AppState};
 pub const PATH: &str = "/api/mcp";
 /// The largest call is a trip: a few short lists and strings.
 const BODY_LIMIT: usize = 64 * 1024;
-/// Every tool answers in moments, from the database. Without a limit one
-/// that panics would leave its client waiting for ever.
+/// Every tool answers in moments, and rmcp answers for one that panics.
+/// Without a limit a tool that hangs, or a body that never arrives in full,
+/// would hold its connection for ever.
 const TIME_LIMIT: Duration = Duration::from_secs(30);
 
 /// What a client tells its model about the server as a whole.

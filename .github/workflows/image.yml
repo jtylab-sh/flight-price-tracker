@@ -20,7 +20,6 @@ on:
       - "web/package.json"
       - "web/pnpm-lock.yaml"
       - "web/pnpm-workspace.yaml"
-      - "web/patches/**"
       - "README.md"
       - "compose.yaml"
       - ".env.example"
