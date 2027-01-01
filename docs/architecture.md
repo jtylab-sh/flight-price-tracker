@@ -576,10 +576,11 @@ When an alert is sent, retried and given up is in
   7 days. Only a fresh price is one: the trip is not paused and its newest
   point is no older than two of its check intervals (its own, or
   `CHECK_INTERVAL_MINUTES`). The price a week ago is the newest point 7 to
-  15 days old; 15, as a trip may be checked only once a week. It is worked out at each read, for all trips of a list in one
-  query, and stored nowhere. A changed search deletes the trip's history, so
-  no price from before the change counts. A safety list that adds airlines
-  keeps the history, and its points still count.
+  15 days old; 15, as a trip may be checked only once a week. All of it is
+  worked out at each read, for all trips of a list in one query, and stored
+  nowhere. A changed search deletes the trip's history, so no price from
+  before the change counts. A safety list that adds airlines keeps the
+  history, and its points still count.
 - **Recorded once**: the alert row is written in the transaction that saves
   the check's prices and moves `lowest_price`. A check that is not saved
   records no alert, and a saved one cannot record it twice: the next check
@@ -649,7 +650,9 @@ What the summary says, and when it goes out, is in
 - **Text** (`alerts/digest/summary.rs`, `alerts/message.rs`): each trip
   with its cheapest option as the trip page shows it (`trips::best_prices`),
   the price a week ago as the trip shows it (`trips::recent_prices`), and
-  `lowest_price`; the active trips are found by the checker's SQL rule with
+  `lowest_price`. A trip is new while its history does not reach back 7 days;
+  one that has older points but none from a week ago (a long pause, checks
+  that fail) gets no line of comparison. The active trips are found by the checker's SQL rule with
   the given day. The texts are `Texts` methods like the alerts'.
 - **Delivery** (`alerts/digest/deliver.rs`): the same rounds, retries and
   columns as alerts, every account's side by side. Saving the URLs or a

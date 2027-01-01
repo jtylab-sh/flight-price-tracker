@@ -63,6 +63,7 @@ pub async fn digest(
                 trips::airport_codes(&trip.destinations),
             );
             let best = best.remove(&trip.id);
+            let recent = recent.get(&trip.id).copied().unwrap_or_default();
             let two_tickets = best
                 .as_ref()
                 .is_some_and(|best| best.return_ticket.is_some());
@@ -76,7 +77,8 @@ pub async fn digest(
                     )
                 }),
                 two_tickets,
-                week_ago: recent.get(&trip.id).and_then(|recent| recent.week_ago),
+                week_ago: recent.week_ago,
+                is_new: recent.is_new(),
                 lowest: trip.lowest_price,
                 currency: trip.currency,
                 passengers: trip.passengers,

@@ -46,6 +46,12 @@ impl RecentPrices {
         (self.reaches_back && self.count > 0).then(|| (self.sum + self.count / 2) / self.count)
     }
 
+    /// Whether the trip has no price from a week ago or before: not the same
+    /// as no `week_ago`, which also misses older ones.
+    pub fn is_new(&self) -> bool {
+        !self.reaches_back
+    }
+
     /// Whether `price` is at least `HOT_DEAL_PERCENT` under the average: the
     /// exact one, compared in whole numbers.
     pub fn is_hot(&self, price: i64) -> bool {
