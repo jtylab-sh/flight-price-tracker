@@ -3,7 +3,7 @@ import { FIRST_PAGES } from "../web/src/app/firstPages.ts";
 import { PASSWORD, signIn, SIGNED_OUT, test } from "./guests.ts";
 import { arrive, hold, pressSignOut } from "./hands.ts";
 import { isCovered, tell } from "./kept.ts";
-import { addTrip, button } from "./saves.ts";
+import { addTrip, button, lateRead } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
 // What `index.html` starts before the app's scripts are here.
@@ -35,10 +35,14 @@ test("a page's reads and files, asked for before the scripts run", async ({
 }) => {
   await admin.guest(page);
   const id = String(await addTrip(page, "Holiday"));
-  const open = async (path: string, to: string, heading: string) => {
+  const open = async (
+    path: string,
+    name: string,
+    to: string,
+    heading: string,
+  ) => {
     const first = FIRST_PAGES.find(({ address }) => path.match(address))!;
     const reads = first.reads.map((read) => read.replace("{id}", id));
-    const name = first.module.split("/").at(-2)!;
     const tab = await page.context().newPage();
     const { asked, release } = await openEarly(tab, path);
     const isAsked = (file: string) =>
@@ -54,16 +58,21 @@ test("a page's reads and files, asked for before the scripts run", async ({
       expect(asked.filter((one) => one === read)).toEqual([read]);
     await tab.close();
   };
-  await open("/", "/trips", trips.title);
-  await open("/trips/new", "/trips/new", tripForm.addTitle);
-  await open(`/trips/${id}`, `/trips/${id}`, "Holiday");
-  await open(`/trips/${id}/edit`, `/trips/${id}/edit`, tripForm.editTitle);
-  await open("/explore", "/explore", en.explore.title);
-  await open("/settings", "/settings", en.settings.title);
+  await open("/", "TripsPage", "/trips", trips.title);
+  await open("/trips/new", "NewTripPage", "/trips/new", tripForm.addTitle);
+  await open(`/trips/${id}`, "TripPage", `/trips/${id}`, "Holiday");
+  await open(
+    `/trips/${id}/edit`,
+    "EditTripPage",
+    `/trips/${id}/edit`,
+    tripForm.editTitle,
+  );
+  await open("/explore", "ExplorePage", "/explore", en.explore.title);
+  await open("/settings", "SettingsPage", "/settings", en.settings.title);
 
   await page.context().clearCookies();
-  await open("/sign-in", "/sign-in", auth.signInTitle);
-  await open(`/trips/${id}`, "/sign-in", auth.signInTitle);
+  await open("/sign-in", "SignInPage", "/sign-in", auth.signInTitle);
+  await open(`/trips/${id}`, "TripPage", "/sign-in", auth.signInTitle);
 });
 
 test("another person signs in before the scripts run", async ({
@@ -133,17 +142,69 @@ for (const read of [STATUS, TRIPS])
       await page.getByRole("link", { name: "Holiday" }).waitFor();
     });
 
+/** Puts the page's time limits on its clock, which the walk moves on. */
+async function moveTime(page: Page) {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    AbortSignal.timeout = (ms) => {
+      const limit = new AbortController();
+      const reason = new DOMException("too late", "TimeoutError");
+      setTimeout(() => limit.abort(reason), ms);
+      return limit.signal;
+    };
+  });
+}
+
+const timesRead = (asked: string[]) =>
+  asked.filter((one) => one === TRIPS).length;
+
 test("an early read that is never answered", async ({ page, admin }) => {
   await admin.guest(page);
   await addTrip(page, "Holiday");
-  // The app's 25 seconds, ten times as fast.
-  await page.addInitScript(() => {
-    const timeout = AbortSignal.timeout.bind(AbortSignal);
-    AbortSignal.timeout = (ms) => timeout(ms / 10);
-  });
+  await moveTime(page);
   await page.route(`**${TRIPS}`, () => {}, { times: 1 });
   const { release } = await openEarly(page, "/trips");
   release();
+  await arrive(page, "/trips", trips.title);
+  await page.clock.runFor("00:26");
   await button(page, trips.retry).click();
   await page.getByRole("link", { name: "Holiday" }).waitFor();
+});
+
+test("scripts that come after more than 25 seconds", async ({
+  page,
+  admin,
+}) => {
+  await admin.guest(page);
+  await addTrip(page, "Holiday");
+  await moveTime(page);
+  const reads = [STATUS, TRIPS].map((read) =>
+    page.waitForResponse(`**${read}`),
+  );
+  const { asked, release } = await openEarly(page, "/trips");
+  for (const read of reads) await (await read).finished();
+  await page.clock.runFor("00:27");
+  release();
+  await page.getByRole("link", { name: "Holiday" }).waitFor();
+  // The early answer is old by now.
+  expect(timesRead(asked)).toBe(2);
+});
+
+test("scripts that come just before 25 seconds, the trips after", async ({
+  page,
+  admin,
+}) => {
+  await admin.guest(page);
+  await addTrip(page, "Holiday");
+  await moveTime(page);
+  const late = await lateRead(page, TRIPS);
+  const { asked, release } = await openEarly(page, "/trips");
+  await late.asked;
+  await page.clock.runFor("00:20");
+  release();
+  await arrive(page, "/trips", trips.title);
+  await page.clock.runFor("00:10");
+  late.release();
+  await page.getByRole("link", { name: "Holiday" }).waitFor();
+  expect(timesRead(asked)).toBe(1);
 });

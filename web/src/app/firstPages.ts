@@ -2,7 +2,7 @@
 export interface FirstPage {
   /** A pattern for its address. Its first group is the trip's id, if any. */
   address: string;
-  /** What its route loads (`routeModules.ts`). */
+  /** What its route loads (`routeModules.ts`). A walk holds it to that. */
   module: string;
   /**
    * The server's answers its route asks for as it opens: those of its loader

@@ -38,7 +38,8 @@ Object.assign(window, { location });
 
 const NOBODY_TOOK = `${ORIGIN}/api/nobody`;
 vi.stubGlobal("early", {
-  reads: { [NOBODY_TOOK]: Promise.resolve(new Response()) },
+  reads: new Map([[NOBODY_TOOK, Promise.resolve(new Response())]]),
+  stop: new AbortController(),
   tabs: new EventTarget(),
 });
 const { router } = await import("./router");
@@ -88,5 +89,5 @@ it("has no address that the router does not have", () => {
 });
 
 it("keeps nothing that the routes did not take as the page opened", () => {
-  expect(globalThis.early?.reads).toEqual({});
+  expect(globalThis.early?.reads.size).toBe(0);
 });

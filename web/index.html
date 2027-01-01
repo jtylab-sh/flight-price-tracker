@@ -36,22 +36,27 @@
         );
         const path = location.pathname;
         const page = pages.find(({ address }) => path.match(address));
-        const early = { reads: {}, tabs: new BroadcastChannel("session") };
-        window.early = early;
-        early.tabs.onmessage = () => {
-          early.reads = {};
+        const early = {
+          reads: new Map(),
+          stop: new AbortController(),
+          tabs: new BroadcastChannel("session"),
         };
+        window.early = early;
+        const drop = () => early.reads.clear();
+        early.tabs.onmessage = drop;
+        // On a slow line the scripts may come much later: then the app asks
+        // for itself, as what was answered here is old.
+        setTimeout(drop, 25_000);
         for (const read of page?.reads ?? []) {
           const id = path.match(page.address)[1];
           const url = location.origin + read.replace("{id}", id);
-          // No answer is kept, and none is waited for longer than in
-          // src/api/index.ts.
-          early.reads[url] = fetch(url, {
-            cache: "no-store",
-            signal: AbortSignal.timeout(25_000),
-          });
+          // The browser keeps no answer. There is no time limit here: that of
+          // src/api/index.ts starts once the app takes the read.
+          const { signal } = early.stop;
+          const answer = fetch(url, { cache: "no-store", signal });
           // One that fails is for who takes it.
-          early.reads[url].catch(() => {});
+          answer.catch(() => {});
+          early.reads.set(url, answer);
         }
 
         // As detectLanguage in src/app/i18n/language.ts.

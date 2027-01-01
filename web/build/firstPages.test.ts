@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FIRST_PAGES } from "../src/app/firstPages.ts";
 import { detectLanguage, LANGUAGES } from "../src/app/i18n/language.ts";
 
@@ -28,7 +28,11 @@ function open(pathname: string, languages: string[] = [], saved?: string) {
     Promise.reject(new Error("offline")),
   );
   const window: {
-    early?: { reads: object; tabs: { onmessage?: () => void } };
+    early?: {
+      reads: Map<string, unknown>;
+      stop: AbortController;
+      tabs: { onmessage?: () => void };
+    };
   } = {};
   runInNewContext(script, {
     window,
@@ -43,20 +47,24 @@ function open(pathname: string, languages: string[] = [], saved?: string) {
     },
     navigator: { languages },
     BroadcastChannel: EventTarget,
-    AbortSignal: { timeout: (ms: number) => `gives up after ${String(ms)}` },
+    AbortController,
+    setTimeout,
     fetch,
   });
   return { early: window.early, fetch, links };
 }
 
-it("starts the reads of an address, kept nowhere and with the app's patience", () => {
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+it("starts the reads of an address, kept nowhere", () => {
   const { early, fetch } = open("/trips/42");
-  const options = { cache: "no-store", signal: "gives up after 25000" };
+  const options = { cache: "no-store", signal: early?.stop.signal };
   const urls = ["/api/auth/status", "/api/trips/42", "/api/server"].map(
     (path) => ORIGIN + path,
   );
   expect(fetch.mock.calls).toEqual(urls.map((url) => [url, options]));
-  expect(Object.keys(early?.reads ?? {})).toEqual(urls);
+  expect([...(early?.reads.keys() ?? [])]).toEqual(urls);
 });
 
 it("starts no read at an address it does not know", () => {
@@ -67,7 +75,16 @@ it("starts no read at an address it does not know", () => {
 it("drops the reads once another tab tells who is signed in", () => {
   const { early } = open("/");
   early?.tabs.onmessage?.();
-  expect(early?.reads).toEqual({});
+  expect(early?.reads.size).toBe(0);
+});
+
+it("drops the reads, but ends none, when the scripts take too long", () => {
+  const { early } = open("/");
+  vi.advanceTimersByTime(24_999);
+  expect(early?.reads.size).toBe(3);
+  vi.advanceTimersByTime(1);
+  expect(early?.reads.size).toBe(0);
+  expect(early?.stop.signal.aborted).toBe(false);
 });
 
 it("names the files of the page", () => {
