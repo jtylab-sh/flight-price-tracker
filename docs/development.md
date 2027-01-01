@@ -334,7 +334,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   the map; Explore, another month, a destination chosen, "Track
   this trip", and Cancel back to Explore; the price source down for a while,
   Try again. The globe zoomed in by keyboard until it asks for the map's icon
-  sheet, which it must not do while it opens. An airport typed while the
+  sheet, which it must not do while it opens; the sheet failing twice, asked
+  for again with a pause in between, then drawn. An airport typed while the
   trips, refused at first, are read again.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
   switch, dark, Italian and back. Then someone who is not the admin: sent

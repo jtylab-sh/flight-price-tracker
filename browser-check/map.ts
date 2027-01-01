@@ -9,8 +9,9 @@ const HOST = "https://tiles.openfreemap.org";
 const TILES = `${HOST}/planet/`;
 const ICONS = `${HOST}/icons`;
 const DOT = { x: 0, y: 0, width: 1, height: 1, pixelRatio: 1 };
+/** One red pixel. */
 const DOT_PNG =
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
 const WORLD = [
   [-180, -85],
   [180, -85],
@@ -80,9 +81,40 @@ export async function openWithTiles(page: Page, path: string) {
   return draws;
 }
 
+const canvas = (page: Page) => page.locator("[data-globe] canvas");
+
+/** Zooms in by keyboard, a step at a time, until `done`. */
+async function zoomUntil(page: Page, done: () => boolean) {
+  await canvas(page).focus();
+  await expect(async () => {
+    await page.keyboard.press("=");
+    await expect.poll(done, { timeout: 1000 }).toBe(true);
+  }).toPass({ timeout: 30_000 });
+}
+
+/** Waits until the globe draws the red dot of the icon sheet. */
+async function seeDots(page: Page) {
+  const drawn = async () => {
+    const picture = (await canvas(page).screenshot()).toString("base64");
+    return page.evaluate(async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes]));
+      const copy = new OffscreenCanvas(image.width, image.height);
+      const context = copy.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      return data.some(
+        (red, at) =>
+          at % 4 === 0 && red > 240 && data[at + 1]! + data[at + 2]! < 20,
+      );
+    }, picture);
+  };
+  await expect.poll(drawn, "the icons on the globe").toBe(true);
+}
+
 /**
  * Zooms in on the globe until the map asks for its icon sheet, which it must
- * not have done while the globe opened, and then until it asks for more tiles.
+ * not have done while the globe opened, and draws its icons.
  */
 export async function zoomToIcons(page: Page) {
   let asked = false;
@@ -97,18 +129,31 @@ export async function zoomToIcons(page: Page) {
   if (!(await openWithTiles(page, "/trips"))) return;
   await page.locator('[data-globe="ready"]').waitFor();
   expect(asked, "the icon sheet, before anyone zooms in").toBe(false);
-
-  const sheet = page.waitForResponse(`${ICONS}*.png`);
-  await page.locator("[data-globe] canvas").focus();
-  await expect(async () => {
-    await page.keyboard.press("=");
-    await expect.poll(() => asked, { timeout: 1000 }).toBe(true);
-  }).toPass({ timeout: 30_000 });
-  await (await sheet).finished();
-  const tile = page.waitForRequest((request) =>
-    request.url().startsWith(TILES),
-  );
-  await page.keyboard.press("=");
-  await tile;
+  await zoomUntil(page, () => asked);
+  await seeDots(page);
   expect(missing, "icons the map did not find").toEqual([]);
+}
+
+/**
+ * Zooms in while the icon sheet fails twice and then comes: the map asks for
+ * it again, with a pause however many tiles need it, and draws its icons.
+ */
+export async function iconsAfterFailures(page: Page) {
+  const asked: number[] = [];
+  await page.route(`${ICONS}*.json`, async (route) => {
+    asked.push(Date.now());
+    if (asked.length > 2) await route.fallback();
+    else
+      await route.fulfill({
+        status: 503,
+        headers: { "access-control-allow-origin": "*" },
+      });
+  });
+  if (!(await openWithTiles(page, "/trips"))) return;
+  await page.locator('[data-globe="ready"]').waitFor();
+  await zoomUntil(page, () => asked.length > 2);
+  await seeDots(page);
+  const pauses = asked.slice(1).map((time, index) => time - asked[index]!);
+  // A little under the map's 5 seconds: the walk hears of a request late.
+  expect(Math.min(...pauses), "the pause between tries").toBeGreaterThan(4000);
 }

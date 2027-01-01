@@ -39,6 +39,9 @@ const STYLES: Record<Theme, string> = {
   dark: "https://tiles.openfreemap.org/styles/dark",
 };
 
+/** Every new tile asks for the icons: a host that is down gets a pause. */
+const ICONS_RETRY_MS = 5000;
+
 export interface GlobeView {
   /** Names the canvas for screen readers. */
   label: string;
@@ -122,11 +125,17 @@ export function createGlobe(
   });
   map.getCanvas().setAttribute("aria-label", view.label);
   // No icon shows at the zoom the globe opens at, so the sheet comes with the
-  // first tile that has one. The tile waits for it, so no icon is ever missing.
+  // first tile that has one, and that tile waits for it. When the download
+  // fails, the tile is drawn without its icons; a tile that needs one later
+  // tries again, and its sheet brings the missing icons too.
   // `map.setSprite` does not tell when the sheet is there; the style's does.
   map.setMissingStyleImageResolver(() => {
     icons ??= new Promise((resolve) => {
-      map.style.setSprite(iconSheet, {}, () => {
+      map.style.setSprite(iconSheet, {}, (error: Error | undefined) => {
+        if (error)
+          setTimeout(() => {
+            icons = undefined;
+          }, ICONS_RETRY_MS);
         resolve();
       });
     });
