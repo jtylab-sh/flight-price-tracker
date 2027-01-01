@@ -1,5 +1,4 @@
 import { api, unwrap } from "../../api";
-import { dropEarly } from "../../api/early";
 import { queryClient } from "../queryClient";
 import { authStatusQuery, type AuthStatus, type User } from "./authStatus";
 
@@ -147,7 +146,7 @@ export function watchSession(goOn: () => void): void {
   let isFirstMoment = true;
   setTimeout(() => {
     isFirstMoment = false;
-    dropEarly();
+    globalThis.early?.drop();
   });
   api.use({
     async onRequest({ request, schemaPath }) {

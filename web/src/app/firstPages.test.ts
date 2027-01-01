@@ -36,11 +36,11 @@ vi.stubGlobal("window", new EventTarget());
 vi.stubGlobal("location", { hash: "" });
 Object.assign(window, { location });
 
-const NOBODY_TOOK = `${ORIGIN}/api/nobody`;
+let isDropped = false;
 vi.stubGlobal("early", {
-  reads: new Map([[NOBODY_TOOK, Promise.resolve(new Response())]]),
-  stop: new AbortController(),
+  reads: new Map(),
   tabs: new EventTarget(),
+  drop: () => (isDropped = true),
 });
 const { router } = await import("./router");
 const { queryClient } = await import("./queryClient");
@@ -88,6 +88,6 @@ it("has no address that the router does not have", () => {
   expect(FIRST_PAGES.filter((page) => !found.has(page))).toEqual([]);
 });
 
-it("keeps nothing that the routes did not take as the page opened", () => {
-  expect(globalThis.early?.reads.size).toBe(0);
+it("drops what the routes did not take as the page opened", () => {
+  expect(isDropped).toBe(true);
 });

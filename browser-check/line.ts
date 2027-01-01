@@ -18,6 +18,14 @@ interface Held {
 class Line {
   #next: Held | undefined;
   #release = () => {};
+  #unheard = 0;
+  /** The calls that wait for an answer that never comes. */
+  readonly hanging = new Set<IncomingMessage>();
+
+  /** Never answers the next `calls` to the API. */
+  hang(calls: number) {
+    this.#unheard = calls;
+  }
 
   /**
    * Holds the next request to `address` before the server sees it, or its
@@ -44,6 +52,12 @@ class Line {
 
   async start(target: string) {
     const server = createServer(async (asked, answer) => {
+      if (this.#unheard > 0 && asked.url!.startsWith("/api/")) {
+        this.#unheard--;
+        this.hanging.add(asked);
+        answer.on("close", () => this.hanging.delete(asked));
+        return;
+      }
       const wait = this.#take(asked);
       await wait("request");
       const passed = request(

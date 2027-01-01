@@ -764,9 +764,12 @@ The API client takes each of these answers once, in place of the same call
 opened is dropped at once (`watchSession`), so a page that is kept and shown
 again always asks anew. Until the app runs, news from another tab of who is
 signed in drops them too, and so do 25 seconds: on a slow line the scripts may
-take longer, and then the app asks for itself. The client's time limit starts
-when it takes an answer, as for a call of its own, so one that fails, is
-refused or never comes is for the app what its own call would be.
+take longer, and then the app asks for itself. Dropping a read also ends it:
+one that hangs holds a connection, and without HTTP/2 a browser has six to a
+server, which two tabs could fill before their scripts are here. The client's
+time limit starts when it takes an answer, as for a call of its own, so one
+that fails, is refused or never comes is for the app what its own call would
+be.
 
 The Trips page shows every trip as great-circle arcs on a globe
 (`ui/Globe`, MapLibre GL in globe projection) beside the list, or above it

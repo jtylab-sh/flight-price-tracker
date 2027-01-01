@@ -420,7 +420,8 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   address, signed in and out, each read asked for once; someone else signing
   in in another tab meanwhile, or while the browser kept the page; a read
   that fails, is refused or is never answered; scripts that come after more
-  than 25 seconds, and just before.
+  than 25 seconds, and just before; two tabs whose early reads hang and take
+  every connection (`line.ts`).
 - `release.walk.ts`: a tab left open across a release: a page whose code is
   gone from the server, pointed at while a name is typed in Add trip, then
   opened with one full load; a page whose code stays missing, which shows the

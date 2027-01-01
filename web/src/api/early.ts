@@ -2,15 +2,21 @@
 // memory, and only for the calls that opening the page makes: `watch.ts` says
 // when that moment is over.
 
+interface EarlyRead {
+  answer: Promise<Response>;
+  /** Ends it, also while its answer is arriving. */
+  stop: AbortController;
+}
+
 declare global {
   var early:
     | {
-        /** The answers on their way, by address. */
-        reads: Map<string, Promise<Response>>;
-        /** Ends all of them, also an answer that is still arriving. */
-        stop: AbortController;
+        /** What nobody took yet, by address. */
+        reads: Map<string, EarlyRead>;
         /** The other tabs. News of who is signed in drops the reads. */
         tabs: BroadcastChannel;
+        /** Ends and forgets what nobody took. */
+        drop: () => void;
       }
     | undefined;
 }
@@ -21,16 +27,11 @@ declare global {
  */
 export function takeEarly({ method, url }: Request, limit: AbortSignal) {
   const { early } = globalThis;
-  const answer = method === "GET" ? early?.reads.get(url) : undefined;
-  if (!early || !answer) return undefined;
-  early.reads.delete(url);
+  const read = method === "GET" ? early?.reads.get(url) : undefined;
+  if (!read) return undefined;
+  early?.reads.delete(url);
   limit.addEventListener("abort", () => {
-    early.stop.abort(limit.reason);
+    read.stop.abort(limit.reason);
   });
-  return answer;
-}
-
-/** Drops what nobody took. */
-export function dropEarly(): void {
-  globalThis.early?.reads.clear();
+  return read.answer;
 }

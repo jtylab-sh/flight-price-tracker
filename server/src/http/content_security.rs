@@ -12,7 +12,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 const APP: &str = concat!(
     "default-src 'none'; ",
     // The hash is the inline script of `index.html`.
-    "script-src 'self' 'sha256-4R3NndrLQh57pIxOWnzyLNwQZ5xxyp9KvQuRXC2JwNE='; ",
+    "script-src 'self' 'sha256-Rgq8eP+RgsjODVxXXPICjHz3latYA/jExy3DeGNRrqk='; ",
     "worker-src 'self'; ",
     // The hashes are the two styles React Aria adds to the page: how a button
     // takes a touch, and no scrolling behind a dialog (Safari on iOS only).

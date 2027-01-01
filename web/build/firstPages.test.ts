@@ -29,8 +29,7 @@ function open(pathname: string, languages: string[] = [], saved?: string) {
   );
   const window: {
     early?: {
-      reads: Map<string, unknown>;
-      stop: AbortController;
+      reads: Map<string, { stop: AbortController }>;
       tabs: { onmessage?: () => void };
     };
   } = {};
@@ -59,11 +58,15 @@ afterEach(() => vi.useRealTimers());
 
 it("starts the reads of an address, kept nowhere", () => {
   const { early, fetch } = open("/trips/42");
-  const options = { cache: "no-store", signal: early?.stop.signal };
   const urls = ["/api/auth/status", "/api/trips/42", "/api/server"].map(
     (path) => ORIGIN + path,
   );
-  expect(fetch.mock.calls).toEqual(urls.map((url) => [url, options]));
+  expect(fetch.mock.calls).toEqual(
+    urls.map((url) => {
+      const signal = early?.reads.get(url)?.stop.signal;
+      return [url, { cache: "no-store", signal }];
+    }),
+  );
   expect([...(early?.reads.keys() ?? [])]).toEqual(urls);
 });
 
@@ -78,13 +81,18 @@ it("drops the reads once another tab tells who is signed in", () => {
   expect(early?.reads.size).toBe(0);
 });
 
-it("drops the reads, but ends none, when the scripts take too long", () => {
+it("ends the reads nobody took, and only those, after 25 seconds", () => {
   const { early } = open("/");
+  const signals = [...(early?.reads.values() ?? [])].map(
+    ({ stop }) => stop.signal,
+  );
+  // The app takes the first.
+  early?.reads.delete(`${ORIGIN}/api/auth/status`);
   vi.advanceTimersByTime(24_999);
-  expect(early?.reads.size).toBe(3);
+  expect(early?.reads.size).toBe(2);
   vi.advanceTimersByTime(1);
   expect(early?.reads.size).toBe(0);
-  expect(early?.stop.signal.aborted).toBe(false);
+  expect(signals.map(({ aborted }) => aborted)).toEqual([false, true, true]);
 });
 
 it("names the files of the page", () => {

@@ -3,6 +3,7 @@ import { FIRST_PAGES } from "../web/src/app/firstPages.ts";
 import { PASSWORD, signIn, SIGNED_OUT, test } from "./guests.ts";
 import { arrive, hold, pressSignOut } from "./hands.ts";
 import { isCovered, tell } from "./kept.ts";
+import { test as slowTest } from "./line.ts";
 import { addTrip, button, lateRead } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
@@ -208,3 +209,22 @@ test("scripts that come just before 25 seconds, the trips after", async ({
   await page.getByRole("link", { name: "Holiday" }).waitFor();
   expect(timesRead(asked)).toBe(1);
 });
+
+// The browser has six connections to the server when there is no HTTP/2 in
+// front, for all its tabs: two first pages can hold them all.
+slowTest(
+  "two tabs whose early reads all hang",
+  async ({ page, admin, line }) => {
+    await admin.guest(page);
+    const tabs = [page, await page.context().newPage()];
+    await page.clock.install();
+    line.hang(6);
+    const scripts = [];
+    for (const tab of tabs) scripts.push(await openEarly(tab, "/trips"));
+    await expect.poll(() => line.hanging.size).toBe(6);
+    await page.clock.runFor("00:26");
+    for (const { release } of scripts) release();
+    for (const tab of tabs) await arrive(tab, "/trips", trips.title);
+    expect(line.hanging.size).toBe(0);
+  },
+);
