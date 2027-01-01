@@ -9,7 +9,7 @@ import {
   typeSlowly,
   useEverything,
 } from "./hands.ts";
-import { openWithTiles } from "./map.ts";
+import { openWithTiles, zoomToIcons } from "./map.ts";
 import { en, expect, test } from "./watch.ts";
 
 const { explore, tripForm } = en;
@@ -55,6 +55,10 @@ test("explore, then make a destination a trip", async ({ page }) => {
   await retry.click();
   await expect(page.locator("main")).toBeFocused();
   await fare.waitFor();
+});
+
+test("zoom in on the globe until it shows icons", async ({ page }) => {
+  await zoomToIcons(page);
 });
 
 test.describe("the trips cannot be read", () => {
