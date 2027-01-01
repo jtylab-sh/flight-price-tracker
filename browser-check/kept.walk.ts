@@ -11,6 +11,10 @@ const STATUS = "/api/auth/status";
 const SIGN_IN = /\/assets\/SignInPage-.*\.js$/;
 const { auth, errors } = en;
 
+/** Waits until the app runs: the words are asked for before it does. */
+const runs = (page: Page) =>
+  page.locator("dialog").waitFor({ state: "attached" });
+
 test.use({
   storageState: SIGNED_OUT,
   // Sessions that end meanwhile, a server that is away, words that do not
@@ -336,6 +340,7 @@ test("a page that is left before it is drawn", async ({ page, admin }) => {
   );
   await page.goto(`/trips/${id}`, { waitUntil: "commit" });
   await words.asked;
+  await runs(page);
   for (const read of reads) await (await read).finished();
 
   await tell(page, "pagehide");
@@ -354,11 +359,19 @@ for (const when of ["before it is left", "once it is back"])
     await admin.guest(page);
     const id = await addTrip(page, "Secret");
     const file = /\/assets\/en-.*\.js$/;
-    await page.route(file, (route) => route.abort(), { times: 1 });
+    // However often they are asked for, until the page is loaded anew.
+    let loads = 0;
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) loads++;
+    });
+    await page.route(file, (route) =>
+      loads > 1 ? route.continue() : route.abort(),
+    );
     const words = await hold(page, file);
     const known = page.waitForResponse(`**${STATUS}`);
     await page.goto(`/trips/${id}`, { waitUntil: "commit" });
     await words.asked;
+    await runs(page);
     await (await known).finished();
     if (when === "before it is left") {
       words.release();
