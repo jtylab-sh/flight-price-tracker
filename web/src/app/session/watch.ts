@@ -1,4 +1,5 @@
 import { api, unwrap } from "../../api";
+import { dropEarly } from "../../api/early";
 import { queryClient } from "../queryClient";
 import { authStatusQuery, type AuthStatus, type User } from "./authStatus";
 
@@ -21,8 +22,11 @@ export function changeSession(change: Partial<AuthStatus>): void {
 /** Asks the sign-in page to say what another tab did. */
 export const ELSEWHERE = "?elsewhere";
 
-/** The other tabs, told who is signed in now, or that nobody is. */
-export const tabs = new BroadcastChannel("session");
+/**
+ * The other tabs, told who is signed in now, or that nobody is. `index.html`
+ * listens from the page's first reads on, so no news falls in between.
+ */
+export const tabs = globalThis.early?.tabs ?? new BroadcastChannel("session");
 
 /**
  * Opens `address` as a new page, so nothing of the account that was here
@@ -60,8 +64,9 @@ export function noteStartedLink(): void {
 }
 
 // Whose data a page may show. Its first reads leave in the same moment as the
-// question of who is signed in, so with the same cookie: they are answered for
-// the person that the answer names, or it names nobody. Therefore:
+// question of who is signed in, so with the same cookie, also when `index.html`
+// sends them: they are answered for the person that the answer names, or it
+// names nobody. Therefore:
 // - any later read waits for that answer, and when the question has to be
 //   asked again, what was read before is dropped (`watchSession`);
 // - until the answer a page is nobody's: any news starts it over, and what it
@@ -142,6 +147,7 @@ export function watchSession(goOn: () => void): void {
   let isFirstMoment = true;
   setTimeout(() => {
     isFirstMoment = false;
+    dropEarly();
   });
   api.use({
     async onRequest({ request, schemaPath }) {

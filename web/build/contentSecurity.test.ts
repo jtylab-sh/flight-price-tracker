@@ -69,9 +69,10 @@ const stylesOf = (code: string) =>
       .trim(),
   );
 
-test("the only inline script is the theme's, in index.html", () => {
-  const script = part(here("../index.html"), /<script>(.*?)<\/script>/s);
-  expect(allowed("script-src")).toEqual([hashOf(script)]);
+test("the only inline script is the one in index.html", () => {
+  const scripts = parts(here("../index.html"), /<script>(.*?)<\/script>/gs);
+  expect(scripts).toHaveLength(1);
+  expect(allowed("script-src")).toEqual(scripts.map(hashOf));
 });
 
 test("the only inline styles are those React Aria adds", () => {

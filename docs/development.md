@@ -415,6 +415,11 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   language change and a late delete that fail; an invite and a new trip whose
   answers get lost, both tried again; a save offline, given up with Cancel;
   a test message and a summary that take longer than the time limit.
+- `first-page.walk.ts`: what `index.html` starts before the app's scripts run,
+  which the walk holds: the reads and files of each page people open by its
+  address, signed in and out, each read asked for once; someone else signing
+  in in another tab meanwhile, or while the browser kept the page; a read
+  that fails, is refused or is never answered.
 - `release.walk.ts`: a tab left open across a release: a page whose code is
   gone from the server, pointed at while a name is typed in Add trip, then
   opened with one full load; a page whose code stays missing, which shows the

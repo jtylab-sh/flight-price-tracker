@@ -12,15 +12,65 @@
       type="font/woff2"
       crossorigin
     />
+    <!-- Filled in by build/firstPages.ts. -->
+    <script type="application/json" id="first-pages"></script>
     <script>
-      // Applies the saved theme before the first paint, so there is no flash.
-      // Key and values match THEME_STORAGE_KEY in src/app/theme/theme.ts.
-      try {
-        const theme = localStorage.getItem("fpt.theme");
+      {
+        const saved = (key) => {
+          try {
+            return localStorage.getItem(key);
+          } catch {}
+        };
+
+        // Applies the saved theme before the first paint, so there is no flash.
+        // Key and values match THEME_STORAGE_KEY in src/app/theme/theme.ts.
+        const theme = saved("fpt.theme");
         if (theme === "light" || theme === "dark") {
           document.documentElement.dataset.theme = theme;
         }
-      } catch {}
+
+        // Starts what the page needs before the app's scripts are here: its
+        // reads, which src/api/early.ts hands to the app, and its files.
+        const { pages, texts } = JSON.parse(
+          document.getElementById("first-pages").textContent,
+        );
+        const path = location.pathname;
+        const page = pages.find(({ address }) => path.match(address));
+        const early = { reads: {}, tabs: new BroadcastChannel("session") };
+        window.early = early;
+        early.tabs.onmessage = () => {
+          early.reads = {};
+        };
+        for (const read of page?.reads ?? []) {
+          const id = path.match(page.address)[1];
+          const url = location.origin + read.replace("{id}", id);
+          // No answer is kept, and none is waited for longer than in
+          // src/api/index.ts.
+          early.reads[url] = fetch(url, {
+            cache: "no-store",
+            signal: AbortSignal.timeout(25_000),
+          });
+          // One that fails is for who takes it.
+          early.reads[url].catch(() => {});
+        }
+
+        // As detectLanguage in src/app/i18n/language.ts.
+        const language = [saved("fpt.language"), ...navigator.languages]
+          .map((tag) => tag?.split("-")[0].toLowerCase())
+          .find((tag) => tag in texts);
+        for (const file of [
+          ...(page?.files ?? []),
+          ...texts[language ?? "en"],
+        ]) {
+          const link = document.createElement("link");
+          const isStyle = file.endsWith(".css");
+          link.rel = isStyle ? "preload" : "modulepreload";
+          if (isStyle) link.as = "style";
+          link.crossOrigin = "";
+          link.href = file;
+          document.head.append(link);
+        }
+      }
     </script>
   </head>
   <body>

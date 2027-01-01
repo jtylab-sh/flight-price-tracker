@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { takeEarly } from "./early";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -20,6 +21,7 @@ export const api = createClient<paths>({
   // show what it stored without asking, also to the next person.
   cache: "no-store",
   fetch: (request) =>
+    takeEarly(request) ??
     fetch(request, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
 });
 
