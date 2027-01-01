@@ -772,7 +772,13 @@ a year: another host needs a change in both places and a new name for that
 file. `ui/Globe/style.ts` rewrites every style MapLibre loads
 (`transformStyle`): place names in the app's language, else in Latin
 letters, on one line; our arcs and markers in the colours of the design
-tokens. Marker labels that would overlap are left out, the marker's
+tokens. `ui/Globe/map.ts` leaves out the style's icon sheet, because no
+icon shows at the zoom the globe opens at: the first tile that needs one
+makes the map download the sheet and waits for it, so icons and their places
+appear together. When that download fails, the places show without icons,
+and a tile that needs one later tries again, at most once every 5 seconds.
+A style loaded after the first try (a theme or language switch) keeps its
+sheet. Marker labels that would overlap are left out, the marker's
 `rank` deciding which one shows (the lowest; Explore ranks the cheapest
 first); the dot stays, and zooming in brings the label back. A theme or language switch loads the other style through the same
 transform, so the globe keeps drawing until the new one is in; when that
