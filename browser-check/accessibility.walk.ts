@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
 import { SIGNED_OUT, test } from "./guests.ts";
-import { arrive } from "./hands.ts";
+import { arrive, choose, escapeList, hold, selectOf } from "./hands.ts";
 import { button, replace, SETTINGS } from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
@@ -223,12 +223,17 @@ async function listen(page: Page) {
   };
 }
 
-test("an edited trip says what saving clears, once", async ({ page }) => {
+/** Opens Edit trip. Nothing is saved there: other walks use this trip. */
+async function editMadeira(page: Page) {
   await page.goto("/trips");
   await page.getByRole("link", { name: MADEIRA.name, exact: true }).click();
   await arrive(page, /^\/trips\/\d+$/, MADEIRA.name);
   await page.getByRole("link", { name: en.trip.edit, exact: true }).click();
   await arrive(page, /^\/trips\/\d+\/edit$/, form.editTitle);
+}
+
+test("an edited trip says what saving clears, once", async ({ page }) => {
+  await editMadeira(page);
   const boxes = (name: string) => page.getByRole("group", { name });
   const weekdays = boxes(en.filters.leaveOn).locator("label");
   const notify = boxes(form.notify);
@@ -241,7 +246,41 @@ test("an edited trip says what saving clears, once", async ({ page }) => {
     for (const box of await notify.getByRole("checkbox").all())
       if (await box.isChecked()) await box.press("Space");
   }, form.notifyNone);
-  // Nothing is saved: other walks use this trip.
+});
+
+test("an edited trip is heard while a list is open or closes", async ({
+  page,
+}) => {
+  // The browser refuses the place only when the walk says so.
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_, refuse) => {
+      const error = { code: 1 } as GeolocationPositionError;
+      addEventListener("refuse", () => refuse?.(error), { once: true });
+    };
+  });
+  await editMadeira(page);
+  const { stops } = en.filters;
+  const list = page.getByRole("listbox");
+
+  const says = await listen(page);
+  // The trip has one stop at most, the list's third choice.
+  await says(async () => {
+    await selectOf(page, stops).press("Enter");
+    await expect(list.getByRole("option", { selected: true })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await list.waitFor({ state: "hidden" });
+  }, form.restarts);
+  await says(() => choose(page, stops, 2));
+  await says(() => choose(page, stops, 0), form.restarts);
+
+  await button(page, en.airports.useLocation).click();
+  await page.getByLabel(form.origins, { exact: true }).press("r");
+  await list.waitFor();
+  await says(async () => {
+    await page.evaluate(() => dispatchEvent(new Event("refuse")));
+  }, en.airports.location.denied);
+  await says(() => escapeList(page));
 });
 
 test.describe("someone's notifications", () => {
@@ -299,14 +338,36 @@ test.describe("someone's notifications", () => {
     expect.soft((await field.boundingBox())!.y).toBeCloseTo(place!.y, 0);
     await expect.soft(field).toHaveAccessibleDescription(hint);
 
-    const press = (name: string) => () => button(page, name).click();
-    await says(press(notifications.test), notifications.refused);
+    // The answers come while a list is open, which hides the page.
+    const saysBehindList = async (
+      url: string,
+      press: Locator,
+      words: string,
+    ) => {
+      const answer = await hold(page, `**${url}`);
+      await press.click();
+      await answer.asked;
+      await selectOf(page, en.theme.label).click();
+      await page.getByRole("listbox").waitFor();
+      await says(async () => answer.release(), words);
+      await says(() => escapeList(page));
+    };
+    await saysBehindList(
+      `${SETTINGS}/test`,
+      button(page, notifications.test),
+      notifications.refused,
+    );
     const defaults = page.getByRole("group", { name: notifications.defaults });
-    await says(
-      () => defaults.locator("label").first().click(),
+    await saysBehindList(
+      SETTINGS,
+      defaults.locator("label").first(),
       notifications.saved,
     );
-    await says(press(notifications.digestNow), notifications.digestDelivered);
+    await saysBehindList(
+      `${SETTINGS}/digest`,
+      button(page, notifications.digestNow),
+      notifications.digestDelivered,
+    );
 
     // Refused once, "Remove all" says so in its dialog and nowhere else.
     await page.route(`**${SETTINGS}`, (route) =>

@@ -65,7 +65,7 @@ export function TripDefaults({ settings }: { settings: NotificationSettings }) {
         }}
       />
       {save.error && <FormError>{t(failureOutcome(save.error))}</FormError>}
-      <Status>{save.isSuccess && t("saved")}</Status>
+      <Status isAlwaysKnown>{save.isSuccess && t("saved")}</Status>
       {settings.urlsSet ? (
         <Button
           variant="tonal"
@@ -80,7 +80,7 @@ export function TripDefaults({ settings }: { settings: NotificationSettings }) {
       ) : (
         <p className={styles.hint}>{t("digestNoUrls")}</p>
       )}
-      <Status>{sent && t(sent)}</Status>
+      <Status isAlwaysKnown>{sent && t(sent)}</Status>
     </div>
   );
 }

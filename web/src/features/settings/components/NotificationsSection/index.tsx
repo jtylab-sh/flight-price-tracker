@@ -116,7 +116,7 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
       />
       {refusal && <FormError id={REFUSAL_ID}>{refusal}</FormError>}
       <div>
-        <Status className={styles.saved} isOverDialog>
+        <Status className={styles.saved} isAlwaysKnown>
           {save.isSuccess && t("saved")}
         </Status>
         <div className={styles.actions}>
@@ -152,7 +152,7 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
           )}
         </div>
       </div>
-      <Status>{testText && t(testText)}</Status>
+      <Status isAlwaysKnown>{testText && t(testText)}</Status>
     </Form>
   );
 }

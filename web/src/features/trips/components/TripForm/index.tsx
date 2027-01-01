@@ -85,7 +85,7 @@ export function TripForm(props: Props) {
       />
       {formError && <FormError>{formError}</FormError>}
       {props.isEdit && (
-        <Status className={styles.note}>
+        <Status className={styles.note} isAlwaysKnown>
           {changesFilters(form.values, form.start) && t("restarts")}
         </Status>
       )}

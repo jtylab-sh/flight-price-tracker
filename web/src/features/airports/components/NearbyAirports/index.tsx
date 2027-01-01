@@ -73,7 +73,8 @@ export function NearbyAirports({ airports, onAdd }: Props) {
         <Icon path={myLocation} />
         {step.name === "locating" ? t("locating") : t("useLocation")}
       </Button>
-      <p className={styles.message} role="status">
+      {/* The answer may come while a list is open: see `Status`. */}
+      <p className={styles.message} role="status" data-live-announcer="true">
         {status()}
       </p>
       {nearby && nearby.length > 0 && (

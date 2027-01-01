@@ -412,7 +412,9 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   reader is given to say, once each: Edit trip, that saving clears the prices
   and that no notification is left; Settings, an address refused and saved, a
   test that failed, a default saved, a summary sent, "Remove all" refused and
-  then done, and nothing for an alert that failed before.
+  then done, and nothing for an alert that failed before. Some of it is said
+  while a list is open or closes: another number of stops, a place the browser
+  refuses, and the answers in Settings.
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose
