@@ -333,8 +333,10 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
 - `explore.walk.ts`: the globe on Trips, until its worker asks for a tile of
   the map; Explore, another month, a destination chosen, "Track
   this trip", and Cancel back to Explore; the price source down for a while,
-  Try again. An airport typed while the trips, refused at first, are read
-  again.
+  Try again. The globe zoomed in by keyboard until it asks for the map's icon
+  sheet, which it must not do while it opens; the sheet failing twice, asked
+  for again with a pause in between, then drawn. An airport typed while the
+  trips, refused at first, are read again.
 - `settings.walk.ts`: Settings, an airline blocked and unblocked, the theme
   switch, dark, Italian and back. Then someone who is not the admin: sent
   from People to Settings, a notification address saved after an empty one
@@ -467,7 +469,7 @@ Not covered:
   and "Send it now";
 - a passkey in Firefox: Playwright has no device that answers there, so
   that walk goes as far as the browser's own prompt;
-- pointing at, clicking or turning the globe. It is drawn on an empty map:
+- pointing at, clicking or turning the globe. It is drawn on a stand-in map:
   answers for the map host come from `browser-check/map.ts`, not from the
   internet;
 - the empty and most failed states: no trips, no price source, the 25
