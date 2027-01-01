@@ -111,15 +111,17 @@ export function OptionRow({
 }
 
 function BookLink(props: { url: string | null; icon: string; label: string }) {
+  const t = useTranslations("app");
   if (props.url === null) return null;
+  const label = `${props.label} ${t("newTab")}`;
   return (
     <a
       className={styles.book}
       href={props.url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={props.label}
-      title={props.label}
+      aria-label={label}
+      title={label}
     >
       <Icon path={props.icon} />
     </a>

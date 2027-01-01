@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Button } from "../../../../ui/Button";
 import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
+import { ExternalLink } from "../../../../ui/ExternalLink";
 import { Form } from "../../../../ui/Form";
 import { FormError } from "../../../../ui/FormError";
 import { Loaded } from "../../../../ui/Loaded";
@@ -95,9 +96,9 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
         description={
           <>
             {t("urlsHint")}{" "}
-            <a href={APPRISE_URLS_DOCS} target="_blank" rel="noreferrer">
+            <ExternalLink href={APPRISE_URLS_DOCS}>
               {t("urlsDocs")}
-            </a>
+            </ExternalLink>
           </>
         }
         rows={3}

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "use-intl";
 import { useNow } from "../../../../lib/now";
+import { ExternalLink } from "../../../../ui/ExternalLink";
 import { Loaded } from "../../../../ui/Loaded";
 import { Section } from "../../../../ui/Section";
 import { serverInfoQuery } from "../../../trips/queries";
@@ -50,9 +51,7 @@ export function SourcesSection() {
     >
       <p>
         {t("settingsIntro")}{" "}
-        <a href={DOCS} target="_blank" rel="noreferrer">
-          {t("settingsDocs")}
-        </a>
+        <ExternalLink href={DOCS}>{t("settingsDocs")}</ExternalLink>
       </p>
       <Loaded read={server} failed={t("loadError")} skeleton={styles.skeleton}>
         {({ sources }) => (

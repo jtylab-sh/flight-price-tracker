@@ -4,6 +4,7 @@ import { useLanguage } from "../../app/i18n/useLanguage";
 import { useTheme } from "../../app/theme/useTheme";
 import { useIdle } from "../../lib/idle";
 import { logger } from "../../lib/logger";
+import { NewTab } from "../ExternalLink";
 import type { GlobeArc, GlobeMarker } from "./features";
 import type { Globe as Controller, GlobeView } from "./map";
 import styles from "./index.module.css";
@@ -138,6 +139,7 @@ export function Globe({
         {CREDITS.map(([name, href]) => (
           <a key={href} href={href} target="_blank" rel="noreferrer">
             {name}
+            <NewTab />
           </a>
         ))}
       </p>
