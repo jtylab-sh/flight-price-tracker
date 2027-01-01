@@ -14,7 +14,10 @@ import { changeSession, isStillOurs, noteStartedLink, session } from "./watch";
 // and React waits for it for good: it draws nothing more. So leaving touches
 // only the document, and the events that leaving causes do not reach React.
 
-/** How long the server may take before the blank screen says why it is. */
+/**
+ * How long the server may take before the blank screen says why it is, and
+ * sign-in before the page is loaded anew.
+ */
 const PATIENCE_MS = 5_000;
 
 /**
@@ -74,6 +77,16 @@ export function uncover(title?: string): void {
   setIsStuck(false);
 }
 
+let isSignInDrawn = false;
+let signInPatience: ReturnType<typeof setTimeout> | undefined;
+
+/** Sign-in has taken the page's place. From now on its code is here. */
+export function signInDrawn(): void {
+  isSignInDrawn = true;
+  clearTimeout(signInPatience);
+  uncover(APP);
+}
+
 /** Asks whose session it is, and shows the page to its own person. */
 export async function ask(): Promise<void> {
   const asked = ++question;
@@ -95,12 +108,20 @@ export async function ask(): Promise<void> {
   }
 }
 
+function loadAnew(): void {
+  // Else this reload would pass for the one that a link starts over with.
+  noteStartedLink();
+  window.location.reload();
+}
+
 window.addEventListener("pagehide", ({ persisted }) => {
   isAway = persisted;
   question++;
+  clearTimeout(signInPatience);
   const status = session();
   // Nobody's page has nothing to cover, and sign-in hides one that ended.
-  const isSomeones = !status || (status.user && !status.ended);
+  const isHidden = status?.ended && isSignInDrawn;
+  const isSomeones = !status || (status.user && !isHidden);
   if (!persisted || isCovered || !isSomeones) return;
   isCovered = true;
   coverTitle();
@@ -111,11 +132,17 @@ window.addEventListener("pageshow", () => {
   isAway = false;
   if (!isCovered) return;
   // Left before it knew whose it is: what it has read may be anyone's.
-  if (!session() || isBroken) {
-    // Else this reload would pass for the one that a link starts over with.
-    noteStartedLink();
-    window.location.reload();
-  } else void ask();
+  const status = session();
+  if (!status || isBroken) loadAnew();
+  else if (status.ended)
+    // Covered until sign-in is drawn. What was typed waits behind it, so the
+    // page is given up only when the code of sign-in does not come. Not when
+    // the same person signed in in another tab meanwhile.
+    signInPatience = setTimeout(() => {
+      if (session()?.ended) loadAnew();
+      else void ask();
+    }, PATIENCE_MS);
+  else void ask();
 });
 
 // What had the focus loses it after the page was left.
