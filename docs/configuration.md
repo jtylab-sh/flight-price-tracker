@@ -72,6 +72,9 @@ right.
 | `nas.local:8080`, `flights.example.com:443` | The server stops. Write `http://nas.local:8080`, `https://flights.example.com`. |
 | `ftp://flights.example.com` | The server stops. Write `https://` or `http://`, as the browser shows it. |
 
+For a faster first visit, the reverse proxy behind this address should speak
+[HTTP/2 or HTTP/3](../README.md#http2).
+
 #### The lock file
 
 The running server holds a lock on an empty file next to the database,
