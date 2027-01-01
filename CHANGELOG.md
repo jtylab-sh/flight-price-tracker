@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.7.2...v0.8.0) (2027-01-01)
+
+
+### Features
+
+* **server:** trips say when their price is a hot deal ([#51](https://github.com/jtylab-sh/flight-price-tracker/issues/51)) ([eaa3039](https://github.com/jtylab-sh/flight-price-tracker/commit/eaa30391ba6c138e8f59c311c43060c618cdb989))
+
 ## [0.7.2](https://github.com/jtylab-sh/flight-price-tracker/compare/v0.7.1...v0.7.2) (2027-01-01)
 
 
