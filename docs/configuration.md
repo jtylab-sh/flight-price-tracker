@@ -382,8 +382,8 @@ price" (the alert, and the first price found) and "Weekly summary". Settings
 holds the account's defaults for new trips, both on at first; changing them
 changes no existing trip.
 
-"A week ago" is the best price of the last check at least seven days
-before, from the price history the trip page charts. The summary only reads
+"A week ago" is the best price of the last check at least seven and at most
+15 days before, from the price history the trip page charts. The summary only reads
 what the checks stored: it never checks a price and never spends a SerpApi
 search.
 

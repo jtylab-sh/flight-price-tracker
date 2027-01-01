@@ -3,6 +3,7 @@
 use time::Date;
 
 use super::{
+    TripSettings,
     model::{PriceOption, Trip, TripStatus},
     recent::RecentPrices,
 };
@@ -59,8 +60,9 @@ impl StoredTrip {
         self,
         best: Option<PriceOption>,
         recent: RecentPrices,
-        price_source: bool,
+        settings: &TripSettings,
     ) -> Trip {
+        let price_source = settings.prices(self.trip_type);
         let over = self.is_over();
         let status = match (self.paused, self.last_checked_at, self.last_error) {
             _ if over => TripStatus::Over,
@@ -72,6 +74,10 @@ impl StoredTrip {
         };
         let scheduled = !over && !self.paused && price_source;
         let stays = self.trip_type != TripType::OneWay;
+        let interval = self
+            .check_interval_minutes
+            .unwrap_or(settings.default_interval_minutes);
+        let fresh = !self.paused && recent.is_fresh(interval);
         let currency = self.currency;
         let money = |amount| Money { amount, currency };
         Trip {
@@ -107,7 +113,7 @@ impl StoredTrip {
             last_error: self.last_error,
             hot_deal: best
                 .as_ref()
-                .is_some_and(|best| recent.is_hot(best.price.amount)),
+                .is_some_and(|best| fresh && recent.is_hot(best.price.amount)),
             best,
             average_price: recent.average().map(money),
             week_ago_price: recent.week_ago.map(money),

@@ -5378,7 +5378,7 @@
           },
           "hotDeal": {
             "type": "boolean",
-            "description": "Whether the best price is at least 25% under `averagePrice`. Never\nwhile either is null."
+            "description": "Whether the best price is at least 25% under `averagePrice`. Never\nwhile either is null, the trip is paused, or its last check that\nleft a price is older than two of its check intervals."
           },
           "id": {
             "type": "integer",
@@ -5519,7 +5519,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Money",
-                "description": "The best price a week ago: of the newest check that is at least 7\ndays old. Null when the search has none."
+                "description": "The best price a week ago: of the newest check that is at least 7\nand at most 15 days old. Null when the search has none."
               },
               {
                 "type": "null"

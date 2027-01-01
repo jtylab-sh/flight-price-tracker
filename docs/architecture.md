@@ -573,7 +573,10 @@ When an alert is sent, retried and given up is in
 - **Hot deals are not alerts**: a trip read says whether its best price is a
   hot deal (`trips/recent.rs`): at least 25% under the plain mean of its
   `price_history` points of the last 30 days, once that history reaches back
-  7 days. It is worked out at each read, for all trips of a list in one
+  7 days. Only a fresh price is one: the trip is not paused and its newest
+  point is no older than two of its check intervals (its own, or
+  `CHECK_INTERVAL_MINUTES`). The price a week ago is the newest point 7 to
+  15 days old; 15, as a trip may be checked only once a week. It is worked out at each read, for all trips of a list in one
   query, and stored nowhere. A changed search deletes the trip's history, so
   no price from before the change counts. A safety list that adds airlines
   keeps the history, and its points still count.

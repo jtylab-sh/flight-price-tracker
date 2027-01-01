@@ -12,7 +12,7 @@ pub struct TripSummary {
     pub best: Option<(i64, Date, Option<Date>)>,
     /// The best price is two separate tickets.
     pub two_tickets: bool,
-    /// The best price at the last check at least a week ago.
+    /// The best price a week ago (`trips::recent_prices`).
     pub week_ago: Option<i64>,
     /// The lowest price since the search last changed.
     pub lowest: Option<i64>,

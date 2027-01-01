@@ -29,9 +29,9 @@ pub async fn list(state: &AppState, user_id: i64) -> Result<Vec<Trip>, AppError>
     let recent = recent(&state.db, user_id, None, dates::now()).await?;
     let trips = store::trips(&state.db, user_id, None).await?;
     let trips = trips.into_iter().map(|trip| {
-        let (best, priced) = (best.remove(&trip.id), state.trips.prices(trip.trip_type));
+        let best = best.remove(&trip.id);
         let recent = recent.get(&trip.id).copied().unwrap_or_default();
-        trip.into_trip(best, recent, priced)
+        trip.into_trip(best, recent, &state.trips)
     });
     Ok(trips.collect())
 }
@@ -44,9 +44,8 @@ pub async fn detail(state: &AppState, user_id: i64, id: i64) -> Result<TripDetai
     let recent = recent(&state.db, user_id, Some(id), dates::now()).await?;
     let recent = recent.get(&id).copied().unwrap_or_default();
     let sources = prices::sources(&state.db, user_id, id).await?;
-    let priced = state.trips.prices(trip.trip_type);
     Ok(TripDetail {
-        trip: trip.into_trip(cheapest.first().cloned(), recent, priced),
+        trip: trip.into_trip(cheapest.first().cloned(), recent, &state.trips),
         cheapest,
         history,
         sources,
@@ -101,7 +100,7 @@ pub async fn update(
     let settings = &state.trips;
     let change = |row: StoredTrip| {
         let over = row.is_over();
-        let current = row.into_trip(None, RecentPrices::default(), false);
+        let current = row.into_trip(None, RecentPrices::default(), settings);
         let search = current.search();
         let changed = changes.apply(&current);
         let currency = settings.default_currency;

@@ -6,7 +6,7 @@ use sqlx::SqlitePool;
 use super::{ada, create, madeira};
 use crate::{
     dates,
-    testing::{body_json, option, run, send},
+    testing::{body_json, option, run, send, signed_in},
     trips::recent::{RecentPrices, recent},
 };
 
@@ -49,6 +49,11 @@ async fn exactly_a_quarter_under_the_average_is_hot() {
     assert_eq!(uneven.average(), Some(10_000));
     assert!(uneven.is_hot(7_500));
     assert!(!uneven.is_hot(7_501));
+
+    // The mean is 9999.5, shown as 10000: three quarters are 7499.63.
+    let rounded_up = after(&[(8 * DAY, 9_999), (DAY, 10_000)]).await;
+    assert_eq!(rounded_up.average(), Some(10_000));
+    assert!(!rounded_up.is_hot(7_500));
 }
 
 #[tokio::test]
@@ -70,7 +75,7 @@ async fn checks_older_than_thirty_days_are_not_in_the_average() {
     assert_eq!(prices.average(), Some(15_000));
 
     let old = after(&[(31 * DAY, 10_000)]).await;
-    assert_eq!((old.average(), old.week_ago), (None, Some(10_000)));
+    assert_eq!((old.average(), old.week_ago), (None, None));
     assert!(!old.is_hot(1_000));
 }
 
@@ -82,6 +87,27 @@ async fn a_week_ago_is_the_newest_check_at_least_a_week_old() {
         (7 * DAY - 60, 7_000),
     ];
     assert_eq!(after(&checks).await.week_ago, Some(8_000));
+}
+
+#[tokio::test]
+async fn a_week_ago_is_at_most_fifteen_days_ago() {
+    let oldest = after(&[(15 * DAY, 9_000), (DAY, 8_000)]).await;
+    assert_eq!(oldest.week_ago, Some(9_000));
+    let older = after(&[(15 * DAY + 1, 9_000), (DAY, 8_000)]).await;
+    assert_eq!(older.week_ago, None);
+    assert_eq!(older.average(), Some(8_500), "its history reaches back");
+}
+
+#[tokio::test]
+async fn a_price_is_fresh_for_two_check_intervals() {
+    let two_days = after(&[(8 * DAY, 10_000), (2 * DAY, 7_000)]).await;
+    assert!(two_days.is_fresh(24 * 60));
+    assert!(!two_days.is_fresh(24 * 60 - 1));
+
+    // The longest interval a server takes, and its 5% of jitter.
+    let weekly = after(&[(15 * DAY, 10_000), (7 * DAY + DAY / 2, 7_000)]).await;
+    assert!(weekly.is_fresh(7 * 24 * 60));
+    assert!(!after(&[]).await.is_fresh(60));
 }
 
 #[tokio::test]
@@ -118,7 +144,7 @@ async fn the_list_and_the_trip_say_it_until_the_search_changes() {
 
     let now = dates::now();
     check(&db, now - 8 * DAY, 12_000).await;
-    check(&db, now - DAY, 8_000).await;
+    check(&db, now - 3600, 8_000).await;
     let unpriced = [json!(false), eur(10_000), eur(12_000)];
     assert_eq!(fields().await, unpriced, "no price now");
     option(&db, 1, "travelpayouts", 7_500).await;
@@ -132,10 +158,38 @@ async fn the_list_and_the_trip_say_it_until_the_search_changes() {
 }
 
 #[tokio::test]
+async fn only_a_fresh_price_of_a_trip_that_runs_is_hot() {
+    let (app, db, ada) = ada(true).await;
+    let path = create(&app, &ada, madeira()).await;
+    option(&db, 1, "travelpayouts", 6_000).await;
+    let hot = async || {
+        let detail = body_json(send(&app, "GET", &path, &ada, Value::Null).await).await;
+        detail["trip"]["hotDeal"].as_bool().unwrap()
+    };
+    let now = dates::now();
+    check(&db, now - 14 * DAY, 10_000).await;
+    check(&db, now - 15 * 3600, 10_000).await;
+    assert!(!hot().await, "every check of 15 hours failed");
+    // A server that checks once a week, and so does the trip.
+    run(&db, "UPDATE trips SET check_interval_minutes = 10080").await;
+    assert!(hot().await, "the next check is days away");
+    run(&db, "UPDATE trips SET check_interval_minutes = NULL").await;
+    check(&db, now - 11 * 3600, 10_000).await;
+    assert!(hot().await, "one check of the default 6 hours failed");
+
+    send(&app, "PATCH", &path, &ada, json!({ "paused": true })).await;
+    assert!(!hot().await, "paused");
+    send(&app, "PATCH", &path, &ada, json!({ "paused": false })).await;
+    assert!(hot().await, "resumed");
+}
+
+#[tokio::test]
 async fn each_trip_has_its_own_prices() {
     let (app, db, ada) = ada(true).await;
     create(&app, &ada, madeira()).await;
     create(&app, &ada, madeira()).await;
+    let bob = signed_in(&app, &db, "bob").await;
+    create(&app, &bob, madeira()).await;
     check(&db, NOW - 8 * DAY, 10_000).await;
     run(
         &db,
@@ -144,9 +198,19 @@ async fn each_trip_has_its_own_prices() {
     )
     .await;
     let all = recent(&db, 1, None, NOW).await.unwrap();
-    assert_eq!(all[&1].average(), Some(10_000));
-    assert_eq!(all[&2].average(), Some(20_000));
+    let of = |recent: &RecentPrices| (recent.average(), recent.week_ago);
+    assert_eq!(of(&all[&1]), (Some(10_000), Some(10_000)));
+    assert_eq!(of(&all[&2]), (Some(20_000), Some(20_000)));
     let second = recent(&db, 1, Some(2), NOW).await.unwrap();
     assert_eq!(second.into_iter().collect::<Vec<_>>(), [(2, all[&2])]);
-    assert!(recent(&db, 2, None, NOW).await.unwrap().is_empty());
+
+    run(
+        &db,
+        "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)
+        VALUES (3, 2, 1800000000, 30000, 'EUR')",
+    )
+    .await;
+    let bobs = recent(&db, 2, None, NOW).await.unwrap();
+    assert_eq!(bobs.len(), 1);
+    assert_eq!(of(&bobs[&3]), (None, None), "nothing of Ada's trips");
 }
