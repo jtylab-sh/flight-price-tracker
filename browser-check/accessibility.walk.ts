@@ -678,7 +678,8 @@ test.describe("someone's notifications", () => {
     const save = page.getByRole("button", { name: notifications.save });
     await replace(field, "json://127.0.0.1/walk");
     await says(() => save.click(), notifications.schemeNotAllowed);
-    const hint = `${notifications.urlsHint} ${notifications.urlsDocs}`;
+    const docs = `${notifications.urlsDocs} ${en.app.newTab}`;
+    const hint = `${notifications.urlsHint} ${docs}`;
     await expect
       .soft(field)
       .toHaveAccessibleDescription(`${hint} ${notifications.schemeNotAllowed}`);
