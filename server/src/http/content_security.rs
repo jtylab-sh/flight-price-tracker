@@ -11,8 +11,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 /// host in `connect-src` needs a new name for the file as well.
 const APP: &str = concat!(
     "default-src 'none'; ",
-    // The hash is the inline script of `index.html`, which sets the theme.
-    "script-src 'self' 'sha256-SSGmblh8lr96gjDKKLWS83kiQ1+3UVl1F7ggb+EjxPQ='; ",
+    // The hash is the inline script of `index.html`.
+    "script-src 'self' 'sha256-Rgq8eP+RgsjODVxXXPICjHz3latYA/jExy3DeGNRrqk='; ",
     "worker-src 'self'; ",
     // The hashes are the two styles React Aria adds to the page: how a button
     // takes a touch, and no scrolling behind a dialog (Safari on iOS only).

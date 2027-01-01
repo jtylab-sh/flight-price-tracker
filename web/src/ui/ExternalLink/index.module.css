@@ -1,0 +1,18 @@
+.icon {
+  --icon-size: 1em;
+  margin-inline-start: 0.125em;
+  white-space: nowrap;
+}
+
+.icon svg {
+  vertical-align: -0.125em;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

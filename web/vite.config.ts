@@ -3,6 +3,7 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { compressAssets } from "./build/compressAssets.ts";
 import { FORMAT_ONLY_ALIAS, REACT_ARIA_LOCALES } from "./build/config.ts";
+import { firstPages } from "./build/firstPages.ts";
 import { icuMessages } from "./build/icuMessages.ts";
 import { svgPath } from "./build/svgPath.ts";
 import { trimReactAria } from "./build/trimReactAria.ts";
@@ -14,6 +15,7 @@ export default defineConfig(({ mode }) => ({
     trimReactAria(REACT_ARIA_LOCALES),
     svgPath(),
     icuMessages(),
+    firstPages(),
     compressAssets(),
   ],
   resolve: { alias: [FORMAT_ONLY_ALIAS] },

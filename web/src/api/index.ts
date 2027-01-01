@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { takeEarly } from "./early";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -19,8 +20,10 @@ export const api = createClient<paths>({
   // The browser keeps no answer: on Back, or in a tab it restores, it would
   // show what it stored without asking, also to the next person.
   cache: "no-store",
-  fetch: (request) =>
-    fetch(request, { signal: AbortSignal.timeout(TIMEOUT_MS) }),
+  fetch: (request) => {
+    const limit = AbortSignal.timeout(TIMEOUT_MS);
+    return takeEarly(request, limit) ?? fetch(request, { signal: limit });
+  },
 });
 
 /** The options of a call whose address holds an id. */

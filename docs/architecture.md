@@ -763,6 +763,29 @@ does not have and every calendar but the Gregorian one, so a new language
 goes into `REACT_ARIA_LOCALES` too, and one with another calendar needs that
 calendar back.
 
+The first page does not wait for those files to run. The inline script of
+`index.html` starts its reads (who is signed in, its data) and asks for its
+scripts and styles and for the texts of the language, all at once. What each
+address needs is in `app/firstPages.ts`: the pages people open by their
+address, each with its route's module and the same reads as its loader and the
+guard. A test holds the addresses and reads against the router, a walk the
+modules. The build adds the names of the files and writes it all into the HTML
+as data (`web/build/firstPages.ts`), so the script, and its hash in the
+content security policy, stay the same in every build. An address that is not
+listed loads as the router asks.
+
+The API client takes each of these answers once, in place of the same call
+(`api/early.ts`). They are only in memory, and what nobody took as the page
+opened is dropped at once (`watchSession`), so a page that is kept and shown
+again always asks anew. Until the app runs, news from another tab of who is
+signed in drops them too, and so do 25 seconds: on a slow line the scripts may
+take longer, and then the app asks for itself. Dropping a read also ends it:
+one that hangs holds a connection, and without HTTP/2 a browser has six to a
+server, which two tabs could fill before their scripts are here. The client's
+time limit starts when it takes an answer, as for a call of its own, so one
+that fails, is refused or never comes is for the app what its own call would
+be.
+
 The Trips page shows every trip as great-circle arcs on a globe
 (`ui/Globe`, MapLibre GL in globe projection) beside the list, or above it
 on a phone. `ui/GlobeLayout` places it for both pages that have one,
@@ -1018,7 +1041,7 @@ account the first try made.
 
 Caching: hashed files under `/assets` are cached for a year as immutable.
 `index.html`, for every other path, is asked for again on every load
-(`no-cache`) and sent whole, about 1 KB, so a new deploy shows up on the next
+(`no-cache`) and sent whole, about 2 KB, so a new deploy shows up on the next
 page load. It carries no date: after going back to an older release a browser
 would be told that its newer page is still good. A tab left open across a
 release asks for page files the server no longer has; `app/loadPage.ts` then

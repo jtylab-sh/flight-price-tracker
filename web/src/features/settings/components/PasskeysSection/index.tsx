@@ -5,6 +5,7 @@ import {
   browserHasPasskeys,
   usePasskeysOn,
 } from "../../../../app/session/authStatus";
+import { ExternalLink } from "../../../../ui/ExternalLink";
 import { Loaded } from "../../../../ui/Loaded";
 import { Rows } from "../../../../ui/Rows";
 import { Section } from "../../../../ui/Section";
@@ -33,10 +34,7 @@ export function PasskeysSection() {
   if (!serverOn)
     add = (
       <p className={styles.quiet}>
-        {t("off")}{" "}
-        <a href={DOCS} target="_blank" rel="noreferrer">
-          {t("offDocs")}
-        </a>
+        {t("off")} <ExternalLink href={DOCS}>{t("offDocs")}</ExternalLink>
       </p>
     );
   else if (!browserHasPasskeys())

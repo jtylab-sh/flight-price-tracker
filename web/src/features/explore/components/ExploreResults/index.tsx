@@ -6,6 +6,7 @@ import { useFormat } from "../../../../app/i18n/useFormat";
 import { focusMain } from "../../../../app/shell/Shell";
 import { useNow } from "../../../../lib/now";
 import { Button } from "../../../../ui/Button";
+import { ExternalLink } from "../../../../ui/ExternalLink";
 import {
   cloudOff,
   error,
@@ -48,9 +49,7 @@ export function ExploreResults({ server, search, results, children }: Props) {
             setting: travelpayouts?.setting ?? "TRAVELPAYOUTS_TOKEN",
           })}
         </p>
-        <a href={DOCS} target="_blank" rel="noreferrer">
-          {t("noSourceDocs")}
-        </a>
+        <ExternalLink href={DOCS}>{t("noSourceDocs")}</ExternalLink>
       </ExploreMessage>
     );
   if (search.origins.length === 0)

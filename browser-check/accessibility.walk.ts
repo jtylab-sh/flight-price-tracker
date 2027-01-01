@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
+import type { components } from "../web/src/api/schema.d.ts";
 import { SIGNED_OUT, test } from "./guests.ts";
 import {
   arrive,
@@ -564,6 +565,76 @@ test.describe("an answer that comes late", () => {
   });
 });
 
+test.describe("links that open a new tab", () => {
+  test.use({ storageState: SIGNED_OUT });
+
+  // Made up: a real check waits for those of the other walks' trips.
+  const OPTION = {
+    origin: "MXP",
+    destination: "FNC",
+    departureDate: MADEIRA.earliestDeparture,
+    returnDate: MADEIRA.latestReturn,
+    returnOrigin: null,
+    returnDestination: null,
+    price: { amount: 9800, currency: "EUR" },
+    airline: null,
+    airlineName: null,
+    flightNumber: null,
+    returnAirline: null,
+    returnAirlineName: null,
+    returnFlightNumber: null,
+    stopsOut: 0,
+    stopsBack: 0,
+    durationOutMinutes: null,
+    durationBackMinutes: null,
+    source: "travelpayouts",
+    bookingUrl: "https://example.com/",
+    returnTicket: null,
+    observedAt: new Date().toISOString(),
+  } satisfies components["schemas"]["PriceOption"];
+
+  test("show an icon, and say it only to a screen reader", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    const words = en.app.newTab;
+    const showsIcon = (link: Locator) =>
+      expect.soft(link.locator("svg[aria-hidden=true]")).toBeVisible();
+    const noTooltip = () => expect.soft(page.getByTitle(words)).toHaveCount(0);
+
+    await page.goto("/settings");
+    const list = page.getByRole("link", { name: en.airlines.listLinks.eu });
+    await showsIcon(list);
+    await expect
+      .soft(list)
+      .toHaveAccessibleName(`${en.airlines.listLinks.eu} ${words}`);
+    await noTooltip();
+
+    const trip = `/trips/${await addTrip(page)}`;
+    const saved = await read<{ trip: object }>(page, `/api${trip}`);
+    const json = {
+      ...saved,
+      trip: { ...saved.trip, best: OPTION },
+      cheapest: [OPTION],
+    };
+    await page.route(`**/api${trip}`, (route) => route.fulfill({ json }));
+    await page.goto(trip);
+    const best = page
+      .getByRole("region", { name: en.trip.bestNow })
+      .getByRole("link");
+    await showsIcon(best);
+    await expect.soft(best).toHaveAccessibleName(`${en.trip.book} ${words}`);
+    // Its name says what its tooltip says, so the words describe it.
+    const option = page
+      .getByRole("region", { name: en.trip.options })
+      .getByRole("link");
+    await showsIcon(option);
+    await expect.soft(option).toHaveAccessibleDescription(words);
+    await noTooltip();
+  });
+});
+
 test.describe("someone's notifications", () => {
   test.use({
     storageState: SIGNED_OUT,
@@ -607,7 +678,8 @@ test.describe("someone's notifications", () => {
     const save = page.getByRole("button", { name: notifications.save });
     await replace(field, "json://127.0.0.1/walk");
     await says(() => save.click(), notifications.schemeNotAllowed);
-    const hint = `${notifications.urlsHint} ${notifications.urlsDocs}`;
+    const docs = `${notifications.urlsDocs} ${en.app.newTab}`;
+    const hint = `${notifications.urlsHint} ${docs}`;
     await expect
       .soft(field)
       .toHaveAccessibleDescription(`${hint} ${notifications.schemeNotAllowed}`);

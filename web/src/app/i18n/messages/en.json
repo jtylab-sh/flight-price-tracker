@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "Flight Price Tracker",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "newTab": "(opens in a new tab)"
   },
   "nav": {
     "label": "Main",
@@ -364,7 +365,7 @@
       "eu": "Airlines banned in the EU"
     },
     "listLinks": {
-      "eu": "EU Air Safety List, official page (opens in a new tab)"
+      "eu": "EU Air Safety List, official page"
     }
   },
   "sources": {
