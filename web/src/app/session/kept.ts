@@ -78,10 +78,12 @@ export function uncover(title?: string): void {
 }
 
 let isSignInDrawn = false;
+let signInPatience: ReturnType<typeof setTimeout> | undefined;
 
 /** Sign-in has taken the page's place. From now on its code is here. */
 export function signInDrawn(): void {
   isSignInDrawn = true;
+  clearTimeout(signInPatience);
   uncover(APP);
 }
 
@@ -112,8 +114,6 @@ function loadAnew(): void {
   window.location.reload();
 }
 
-let signInPatience: ReturnType<typeof setTimeout> | undefined;
-
 window.addEventListener("pagehide", ({ persisted }) => {
   isAway = persisted;
   question++;
@@ -136,9 +136,11 @@ window.addEventListener("pageshow", () => {
   if (!status || isBroken) loadAnew();
   else if (status.ended)
     // Covered until sign-in is drawn. What was typed waits behind it, so the
-    // page is given up only when the code of sign-in does not come.
+    // page is given up only when the code of sign-in does not come. Not when
+    // the same person signed in in another tab meanwhile.
     signInPatience = setTimeout(() => {
-      if (session()?.ended && !isSignInDrawn) loadAnew();
+      if (session()?.ended) loadAnew();
+      else void ask();
     }, PATIENCE_MS);
   else void ask();
 });

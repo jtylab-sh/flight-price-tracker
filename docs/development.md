@@ -400,10 +400,11 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   meanwhile; two questions out at once; the server away, "Try again" by
   keyboard, back online, and left once more; left from a half filled field,
   and once more at the sign-in in front of it; left while the code of sign-in
-  loads, then the same person signs in, or someone else; that code never
-  comes; a trip that arrives under the cover; left before the app is drawn,
-  also when its words fail to come. Two of them drop what Firefox drops of a
-  page it puts away. The browser's part is played by the walk (below).
+  loads, then the same person signs in, there or in another tab, or someone
+  else; that code never comes; a trip that arrives under the cover; left
+  before the app is drawn, also when its words fail to come. Two of them drop
+  what Firefox drops of a page it puts away. The browser's part is played by the
+  walk (below).
 - `accessibility.walk.ts`: in emulated high contrast (`forced-colors`), a
   radio, a box, a part of a day and days of the calendar look different once
   chosen; the calendar's first and last day show the focus; Delete's dialog
