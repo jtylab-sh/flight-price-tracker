@@ -373,8 +373,8 @@ zone (`TZ`), every account with notification URLs gets one message through
 them, in its language: "Your trips this week", then a block per active
 trip (not paused, not over) with its best price now and its dates, how that
 compares with a week ago (lower or higher by how much, the same, or new
-this week when the trip had no price then), its lowest price so far and,
-with `PUBLIC_URL`, a link to the trip. A trip without a price says so. An
+this week when its first price is less than seven days old), its lowest
+price so far and, with `PUBLIC_URL`, a link to the trip. A trip without a price says so. An
 account gets nothing when none of its active trips has the weekly summary on.
 
 What a trip sends is its own choice: two switches on the trip, "New lowest
@@ -382,10 +382,11 @@ price" (the alert, and the first price found) and "Weekly summary". Settings
 holds the account's defaults for new trips, both on at first; changing them
 changes no existing trip.
 
-"A week ago" is the best price of the last check at least seven days
-before, from the price history the trip page charts. The summary only reads
-what the checks stored: it never checks a price and never spends a SerpApi
-search.
+"A week ago" is the best price of the last check at least seven and at most
+15 days before, from the price history the trip page charts. A trip that
+has only older prices to compare with, after a long pause or checks that
+kept failing, gets no comparison. The summary only reads what the checks
+stored: it never checks a price and never spends a SerpApi search.
 
 An account gets at most one summary a week, across restarts: the server
 records each one before sending it, and does not record another for the

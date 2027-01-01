@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT t.id AS \"id!\", t.name AS \"name?\", t.origins AS \"origins!\",\n            t.destinations AS \"destinations!\", t.currency AS \"currency!: Currency\",\n            t.passengers AS \"passengers!: u8\", t.lowest_price AS \"lowest_price?\",\n            (SELECT h.price_minor FROM price_history h\n                WHERE h.trip_id = t.id AND h.checked_at <= ?2\n                ORDER BY h.checked_at DESC, h.id DESC LIMIT 1) AS \"week_ago?: i64\"\n        FROM trips t\n        WHERE t.user_id = ?1 AND t.weekly_digest AND NOT t.paused\n            AND date(t.latest_return, -t.min_stay_days || ' days') >= ?3\n        ORDER BY t.id",
+  "query": "SELECT t.id AS \"id!\", t.name AS \"name?\", t.origins AS \"origins!\",\n            t.destinations AS \"destinations!\", t.currency AS \"currency!: Currency\",\n            t.passengers AS \"passengers!: u8\", t.lowest_price AS \"lowest_price?\"\n        FROM trips t\n        WHERE t.user_id = ?1 AND t.weekly_digest AND NOT t.paused\n            AND date(t.latest_return, -t.min_stay_days || ' days') >= ?2\n        ORDER BY t.id",
   "describe": {
     "columns": [
       {
@@ -79,21 +79,10 @@
             "name": "lowest_price"
           }
         }
-      },
-      {
-        "name": "week_ago?: i64",
-        "ordinal": 7,
-        "type_info": "Integer",
-        "origin": {
-          "Table": {
-            "table": "price_history",
-            "name": "price_minor"
-          }
-        }
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 2
     },
     "nullable": [
       false,
@@ -102,9 +91,8 @@
       false,
       false,
       false,
-      true,
       true
     ]
   },
-  "hash": "a9a13fce20c758e04305c278dcee559d8d2eb85b40d2ff09006cc75ff76d8453"
+  "hash": "e14fe71bb77f106a837fe25c16c5caa99947ba0ebf32200fea9111253e5e891c"
 }

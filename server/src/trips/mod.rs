@@ -10,6 +10,7 @@ mod made;
 mod model;
 mod option;
 mod prices;
+mod recent;
 mod restart;
 mod row;
 pub mod service;
@@ -24,6 +25,7 @@ pub use input::{NewTrip, TripChanges};
 pub use made::MadeTrips;
 pub use model::{PriceOption, TripDetail};
 pub use prices::best as best_prices;
+pub use recent::recent as recent_prices;
 pub use restart::forget_airlines;
 
 use std::{ops::RangeInclusive, time::Duration};

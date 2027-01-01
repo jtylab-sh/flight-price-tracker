@@ -12,8 +12,10 @@ pub struct TripSummary {
     pub best: Option<(i64, Date, Option<Date>)>,
     /// The best price is two separate tickets.
     pub two_tickets: bool,
-    /// The best price at the last check at least a week ago.
+    /// The best price a week ago (`trips::recent_prices`).
     pub week_ago: Option<i64>,
+    /// No price is a week old yet.
+    pub is_new: bool,
     /// The lowest price since the search last changed.
     pub lowest: Option<i64>,
     pub currency: Currency,
@@ -27,16 +29,18 @@ pub enum WeekChange {
     Lower(i64),
     Higher(i64),
     Same,
-    /// No price a week ago.
+    /// The trip's first week of prices.
     New,
 }
 
-pub fn week_change(now: i64, week_ago: Option<i64>) -> WeekChange {
+/// None for a trip that is not new but has no price from a week ago: it was
+/// paused for long, or its checks fail.
+pub fn week_change(now: i64, week_ago: Option<i64>, is_new: bool) -> Option<WeekChange> {
     match week_ago {
-        None => WeekChange::New,
-        Some(before) if now < before => WeekChange::Lower(before - now),
-        Some(before) if now > before => WeekChange::Higher(now - before),
-        Some(_) => WeekChange::Same,
+        None => is_new.then_some(WeekChange::New),
+        Some(before) if now < before => Some(WeekChange::Lower(before - now)),
+        Some(before) if now > before => Some(WeekChange::Higher(now - before)),
+        Some(_) => Some(WeekChange::Same),
     }
 }
 
@@ -68,12 +72,13 @@ fn digest_block(texts: &dyn Texts, locale: Locale, trip: &TripSummary) -> String
             best = format!("{best}, {}", texts.two_tickets());
         }
         lines.push(best);
-        lines.push(match week_change(price, trip.week_ago) {
+        let change = week_change(price, trip.week_ago, trip.is_new);
+        lines.extend(change.map(|change| match change {
             WeekChange::Lower(difference) => texts.lower_than_week_ago(&money(difference)),
             WeekChange::Higher(difference) => texts.higher_than_week_ago(&money(difference)),
             WeekChange::Same => texts.same_as_week_ago(),
             WeekChange::New => texts.new_this_week(),
-        });
+        }));
         if let Some(lowest) = trip.lowest {
             lines.push(texts.lowest_so_far(&money(lowest)));
         }

@@ -69,8 +69,10 @@ pub fn all() -> [(KeyKind, Tool); 6] {
                 "list_trips",
                 "List trips",
                 "Lists the person's trips with their airports, dates, status, last and next \
-                check, and `best`, the best price now. A price is per person, its `amount` in \
-                the currency's smallest unit: 11900 EUR is 119.00 euros.",
+                check, `best`, the best price now, and how it compares: `hotDeal`, whether it is \
+                fresh and at least 25% under `averagePrice`, the average of the last 30 days, \
+                and `weekAgoPrice`. A price is per person, its `amount` in the currency's smallest \
+                unit: 11900 EUR is 119.00 euros.",
                 reads.clone(),
             ),
         ),

@@ -2,10 +2,14 @@
 
 use time::Date;
 
-use super::model::{PriceOption, Trip, TripStatus};
+use super::{
+    TripSettings,
+    model::{PriceOption, Trip, TripStatus},
+    recent::RecentPrices,
+};
 use crate::{
     dates,
-    money::Currency,
+    money::{Currency, Money},
     providers::{CheckFailure, Source, TripType, Weekdays},
 };
 
@@ -52,7 +56,13 @@ impl StoredTrip {
     /// The trip as the API shows it. Without a price source for its type
     /// (`TripSettings::prices`) nothing is checked, so there is no next
     /// check.
-    pub fn into_trip(self, best: Option<PriceOption>, price_source: bool) -> Trip {
+    pub fn into_trip(
+        self,
+        best: Option<PriceOption>,
+        recent: RecentPrices,
+        settings: &TripSettings,
+    ) -> Trip {
+        let price_source = settings.prices(self.trip_type);
         let over = self.is_over();
         let status = match (self.paused, self.last_checked_at, self.last_error) {
             _ if over => TripStatus::Over,
@@ -64,6 +74,12 @@ impl StoredTrip {
         };
         let scheduled = !over && !self.paused && price_source;
         let stays = self.trip_type != TripType::OneWay;
+        let interval = self
+            .check_interval_minutes
+            .unwrap_or(settings.default_interval_minutes);
+        let fresh = !self.paused && recent.is_fresh(interval);
+        let currency = self.currency;
+        let money = |amount| Money { amount, currency };
         Trip {
             id: self.id,
             name: self.name,
@@ -76,7 +92,7 @@ impl StoredTrip {
             latest_return: self.latest_return,
             min_stay_days: stays.then_some(self.min_stay_days),
             max_stay_days: stays.then_some(self.max_stay_days),
-            currency: self.currency,
+            currency,
             check_interval_minutes: self.check_interval_minutes,
             sources: self
                 .sources
@@ -95,7 +111,12 @@ impl StoredTrip {
             last_checked_at: self.last_checked_at.map(dates::instant),
             next_check_at: scheduled.then(|| dates::instant(self.next_check_at)),
             last_error: self.last_error,
+            hot_deal: best
+                .as_ref()
+                .is_some_and(|best| fresh && recent.is_hot(best.price.amount)),
             best,
+            average_price: recent.average().map(money),
+            week_ago_price: recent.week_ago.map(money),
             created_at: dates::instant(self.created_at),
         }
     }

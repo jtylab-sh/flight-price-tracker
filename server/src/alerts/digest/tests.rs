@@ -6,9 +6,10 @@ use sqlx::SqlitePool;
 use time::macros::datetime;
 use wiremock::MockServer;
 
-use super::Schedule;
+use super::{Schedule, summary::digest};
 use crate::{
     alerts::{Notifier, apprise::SendError, store},
+    auth::Locale,
     db,
     testing::{SECRET_URL, apprise, notifier, run},
 };
@@ -46,18 +47,24 @@ async fn ada_with_a_trip() -> SqlitePool {
     ] {
         run(&db, sql).await;
     }
-    for (age, price) in [(8 * DAY, 15_400), (DAY, 14_000)] {
+    history(&db, &[(8 * DAY, 15_400), (DAY, 14_000)]).await;
+    db
+}
+
+/// The trip's whole price history: how long before `monday`, and the price.
+async fn history(db: &SqlitePool, checks: &[(i64, i64)]) {
+    run(db, "DELETE FROM price_history").await;
+    for (age, price) in checks {
         sqlx::query(
             "INSERT INTO price_history (trip_id, user_id, checked_at, price_minor, currency)
             VALUES (1, 1, ?1, ?2, 'EUR')",
         )
         .bind(monday() - age)
         .bind(price)
-        .execute(&db)
+        .execute(db)
         .await
         .unwrap();
     }
-    db
 }
 
 async fn messages(apprise: &MockServer) -> Vec<Value> {
@@ -98,6 +105,30 @@ Trip: https://flights.example.com/trips/1";
 
     run_at(&db, &notifier(&apprise), next_week).await;
     assert_eq!(messages(&apprise).await.len(), 2);
+}
+
+#[tokio::test]
+async fn only_a_trip_in_its_first_week_of_prices_is_new() {
+    let (apprise, db) = (apprise(200).await, ada_with_a_trip().await);
+    let notifier = notifier(&apprise);
+    // What the summary says between the price now and the trip's link.
+    let says = async |checks: &[(i64, i64)]| {
+        history(&db, checks).await;
+        let message = digest(&db, &notifier, 1, Locale::En, monday()).await;
+        let body = message.unwrap().unwrap().body;
+        let lines: Vec<&str> = body.lines().collect();
+        lines[2..lines.len() - 1].join(", ")
+    };
+    let lowest = "Lowest so far: €130";
+
+    let failing = says(&[(16 * DAY, 14_200)]).await;
+    assert_eq!(failing, lowest, "every check of 16 days failed");
+    let resumed = says(&[(60 * DAY, 15_400), (HOUR, 14_200)]).await;
+    assert_eq!(resumed, lowest, "resumed after a long pause");
+    let new = says(&[(6 * DAY, 15_400), (HOUR, 14_200)]).await;
+    assert_eq!(new, format!("New this week, {lowest}"));
+    let healthy = says(&[(8 * DAY, 15_400), (HOUR, 14_200)]).await;
+    assert_eq!(healthy, format!("€12 lower than a week ago, {lowest}"));
 }
 
 #[tokio::test]

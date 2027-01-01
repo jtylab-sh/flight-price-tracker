@@ -14,6 +14,7 @@ fn trips() -> Vec<TripSummary> {
         best: Some((14_200, date!(2027 - 01 - 23), Some(date!(2027 - 01 - 30)))),
         two_tickets: true,
         week_ago: Some(15_400),
+        is_new: false,
         lowest: Some(13_000),
         currency: Currency::Eur,
         passengers: 2,
@@ -24,6 +25,7 @@ fn trips() -> Vec<TripSummary> {
         best: Some((9_900, date!(2027 - 02 - 05), None)),
         two_tickets: false,
         week_ago: None,
+        is_new: true,
         passengers: 1,
         trip_link: None,
         lowest: Some(9_900),
@@ -34,6 +36,7 @@ fn trips() -> Vec<TripSummary> {
         best: None,
         two_tickets: false,
         week_ago: None,
+        is_new: true,
         lowest: None,
         passengers: 1,
         currency: Currency::Eur,
@@ -86,10 +89,15 @@ Viaggio: https://flights.example.com/trips/9";
 
 #[test]
 fn the_week_compares_with_the_price_a_week_ago() {
-    assert_eq!(week_change(14_200, Some(15_400)), WeekChange::Lower(1_200));
-    assert_eq!(week_change(15_400, Some(14_200)), WeekChange::Higher(1_200));
-    assert_eq!(week_change(14_200, Some(14_200)), WeekChange::Same);
-    assert_eq!(week_change(14_200, None), WeekChange::New);
+    let change = |now, week_ago| week_change(now, week_ago, false);
+    assert_eq!(change(14_200, Some(15_400)), Some(WeekChange::Lower(1_200)));
+    assert_eq!(
+        change(15_400, Some(14_200)),
+        Some(WeekChange::Higher(1_200))
+    );
+    assert_eq!(change(14_200, Some(14_200)), Some(WeekChange::Same));
+    assert_eq!(change(14_200, None), None);
+    assert_eq!(week_change(14_200, None, true), Some(WeekChange::New));
     let mut higher = trips();
     higher.truncate(1);
     higher[0].week_ago = Some(14_200);
