@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslations } from "use-intl";
 import {
@@ -6,6 +7,7 @@ import {
   useUser,
 } from "../../../../app/session/authStatus";
 import { useSignIn } from "../../../../app/session/enter";
+import { signInDrawn } from "../../../../app/session/kept";
 import { ELSEWHERE } from "../../../../app/session/watch";
 import { Button } from "../../../../ui/Button";
 import { Form } from "../../../../ui/Form";
@@ -34,6 +36,9 @@ export function SignInPage({ ended = false }) {
   const problemText = useProblemText();
   const signIn = useSignIn();
   const passkeys = usePasskeysOn() && browserHasPasskeys();
+  useLayoutEffect(() => {
+    if (ended) signInDrawn();
+  }, [ended]);
   if (elsewhere && user)
     return (
       <AuthCard title={t("signedInAs", { username: user.username })} focusTitle>
