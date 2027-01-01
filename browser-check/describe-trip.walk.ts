@@ -9,7 +9,9 @@ import {
   arrive,
   comeBack,
   hold,
+  inPage,
   navigate,
+  SPEAKER,
   typeSlowly,
 } from "./hands.ts";
 import { answer, button, read } from "./saves.ts";
@@ -321,11 +323,12 @@ test.describe("a session that ends", () => {
     await page.context().clearCookies();
     await comeBack(page);
     await page.getByText(en.auth.sessionEnded).waitFor();
-    // The answer comes while sign-in hides the page.
+    // The answer comes while sign-in hides the page, which says nothing then.
     await answer(page, { release }, READ);
+    await expect(page.locator(SPEAKER)).toBeEmpty({ timeout: 1000 });
     await signIn(page, username);
     await chip(page, "FNC").waitFor();
-    await page.getByText(describeTrip.done, { exact: true }).waitFor();
+    await inPage(page, describeTrip.done).waitFor();
     await expect(box(page)).toHaveValue(EXAMPLE);
 
     await page.context().clearCookies();

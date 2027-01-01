@@ -2,7 +2,7 @@
 // meanwhile.
 import { MADEIRA } from "../scripts/demo.ts";
 import { SIGNED_OUT, test } from "./guests.ts";
-import { arrive, comeBack, hold } from "./hands.ts";
+import { arrive, comeBack, hold, inPage } from "./hands.ts";
 import {
   SETTINGS,
   addTrip,
@@ -116,7 +116,7 @@ test.describe("one field sent once, with what is in it", () => {
     await name.click();
     await name.pressSequentially("Laptop");
     await name.press("Enter");
-    await page.getByText(en.passkeys.waiting, { exact: true }).waitFor();
+    await inPage(page, en.passkeys.waiting).waitFor();
     await name.press("Enter");
     await answer(page, { release: refuse }, PASSKEY);
     expect(asked).toBe(1);

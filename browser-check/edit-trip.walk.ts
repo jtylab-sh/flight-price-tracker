@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { LISBON_PORTO, MADEIRA } from "../scripts/demo.ts";
 import { SIGNED_OUT, test } from "./guests.ts";
-import { arrive, navigate, useEverything } from "./hands.ts";
+import { arrive, inPage, navigate, useEverything } from "./hands.ts";
 import { en, expect } from "./watch.ts";
 
 const form = en.tripForm;
@@ -142,7 +142,7 @@ test.describe("someone else's trips", () => {
     await expect(refused).toHaveCount(0);
 
     await page.route(`**${address}/check`, (route) => route.fulfill(answer()));
-    const queued = page.getByText(en.trip.checkQueued);
+    const queued = inPage(page, en.trip.checkQueued);
     await checkNow.click();
     await queued.waitFor();
     lastCheckedAt = "2026-12-01T10:05:00Z";

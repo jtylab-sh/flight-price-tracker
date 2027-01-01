@@ -7,6 +7,7 @@ import { ConfirmDialog } from "../../../../ui/ConfirmDialog";
 import { FormError } from "../../../../ui/FormError";
 import { Icon } from "../../../../ui/Icon";
 import { edit, pause, playArrow, refresh } from "../../../../ui/icons";
+import { Status } from "../../../../ui/Status";
 import { useCheckNow, useDeleteTrip } from "../../actions";
 import { useUpdateTrip } from "../../mutations";
 import type { Trip } from "../../trips";
@@ -130,14 +131,14 @@ function Schedule({
     return t(key, { time: time(trip.nextCheckAt) });
   };
   return (
-    <p className={styles.schedule}>
+    <div className={styles.schedule}>
       <span>
         {trip.lastCheckedAt
           ? t("lastCheck", { time: time(trip.lastCheckedAt) })
           : t("neverChecked")}
       </span>
       <span>{next()}</span>
-      <span role="status">{children}</span>
-    </p>
+      <Status>{children}</Status>
+    </div>
   );
 }
