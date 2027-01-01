@@ -3,8 +3,11 @@ import styles from "./index.module.css";
 
 interface Props {
   className?: string;
-  /** For words that can change while a list, a calendar or a dialog is open, or as it closes. */
-  isAlwaysKnown?: boolean;
+  /**
+   * For words that can change while a list, a calendar or a dialog is open, or
+   * as it closes. Never `false`: the attribute counts whatever its value.
+   */
+  isAlwaysKnown?: true;
   children: ReactNode;
 }
 
