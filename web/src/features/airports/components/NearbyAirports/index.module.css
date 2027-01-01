@@ -36,15 +36,10 @@
   outline-offset: 2px;
 }
 
-/* A row of its own under the chips. Always in the page, so screen readers
-   announce what appears in it. */
+/* A row of its own under the chips. */
 .message {
   flex-basis: 100%;
   margin: 0;
   color: var(--md-sys-color-on-surface-variant);
   font: var(--md-sys-typescale-body-medium);
-}
-
-.message:empty {
-  flex-basis: 0;
 }

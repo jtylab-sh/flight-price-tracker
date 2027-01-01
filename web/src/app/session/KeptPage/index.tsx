@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "use-intl";
 import { Button } from "../../../ui/Button";
 import { APP } from "../../../ui/PageTitle/title";
-import { Status } from "../../../ui/Status";
 import { useSessionEnded } from "../authStatus";
 import { ask, cover, uncover, useIsStuck } from "../kept";
 import styles from "./index.module.css";
@@ -23,7 +22,8 @@ export function KeptPage() {
 
   return createPortal(
     <div className={styles.message}>
-      <Status>{isStuck && t("unreachable")}</Status>
+      {/* Not `Status`: the cover hides the place that speaks for it too. */}
+      <p role="status">{isStuck && t("unreachable")}</p>
       {isStuck && <Button onPress={() => void ask()}>{t("retry")}</Button>}
     </div>,
     cover,

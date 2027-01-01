@@ -111,9 +111,15 @@
   outline-offset: -4px;
 }
 
-/* High contrast mode drops the backgrounds, which show the chosen days, and
-   Chromium would draw one of its own right behind the numbers. */
+/* High contrast mode drops the paler number of a day that cannot be picked and
+   the backgrounds, which show the chosen days. Chromium would draw one of its
+   own right behind the numbers. */
 @media (forced-colors: active) {
+  .cell[data-disabled],
+  .cell[data-unavailable] {
+    color: GrayText;
+  }
+
   .cell[data-selected] {
     forced-color-adjust: none;
     background: Highlight;

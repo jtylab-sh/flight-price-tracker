@@ -1,6 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import { signIn, SIGNED_OUT, test } from "./guests.ts";
-import { arrive, comeBack, navigate, pressOnce, typeSlowly } from "./hands.ts";
+import {
+  arrive,
+  comeBack,
+  inPage,
+  navigate,
+  pressOnce,
+  typeSlowly,
+} from "./hands.ts";
 import { dropMessages, isCovered, tell } from "./kept.ts";
 import { answer, lateRead } from "./saves.ts";
 import { en, expect } from "./watch.ts";
@@ -124,7 +131,7 @@ async function revokeByHand(page: Page, name: string) {
     .getByRole("alertdialog")
     .getByRole("button", { name: apiKeys.revoke, exact: true })
     .click();
-  await page.getByText(apiKeys.revoked, { exact: true }).waitFor();
+  await inPage(page, apiKeys.revoked).waitFor();
 }
 
 test("API keys made, copied, used, revoked and one too many", async ({
@@ -163,7 +170,7 @@ test("API keys made, copied, used, revoked and one too many", async ({
         field.value.slice(field.selectionStart!, field.selectionEnd!),
       ),
     ).toBe(await shown.inputValue());
-    await page.getByText(apiKeys.created, { exact: true }).waitFor();
+    await inPage(page, apiKeys.created).waitFor();
     return shown.inputValue();
   };
 
@@ -173,7 +180,7 @@ test("API keys made, copied, used, revoked and one too many", async ({
     await page.getByRole("button", { name: label, exact: true }).focus();
     await page.keyboard.press("Enter");
     await press(apiKeys.revoke, page.getByRole("alertdialog"));
-    await page.getByText(apiKeys.revoked, { exact: true }).waitFor();
+    await inPage(page, apiKeys.revoked).waitFor();
     // Never on another key's Revoke.
     await expect(add).toBeFocused();
   };
@@ -214,7 +221,7 @@ test("API keys made, copied, used, revoked and one too many", async ({
   await page.unroute("**/api/me/api-keys");
   await expect(rows).toHaveCount(1);
   await press(apiKeys.copyKey);
-  await page.getByText(apiKeys.copied, { exact: true }).waitFor();
+  await inPage(page, apiKeys.copied).waitFor();
   if (browserName === "chromium")
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       first,
@@ -248,7 +255,7 @@ test("API keys made, copied, used, revoked and one too many", async ({
   expect(await leftovers(page)).not.toContain(first);
 
   await press(apiKeys.copyCommand);
-  await page.getByText(apiKeys.copied, { exact: true }).waitFor();
+  await inPage(page, apiKeys.copied).waitFor();
   if (browserName === "chromium")
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
       ` ${baseURL}/api/mcp --header "Authorization: Bearer fpt_your-key"`,

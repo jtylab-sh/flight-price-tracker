@@ -35,6 +35,16 @@ a {
   color: var(--md-sys-color-primary);
 }
 
+/* Out of sight, yet drawn: what is not drawn is not announced. */
+#announcer {
+  position: fixed;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 :focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: 2px;

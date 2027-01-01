@@ -656,9 +656,11 @@ What the summary says, and when it goes out, is in
 One file serves both sides. The server embeds it at compile time
 (`server/src/airports/`) and parses it once at startup (a broken file stops
 the server), for checking airport codes. The web app imports it as its own
-hashed chunk, loaded the first time an airport picker opens and cached for a
-year; search and "nearest airports" run in the browser, so typing sends no
-requests and the position never leaves it. Sources and refresh:
+hashed chunk, cached for a year. Add trip, Edit trip and Explore load it as
+they open; the Trips page loads it for the globe, once the browser is idle and
+only when there are trips. Search and "nearest airports" run in the browser,
+so typing sends no requests and the position never leaves it. Sources and
+refresh:
 [development.md](development.md#airport-data).
 
 ## Airline names (`data/airlines.tsv`)
@@ -974,6 +976,15 @@ or to the heading (for API keys to the New key button, as a key's only
 button revokes it), and a status line (`ui/Status`) says what happened, also
 when a revoked invite turns out to be gone already. A row that went for
 another reason leaves the focus alone.
+
+Screen readers hear every status line from one place, `#announcer` in
+`index.html`. It is there before the first words, and outside the app's root,
+which an open dialog, list or calendar hides. Its mark,
+`data-live-announcer`, keeps React Aria from hiding it too. Words go from it
+with their line, or after seven seconds. The line itself is plain text: a
+`role="status"` on the page would say it twice, or not at all behind a dialog.
+Only the cover of a page that the browser kept has one of its own, as it hides
+even `#announcer`.
 
 The session belongs to the browser, so another tab can change it while a
 page is open (`app/session/watch.ts`). A tab where someone signs in or out
