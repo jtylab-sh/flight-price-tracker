@@ -18,11 +18,6 @@
   font: var(--md-sys-typescale-body-medium);
 }
 
-/* In the layout, see `Status`. */
-.schedule > p:empty {
-  position: static;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

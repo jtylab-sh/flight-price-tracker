@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { ApiError, type Schemas } from "../../../../api";
+import { ApiError } from "../../../../api";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { focusMain } from "../../../../app/shell/Shell";
 import { useNow } from "../../../../lib/now";
@@ -25,6 +25,7 @@ interface Props {
 export function DescribeTrip({ reading, maxLength, isDisabled }: Props) {
   const t = useTranslations("describeTrip");
   const problems = useTranslations("tripForm.problems");
+  const result = useResult(reading);
   const failure = useFailure(reading);
   const [text, setText] = useState("");
   const [isMissing, setIsMissing] = useState(false);
@@ -82,21 +83,19 @@ export function DescribeTrip({ reading, maxLength, isDisabled }: Props) {
           {t("fill")}
         </Button>
       </div>
-      <Status>
-        {reading.isPending
-          ? t("reading")
-          : !problem && reading.data && <Result draft={reading.data} />}
-      </Status>
+      <Status>{reading.isPending ? t("reading") : !problem && result}</Status>
       {!problem && failure && <FormError>{failure}</FormError>}
     </Form>
   );
 }
 
-function Result({ draft }: { draft: Schemas["TripDraft"] }) {
+/** What was read, in words; nothing before there is an answer. */
+function useResult({ data }: Reading): string | null {
   const t = useTranslations("describeTrip");
   const format = useFormat();
-  if (!saysTrip(draft)) return t("nothing");
-  const { notFound } = draft;
+  if (!data) return null;
+  if (!saysTrip(data)) return t("nothing");
+  const { notFound } = data;
   if (notFound.length === 0) return t("done");
   return `${t("done")} ${t("places", { places: format.list(notFound) })}`;
 }

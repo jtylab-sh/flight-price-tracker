@@ -91,23 +91,35 @@ export async function pressOnce(
   await button.click({ position, delay: 100 });
 }
 
+/** The one place the app speaks from (`ui/Status`), outside its root. */
+export const SPEAKER = "body > [role=log]";
+
 /**
- * Does `step`, then waits for `text` in a status line that was there before
- * it: a screen reader says nothing of a line that comes with its text.
+ * Does `step`, then waits for `text` among the words added since to the place
+ * the app speaks from: what an earlier step said may still be there.
  */
 export async function announced(
   page: Page,
   step: () => Promise<void>,
   text: string | RegExp,
 ) {
-  const lines = await page.getByRole("status").elementHandles();
+  const said = await page.locator(SPEAKER).evaluateHandle((speaker) => {
+    const said: string[] = [];
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const line of addedNodes) said.push(line.textContent ?? "");
+    }).observe(speaker, { childList: true });
+    return said;
+  });
   await step();
   await expect
-    .poll(async () =>
-      (await Promise.all(lines.map((line) => line.textContent()))).join("\n"),
-    )
+    .poll(async () => (await said.jsonValue()).join("\n"))
     .toMatch(text);
 }
+
+/** `words` where they are read: for a while they are also in `SPEAKER`. */
+export const inPage = (page: Page, words: string) =>
+  page.locator("#root").getByText(words, { exact: true });
 
 /** Requests to `url` that wait, once `came` has noted one, for `release`. */
 export class Held {

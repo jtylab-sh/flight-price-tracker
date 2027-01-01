@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { fillTrip, PASSWORD, SIGNED_OUT, test } from "./guests.ts";
-import { arrive, choose, comeBack, hold, navigate } from "./hands.ts";
+import { arrive, choose, comeBack, hold, inPage, navigate } from "./hands.ts";
 import { addTrip } from "./saves.ts";
 import { en, expect, it } from "./watch.ts";
 
@@ -102,7 +102,7 @@ test("a refresh that fails, and changes that fail", async ({ page, admin }) => {
     await slow.asked;
     await page.clock.runFor("00:26");
     slow.release();
-    await page.getByText(sent).waitFor();
+    await inPage(page, sent).waitFor();
   }
 
   await page.route("**/api/{me,auth/logout}", (route) =>

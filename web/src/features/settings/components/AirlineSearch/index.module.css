@@ -4,7 +4,7 @@
   width: min(28rem, 100%);
 }
 
-/* Only the look of the line in it, which leaves the layout while empty. */
+/* Only the look of the line in it. */
 .status {
   display: contents;
   color: var(--md-sys-color-on-surface-variant);

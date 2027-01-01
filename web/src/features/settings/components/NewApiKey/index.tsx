@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
-import { isOverlayFocused } from "../../../../lib/focus";
 import { Button } from "../../../../ui/Button";
 import type { Checkboxes as CheckboxesType } from "../../../../ui/Checkboxes";
 import { CopyField } from "../../../../ui/CopyField";
@@ -69,7 +68,7 @@ export function NewApiKey({
   const shown = isThere ? secret : null;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!shown || isOverlayFocused()) return;
+    if (!shown) return;
     field.current?.focus();
     // To copy by hand where the page may not (plain http).
     field.current?.select();

@@ -1,7 +1,0 @@
-/* Out of the layout while empty, not hidden: a hidden line is not announced. A
-   line that comes back to the layout stops the browser from keeping the page in
-   place. Where it can come back above what someone reads, the page around it
-   keeps it in the layout instead (`position: static`), without any room. */
-.status:empty {
-  position: absolute;
-}

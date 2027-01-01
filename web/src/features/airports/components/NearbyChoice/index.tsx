@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
-import { isOverlayFocused } from "../../../../lib/focus";
 import { Button } from "../../../../ui/Button";
 import { Checkboxes } from "../../../../ui/Checkboxes";
 import type { NearbyAirport } from "../../nearest";
@@ -27,7 +26,7 @@ export function NearbyChoice({ nearby, onConfirm, onCancel }: Props) {
   // and screen reader users land on it.
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!isOverlayFocused()) root.current?.querySelector("input")?.focus();
+    root.current?.querySelector("input")?.focus();
   }, []);
 
   return (

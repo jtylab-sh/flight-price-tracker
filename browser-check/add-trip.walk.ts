@@ -5,6 +5,7 @@ import {
   choose,
   comeBack,
   escapeList,
+  inPage,
   typeSlowly,
   useEverything,
 } from "./hands.ts";
@@ -56,7 +57,7 @@ async function useLocation(page: Page) {
   // Allows nothing: without this Firefox asks, and nobody is there to answer.
   await context.grantPermissions([]);
   await button.click();
-  await page.getByText(text.location.denied).waitFor();
+  await inPage(page, text.location.denied).waitFor();
   await context.setGeolocation({ latitude: 45.46, longitude: 9.19 });
   await context.grantPermissions(["geolocation"]);
   await button.click();

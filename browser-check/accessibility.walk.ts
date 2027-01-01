@@ -1,7 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
 import { SIGNED_OUT, test } from "./guests.ts";
-import { arrive, choose, escapeList, Held, hold, selectOf } from "./hands.ts";
+import {
+  arrive,
+  choose,
+  escapeList,
+  Held,
+  hold,
+  inPage,
+  selectOf,
+  SPEAKER,
+} from "./hands.ts";
 import {
   addTrip,
   button,
@@ -185,27 +194,24 @@ test.describe("a key with a long name", () => {
 
 /**
  * Notes what a screen reader says by itself from here on: an alert that
- * appears or changes, and new words in a status line that was there before
- * them. Nothing from behind a dialog. The function it gives does `step`, which
+ * appears or changes, and each line added to the place the app speaks from,
+ * but nothing that is hidden from it. The function it gives does `step`, which
  * must make it say `words`, once, and nothing since the step before.
  */
 async function listen(page: Page) {
-  const said = await page.evaluateHandle(() => {
+  const said = await page.evaluateHandle((speaker) => {
     const said: string[] = [];
     const known = new Map<Element, string>();
     const hear = () => {
       for (const line of document.querySelectorAll(
-        "[role=status], [role=alert]",
+        `${speaker} > *, [role=alert]`,
       )) {
         if (line.closest("[inert], [aria-hidden=true]")) {
           known.delete(line);
           continue;
         }
         const words = line.textContent.trim();
-        const before = known.get(line);
-        const isAlert = line.role === "alert";
-        if (words && words !== before && (isAlert || before !== undefined))
-          said.push(words);
+        if (words && words !== known.get(line)) said.push(words);
         known.set(line, words);
       }
       for (const line of known.keys())
@@ -220,15 +226,27 @@ async function listen(page: Page) {
       attributeFilter: ["inert", "aria-hidden"],
     });
     return said;
-  });
+  }, SPEAKER);
   let heard = 0;
   return async (step: () => Promise<void>, ...words: string[]) => {
+    // There before its words, in reach, and nothing else would say them too.
+    await expect(
+      page.locator(`${SPEAKER}:not([inert], [aria-hidden=true])`),
+    ).toHaveCount(1);
+    await expect(page.locator("#root [role=status]")).toHaveCount(0);
     await step();
     const news = async () => (await said.jsonValue()).slice(heard);
     await expect.poll(news).toEqual(words);
     heard += words.length;
   };
 }
+
+/**
+ * The page is out of reach whole, behind what is open. Not by role: Playwright
+ * finds what is `inert`.
+ */
+const isBehind = (page: Page) =>
+  expect(page.locator("#root")).toHaveAttribute("inert");
 
 /** Opens Edit trip. Nothing is saved there: other walks use this trip. */
 async function editMadeira(page: Page) {
@@ -253,6 +271,29 @@ test("an edited trip says what saving clears, once", async ({ page }) => {
     for (const box of await notify.getByRole("checkbox").all())
       if (await box.isChecked()) await box.press("Space");
   }, form.notifyNone);
+});
+
+test.describe("a trip without notifications", () => {
+  test.use({ storageState: SIGNED_OUT });
+
+  test("is not heard as Edit trip opens", async ({ page, admin }) => {
+    await admin.guest(page);
+    const trip = `/trips/${await addTrip(page)}`;
+    const off = { newLowAlerts: false, weeklyDigest: false };
+    await elsewhere(page, "PATCH", `/api${trip}`, off);
+    await page.goto(`${trip}/edit`);
+    await inPage(page, form.notifyNone).waitFor();
+    const weekdays = page.getByRole("group", { name: en.filters.leaveOn });
+    const monday = weekdays.locator("label").first();
+    await monday.click();
+    const speaker = page.locator(SPEAKER);
+    await speaker.getByText(form.restarts).waitFor();
+    // All that was said since the page opened. Read once: words go by themselves.
+    expect(await speaker.textContent()).toBe(form.restarts);
+    // No longer true, it is taken back at once, not seconds later.
+    await monday.click();
+    await expect(speaker).toBeEmpty({ timeout: 3000 });
+  });
 });
 
 test("an edited trip is heard while a list is open or closes", async ({
@@ -351,12 +392,10 @@ test.describe("an answer that comes late", () => {
    */
   const readFrom = async (page: Page, below: Locator) => {
     await below.evaluate((element) => element.scrollIntoView());
-    // An open list hides the page from `getByRole`.
-    const element = (await below.elementHandle())!;
-    const place = async () => Math.round((await element.boundingBox())!.y);
+    const place = async () => Math.round((await below.boundingBox())!.y);
     const before = await place();
     return async (step: () => Promise<void>, words: string) => {
-      const line = page.getByText(words, { exact: true });
+      const line = inPage(page, words);
       await expect(line).toHaveCount(0);
       await step();
       await line.waitFor();
@@ -397,8 +436,7 @@ test.describe("an answer that comes late", () => {
     const listGoesOn = await openList(page, en.theme.label);
     const scrolled = await page.evaluate(() => scrollY);
     made.release();
-    // Not by label: the open list hides the page.
-    await page.locator("input[value^=fpt_]").waitFor();
+    await page.getByLabel(en.apiKeys.key, { exact: true }).waitFor();
     await listGoesOn();
     expect(await page.evaluate(() => scrollY)).toBe(scrolled);
   });
@@ -412,7 +450,7 @@ test.describe("an answer that comes late", () => {
     const airports = await holdAirports(page);
     await page.goto("/explore", { waitUntil: "commit" });
     await button(page, en.airports.useLocation).click();
-    await page.getByText(en.airports.loading, { exact: true }).waitFor();
+    await inPage(page, en.airports.loading).waitFor();
     await airports.asked;
     const listGoesOn = await openList(page, en.explore.month);
     airports.release();
@@ -452,7 +490,7 @@ test.describe("an answer that comes late", () => {
     const airports = await holdAirports(page);
     await page.goto("/trips/new", { waitUntil: "commit" });
     await button(page, en.airports.useLocation).click();
-    await page.getByText(en.airports.loading, { exact: true }).waitFor();
+    await inPage(page, en.airports.loading).waitFor();
     await airports.asked;
     const stays = await readFrom(page, selectOf(page, form.interval));
     const listGoesOn = await openList(page, form.interval);
@@ -516,6 +554,7 @@ test.describe("an answer that comes late", () => {
     await button(page, en.trip.delete).click();
     const dialog = page.getByRole("alertdialog");
     await dialog.waitFor();
+    await isBehind(page);
     const says = await listen(page);
     await says(async () => requested.release(), en.trip.checkQueued);
     await says(async () => {
@@ -591,6 +630,7 @@ test.describe("someone's notifications", () => {
       await answer.asked;
       await selectOf(page, en.theme.label).click();
       await page.getByRole("listbox").waitFor();
+      await isBehind(page);
       await says(async () => answer.release(), words);
       await says(() => escapeList(page));
     };
