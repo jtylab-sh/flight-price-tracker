@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { Icon } from "../../../../ui/Icon";
 import { myLocation } from "../../../../ui/icons";
+import { Status } from "../../../../ui/Status";
 import type { Airport } from "../../airports";
 import { locateHere, type LocationFailure } from "../../location";
 import {
@@ -73,10 +74,7 @@ export function NearbyAirports({ airports, onAdd }: Props) {
         <Icon path={myLocation} />
         {step.name === "locating" ? t("locating") : t("useLocation")}
       </Button>
-      {/* The answer may come while a list is open: see `Status`. */}
-      <p className={styles.message} role="status" data-live-announcer="true">
-        {status()}
-      </p>
+      <Status className={styles.message}>{status()}</Status>
       {nearby && nearby.length > 0 && (
         <NearbyChoice
           nearby={nearby}

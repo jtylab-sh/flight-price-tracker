@@ -116,9 +116,7 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
       />
       {refusal && <FormError id={REFUSAL_ID}>{refusal}</FormError>}
       <div>
-        <Status className={styles.saved} isAlwaysKnown>
-          {save.isSuccess && t("saved")}
-        </Status>
+        <Status className={styles.saved}>{save.isSuccess && t("saved")}</Status>
         <div className={styles.actions}>
           <Button type="submit" isPending={save.isPending}>
             {settings.urlsSet ? t("replace") : t("save")}
@@ -152,7 +150,7 @@ function UrlsForm({ settings }: { settings: NotificationSettings }) {
           )}
         </div>
       </div>
-      <Status isAlwaysKnown>{testText && t(testText)}</Status>
+      <Status>{testText && t(testText)}</Status>
     </Form>
   );
 }

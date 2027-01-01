@@ -283,6 +283,34 @@ test("an edited trip is heard while a list is open or closes", async ({
   await says(() => escapeList(page));
 });
 
+test.describe("a press that closes the airport list counts at once", () => {
+  test.use({ hasTouch: true });
+
+  const openAirports = async (page: Page) => {
+    await page.getByLabel(form.origins, { exact: true }).press("o");
+    await page.getByRole("listbox").waitFor();
+  };
+
+  test("another kind of trip, by mouse", async ({ page }) => {
+    await editMadeira(page);
+    const oneWay = page.locator("label", { hasText: form.types.one_way });
+    const says = await listen(page);
+    await openAirports(page);
+    await says(() => oneWay.click(), form.restartsType);
+  });
+
+  test("the last notification, by touch", async ({ page }) => {
+    await editMadeira(page);
+    // Not by role: the open list hides the page from `getByRole` too.
+    const box = (name: string) => page.locator("label", { hasText: name });
+    await box(form.newLowAlerts).locator("input").setChecked(true);
+    await box(form.weeklyDigest).locator("input").setChecked(false);
+    const says = await listen(page);
+    await openAirports(page);
+    await says(() => box(form.newLowAlerts).tap(), form.notifyNone);
+  });
+});
+
 test.describe("someone's notifications", () => {
   test.use({
     storageState: SIGNED_OUT,
