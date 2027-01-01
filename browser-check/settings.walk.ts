@@ -4,6 +4,7 @@ import {
   announced,
   arrive,
   choose,
+  inPage,
   navigate,
   pressOnce,
   pressSignOut,
@@ -88,7 +89,7 @@ test.describe("someone who is not the admin", () => {
     await typeSlowly(page, "ntfy://127.0.0.1/walk");
     await expect(address).toHaveValue("ntfy://127.0.0.1/walk");
     await pressOnce(save, "top");
-    await page.getByText(notifications.saved, { exact: true }).waitFor();
+    await inPage(page, notifications.saved).waitFor();
     // The button goes with the addresses, and the focus not to the page's top.
     const removeAll = { name: notifications.remove, exact: true };
     await page.getByRole("button", removeAll).click();

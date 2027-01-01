@@ -15,6 +15,9 @@
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
   box-shadow: var(--md-sys-elevation-level3);
+  /* High contrast mode drops the shadow and draws this edge. */
+  outline: 1px solid transparent;
+  outline-offset: -1px;
 }
 
 .overlay[data-entering] .modal {
@@ -62,6 +65,8 @@
   margin: 0;
   color: var(--md-sys-color-on-surface);
   font: var(--md-sys-typescale-headline-small);
+  /* A name in it may have no break, and would push the buttons out. */
+  overflow-wrap: anywhere;
 }
 
 .actions {
