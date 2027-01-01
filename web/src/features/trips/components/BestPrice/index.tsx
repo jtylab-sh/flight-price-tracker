@@ -1,6 +1,7 @@
 import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { daysBetween } from "../../../../lib/dates";
+import { NewTab } from "../../../../ui/ExternalLink";
 import { Icon } from "../../../../ui/Icon";
 import { flightLand, flightTakeoff, openInNew } from "../../../../ui/icons";
 import { useSourceText } from "../../../sources/useSourceText";
@@ -113,6 +114,7 @@ function Booking({ option }: { option: PriceOption }) {
       >
         <Icon path={openInNew} />
         {label}
+        <NewTab />
       </a>
     );
   if (!split) return link(option.bookingUrl, t("book"));

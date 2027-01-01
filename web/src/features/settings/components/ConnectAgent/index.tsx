@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { CopyField } from "../../../../ui/CopyField";
+import { ExternalLink } from "../../../../ui/ExternalLink";
 import { Status } from "../../../../ui/Status";
 import { serverInfoQuery } from "../../../trips/queries";
 import { claudeCommand, mcpAddress } from "../../apiKeys";
@@ -20,9 +21,7 @@ export function ConnectAgent() {
       <h3>{t("connect")}</h3>
       <p>
         {t("connectIntro")}{" "}
-        <a href={DOCS} target="_blank" rel="noreferrer">
-          {t("connectDocs")}
-        </a>
+        <ExternalLink href={DOCS}>{t("connectDocs")}</ExternalLink>
       </p>
       <code>{address}</code>
       <CopyField

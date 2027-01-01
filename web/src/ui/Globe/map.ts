@@ -5,6 +5,7 @@ import {
   setWorkerUrl,
   type GeoJSONSource,
   type MapLayerMouseEvent,
+  type SpriteSpecification,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -37,6 +38,9 @@ const STYLES: Record<Theme, string> = {
   light: "https://tiles.openfreemap.org/styles/positron",
   dark: "https://tiles.openfreemap.org/styles/dark",
 };
+
+/** Every new tile asks for the icons: a host that is down gets a pause. */
+const ICONS_RETRY_MS = 5000;
 
 export interface GlobeView {
   /** Names the canvas for screen readers. */
@@ -84,6 +88,8 @@ export function createGlobe(
   let touched = false;
   let framed = contentKey(view);
   let hovered: string | null = null;
+  let iconSheet: SpriteSpecification = [];
+  let icons: Promise<void> | undefined;
 
   // Centred on the content, else on the browser's time zone; the whole
   // globe in view.
@@ -101,9 +107,16 @@ export function createGlobe(
   const map = new MapLibreMap({
     container,
     style: STYLES[view.theme],
-    // Every style it loads, the first and each switch, gets our layers.
-    transformStyle: (_, next) =>
-      withOverlay(next, { ...view, colors: tokenColors(container) }),
+    // Every style it loads, the first and each switch, gets our layers, and
+    // goes without its icon sheet until a tile has needed it (below).
+    transformStyle: (previous, next) => {
+      const { sprite, ...style } = withOverlay(next, {
+        ...view,
+        colors: tokenColors(container),
+      });
+      iconSheet = sprite ?? [];
+      return previous?.sprite ? { ...style, sprite: iconSheet } : style;
+    },
     ...camera(),
     attributionControl: false,
     cooperativeGestures: true,
@@ -111,6 +124,23 @@ export function createGlobe(
     locale: options.locale,
   });
   map.getCanvas().setAttribute("aria-label", view.label);
+  // No icon shows at the zoom the globe opens at, so the sheet comes with the
+  // first tile that has one, and that tile waits for it. When the download
+  // fails, the tile is drawn without its icons; a tile that needs one later
+  // tries again, and its sheet brings the missing icons too.
+  // `map.setSprite` does not tell when the sheet is there; the style's does.
+  map.setMissingStyleImageResolver(() => {
+    icons ??= new Promise((resolve) => {
+      map.style.setSprite(iconSheet, {}, (error: Error | undefined) => {
+        if (error)
+          setTimeout(() => {
+            icons = undefined;
+          }, ICONS_RETRY_MS);
+        resolve();
+      });
+    });
+    return icons;
+  });
 
   const remove = () => {
     if (removed) return;

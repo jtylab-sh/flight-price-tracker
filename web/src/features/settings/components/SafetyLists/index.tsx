@@ -2,6 +2,7 @@ import { useTranslations } from "use-intl";
 import { useFormat } from "../../../../app/i18n/useFormat";
 import { useUser } from "../../../../app/session/authStatus";
 import { Checkboxes } from "../../../../ui/Checkboxes";
+import { ExternalLink } from "../../../../ui/ExternalLink";
 import { listHint, type SafetyList } from "../../airlines";
 import styles from "./index.module.css";
 
@@ -51,9 +52,7 @@ export function SafetyLists({ lists, isPending, onChange }: Props) {
       <ul className={styles.links}>
         {lists.map(({ id, link }) => (
           <li key={id}>
-            <a href={link} target="_blank" rel="noreferrer">
-              {t(`listLinks.${id}`)}
-            </a>
+            <ExternalLink href={link}>{t(`listLinks.${id}`)}</ExternalLink>
           </li>
         ))}
       </ul>
