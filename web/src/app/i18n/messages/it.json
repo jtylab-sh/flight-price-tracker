@@ -1,7 +1,8 @@
 {
   "app": {
     "name": "Flight Price Tracker",
-    "skipToContent": "Vai al contenuto"
+    "skipToContent": "Vai al contenuto",
+    "newTab": "(si apre in una nuova scheda)"
   },
   "nav": {
     "label": "Principale",
@@ -364,7 +365,7 @@
       "eu": "Compagnie bandite dall'UE"
     },
     "listLinks": {
-      "eu": "Elenco UE per la sicurezza aerea, pagina ufficiale (si apre in una nuova scheda)"
+      "eu": "Elenco UE per la sicurezza aerea, pagina ufficiale"
     }
   },
   "sources": {
