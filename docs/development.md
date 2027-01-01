@@ -409,9 +409,25 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   walk (below).
 - `accessibility.walk.ts`: in emulated high contrast (`forced-colors`), a
   radio, a box, a part of a day and days of the calendar look different once
-  chosen; the calendar's first and last day show the focus; Delete's dialog
+  chosen, a day that is over from one to come, and the calendar and a dialog
+  have an edge; a dialog with a long name keeps its buttons in a narrow window;
+  the calendar's first and last day show the focus; Delete's dialog
   on a trip is described by its text and, in a window as small as 400% zoom
-  makes it, scrolls to its buttons by keyboard and by wheel.
+  makes it, scrolls to its buttons by keyboard and by wheel. What a screen
+  reader is given to say, once each: Edit trip, that saving clears the prices
+  and that no notification is left; Settings, an address refused and saved, a
+  test that failed, a default saved, a summary sent, "Remove all" refused and
+  then done, and nothing for an alert that failed before. Some of it is said
+  while a list is open or closes: another number of stops or kind of trip, no
+  notification left (by touch), a place the browser refuses, and the answers in
+  Settings; or behind a dialog: a check requested. All of it is said from one
+  place outside the page (`#announcer`), which is there before its words and in
+  reach while the page behind a list or dialog is not; no line on the page says
+  it a second time, and a line that a page opens with is only read. A new key
+  and the airports nearby that come while a list is open leave it open, with the
+  focus. An answer that comes above what someone reads does not move it: on Add
+  trip a refused place and the airports nearby, in Settings a test sent, a
+  default saved and a summary sent.
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose

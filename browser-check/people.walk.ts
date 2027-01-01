@@ -1,6 +1,6 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import { test } from "./guests.ts";
-import { announced, arrive, comeBack, navigate } from "./hands.ts";
+import { announced, arrive, comeBack, inPage, navigate } from "./hands.ts";
 import { en, expect } from "./watch.ts";
 
 const { people } = en;
@@ -82,7 +82,7 @@ test("invites made, used elsewhere and revoked, and a person removed", async ({
     await expect(link).toHaveValue(new RegExp(`/invite#${token}$`));
     await expect(rows).toHaveCount(count + 1);
     await page.getByRole("button", { name: people.copyLink }).click();
-    await page.getByText(people.copied, { exact: true }).waitFor();
+    await inPage(page, people.copied).waitFor();
     return { id, token };
   };
   const ids = [];
@@ -125,9 +125,10 @@ test("invites made, used elsewhere and revoked, and a person removed", async ({
   await remove.click();
   await dialog.getByRole("button", { name: people.remove }).click();
   await remove.waitFor({ state: "hidden" });
-  await page
-    .getByText(people.userRemoved.replace("{username}", username))
-    .waitFor();
+  await inPage(
+    page,
+    people.userRemoved.replace("{username}", username),
+  ).waitFor();
   await expect(page.locator("section :focus")).toHaveCount(1);
 });
 

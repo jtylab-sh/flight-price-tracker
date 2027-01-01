@@ -25,6 +25,14 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Screen readers hear the app from here (src/ui/Status). Not in the root,
+         which an open dialog hides; the mark keeps React Aria from hiding this. -->
+    <div
+      id="announcer"
+      role="log"
+      aria-live="polite"
+      data-live-announcer="true"
+    ></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

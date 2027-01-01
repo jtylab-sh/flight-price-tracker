@@ -960,6 +960,15 @@ button revokes it), and a status line (`ui/Status`) says what happened, also
 when a revoked invite turns out to be gone already. A row that went for
 another reason leaves the focus alone.
 
+Screen readers hear every status line from one place, `#announcer` in
+`index.html`. It is there before the first words, and outside the app's root,
+which an open dialog, list or calendar hides. Its mark,
+`data-live-announcer`, keeps React Aria from hiding it too. Words go from it
+with their line, or after seven seconds. The line itself is plain text: a
+`role="status"` on the page would say it twice, or not at all behind a dialog.
+Only the cover of a page that the browser kept has one of its own, as it hides
+even `#announcer`.
+
 The session belongs to the browser, so another tab can change it while a
 page is open (`app/session/watch.ts`). A tab where someone signs in or out
 tells the others (`BroadcastChannel`), and each page names the account it

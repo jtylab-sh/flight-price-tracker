@@ -7,15 +7,23 @@ import styles from "./index.module.css";
 
 const watchLine = (onChange: () => void) => onlineManager.subscribe(onChange);
 
+interface Props {
+  /** For the field it is about, which names it in `aria-describedby`. */
+  id?: string;
+  /** Failed some time ago: read in its place, no interruption. */
+  isOld?: boolean;
+  children: string;
+}
+
 /**
  * Why a submitted form or a read failed, and that the device is offline if
  * it is. Screen readers announce it when it appears.
  */
-export function FormError({ children }: { children: string }) {
+export function FormError({ id, isOld, children }: Props) {
   const t = useTranslations("errors");
   const online = useSyncExternalStore(watchLine, () => navigator.onLine);
   return (
-    <p className={styles.error} role="alert">
+    <p id={id} className={styles.error} role={isOld ? undefined : "alert"}>
       <Icon path={error} />
       {children} {!online && t("offline")}
     </p>
