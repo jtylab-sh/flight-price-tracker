@@ -2,7 +2,14 @@ import type { Locator, Page } from "@playwright/test";
 import { MADEIRA } from "../scripts/demo.ts";
 import { SIGNED_OUT, test } from "./guests.ts";
 import { arrive, choose, escapeList, Held, hold, selectOf } from "./hands.ts";
-import { addTrip, button, read, replace, SETTINGS } from "./saves.ts";
+import {
+  addTrip,
+  button,
+  elsewhere,
+  read,
+  replace,
+  SETTINGS,
+} from "./saves.ts";
 import { en, expect } from "./watch.ts";
 
 const { notifications, tripForm: form } = en;
@@ -316,6 +323,47 @@ test.describe("an answer that comes late", () => {
 
   const focused = (page: Page) => page.locator("[role=option]:focus");
 
+  const beNearMilan = (page: Page) =>
+    page.addInitScript(() => {
+      const coords = { latitude: 45.46, longitude: 9.19 };
+      navigator.geolocation.getCurrentPosition = (found) =>
+        found({ coords } as GeolocationPosition);
+    });
+
+  /** The list of airports itself, not the small files of the same name. */
+  const holdAirports = async (page: Page) => {
+    const airports = new Held("the airports");
+    await page.route(/\/assets\/airports-.*\.js$/, async (route) => {
+      const response = await route.fetch();
+      if ((await response.body()).length > 100_000) {
+        airports.came();
+        await airports.released;
+      }
+      await route.fulfill({ response });
+    });
+    return airports;
+  };
+
+  /**
+   * Scrolls `below` to the top of the window, so that what is above it is out
+   * of sight. The function it gives does `step`, which must bring `words`
+   * there and leave `below` where it is.
+   */
+  const readFrom = async (page: Page, below: Locator) => {
+    await below.evaluate((element) => element.scrollIntoView());
+    // An open list hides the page from `getByRole`.
+    const element = (await below.elementHandle())!;
+    const place = async () => Math.round((await element.boundingBox())!.y);
+    const before = await place();
+    return async (step: () => Promise<void>, words: string) => {
+      const line = page.getByText(words, { exact: true });
+      await expect(line).toHaveCount(0);
+      await step();
+      await line.waitFor();
+      await expect.poll(place).toBe(before);
+    };
+  };
+
   /**
    * Opens a select's list, by keyboard: a pointer focuses what comes under it
    * as the list moves. The function it gives fails if the page has had the
@@ -360,21 +408,8 @@ test.describe("an answer that comes late", () => {
     admin,
   }) => {
     await admin.guest(page);
-    await page.addInitScript(() => {
-      const coords = { latitude: 45.46, longitude: 9.19 };
-      navigator.geolocation.getCurrentPosition = (found) =>
-        found({ coords } as GeolocationPosition);
-    });
-    // The list of airports itself, not the small files of the same name.
-    const airports = new Held("the airports");
-    await page.route(/\/assets\/airports-.*\.js$/, async (route) => {
-      const response = await route.fetch();
-      if ((await response.body()).length > 100_000) {
-        airports.came();
-        await airports.released;
-      }
-      await route.fulfill({ response });
-    });
+    await beNearMilan(page);
+    const airports = await holdAirports(page);
     await page.goto("/explore", { waitUntil: "commit" });
     await button(page, en.airports.useLocation).click();
     await page.getByText(en.airports.loading, { exact: true }).waitFor();
@@ -383,6 +418,85 @@ test.describe("an answer that comes late", () => {
     airports.release();
     await page.getByText(en.airports.nearbyTitle).waitFor();
     await listGoesOn();
+  });
+
+  const SHORT = 500;
+
+  test("does not move Add trip with a refused place", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    await page.setViewportSize({ ...page.viewportSize()!, height: SHORT });
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (_, refuse) => {
+        const error = { code: 1 } as GeolocationPositionError;
+        addEventListener("refuse", () => refuse?.(error), { once: true });
+      };
+    });
+    await page.goto("/trips/new");
+    await button(page, en.airports.useLocation).click();
+    const stays = await readFrom(page, selectOf(page, form.interval));
+    await stays(async () => {
+      await page.evaluate(() => dispatchEvent(new Event("refuse")));
+    }, en.airports.location.denied);
+  });
+
+  test("does not move Add trip with the airports nearby", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    await page.setViewportSize({ ...page.viewportSize()!, height: SHORT });
+    await beNearMilan(page);
+    const airports = await holdAirports(page);
+    await page.goto("/trips/new", { waitUntil: "commit" });
+    await button(page, en.airports.useLocation).click();
+    await page.getByText(en.airports.loading, { exact: true }).waitFor();
+    await airports.asked;
+    const stays = await readFrom(page, selectOf(page, form.interval));
+    const listGoesOn = await openList(page, form.interval);
+    await stays(async () => airports.release(), en.airports.nearbyTitle);
+    await listGoesOn();
+  });
+
+  test("does not move Settings with what was sent or saved", async ({
+    page,
+    admin,
+  }) => {
+    await admin.guest(page);
+    await elsewhere(page, "PUT", SETTINGS, { urls: ["ntfy://127.0.0.1/walk"] });
+    for (const sent of ["test", "digest"])
+      await page.route(`**${SETTINGS}/${sent}`, (route) =>
+        route.fulfill({ json: { delivered: true } }),
+      );
+    await page.setViewportSize({ ...page.viewportSize()!, height: SHORT });
+    await page.goto("/settings");
+    // The last section to come, so that nothing else moves the page.
+    await page.getByLabel(en.apiKeys.name, { exact: true }).waitFor();
+    await expect(page.locator('main [class*="skeleton"]')).toHaveCount(0);
+
+    const defaults = page.getByRole("group", { name: notifications.defaults });
+    for (const [url, press, words] of [
+      [
+        `${SETTINGS}/test`,
+        button(page, notifications.test),
+        notifications.testDelivered,
+      ],
+      [SETTINGS, defaults.locator("label").first(), notifications.saved],
+      [
+        `${SETTINGS}/digest`,
+        button(page, notifications.digestNow),
+        notifications.digestDelivered,
+      ],
+    ] as const) {
+      const answer = await hold(page, `**${url}`);
+      await press.click();
+      await answer.asked;
+      const airlines = page.getByRole("heading", { name: en.airlines.title });
+      const stays = await readFrom(page, airlines);
+      await stays(async () => answer.release(), words);
+    }
   });
 
   test("says behind a dialog that a check is requested", async ({

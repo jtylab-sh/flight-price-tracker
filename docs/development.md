@@ -422,7 +422,9 @@ Chromium, at a desktop (1280 by 800) and a phone (390 by 844) size:
   known to screen readers behind an open list, calendar or dialog, as its
   words may change meanwhile. The cost: they also find it there, with the
   parts of the page it is in. A new key and the airports nearby that come
-  while a list is open leave it open, with the focus.
+  while a list is open leave it open, with the focus. An answer that comes
+  above what someone reads does not move it: on Add trip a refused place and the
+  airports nearby, in Settings a test sent, a default saved and a summary sent.
 - `network.walk.ts`: a refresh of Trips and of Explore that fails, also
   offline; a sign out (also while Settings loads, and on an invite), a
   language change and a late delete that fail; an invite and a new trip whose

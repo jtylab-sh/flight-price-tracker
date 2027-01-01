@@ -43,3 +43,9 @@
   color: var(--md-sys-color-on-surface-variant);
   font: var(--md-sys-typescale-body-medium);
 }
+
+/* In the layout, see `Status`, but it takes no room. */
+p.message:empty {
+  position: static;
+  flex-basis: 0;
+}
